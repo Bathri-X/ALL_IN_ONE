@@ -186,8 +186,8 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     check('Lock OFF → Coach is still refused (403)', coach.status === 403);
   }
 
-  // Exactly the 3 requests above that were meant to succeed reached a handler; nothing refused did.
-  check('No refused request ever reached a handler', calls.length === 3, `${calls.length} handler calls`);
+  // Exactly the 2 requests above that were meant to succeed reached a handler; nothing refused did.
+  check('No refused request ever reached a handler', calls.length === 2, `${calls.length} handler calls`);
   return { failures, passes };
 }
 

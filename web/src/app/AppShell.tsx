@@ -15,7 +15,7 @@ import { GlobalSearch } from '../features/search/GlobalSearch';
 const BRAND = 'Clevermate';
 
 export const AppShell: React.FC = () => {
-  const { profile, coachProfile, isStaff, isCoach, signOut } = useAuth();
+  const { profile, coachProfile, isStaff, isCoach, signOut, settings } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const location = useLocation();
@@ -37,8 +37,8 @@ export const AppShell: React.FC = () => {
   }, []);
 
   const items = useMemo(
-    () => (isStaff ? STAFF_NAV.filter((i) => (!i.coachOnly || isCoach) && (!i.superAdminOnly || profile?.role === 'super_admin')) : COACH_NAV),
-    [isStaff, isCoach, profile?.role]
+    () => (isStaff ? STAFF_NAV.filter((i) => (!i.coachOnly || isCoach) && (!i.superAdminOnly || profile?.role === 'super_admin') && !(i.path === '/fees' && settings?.fees_module_enabled === false)) : COACH_NAV),
+    [isStaff, isCoach, profile?.role, settings?.fees_module_enabled]
   );
   if (!profile) return null;
 

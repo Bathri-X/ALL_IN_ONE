@@ -13,6 +13,17 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 7 — Fees ✅ (2026-11-20)
+
+Done
+- Migration `20261120000000_fees`: `fee_plans` (history, effective month), `fee_payments` (instalments, void with reason, partial unique index), append-only `fee_audit` (before / after), `fees_month_status` (single source for grid and dashboard), set plan / record / update / void payment, year grid, summary (year or month, monthly collection), history; module switch enforced in the DB.
+- Server `/api/fees/*` — staff + page lock `fees`.
+- UI **Fees** (LockGate; year switcher; dashboard: billed / paid / not paid / collected / pending + paid-vs-pending donut; Jan–Dec grid with Paid / Partial / Unpaid / No fee / Not enrolled cells; cell dialog: mark paid with amount pre-filled, date, remarks, add instalment, undo with reason; fee column → new plan from a month; per-student history drawer; monthly collection table). Nav item hidden when the module is off.
+
+Checks
+- `npm run test:db` 67/67 (8 new: own-fee pending, actual collected incl. partial, duplicate refused / instalment allowed, July change keeps Jan–Jun, grid = dashboard, void restores pending with audit, edit audited, module off, no browser access, append-only).
+- Offline security **19/19** — every locked route of Contacts, Achievements and Fees returns 423 with no data until unlocked (Admin and Super Admin); unlock opens only its own page for its own user.
+
 ## Phase 6 — Achievements ✅ (2026-11-19)
 
 Done
