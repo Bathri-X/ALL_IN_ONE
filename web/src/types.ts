@@ -1,0 +1,177 @@
+export type BatchType = 'general' | 'demo';
+export type ClassStatus = 'scheduled' | 'completed' | 'cancelled';
+
+export interface Batch {
+  id: string;
+  user_id: string;
+  work_date: string; // 'YYYY-MM-DD'
+  start_time: string; // e.g. '06:00 AM'
+  end_time: string; // e.g. '07:00 AM'
+  class_name: string; // Student / Class name
+  topic: string;
+  homework?: string;
+  class_type: BatchType;
+  class_status?: ClassStatus;
+  syllabus_id?: string | null;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at?: string | null;
+  deleted_by?: string | null;
+}
+
+export type TrackingPeriod = 'MONTHLY' | 'YEARLY' | 'SO_FAR';
+
+export interface TrackingStats {
+  grand: number;
+  general: number;
+  demo: number;
+}
+
+export type WeekdayName =
+  | 'Monday'
+  | 'Tuesday'
+  | 'Wednesday'
+  | 'Thursday'
+  | 'Friday'
+  | 'Saturday'
+  | 'Sunday';
+
+export interface WeekdayThemeConfig {
+  name: WeekdayName;
+  colorName: string;
+  accentColor: string; // Hex or CSS color
+  borderClass: string;
+  badgeClass: string;
+  buttonClass: string;
+  headerGlowClass: string;
+  cardAccentClass: string;
+  textAccentClass: string;
+  subtleBgClass: string;
+  headerBgClass?: string;
+  cardLeftBorderClass?: string;
+}
+
+export type AppRole = 'super_admin' | 'admin' | 'coach';
+export type AccountStatus = 'active' | 'inactive';
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  full_name: string;
+  role: AppRole;
+  account_status: AccountStatus;
+  must_change_password: boolean;
+  contact_email: string | null;
+  phone: string | null;
+  availability: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The COACH role: a coach profile linked 1:1 to an account (any admin level can have one). */
+export interface CoachProfile {
+  user_id: string;
+  coach_status: AccountStatus;
+  specialization: string;
+  experience: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Syllabus {
+  id: string;
+  coach_id: string;
+  title: string;
+  content: string;
+  document_path: string | null;
+  document_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SyllabusHistoryEntry {
+  id: number;
+  syllabus_id: string;
+  coach_id: string;
+  title: string;
+  content: string;
+  document_name: string | null;
+  change_type: 'update' | 'delete';
+  changed_at: string;
+}
+
+export interface AppSettings {
+  coach_can_delete_classes: boolean;
+  coach_can_delete_month: boolean;
+  archive_retention_days: number;
+}
+
+export interface AuditLogEntry {
+  id: number;
+  actor_user_id: string | null;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  metadata: Record<string, any>;
+  action_timestamp: string;
+}
+
+export interface DashboardStats {
+  total_coaches: number;
+  active_coaches: number;
+  inactive_coaches: number;
+  total_admins: number;
+  total_classes: number;
+  total_syllabuses: number;
+  today_classes: number;
+  month_classes: number;
+  per_user: { user_id: string; class_count: number; month_count: number; upcoming_count?: number; syllabus_count: number }[];
+}
+
+export const isStaffRole = (role?: AppRole | null) => role === 'admin' || role === 'super_admin';
+
+export const ROLE_LABELS: Record<AppRole, string> = {
+  super_admin: 'Super Admin',
+  admin: 'Admin',
+  coach: 'Coach',
+};
+
+/** "Super Admin + Coach", "Admin + Coach", "Admin" or "Coach". */
+export const rolesLabel = (role: AppRole, hasCoachProfile: boolean) =>
+  isStaffRole(role) && hasCoachProfile ? `${ROLE_LABELS[role]} + Coach` : ROLE_LABELS[role];
+
+/** Can this person be given classes right now? */
+export const isActiveCoach = (p: Pick<UserProfile, 'account_status'>, c?: Pick<CoachProfile, 'coach_status'> | null) =>
+  Boolean(c) && c!.coach_status === 'active' && p.account_status === 'active';
+
+/** A student of Clevermate Chess Academy (managed by Admins / Super Admins, visible to everyone). */
+export type StudentStatus = 'current' | 'past';
+
+export interface Student {
+  id: string;
+  full_name: string;
+  chesscom_username: string | null;
+  lichess_username: string | null;
+  joining_date: string; // 'YYYY-MM-DD'
+  level: number; // 1–10
+  assigned_coach_id: string | null;
+  status: StudentStatus;
+  left_at: string | null;
+  left_by: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface CoachDirectoryEntry {
+  user_id: string;
+  full_name: string;
+  username: string;
+  active: boolean;
+}
+
+export const ACADEMY_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;

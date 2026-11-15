@@ -1,0 +1,62 @@
+import {
+  Activity, BadgeIndianRupee, BookOpen, CalendarDays, CheckSquare, ClipboardList, Contact, Home, LayoutGrid,
+  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+/** Page lock keys (features/04 B). */
+export type LockKey = 'contacts' | 'records' | 'fees';
+export type BadgeKey = 'approvals' | 'attention';
+
+export interface NavItem {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  /** Matches NAVIGATION.md groups for the staff sidebar. */
+  group?: 'Daily' | 'People' | 'Teaching' | 'Records' | 'System';
+  lock?: LockKey;
+  badge?: BadgeKey;
+  /** Only shown to staff accounts that also have the Coach role. */
+  coachOnly?: boolean;
+  superAdminOnly?: boolean;
+}
+
+/** Admin / Super Admin sidebar — ordered by how often the job is done (NAVIGATION.md). */
+export const STAFF_NAV: NavItem[] = [
+  { path: '/today', label: 'Today', icon: Home, group: 'Daily' },
+  { path: '/approvals', label: 'Approvals', icon: CheckSquare, group: 'Daily', badge: 'approvals' },
+  { path: '/schedule', label: 'Schedule', icon: CalendarDays, group: 'Daily', badge: 'attention' },
+  { path: '/messages', label: 'Messages', icon: MessageSquare, group: 'Daily' },
+  { path: '/workspace', label: 'My Workspace', icon: NotebookPen, group: 'Daily', coachOnly: true },
+  { path: '/students', label: 'Students', icon: Users, group: 'People' },
+  { path: '/coaches', label: 'Coaches', icon: UserCog, group: 'People' },
+  { path: '/class-reports', label: 'Class Reports', icon: ClipboardList, group: 'Teaching' },
+  { path: '/curriculum', label: 'Curriculum', icon: BookOpen, group: 'Teaching' },
+  { path: '/attendance', label: 'Attendance & Quota', icon: Activity, group: 'Teaching' },
+  { path: '/fees', label: 'Fees', icon: BadgeIndianRupee, group: 'Records', lock: 'fees' },
+  { path: '/achievements', label: 'Achievements', icon: Trophy, group: 'Records', lock: 'records' },
+  { path: '/contacts', label: 'Contacts', icon: Contact, group: 'Records', lock: 'contacts' },
+  { path: '/audit', label: 'Audit Log', icon: ScrollText, group: 'System' },
+  { path: '/settings', label: 'Settings', icon: Settings, group: 'System' },
+];
+
+/** Coach navigation — bottom bar on phones, sidebar on desktop. */
+export const COACH_NAV: NavItem[] = [
+  { path: '/today', label: 'Today', icon: Home },
+  { path: '/workspace', label: 'My Workspace', icon: NotebookPen },
+  { path: '/my-students', label: 'My Students', icon: GraduationCap },
+  { path: '/curriculum', label: 'Curriculum', icon: BookOpen },
+  { path: '/more', label: 'More', icon: MoreHorizontal },
+];
+
+/** Pages reachable from the coach "More" page. */
+export const COACH_MORE: { path: string; label: string; description: string; icon: LucideIcon }[] = [
+  { path: '/more/requests', label: 'My Requests', description: 'Attendance requests and their status', icon: CheckSquare },
+  { path: '/class-reports', label: 'Class Reports', description: 'Weekly class reports and last-class search', icon: ClipboardList },
+  { path: '/more/schedule', label: 'My Schedule', description: 'Your classes this month, with calendar download', icon: LayoutGrid },
+  { path: '/more/profile', label: 'Profile & password', description: 'Your details, availability and password', icon: UserCog },
+];
+
+export const STAFF_GROUPS: NonNullable<NavItem['group']>[] = ['Daily', 'People', 'Teaching', 'Records', 'System'];
+/** Groups that start collapsed on small screens (NAVIGATION.md). */
+export const COLLAPSIBLE_GROUPS = new Set<NavItem['group']>(['Records', 'System']);

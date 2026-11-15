@@ -1,0 +1,134 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { AppSettings, CoachProfile, UserProfile, isStaffRole } from '../types';
+import { getSupabase } from '../lib/supabase';
+import { fetchMyProfile, apiFetch } from '../lib/api';
+import { fetchMyCoachProfile } from '../lib/coaches';
+import { clearLocalCachedBatches } from '../lib/storage';
+
+export interface AuthState {
+  authUserId: string | null;
+  checkingSession: boolean;
+  loadingProfile: boolean;
+  profileError: string;
+  profile: UserProfile | null;
+  coachProfile: CoachProfile | null;
+  settings: AppSettings | null;
+  isStaff: boolean;
+  isSuperAdmin: boolean;
+  isCoach: boolean;
+  reloadProfile: () => Promise<void>;
+  reloadSettings: () => Promise<void>;
+  signOut: (notice?: string) => Promise<void>;
+  loginNotice: string;
+}
+
+const Ctx = createContext<AuthState | null>(null);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [authUserId, setAuthUserId] = useState<string | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [coachProfile, setCoachProfile] = useState<CoachProfile | null>(null);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [profileError, setProfileError] = useState('');
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [loginNotice, setLoginNotice] = useState('');
+
+  useEffect(() => {
+    const supabase = getSupabase();
+    if (!supabase) {
+      setCheckingSession(false);
+      return;
+    }
+    supabase.auth.getSession().then(({ data }) => {
+      setAuthUserId(data.session?.user.id ?? null);
+      setCheckingSession(false);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUserId(session?.user.id ?? null);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  const reloadSettings = useCallback(async () => {
+    const { data } = await getSupabase()!.from('app_settings').select('*').eq('id', 1).maybeSingle();
+    if (data) setSettings(data as AppSettings);
+  }, []);
+
+  const loadProfile = useCallback(
+    async (userId: string) => {
+      setLoadingProfile(true);
+      setProfileError('');
+      try {
+        const [p, c] = await Promise.all([fetchMyProfile(userId), fetchMyCoachProfile(userId)]);
+        setProfile(p);
+        setCoachProfile(c);
+        if (p) reloadSettings();
+      } catch (err: any) {
+        setProfileError(err.message);
+      } finally {
+        setLoadingProfile(false);
+      }
+    },
+    [reloadSettings]
+  );
+
+  useEffect(() => {
+    if (authUserId) loadProfile(authUserId);
+    else {
+      setProfile(null);
+      setCoachProfile(null);
+      setSettings(null);
+    }
+  }, [authUserId, loadProfile]);
+
+  const signOut = useCallback(
+    async (notice = '') => {
+      if (authUserId) clearLocalCachedBatches(authUserId);
+      // Revoke page-unlock sessions on the server before the token disappears.
+      await apiFetch('/api/locks/revoke-all', { method: 'POST' }).catch(() => undefined);
+      await getSupabase()?.auth.signOut();
+      setProfile(null);
+      setCoachProfile(null);
+      setLoginNotice(notice);
+    },
+    [authUserId]
+  );
+
+  const value = useMemo<AuthState>(
+    () => ({
+      authUserId,
+      checkingSession,
+      loadingProfile,
+      profileError,
+      profile,
+      coachProfile,
+      settings,
+      isStaff: isStaffRole(profile?.role),
+      isSuperAdmin: profile?.role === 'super_admin',
+      isCoach: Boolean(coachProfile),
+      reloadProfile: async () => {
+        if (authUserId) await loadProfile(authUserId);
+      },
+      reloadSettings,
+      signOut,
+      loginNotice,
+    }),
+    [authUserId, checkingSession, loadingProfile, profileError, profile, coachProfile, settings, loadProfile, reloadSettings, signOut, loginNotice]
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+};
+
+export function useAuth(): AuthState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('useAuth must be used inside <AuthProvider>.');
+  return v;
+}
+
+/** For pages that only render once a profile is loaded (inside the shell). */
+export function useProfile(): UserProfile {
+  const { profile } = useAuth();
+  if (!profile) throw new Error('No profile loaded.');
+  return profile;
+}

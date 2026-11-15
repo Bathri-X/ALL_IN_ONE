@@ -1,0 +1,19 @@
+legacy/
+node_modules/
+dist/
+server-dist/
+.env
+.env.*
+!.env.example
+*.db
+*.db.*
+*.sqlite
+__pycache__/
+.pytest_cache/
+.venv/
+backups/
+# Real academy data never enters the repository
+scheduler/data/
+scripts/migrate-legacy/reports/
+scripts/migrate-legacy/input/
+*.tsbuildinfo

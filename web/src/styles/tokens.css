@@ -1,0 +1,203 @@
+/*
+ * Clevermate design tokens — the ONLY place colours, radius, spacing and type are defined.
+ *
+ * The owner will hand over final branding later. To re-brand, change the values in this file:
+ *   --cm-neutral-*  greys used for text, borders and surfaces
+ *   --cm-primary-*  brand / accent colour
+ *   --cm-success-*, --cm-warning-*, --cm-danger-*  status colours
+ * Every component and page reads these through Tailwind utilities (see index.css) or var(--cm-*).
+ *
+ * Dark mode: the ramps are mirrored (50 <-> 950, 100 <-> 900 …) so every "light text on dark"
+ * pairing stays readable in both themes without page-specific overrides.
+ * Theme selection: <html data-theme="light|dark">, set by src/lib/theme.ts (light / dark / system).
+ */
+
+:root {
+  /* ── Typography ── */
+  --cm-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --cm-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --cm-text-xs: 0.75rem;
+  --cm-text-sm: 0.875rem;
+  --cm-text-base: 1rem;
+  --cm-text-lg: 1.125rem;
+  --cm-text-xl: 1.25rem;
+  --cm-text-2xl: 1.5rem;
+
+  /* ── Radius ── */
+  --cm-radius-sm: 0.375rem;
+  --cm-radius-md: 0.5rem;
+  --cm-radius-lg: 0.75rem;
+  --cm-radius-xl: 1rem;
+  --cm-radius-full: 9999px;
+
+  /* ── Spacing scale (components use these through Tailwind's spacing) ── */
+  --cm-space-unit: 0.25rem;
+
+  /* ── Elevation ── */
+  --cm-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --cm-shadow-md: 0 4px 12px rgb(0 0 0 / 0.08);
+  --cm-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.14);
+
+  /* ── Layout ── */
+  --cm-sidebar-width: 15rem;
+  --cm-topbar-height: 3.5rem;
+  --cm-bottombar-height: 4rem;
+
+  /* ── Colour ramps (light) ── */
+  --cm-white: #ffffff;
+  --cm-black: #0b0d10;
+
+  --cm-neutral-50: #f7f8fa;
+  --cm-neutral-100: #eff1f4;
+  --cm-neutral-200: #e2e5ea;
+  --cm-neutral-300: #cbd0d8;
+  --cm-neutral-400: #9aa2ae;
+  --cm-neutral-500: #6b7380;
+  --cm-neutral-600: #4d5562;
+  --cm-neutral-700: #383f4a;
+  --cm-neutral-800: #252a32;
+  --cm-neutral-900: #171b21;
+  --cm-neutral-950: #0e1115;
+
+  --cm-primary-50: #eef4ff;
+  --cm-primary-100: #dce8ff;
+  --cm-primary-200: #bfd3fe;
+  --cm-primary-300: #93b4fb;
+  --cm-primary-400: #618cf6;
+  --cm-primary-500: #3f6ae9;
+  --cm-primary-600: #2f53d1;
+  --cm-primary-700: #2843aa;
+  --cm-primary-800: #263b87;
+  --cm-primary-900: #24346b;
+  --cm-primary-950: #182142;
+
+  --cm-success-50: #edfcf3;
+  --cm-success-100: #d3f7e1;
+  --cm-success-200: #aaeec7;
+  --cm-success-300: #73dfa6;
+  --cm-success-400: #3cc781;
+  --cm-success-500: #1aab66;
+  --cm-success-600: #0f8a52;
+  --cm-success-700: #0d6e44;
+  --cm-success-800: #0e5738;
+  --cm-success-900: #0d4830;
+  --cm-success-950: #05281a;
+
+  --cm-warning-50: #fffaeb;
+  --cm-warning-100: #fef0c7;
+  --cm-warning-200: #fde08a;
+  --cm-warning-300: #fcc94d;
+  --cm-warning-400: #fbb424;
+  --cm-warning-500: #f5930b;
+  --cm-warning-600: #d96d06;
+  --cm-warning-700: #b44c09;
+  --cm-warning-800: #923b0e;
+  --cm-warning-900: #78310f;
+  --cm-warning-950: #451703;
+
+  --cm-danger-50: #fef2f2;
+  --cm-danger-100: #fde3e3;
+  --cm-danger-200: #fccccc;
+  --cm-danger-300: #f9a8a8;
+  --cm-danger-400: #f37575;
+  --cm-danger-500: #e84a4a;
+  --cm-danger-600: #d42f2f;
+  --cm-danger-700: #b22424;
+  --cm-danger-800: #932222;
+  --cm-danger-900: #7a2323;
+  --cm-danger-950: #420d0d;
+
+  /* ── Semantic aliases (prefer these in new code) ── */
+  --cm-bg: var(--cm-neutral-50);
+  --cm-surface: var(--cm-white);
+  --cm-surface-muted: var(--cm-neutral-100);
+  --cm-border: var(--cm-neutral-200);
+  --cm-border-strong: var(--cm-neutral-300);
+  --cm-fg: var(--cm-neutral-900);
+  --cm-fg-muted: var(--cm-neutral-500);
+  --cm-fg-subtle: var(--cm-neutral-400);
+  --cm-primary: var(--cm-primary-600);
+  --cm-primary-hover: var(--cm-primary-700);
+  --cm-on-primary: var(--cm-white);
+  --cm-focus-ring: var(--cm-primary-400);
+  --cm-overlay: rgb(14 17 21 / 0.45);
+  --cm-nav-bg: var(--cm-white);
+  --cm-nav-fg: var(--cm-neutral-700);
+  --cm-nav-active-bg: var(--cm-primary-50);
+  --cm-nav-active-fg: var(--cm-primary-700);
+
+  color-scheme: light;
+}
+
+/* Mirrored ramps for dark mode. "Follow system" is resolved in src/lib/theme.ts, which sets
+   data-theme on <html> from prefers-color-scheme, so this single block serves both cases. */
+:root[data-theme="dark"] {
+  --cm-white: #14171c;
+  --cm-black: #f3f4f6;
+  --cm-neutral-50: #0e1115;
+  --cm-neutral-100: #171b21;
+  --cm-neutral-200: #252a32;
+  --cm-neutral-300: #383f4a;
+  --cm-neutral-400: #4d5562;
+  --cm-neutral-500: #7b8390;
+  --cm-neutral-600: #9aa2ae;
+  --cm-neutral-700: #cbd0d8;
+  --cm-neutral-800: #e2e5ea;
+  --cm-neutral-900: #eff1f4;
+  --cm-neutral-950: #f7f8fa;
+
+  --cm-primary-50: #182142;
+  --cm-primary-100: #24346b;
+  --cm-primary-200: #263b87;
+  --cm-primary-300: #2843aa;
+  --cm-primary-400: #2f53d1;
+  --cm-primary-500: #4f78ee;
+  --cm-primary-600: #7397f7;
+  --cm-primary-700: #93b4fb;
+  --cm-primary-800: #bfd3fe;
+  --cm-primary-900: #dce8ff;
+  --cm-primary-950: #eef4ff;
+
+  --cm-success-50: #05281a;
+  --cm-success-100: #0d4830;
+  --cm-success-200: #0e5738;
+  --cm-success-300: #0d6e44;
+  --cm-success-400: #0f8a52;
+  --cm-success-500: #1aab66;
+  --cm-success-600: #3cc781;
+  --cm-success-700: #73dfa6;
+  --cm-success-800: #aaeec7;
+  --cm-success-900: #d3f7e1;
+  --cm-success-950: #edfcf3;
+
+  --cm-warning-50: #451703;
+  --cm-warning-100: #78310f;
+  --cm-warning-200: #923b0e;
+  --cm-warning-300: #b44c09;
+  --cm-warning-400: #d96d06;
+  --cm-warning-500: #f5930b;
+  --cm-warning-600: #fbb424;
+  --cm-warning-700: #fcc94d;
+  --cm-warning-800: #fde08a;
+  --cm-warning-900: #fef0c7;
+  --cm-warning-950: #fffaeb;
+
+  --cm-danger-50: #420d0d;
+  --cm-danger-100: #7a2323;
+  --cm-danger-200: #932222;
+  --cm-danger-300: #b22424;
+  --cm-danger-400: #d42f2f;
+  --cm-danger-500: #e84a4a;
+  --cm-danger-600: #f37575;
+  --cm-danger-700: #f9a8a8;
+  --cm-danger-800: #fccccc;
+  --cm-danger-900: #fde3e3;
+  --cm-danger-950: #fef2f2;
+
+  --cm-on-primary: var(--cm-neutral-50);
+  --cm-overlay: rgb(0 0 0 / 0.6);
+  --cm-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --cm-shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
+  --cm-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}

@@ -1,0 +1,54 @@
+/**
+ * Page locks (features/04 B). Three independent locks: contacts, records (Achievements), fees.
+ *
+ * Unlock = a server session: the browser holds an opaque random token in an httpOnly, SameSite=Strict
+ * cookie per page; the database stores only its SHA-256 hash in page_unlock_sessions with an idle
+ * timeout (30 min) and an absolute maximum (8 h). Every endpoint that returns contacts / records /
+ * fees data runs requirePageAccess(page) first.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import { HttpError, serializeCookie } from './http';
+import type { RouteContext } from './router';
+import { isStaff } from './actor';
+
+export type LockKey = 'contacts' | 'records' | 'fees';
+export const LOCK_KEYS: LockKey[] = ['contacts', 'records', 'fees'];
+export const LOCK_LABELS: Record<LockKey, string> = { contacts: 'Contacts', records: 'Achievements', fees: 'Fees' };
+export const UNLOCK_MAX_SECONDS = 8 * 60 * 60;
+
+export const isLockKey = (v: unknown): v is LockKey => typeof v === 'string' && (LOCK_KEYS as string[]).includes(v);
+export const cookieName = (page: LockKey) => `cm_unlock_${page}`;
+export const hashToken = (token: string) => createHash('sha256').update(token, 'utf8').digest('hex');
+export const newToken = () => randomBytes(32).toString('base64url');
+/** IPs are only ever stored hashed (with a server-side pepper), for rate limiting and audit. */
+export const hashIp = (ip?: string | null) =>
+  ip ? createHash('sha256').update(`${process.env.IP_HASH_PEPPER || 'clevermate'}:${ip}`).digest('hex').slice(0, 32) : null;
+
+export type LockCheck = 'open' | 'ok' | 'locked';
+
+/** Storage behind the guard. The production store calls lock_check() in Postgres. */
+export interface LockStore {
+  check(userId: string, page: LockKey, tokenHash: string | null): Promise<LockCheck>;
+}
+
+export function unlockCookie(page: LockKey, token: string) {
+  return serializeCookie(cookieName(page), token, { maxAge: UNLOCK_MAX_SECONDS });
+}
+export function clearUnlockCookie(page: LockKey) {
+  return serializeCookie(cookieName(page), '', { maxAge: 0 });
+}
+
+/**
+ * requirePageAccess(page): coaches never pass; staff pass when the lock is OFF, or when they hold a
+ * valid unlock session for this page. Otherwise 423 Locked — and the handler (and its data) never runs.
+ */
+export function makeRequirePageAccess(store: LockStore) {
+  return async function requirePageAccess(ctx: RouteContext, page: LockKey): Promise<void> {
+    if (!ctx.actor || !isStaff(ctx.actor)) throw new HttpError(403, 'Admins only.', 'forbidden');
+    const token = ctx.cookies[cookieName(page)] || null;
+    const result = await store.check(ctx.actor.id, page, token ? hashToken(token) : null);
+    if (result === 'open' || result === 'ok') return;
+    if (token) ctx.setCookies.push(clearUnlockCookie(page));
+    throw new HttpError(423, `${LOCK_LABELS[page]} is locked. Enter the PIN to continue.`, 'page_locked', { page });
+  };
+}

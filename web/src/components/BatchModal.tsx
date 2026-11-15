@@ -1,0 +1,465 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { X } from 'lucide-react';
+import { Batch, BatchType, ClassStatus, Syllabus, WeekdayThemeConfig } from '../types';
+import { to12Hour, to24Hour, calculateEndTime } from '../lib/dateUtils';
+import { ClassTopic, Curriculum, fetchClassTopics, fetchCurriculum, topicSummary } from '../lib/curriculum';
+import { listStudents } from '../lib/students';
+import { StudentIndex, buildStudentIndex, splitStudentNames, tidyClassName } from '../lib/studentNames';
+import { StudentNameField } from './classForm/StudentNameField';
+import { TopicPicker } from './classForm/TopicPicker';
+
+/** What the form hands back on save: the class fields plus its "Syllabus Covered" topics. */
+export type BatchFormData = Omit<Batch, 'id' | 'user_id' | 'created_at' | 'updated_at'> & {
+  id?: string;
+  topics: ClassTopic[];
+};
+
+interface BatchModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (batchData: BatchFormData) => Promise<void>;
+  editingBatch?: Batch | null;
+  workDate: string;
+  theme: WeekdayThemeConfig;
+  /** The class owner's syllabuses, offered as an optional link. */
+  syllabuses?: Syllabus[];
+  /** Shown in the header when an admin edits another coach's class. */
+  coachName?: string;
+  /** Admin scheduling: choose the instructor (active coaches only). */
+  instructor?: { options: { id: string; label: string }[]; value: string; onChange: (id: string) => void };
+  /** Admin scheduling: allow picking the class date. */
+  allowDateChange?: boolean;
+}
+
+export const BatchModal: React.FC<BatchModalProps> = ({
+  isOpen,
+  onClose,
+  onSave,
+  editingBatch,
+  workDate,
+  theme,
+  syllabuses = [],
+  coachName,
+  instructor,
+  allowDateChange,
+}) => {
+  const [classDate, setClassDate] = useState<string>(workDate);
+  const [classType, setClassType] = useState<BatchType>('general');
+  const [startTime24, setStartTime24] = useState<string>('06:00');
+  const [endTime24, setEndTime24] = useState<string>('07:00');
+  const [className, setClassName] = useState<string>('');
+  const [topics, setTopics] = useState<ClassTopic[]>([]);
+  const [topicsReady, setTopicsReady] = useState<boolean>(true);
+  const [curriculum, setCurriculum] = useState<Curriculum | null>(null);
+  const [curriculumError, setCurriculumError] = useState<string>('');
+  const [studentIndex, setStudentIndex] = useState<StudentIndex | null>(null);
+  const [homework, setHomework] = useState<string>('');
+  const [syllabusId, setSyllabusId] = useState<string>('');
+  const [classStatus, setClassStatus] = useState<ClassStatus>('scheduled');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [validationError, setValidationError] = useState<string>('');
+
+  useEffect(() => {
+    if (editingBatch) {
+      setClassType(editingBatch.class_type);
+      setStartTime24(to24Hour(editingBatch.start_time));
+      setEndTime24(to24Hour(editingBatch.end_time));
+      setClassName(editingBatch.class_name);
+      setHomework(editingBatch.homework || '');
+      setSyllabusId(editingBatch.syllabus_id || '');
+      setClassStatus(editingBatch.class_status || 'scheduled');
+      setClassDate(editingBatch.work_date);
+    } else {
+      setClassDate(workDate);
+      // Default for new batch
+      setClassType('general');
+      const defaultStart = '06:00';
+      setStartTime24(defaultStart);
+      setEndTime24(calculateEndTime(defaultStart, 60));
+      setClassName('');
+      setHomework('');
+      setSyllabusId('');
+      setClassStatus('scheduled');
+    }
+    setValidationError('');
+  }, [editingBatch, isOpen, workDate]);
+
+  // The latest official curriculum and the Students list (always fetched fresh when the form opens).
+  const loadCurriculum = useCallback(() => {
+    setCurriculumError('');
+    setCurriculum(null);
+    fetchCurriculum()
+      .then(setCurriculum)
+      .catch((err) => setCurriculumError(err?.message || 'Could not load the curriculum.'));
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    loadCurriculum();
+    let cancelled = false;
+    listStudents()
+      .then((list) => !cancelled && setStudentIndex(buildStudentIndex(list)))
+      .catch(() => !cancelled && setStudentIndex(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, loadCurriculum]);
+
+  // Topics already saved on the class being edited. Older classes (before topics existed) keep
+  // their typed topic as a manual entry so nothing is lost when they are saved again.
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!editingBatch) {
+      setTopics([]);
+      setTopicsReady(true);
+      return;
+    }
+    let cancelled = false;
+    setTopicsReady(false);
+    fetchClassTopics(editingBatch.id)
+      .then((saved) => {
+        if (cancelled) return;
+        setTopics(saved.length ? saved : editingBatch.topic?.trim() ? [{ kind: 'manual', name: editingBatch.topic.trim().slice(0, 200) }] : []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTopics(editingBatch.topic?.trim() ? [{ kind: 'manual', name: editingBatch.topic.trim().slice(0, 200) }] : []);
+      })
+      .finally(() => !cancelled && setTopicsReady(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [editingBatch, isOpen]);
+
+  // If every recognised student in this class is on the same level, open that level first.
+  const suggestedLevel = useMemo(() => {
+    const levels = new Set(
+      splitStudentNames(className, studentIndex)
+        .filter((p) => p.student)
+        .map((p) => p.student!.level)
+    );
+    return levels.size === 1 ? [...levels][0] : null;
+  }, [className, studentIndex]);
+
+  // The syllabus list belongs to the selected instructor; drop a link that no longer applies.
+  useEffect(() => {
+    if (instructor && syllabusId && !syllabuses.some((s) => s.id === syllabusId)) setSyllabusId('');
+  }, [instructor, syllabuses, syllabusId]);
+
+  // When class type changes, adjust duration default if adding new batch
+  const handleTypeChange = (newType: BatchType) => {
+    setClassType(newType);
+    if (!editingBatch) {
+      const duration = newType === 'demo' ? 30 : 60;
+      setEndTime24(calculateEndTime(startTime24, duration));
+    }
+  };
+
+  const handleStartTimeChange = (val: string) => {
+    setStartTime24(val);
+    const duration = classType === 'demo' ? 30 : 60;
+    setEndTime24(calculateEndTime(val, duration));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    const cleanName = tidyClassName(className);
+    if (!cleanName) {
+      setValidationError('Please enter a Class / Student name.');
+      return;
+    }
+    if (cleanName.length > 200) {
+      setValidationError('The Class / Student name is too long (200 characters max).');
+      return;
+    }
+    if (!topicsReady) {
+      setValidationError('Please wait, the saved topics are still loading.');
+      return;
+    }
+    if (topics.length === 0) {
+      setValidationError('Please add at least one topic in Syllabus Covered (search the curriculum or use Others).');
+      return;
+    }
+    if (instructor && !instructor.value) {
+      setValidationError('Please choose the coach (instructor) for this class.');
+      return;
+    }
+    if (allowDateChange && !/^\d{4}-\d{2}-\d{2}$/.test(classDate)) {
+      setValidationError('Please choose a valid date.');
+      return;
+    }
+
+    setValidationError('');
+    setIsSubmitting(true);
+
+    try {
+      await onSave({
+        id: editingBatch?.id,
+        work_date: allowDateChange ? classDate : editingBatch ? editingBatch.work_date : workDate,
+        start_time: to12Hour(startTime24),
+        end_time: to12Hour(endTime24),
+        class_name: cleanName,
+        topic: topicSummary(topics),
+        topics,
+        homework: classType === 'demo' ? '' : homework.trim(),
+        class_type: classType,
+        class_status: classStatus,
+        syllabus_id: syllabusId || null,
+      });
+      onClose();
+    } catch (err: any) {
+      setValidationError(err?.message || 'Failed to save batch.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  const isDemo = classType === 'demo';
+
+  return (
+    <div
+      id="batch-modal-backdrop"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in"
+    >
+      <div
+        id="batch-modal-container"
+        className="w-full max-w-lg rounded-lg bg-white border border-slate-200 p-5 sm:p-6 shadow-2xl transition-colors text-slate-900 my-4"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <span className="text-2xl">♟️</span>
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                {editingBatch ? 'Edit Batch' : 'Add New Batch'}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Date: {allowDateChange ? classDate : editingBatch ? editingBatch.work_date : workDate}
+                {coachName ? ` · Coach: ${coachName}` : ''}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {validationError && (
+          <div className="mt-3 p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-600">
+            {validationError}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          {(instructor || allowDateChange) && (
+            <div className="grid grid-cols-2 gap-3">
+              {instructor && (
+                <div className={allowDateChange ? '' : 'col-span-2'}>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Coach / Instructor <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    id="batch-instructor"
+                    value={instructor.value}
+                    onChange={(e) => instructor.onChange(e.target.value)}
+                    className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600"
+                  >
+                    <option value="">— Choose a coach —</option>
+                    {instructor.options.map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {allowDateChange && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Date <span className="text-red-500">*</span></label>
+                  <input
+                    id="batch-date"
+                    type="date"
+                    required
+                    value={classDate}
+                    onChange={(e) => setClassDate(e.target.value)}
+                    className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600 font-mono"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Batch Type Switcher [ GENERAL ] / [ DEMO ] */}
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+              Batch Type
+            </label>
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-md bg-slate-100 border border-slate-200">
+              <button
+                type="button"
+                id="modal-type-general"
+                onClick={() => handleTypeChange('general')}
+                className={`py-2 px-3 rounded text-xs font-bold transition-all cursor-pointer ${
+                  !isDemo
+                    ? 'bg-white text-blue-600 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                GENERAL (1 Hour)
+              </button>
+              <button
+                type="button"
+                id="modal-type-demo"
+                onClick={() => handleTypeChange('demo')}
+                className={`py-2 px-3 rounded text-xs font-bold transition-all cursor-pointer ${
+                  isDemo
+                    ? 'bg-purple-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-purple-700'
+                }`}
+              >
+                DEMO (30 Mins)
+              </button>
+            </div>
+            {isDemo && (
+              <p className="mt-1 text-[11px] text-purple-600">
+                ⭐ Demo batches are excluded from the WhatsApp daily report and count as 0.5 toward Grand classes.
+              </p>
+            )}
+          </div>
+
+          {/* Time From – To */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Start Time
+              </label>
+              <div className="relative">
+                <input
+                  id="batch-start-time"
+                  type="time"
+                  required
+                  value={startTime24}
+                  onChange={(e) => handleStartTimeChange(e.target.value)}
+                  className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white font-mono"
+                />
+              </div>
+              <span className="text-[11px] text-slate-500 mt-0.5 block">
+                {to12Hour(startTime24)}
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                End Time
+              </label>
+              <div className="relative">
+                <input
+                  id="batch-end-time"
+                  type="time"
+                  required
+                  value={endTime24}
+                  onChange={(e) => setEndTime24(e.target.value)}
+                  className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white font-mono"
+                />
+              </div>
+              <span className="text-[11px] text-slate-500 mt-0.5 block">
+                {to12Hour(endTime24)}
+              </span>
+            </div>
+          </div>
+
+          {/* Class / Student (typed freely; several students separated by commas) */}
+          <StudentNameField value={className} onChange={setClassName} index={studentIndex} />
+
+          {/* Syllabus Covered: official curriculum topics and/or manual topics */}
+          <TopicPicker
+            curriculum={curriculum}
+            curriculumError={curriculumError}
+            onRetry={loadCurriculum}
+            value={topics}
+            onChange={setTopics}
+            suggestedLevel={suggestedLevel}
+            disabled={!topicsReady}
+          />
+
+          {/* Homework (Not required/hidden for Demo as requested in prompt) */}
+          {!isDemo && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Homework
+              </label>
+              <textarea
+                id="batch-homework"
+                rows={3}
+                placeholder="e.g. Zugzwang (5) – All Sections"
+                value={homework}
+                onChange={(e) => setHomework(e.target.value)}
+                className="w-full rounded-md bg-slate-50 border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white placeholder:text-slate-400 resize-none"
+              />
+            </div>
+          )}
+
+          {/* Optional syllabus link + class status (multi-coach additions) */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Syllabus document (optional)</label>
+              <select
+                id="batch-syllabus"
+                value={syllabusId}
+                onChange={(e) => setSyllabusId(e.target.value)}
+                className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600"
+              >
+                <option value="">— None —</option>
+                {syllabuses.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+              <select
+                id="batch-status"
+                value={classStatus}
+                onChange={(e) => setClassStatus(e.target.value as ClassStatus)}
+                className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600"
+              >
+                <option value="scheduled">Scheduled</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="pt-2 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              id="save-batch-submit-btn"
+              type="submit"
+              disabled={isSubmitting}
+              className={`px-5 py-2 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                isDemo
+                  ? 'bg-purple-600 hover:bg-purple-700 text-white shadow-2xs'
+                  : 'bg-blue-600 hover:bg-blue-700 text-white shadow-2xs'
+              }`}
+            >
+              {isSubmitting ? 'Saving...' : editingBatch ? 'Update Batch' : 'Add Batch'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

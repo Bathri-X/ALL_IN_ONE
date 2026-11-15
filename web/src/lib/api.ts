@@ -1,0 +1,72 @@
+import { getSupabase } from './supabase';
+import { usernameToAuthEmail } from '../../shared/accounts';
+import type { UserProfile } from '../types';
+
+/** Error from the server API, with the HTTP status (e.g. 403 forbidden, 423 page locked). */
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public code?: string, public details?: any) {
+    super(message);
+  }
+}
+
+/** Calls the server API with the signed-in user's access token (+ page-unlock cookies). */
+export async function apiFetch<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const supabase = getSupabase();
+  const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
+  const token = data.session?.access_token;
+
+  const res = await fetch(path, {
+    method: init.method || 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    credentials: 'same-origin',
+  });
+
+  let payload: any = {};
+  try {
+    payload = await res.json();
+  } catch {
+    /* non-JSON */
+  }
+  if (!res.ok || payload?.success === false) {
+    throw new ApiError(res.ok ? 400 : res.status, payload?.error || `Request failed (${res.status}).`, payload?.code, payload?.details);
+  }
+  return payload as T;
+}
+
+export async function signInWithUsername(username: string, password: string, captchaToken?: string) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error('The app is not connected to its database yet.');
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: usernameToAuthEmail(username),
+    password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
+  });
+  if (error) {
+    if (/captcha/i.test(error.message)) {
+      throw new Error('The "verify you\'re human" check failed or expired. Please wait for it to finish and try again.');
+    }
+    if (/banned/i.test(error.message)) throw new Error('This account is inactive. Contact your Admin.');
+    if (/invalid login credentials/i.test(error.message)) throw new Error('Incorrect ID or password.');
+    throw new Error(error.message);
+  }
+  return data;
+}
+
+export async function fetchMyProfile(userId: string): Promise<UserProfile | null> {
+  const supabase = getSupabase();
+  if (!supabase) return null;
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as UserProfile) ?? null;
+}
+
+/** Turns a JSON result from a deletion / settings RPC into a thrown error when not ok. */
+export function unwrapRpcResult<T extends { ok: boolean; message?: string }>(data: any, error: any): T {
+  if (error) throw new Error(error.message || 'Request failed.');
+  if (!data?.ok) throw new Error(data?.message || 'Request failed.');
+  return data as T;
+}

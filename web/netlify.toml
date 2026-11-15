@@ -1,0 +1,37 @@
+[build]
+  command = "vite build && npx tsx scripts/write-headers.ts"
+  publish = "dist"
+  functions = "netlify/functions"
+  # Skip pull-request previews and branch deploys so test builds never run with the production
+  # database key. Exit 0 = skip. Production (or an unknown context) always builds.
+  ignore = 'test "$CONTEXT" = "deploy-preview" || test "$CONTEXT" = "branch-deploy"'
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Cloudflare Turnstile SITE key (public by design) for the NEW Clevermate site. Set it in the Netlify
+  # dashboard (Site settings -> Environment) once the Turnstile widget exists; empty = widget hidden.
+  # The SECRET key lives only in Supabase (Authentication -> Attack Protection).
+
+[functions]
+  node_bundler = "esbuild"
+
+# /api/* is routed to netlify/functions/api.mts via its `config.path`.
+
+# Sensitive-looking paths return a real 404 instead of the app page.
+[[redirects]]
+  from = "/.env*"
+  to = "/404"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.git/*"
+  to = "/404"
+  status = 404
+  force = true
+
+# SPA fallback — all other routes serve index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

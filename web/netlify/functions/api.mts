@@ -1,0 +1,58 @@
+import { handleApiRequest } from '../../server/apiCore';
+import { securityHeaders } from '../../server/security';
+
+// Same limit as the Express server (express.json limit).
+const MAX_BODY_BYTES = 1024 * 1024;
+
+const json = (status: number, body: unknown, extra: Record<string, string | string[]> = {}): Response => {
+  const headers = new Headers({ ...securityHeaders(true), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  for (const [k, v] of Object.entries(extra)) for (const one of Array.isArray(v) ? v : [v]) headers.append(k, one);
+  return new Response(JSON.stringify(body), { status, headers });
+};
+
+// Single Netlify function serving every /api/* route via the shared API core.
+export default async (req: Request, context: { ip?: string }): Promise<Response> => {
+  let body: unknown = {};
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    const declared = Number(req.headers.get('content-length') || 0);
+    if (declared > MAX_BODY_BYTES) return json(413, { success: false, error: 'Request is too large.' });
+    const text = await req.text();
+    if (text.length > MAX_BODY_BYTES) return json(413, { success: false, error: 'Request is too large.' });
+    if (text.trim()) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        return json(400, { success: false, error: 'Invalid request body.' });
+      }
+    }
+  }
+  const url = new URL(req.url);
+  const result = await handleApiRequest({
+    method: req.method,
+    path: url.pathname,
+    query: url.search.replace(/^\?/, ''),
+    authorization: req.headers.get('authorization'),
+    cookie: req.headers.get('cookie'),
+    userAgent: req.headers.get('user-agent'),
+    body,
+    clientIp: context?.ip || null,
+  });
+  if (result.raw) {
+    const headers = new Headers({ ...securityHeaders(true), 'Content-Type': result.raw.contentType, 'Cache-Control': 'no-store' });
+    if (result.raw.filename) headers.set('Content-Disposition', `attachment; filename="${result.raw.filename.replace(/"/g, '')}"`);
+    for (const [k, v] of Object.entries(result.headers || {})) for (const one of Array.isArray(v) ? v : [v]) headers.append(k, one);
+    return new Response(result.raw.data as any, { status: result.status, headers });
+  }
+  return json(result.status, result.body, result.headers || {});
+};
+
+export const config = {
+  path: '/api/*',
+  // Platform-level limit shared by every function instance (the in-code limiter is per instance).
+  // 60 API calls per minute per visitor IP is far above normal use.
+  rateLimit: {
+    windowLimit: 120,
+    windowSize: 60,
+    aggregateBy: ['ip', 'domain'],
+  },
+};
