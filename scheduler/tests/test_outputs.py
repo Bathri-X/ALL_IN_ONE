@@ -15,7 +15,7 @@ def test_all_three_outputs():
 
     # Test Output 1: Coach Communication Schedule plain text
     whatsapp_text = generate_coach_schedule_text(result)
-    assert "MIGHTY KNIGHT — COACH SCHEDULE" in whatsapp_text
+    assert "CLEVERMATE — COACH SCHEDULE" in whatsapp_text
     assert "Monday, August 24, 2026" in whatsapp_text or "2026-08-24" in whatsapp_text
 
     # Test Output 2: Detailed Administrative Schedule

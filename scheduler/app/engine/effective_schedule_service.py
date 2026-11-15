@@ -1,3 +1,4 @@
+from app.branding import ACADEMY_NAME
 import copy
 import json
 import os
@@ -99,13 +100,13 @@ _DRY_RUN_CACHE: Dict[tuple, tuple] = {}
 
 
 def _effective_cache_key(month: str) -> Optional[tuple]:
+    from app.storage.database import data_version_token
     db_path = get_db_path()
-    try:
-        st = os.stat(db_path)
-    except OSError:
+    version = data_version_token(db_path)  # SQLite: file mtime + size; Postgres: change counter
+    if version is None:
         return None
     # The config can be changed in memory, so its content is part of the key
-    return (month, db_path, st.st_mtime_ns, st.st_size, ScheduleEventBus._version_counter,
+    return (month, db_path, version, ScheduleEventBus._version_counter,
             hash(get_active_config().model_dump_json()))
 
 
@@ -785,7 +786,7 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
     sorted_slots = sorted(coach_slot_map.items(), key=lambda item: (item[0][0], parse_time_to_minutes(item[0][2]) or 9999))
 
     coach_slots = []
-    lines = [f"*MIGHTY KNIGHT ACADEMY — SCHEDULE ({month})*", ""]
+    lines = [f"*{ACADEMY_NAME.upper()} — SCHEDULE ({month})*", ""]
     current_date = None
 
     for (dt, dy, ts), coaches_dict in sorted_slots:

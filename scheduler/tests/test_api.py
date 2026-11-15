@@ -20,7 +20,7 @@ def test_api_schedule_workflow():
 
     # 1. Upload Excel file first
     with open(sample_path, "rb") as f:
-        upload_resp = client.post("/api/upload", files={"file": ("mighty_knight_template.xlsx", f, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
+        upload_resp = client.post("/api/upload", files={"file": ("template.xlsx", f, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
     assert upload_resp.status_code == 200
     assert upload_resp.json()["total_students_parsed"] > 0
 

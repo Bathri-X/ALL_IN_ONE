@@ -59,7 +59,7 @@ def generate_coach_ics(coach_name: str, scheduled_classes: List[Dict[str, Any]])
 
         ics_lines.extend([
             "BEGIN:VEVENT",
-            f"UID:{class_id}_{dtstart_str}@mightyknight.com",
+            f"UID:{class_id}_{dtstart_str}@clevermate.invalid",
             f"DTSTAMP:{now_str}",
             f"DTSTART:{dtstart_str}",
             f"DTEND:{dtend_str}",

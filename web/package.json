@@ -14,7 +14,10 @@
     "bootstrap": "tsx scripts/bootstrap.ts",
     "test:security": "tsx scripts/test-security.ts",
     "test:security:pin": "tsx scripts/test-security.ts --ask-pin",
-    "test:unit": "tsx --test server/**/*.test.ts"
+    "test:unit": "tsx --test server/**/*.test.ts",
+    "migrate:legacy": "tsx ../scripts/migrate-legacy/import.ts",
+    "db:test-server": "tsx scripts/db/serve.ts",
+    "test:db": "tsx --test scripts/db/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.115.0",
@@ -24,10 +27,12 @@
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "ws": "^8.22.1",
-    "react-router-dom": "^7.9.4"
+    "react-router-dom": "^7.9.4",
+    "ws": "^8.22.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite-socket": "^0.2.19",
     "@tailwindcss/vite": "^4.1.14",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",

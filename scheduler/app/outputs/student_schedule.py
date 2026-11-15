@@ -180,7 +180,7 @@ def generate_student_ics(student_id_or_name: str, scheduled_classes: List[Dict[s
 
         ics_lines.extend([
             "BEGIN:VEVENT",
-            f"UID:STU_{class_id}_{dtstart_str}@mightyknight.com",
+            f"UID:STU_{class_id}_{dtstart_str}@clevermate.invalid",
             f"DTSTAMP:{now_str}",
             f"DTSTART:{dtstart_str}",
             f"DTEND:{dtend_str}",

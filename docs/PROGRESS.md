@@ -13,6 +13,22 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 1 — Unified data + scheduler on Postgres ✅ (2026-11-15)
+
+Done
+- Migrations: `20261115000000_clevermate_core` (academies + `academy_id`, `designation`, server-only `recovery_contacts`, `level_names` + helpers, students scheduler columns with unique `student_code`, settings toggles / fees switch / academy name, `class_sessions` + rosters with RLS, `publish_class_sessions`), `20261115010000_scheduler_schema` (engine tables 1:1, `students`/`coaches`/`audit_logs` views onto the one list, `data_version`, role `scheduler_engine`), `20261115020000_scheduler_bridge` (actor helpers, coach-name ↔ account links, required classes).
+- Scheduler storage on Postgres via `pg_compat` (`SCHEDULER_DB_URL`, optional `SCHEDULER_DB_ROLE`); file-only checks fixed for Postgres (master-cleared flag, backups, cache key).
+- Scheduler auth: `SCHEDULER_TOKEN` bearer; `APP_PASSWORD` login removed; branding of exports / WhatsApp text from `ACADEMY_NAME`. New `Dockerfile` (no frontend, no disk), `render.yaml`, `.env.example`.
+- `web/server`: engine client with cold-start handling (`scheduler_waking` → UI "Scheduler is waking up…"), staff-only proxy `/api/schedule/engine/*` (clear-all = Super Admin), Excel upload relay, `POST /api/schedule/publish` (effective schedule → `class_sessions`), coach links.
+- `scripts/migrate-legacy/import.ts` (dry-run = rolled-back full run, `--apply`, reconciliation report). Tested on a local copy of the scheduler DB: 133 students / 10 coaches / all engine tables reconcile; second `--apply` changes nothing.
+- Offline Postgres for tests: `web/scripts/db/harness.ts` (PGlite + Supabase stubs) and `npm run db:test-server`.
+
+Checks
+- `npm run lint` ✅ · `npm run test:db` 9/9 ✅ · `npm run test:unit` ✅ · scheduler pytest SQLite **305/305** ✅ · scheduler pytest on Postgres (PGlite, as `scheduler_engine`) — see below.
+- Known test-mode artefact: in Postgres mode all tests share one database while SQLite mode gives some tests a fresh file; the September-replay test depends on data seeded at app start and is wiped by the per-test reset there. Not an engine difference.
+
+Needs the database (owner): run `npm run db:migrate`, then `npm run migrate:legacy -- --mkca <copy> --manager-dir <export>` (dry run, then `--apply`), set the `scheduler_engine` password + LOGIN, deploy the scheduler.
+
 ## Phase 0 — Foundation ✅ (2026-11-15)
 
 Done

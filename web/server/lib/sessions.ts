@@ -1,0 +1,114 @@
+/**
+ * Maps the scheduling engine's classes to Clevermate class sessions (public.class_sessions).
+ * Pure functions (no I/O) so they are unit-tested in server/lib/sessions.test.ts.
+ */
+
+export interface EngineClass {
+  class_id: string;
+  date: string; // YYYY-MM-DD
+  time_slot: string; // "07:00 PM", "07:00 PM – 08:00 PM", "17:00"
+  coach_name: string;
+  batch_name?: string | null;
+  student_level?: string;
+  batch_type?: string;
+  student_ids?: string[];
+}
+
+export interface SessionInput {
+  session_key: string;
+  date: string;
+  start_time: string; // HH:MM:SS
+  end_time: string | null;
+  coach_id: string | null;
+  coach_name: string;
+  batch_id: string | null;
+  batch_label: string | null;
+  batch_type: string | null;
+  level: number | null;
+  level_name: string | null;
+  kind: 'regular' | 'tournament';
+  student_ids: string[];
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** "7:00 PM" → "19:00:00"; "17:30" → "17:30:00"; anything else → null. */
+export function parseClock(text: string): string | null {
+  const t = text.trim().toUpperCase().replace(/\s+/g, ' ');
+  let m = t.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/);
+  if (m) {
+    let h = Number(m[1]) % 12;
+    if (m[3] === 'PM') h += 12;
+    const min = Number(m[2] || 0);
+    if (min > 59) return null;
+    return `${pad(h)}:${pad(min)}:00`;
+  }
+  m = t.match(/^(\d{1,2}):(\d{2})$/);
+  if (m && Number(m[1]) < 24 && Number(m[2]) < 60) return `${pad(Number(m[1]))}:${m[2]}:00`;
+  return null;
+}
+
+/** Start and end of a slot. Classes without an explicit end last 60 minutes (engine rule). */
+export function parseTimeSlot(slot: string): { start: string; end: string } | null {
+  const parts = slot.split(/\s*[–—-]\s*/).filter(Boolean);
+  const start = parts[0] ? parseClock(parts[0]) : null;
+  if (!start) return null;
+  let end = parts[1] ? parseClock(parts[1]) : null;
+  if (!end) {
+    const [h, m] = start.split(':').map(Number);
+    const total = Math.min(h * 60 + m + 60, 23 * 60 + 59);
+    end = `${pad(Math.floor(total / 60))}:${pad(total % 60)}:00`;
+  }
+  return { start, end };
+}
+
+export function mapEngineClasses(
+  classes: EngineClass[],
+  maps: {
+    coachIdByName: Map<string, string | null>;
+    studentIdByCode: Map<string, string>;
+    levelByName: Map<string, number | null>;
+  }
+): { sessions: SessionInput[]; unmatchedStudents: string[]; unmatchedCoaches: string[]; badTimes: string[] } {
+  const sessions: SessionInput[] = [];
+  const unmatchedStudents = new Set<string>();
+  const unmatchedCoaches = new Set<string>();
+  const badTimes: string[] = [];
+  const seen = new Set<string>();
+  for (const c of classes) {
+    if (!c.class_id || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) continue;
+    if (seen.has(c.class_id)) continue;
+    seen.add(c.class_id);
+    const t = parseTimeSlot(c.time_slot || '');
+    if (!t) {
+      badTimes.push(`${c.class_id}: "${c.time_slot}"`);
+      continue;
+    }
+    const coachKey = (c.coach_name || '').trim().toLowerCase();
+    const coachId = maps.coachIdByName.get(coachKey) ?? null;
+    if (!coachId && c.coach_name) unmatchedCoaches.add(c.coach_name);
+    const ids: string[] = [];
+    for (const raw of c.student_ids || []) {
+      const id = maps.studentIdByCode.get(String(raw).trim().toUpperCase());
+      if (id) ids.push(id);
+      else unmatchedStudents.add(String(raw));
+    }
+    const levelName = c.student_level || null;
+    sessions.push({
+      session_key: c.class_id,
+      date: c.date,
+      start_time: t.start,
+      end_time: t.end,
+      coach_id: coachId,
+      coach_name: c.coach_name,
+      batch_id: c.batch_name || null,
+      batch_label: c.batch_name || null,
+      batch_type: c.batch_type && ['G', 'L', 'I'].includes(c.batch_type) ? c.batch_type : null,
+      level: levelName ? maps.levelByName.get(levelName.toLowerCase()) ?? null : null,
+      level_name: levelName,
+      kind: /tournament/i.test(c.batch_name || '') ? 'tournament' : 'regular',
+      student_ids: [...new Set(ids)],
+    });
+  }
+  return { sessions, unmatchedStudents: [...unmatchedStudents], unmatchedCoaches: [...unmatchedCoaches], badTimes };
+}

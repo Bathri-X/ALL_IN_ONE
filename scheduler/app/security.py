@@ -1,12 +1,16 @@
 """
-Security layer for the Clevermate API: login, failed-login limits, cross-site request blocking, security headers,
-upload checks and generic error pages. `install_security(app)` wires it into the FastAPI app.
+Security layer for the Clevermate scheduling engine: service-token authentication, failed-attempt limits,
+cross-site request blocking, security headers, upload checks and generic error pages.
+
+The engine is a PRIVATE service. Browsers never call it: the Clevermate web server checks the user's role and
+then calls the engine with the shared service token (Authorization: Bearer <SCHEDULER_TOKEN>). The old
+APP_PASSWORD browser login was removed.
 
 Settings (environment variables):
-  APP_PASSWORD     Required on any server reachable from other machines. Without it the app only answers requests
-                   made directly on this computer (the local launcher); everything else gets 503.
-  APP_USERNAME     Login name (default 'admin').
-  ALLOWED_ORIGINS  Extra comma-separated origins allowed to send changes (e.g. a separate frontend domain).
+  SCHEDULER_TOKEN  Required on any server reachable from other machines (20+ random characters). Without it the
+                   engine only answers requests made directly on this computer (local development / tests);
+                   everything else gets 503.
+  ALLOWED_ORIGINS  Extra comma-separated origins allowed to send changes (only relevant for local tools).
 """
 import base64
 import hmac
@@ -132,31 +136,22 @@ class LoginLimiter:
 LOGIN_LIMITER = LoginLimiter()
 
 
-def _parse_basic(header: str):
-    if not header.lower().startswith("basic "):
-        return None, None
-    try:
-        user, sep, pw = base64.b64decode(header[6:], validate=True).decode("utf-8").partition(":")
-    except Exception:
-        return None, None
-    return (user, pw) if sep else (None, None)
+MIN_TOKEN_LENGTH = 20
 
 
-def _credentials_match(user: str, pw: str, expected_user: str, expected_pw: str) -> bool:
-    # Both comparisons always run so the response time does not reveal which part was wrong
-    user_ok = hmac.compare_digest(user.encode("utf-8"), expected_user.encode("utf-8"))
-    pw_ok = hmac.compare_digest(pw.encode("utf-8"), expected_pw.encode("utf-8"))
-    return user_ok and pw_ok
+def _bearer(header: str):
+    if not header.lower().startswith("bearer "):
+        return None
+    return header[7:].strip() or None
 
 
-def _login_required_response():
-    return PlainTextResponse("Login required", status_code=401,
-                             headers={"WWW-Authenticate": 'Basic realm="Clevermate Scheduler", charset="UTF-8"'})
+def _token_matches(given: str, expected: str) -> bool:
+    return hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
 
 
-def _mask(value: str, keep: int = 2) -> str:
-    value = value or ""
-    return (value[:keep] + "***") if value else "(empty)"
+def _auth_required_response():
+    return JSONResponse({"detail": "Service token required."}, status_code=401,
+                        headers={"WWW-Authenticate": 'Bearer realm="Clevermate Scheduler"'})
 
 
 async def auth_middleware(request: Request, call_next):
@@ -164,39 +159,42 @@ async def auth_middleware(request: Request, call_next):
     if request.method == "OPTIONS" or path in OPEN_PATHS:
         return await call_next(request)
 
-    password = os.environ.get("APP_PASSWORD", "")
+    expected = os.environ.get("SCHEDULER_TOKEN", "")
     ip = client_ip(request)
-    if not password:
+    if not expected:
         if is_direct_local_request(request):
             return await call_next(request)
-        log.error("refused %s %s from %s: APP_PASSWORD is not set on a server reachable from other machines",
+        log.error("refused %s %s from %s: SCHEDULER_TOKEN is not set on a server reachable from other machines",
                   request.method, path, ip)
-        return PlainTextResponse("Login is not configured on this server. The administrator must set APP_PASSWORD.",
+        return PlainTextResponse("The scheduling engine is not configured: the administrator must set SCHEDULER_TOKEN.",
                                  status_code=503)
+    if len(expected) < MIN_TOKEN_LENGTH:
+        log.error("refused %s %s: SCHEDULER_TOKEN is shorter than %d characters", request.method, path, MIN_TOKEN_LENGTH)
+        return PlainTextResponse("The scheduling engine token is too short.", status_code=503)
 
     wait = LOGIN_LIMITER.retry_after(ip)
     if wait:
-        log.warning("login blocked (too many failures) ip=%s path=%s retry_after=%ss", ip, path, wait)
-        return PlainTextResponse("Too many failed logins. Try again later.", status_code=429,
+        log.warning("token attempts blocked (too many failures) ip=%s path=%s retry_after=%ss", ip, path, wait)
+        return PlainTextResponse("Too many failed attempts. Try again later.", status_code=429,
                                  headers={"Retry-After": str(wait)})
 
-    header = request.headers.get("authorization", "")
-    user, pw = _parse_basic(header)
-    username = os.environ.get("APP_USERNAME", "admin")
-    if user is None or not _credentials_match(user, pw, username, password):
-        if header:  # a browser's first request has no credentials yet; only real attempts count
+    given = _bearer(request.headers.get("authorization", ""))
+    if given is None or not _token_matches(given, expected):
+        if request.headers.get("authorization"):
             count = LOGIN_LIMITER.record_failure(ip)
-            log.warning("failed login ip=%s user=%s path=%s failures_in_window=%d", ip, _mask(user or ""), path, count)
-        return _login_required_response()
+            log.warning("failed token ip=%s path=%s failures_in_window=%d", ip, path, count)
+        return _auth_required_response()
 
     if request.method not in SAFE_METHODS:
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
             return PlainTextResponse("Request too large.", status_code=413)
 
+    # Who asked (set by the web server after its own role check); used only for logs.
+    actor = (request.headers.get("x-clevermate-actor") or "-")[:64]
     response = await call_next(request)
     if request.method not in SAFE_METHODS:
-        log.info("change %s %s by %s ip=%s status=%s", request.method, path, user, ip, response.status_code)
+        log.info("change %s %s by %s ip=%s status=%s", request.method, path, actor, ip, response.status_code)
     if response.status_code == 403:
         log.warning("forbidden %s %s ip=%s", request.method, path, ip)
     return response

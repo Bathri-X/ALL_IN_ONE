@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: clevermate-scheduler
+    runtime: docker
+    rootDir: scheduler
+    plan: starter            # free plan sleeps; the web app shows "Scheduler is waking up…" (OPEN_QUESTIONS #15)
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: 8000
+      # Postgres connection for role scheduler_engine (Supabase → Database → Session pooler string).
+      - key: SCHEDULER_DB_URL
+        sync: false
+      # Optional: act as this role after connecting (when the URL's user is broader).
+      - key: SCHEDULER_DB_ROLE
+        value: scheduler_engine
+      # Shared secret; the same value goes into the web app's SCHEDULER_TOKEN. 20+ random characters.
+      - key: SCHEDULER_TOKEN
+        sync: false

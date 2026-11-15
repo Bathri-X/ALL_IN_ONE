@@ -1079,13 +1079,12 @@ def permanently_delete_record_api(record_id: str):
 
 @router.get("/api/download-template")
 def download_excel_template():
-    sample_path = os.path.join(BASE_DIR, "sample_data", "mighty_knight_template.xlsx")
+    sample_path = os.path.join(BASE_DIR, "sample_data", "template.xlsx")
     if not os.path.exists(sample_path):
-        from sample_generator import generate_sample_excel
-        generate_sample_excel(sample_path)
+        raise HTTPException(status_code=404, detail="The import template is not installed on this server.")
     return FileResponse(
         path=sample_path,
-        filename="mighty_knight_template.xlsx",
+        filename="clevermate_import_template.xlsx",
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
 

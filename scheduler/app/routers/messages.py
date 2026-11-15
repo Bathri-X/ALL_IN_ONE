@@ -38,7 +38,7 @@ def export_individual_coach_excel(schedule_id: str, coach_name: str, month: Opti
 
     excel_bytes = generate_coach_individual_excel(coach_name, res_dict.get("scheduled_classes", []))
     safe_name = coach_name.strip().replace(" ", "_")
-    filename = f"mighty_knight_{safe_name}_schedule.xlsx"
+    filename = f"clevermate_{safe_name}_schedule.xlsx"
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -72,7 +72,7 @@ def export_individual_coach_ics(schedule_id: str, coach_name: str, month: Option
 
     ics_content = generate_coach_ics(coach_name, res_dict.get("scheduled_classes", []))
     safe_name = coach_name.strip().replace(" ", "_")
-    filename = f"mighty_knight_{safe_name}_calendar.ics"
+    filename = f"clevermate_{safe_name}_calendar.ics"
     return Response(
         content=ics_content,
         media_type="text/calendar",

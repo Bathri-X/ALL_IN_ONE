@@ -61,10 +61,16 @@ export class Router {
       const keys: string[] = [];
       const re = new RegExp(
         '^' +
-          d.path.replace(/\/+$/, '').replace(/:([A-Za-z_]+)/g, (_m, k) => {
-            keys.push(k);
-            return '([^/]+)';
-          }) +
+          d.path
+            .replace(/\/+$/, '')
+            .replace(/:([A-Za-z_]+)/g, (_m, k) => {
+              keys.push(k);
+              return '([^/]+)';
+            })
+            .replace(/\/\*$/, () => {
+              keys.push('splat');
+              return '/(.+)';
+            }) +
           '$'
       );
       this.routes.push({ ...d, re, keys });

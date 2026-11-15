@@ -104,7 +104,7 @@ async def normalize_serverless_routing(request, call_next):
         request.scope["path"] = ("/api" + sub) if sub else "/api/health"
     return await call_next(request)
 
-# Login (APP_PASSWORD, required on any server reachable from other machines), failed-login limits, cross-site
+# Service-token auth (SCHEDULER_TOKEN; only the Clevermate web server calls this engine), failed-attempt limits, cross-site
 # request blocking, security headers and generic error pages. See app/security.py.
 install_security(app)
 

@@ -30,7 +30,7 @@ def test_parser_resilience_and_validation(tmp_path):
     # Test parsing invalid content or missing values does not crash
     # (generated into a temporary folder so the project's sample template is never rewritten)
     from sample_generator import generate_sample_excel
-    sample_path = str(tmp_path / "mighty_knight_template.xlsx")
+    sample_path = str(tmp_path / "template.xlsx")
     generate_sample_excel(sample_path)
     
     with open(sample_path, "rb") as f:

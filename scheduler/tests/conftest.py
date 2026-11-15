@@ -9,12 +9,45 @@ os.environ.setdefault("MK_BACKGROUND_PLANS", "0")
 # Anonymised academy data (real schedule shape, pseudonymous names) for the replay tests.
 # Never point this at real academy files.
 os.environ.setdefault("SCHEDULER_DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "academy_sample"))
-# Tests always run on SQLite temp files, never on Postgres.
+# Tests run on SQLite temp files. They NEVER use SCHEDULER_DB_URL (that may be a real database).
+# Postgres mode: set SCHEDULER_TEST_PG_URL to a THROW-AWAY Postgres with the Clevermate migrations
+# (web: `npx tsx scripts/db/serve.ts`); every scheduler table is emptied before each test.
 os.environ.pop("SCHEDULER_DB_URL", None)
+_TEST_PG_URL = os.environ.get("SCHEDULER_TEST_PG_URL", "").strip()
+if _TEST_PG_URL:
+    if not any(h in _TEST_PG_URL for h in ("127.0.0.1", "localhost")):
+        raise RuntimeError("SCHEDULER_TEST_PG_URL must point at a local throw-away database.")
+    os.environ["SCHEDULER_DB_URL"] = _TEST_PG_URL
+    os.environ.setdefault("SCHEDULER_DB_ROLE", "scheduler_engine")  # prove the engine needs nothing more
 
 _backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if _backend_dir not in sys.path:
     sys.path.insert(0, _backend_dir)
+
+_PG_RESET_SQL = """
+truncate scheduler.schedules, scheduler.batches, scheduler.active_metadata, scheduler.absolute_baselines,
+         scheduler.exception_records, scheduler.assignments_layer, scheduler.deleted_records,
+         scheduler.activity_log, scheduler.historical_coaches, scheduler.coach_rules restart identity;
+delete from scheduler.student_prefs;
+delete from public.class_session_students;
+delete from public.students;
+"""
+
+
+@pytest.fixture(autouse=True)
+def _reset_postgres_between_tests():
+    """Postgres mode only: each test starts from empty scheduler tables (SQLite mode uses a new file)."""
+    if _TEST_PG_URL:
+        import psycopg
+        role = os.environ.get("SCHEDULER_DB_ROLE", "")
+        with psycopg.connect(_TEST_PG_URL, autocommit=True) as c:
+            # (PGlite serves every connection from one backend, so the role is put back afterwards.)
+            c.execute("reset role")
+            c.execute(_PG_RESET_SQL)
+            if role:
+                c.execute(f'set role "{role}"')
+    yield
+
 
 def _saved_config_row():
     """The raw persisted config (active_metadata 'system_config') of the current test DB, or None."""

@@ -38,7 +38,7 @@ def download_baseline_template_api(month: str = Query(default="2026-10")):
     except Exception:
         yr, mo = 2026, 10
     excel_bytes = generate_monthly_excel_template(yr, mo)
-    filename = f"Mighty_Knight_Baseline_Template_{month}.xlsx"
+    filename = f"Clevermate_Baseline_Template_{month}.xlsx"
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -185,7 +185,7 @@ def export_active_baseline_api(month: str = Query(default="2026-10")):
                      "level": s.get("student_level"), "batch": s.get("batch") or s.get("batch_type"),
                      "note": s.get("additional_comments") or "", "planned": len(by_student[sid]), "classes": by_student[sid]})
     excel_bytes = generate_monthly_excel_template(yr, mo, rows=rows)
-    filename = f"Mighty_Knight_Active_Baseline_{month}.xlsx"
+    filename = f"Clevermate_Active_Baseline_{month}.xlsx"
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

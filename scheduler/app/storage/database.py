@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Dict, Any, List, Optional
 
 # Local SQLite Database Path inside backend/data/. realpath, not abspath: the project root's `app` is a symlink
-# to backend/app, and when the app is started from the root (Start_Mighty_Knight.bat) abspath would point at
+# to backend/app, and when the app is started from the root (old local launcher) abspath would point at
 # the root's data/ folder instead of the real database
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -50,6 +50,9 @@ def get_db_path() -> str:
     return candidates[0]
 
 def log_db_status(context: str, db_path: Optional[str] = None):
+    if using_postgres():
+        print(f"[{context}] DATABASE: Postgres (schema scheduler via SCHEDULER_DB_URL)", flush=True)
+        return
     target_path = db_path or get_db_path()
     abs_path = os.path.abspath(target_path)
     exists = os.path.exists(abs_path)
@@ -78,7 +81,36 @@ def log_db_status(context: str, db_path: Optional[str] = None):
     print(f"  - Coach Count     : {coach_count}", flush=True)
     print(f"==================================================", flush=True)
 
+def using_postgres() -> bool:
+    """True when the engine runs on the Clevermate Postgres (SCHEDULER_DB_URL), not a local SQLite file."""
+    return bool(os.environ.get("SCHEDULER_DB_URL", "").strip())
+
+
+def data_version_token(db_path: Optional[str] = None) -> Optional[tuple]:
+    """
+    Changes whenever stored data changes; used to key in-memory caches.
+    SQLite: the file's mtime + size. Postgres: scheduler.data_version (bumped by triggers on every write).
+    """
+    if using_postgres():
+        conn = get_connection()
+        try:
+            row = conn.execute("SELECT version FROM data_version WHERE id = 1").fetchone()
+            return ("pg", int(row[0]) if row else 0)
+        except Exception:
+            return None
+        finally:
+            conn.close()
+    try:
+        st = os.stat(db_path or get_db_path())
+    except OSError:
+        return None
+    return (st.st_mtime_ns, st.st_size)
+
+
 def get_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
+    if using_postgres():
+        from app.storage import pg_compat
+        return pg_compat.connect(os.environ["SCHEDULER_DB_URL"].strip())  # type: ignore[return-value]
     target_path = db_path or get_db_path()
     os.makedirs(os.path.dirname(target_path), exist_ok=True)
     conn = sqlite3.connect(target_path)
@@ -103,6 +135,8 @@ def init_db(db_path: Optional[str] = None):
     """
     Automatically initializes local SQLite tables for schedules, master students, master coaches, and metadata.
     """
+    if using_postgres():
+        return  # the schema is created and migrated by web/supabase/migrations (schema "scheduler")
     target_path = db_path or get_db_path()
     ident = _db_file_identity(target_path)
     if ident is not None and _INITIALISED_DBS.get(target_path) == ident:
@@ -360,6 +394,8 @@ def backup_database_db(label: str = "backup", keep: int = 20, db_path: Optional[
     and keeps the newest `keep` copies. Returns the copy's path, or None when there is no database yet.
     """
     from datetime import datetime as _dt
+    if using_postgres():
+        return None  # Postgres: Supabase point-in-time backups + the Super Admin export replace file copies
     source_path = db_path or get_db_path()
     if not os.path.exists(source_path):
         return None
@@ -951,7 +987,7 @@ def is_master_cleared_db(db_path: Optional[str] = None) -> bool:
     Returns True if master data was explicitly cleared by the user.
     """
     target_path = db_path or get_db_path()
-    if not os.path.exists(target_path):
+    if not using_postgres() and not os.path.exists(target_path):
         return False
     try:
         conn = get_connection(target_path)

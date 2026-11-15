@@ -1,3 +1,4 @@
+from app.branding import ACADEMY_NAME
 import io
 import pandas as pd
 from typing import Dict, Any, List
@@ -72,7 +73,7 @@ def generate_coach_whatsapp_msg(coach_name: str, scheduled_classes: List[Dict[st
     coach_classes.sort(key=lambda x: parse_time_slot_sort_key(x.get("date", ""), x.get("time_slot", "")))
 
     lines = [
-        f"🏆 *MIGHTY KNIGHT CHESS ACADEMY*",
+        f"🏆 *{ACADEMY_NAME.upper()}*",
         f"📋 *Class Schedule for Coach {coach_name.upper()}*",
         f"----------------------------------------",
         f"Total Classes Assigned: {len(coach_classes)} | Total Hours: {len(coach_classes)} hrs",

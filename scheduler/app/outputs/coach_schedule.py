@@ -1,3 +1,4 @@
+from app.branding import ACADEMY_NAME
 from typing import List, Dict
 from datetime import datetime
 from app.models.schedule import ScheduleResult, CoachCommunicationSlot
@@ -12,7 +13,7 @@ def generate_coach_schedule_text(result: ScheduleResult) -> str:
         return "No classes scheduled for the selected period."
 
     lines = []
-    lines.append("🏆 *MIGHTY KNIGHT — COACH SCHEDULE*")
+    lines.append(f"🏆 *{ACADEMY_NAME.upper()} — COACH SCHEDULE*")
     lines.append(f"Period: {result.start_date} to {result.end_date}")
     lines.append("=================================")
 

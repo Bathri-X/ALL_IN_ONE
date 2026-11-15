@@ -544,8 +544,11 @@ def test_batch_save_refuses_capacity_and_batch_type_breaks(api):
 
 def test_clear_all_takes_a_backup_and_is_audited(api):
     install_absolute([student("CA1", "Beginner 1")], [])
+    from app.storage.database import using_postgres
     res = api.post("/api/master/clear-all")
-    assert res.status_code == 200 and res.json()["backup"].endswith("_before_clear_all.db")
+    # SQLite: a file copy is taken first. Postgres: no file copy (Supabase backups cover it) -> None.
+    assert res.status_code == 200
+    assert res.json()["backup"] is None if using_postgres() else res.json()["backup"].endswith("_before_clear_all.db")
     logs = api.get("/api/audit-logs").json()
     logs = logs.get("logs", logs) if isinstance(logs, dict) else logs
     assert any(entry.get("action") == "CLEAR_ALL" for entry in logs)

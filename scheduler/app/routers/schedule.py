@@ -208,7 +208,7 @@ def export_monthly_matrix_excel_api(schedule_id: str, month: Optional[str] = Que
         config=_m.CURRENT_CONFIG
     )
     s_date_str = result.start_date or "month"
-    filename = f"Mighty_Knight_Schedule_{s_date_str[:7]}.xlsx"
+    filename = f"Clevermate_Schedule_{s_date_str[:7]}.xlsx"
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -309,7 +309,7 @@ def export_individual_student_ics(schedule_id: str, student_id: str, month: Opti
 
     ics_content = generate_student_ics(student_id, classes)
     safe_id = student_id.strip().replace(" ", "_")
-    filename = f"mighty_knight_student_{safe_id}_calendar.ics"
+    filename = f"clevermate_student_{safe_id}_calendar.ics"
     return Response(
         content=ics_content,
         media_type="text/calendar",
