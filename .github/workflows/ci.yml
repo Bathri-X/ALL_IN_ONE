@@ -1,4 +1,4 @@
-name: Security checks
+name: CI
 
 on:
   push:
@@ -19,17 +19,35 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  dependencies:
-    name: Build, type-check and audit
+  web:
+    name: Web — type-check, build, offline security + database tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run build
-      # Fails on high/critical issues in packages that ship to production.
+      - run: npm run test:offline
       - run: npm audit --omit=dev --audit-level=high
+
+  scheduler:
+    name: Scheduler — pytest (SQLite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scheduler
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q -p no:cacheprovider -W ignore

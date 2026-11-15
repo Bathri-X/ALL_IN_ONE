@@ -272,6 +272,29 @@ async function main() {
   const coachB = await signIn(`${PREFIX}coachB`);
   const coachC = await signIn(`${PREFIX}coachC`);
   check('Coach A signs in with Coach ID + password', Boolean(coachA.token));
+
+  section('4b. Clevermate: every registered API route against the real server');
+  {
+    const { buildRoutes } = await import('../server/routes');
+    const sample = (p: string) =>
+      p.replace(':page', 'fees').replace(/\/\*$/, '/health').replace(/:([A-Za-z_]+)/g, '00000000-0000-4000-8000-0000000000aa');
+    const leaks: string[] = [];
+    for (const rt of buildRoutes()) {
+      if (rt.auth === 'public') continue;
+      const url = sample(rt.path);
+      const anon = await api(rt.method, url, undefined, rt.method === 'GET' ? undefined : {});
+      if (anon.status !== 401) leaks.push(`signed-out ${rt.method} ${rt.path} → ${anon.status}`);
+      if (rt.auth === 'staff' || rt.auth === 'super_admin' || rt.page) {
+        const c = await api(rt.method, url, coachB.token, rt.method === 'GET' ? undefined : {});
+        if (c.status !== 403) leaks.push(`coach ${rt.method} ${rt.path} → ${c.status}`);
+      }
+      if (rt.auth === 'super_admin') {
+        const a = await api(rt.method, url, admin1.token, rt.method === 'GET' ? undefined : {});
+        if (a.status !== 403) leaks.push(`admin ${rt.method} ${rt.path} → ${a.status}`);
+      }
+    }
+    check('Every protected route refuses signed-out (401), coach (403) and — for Super-Admin routes — admin (403)', leaks.length === 0, leaks.slice(0, 6).join('; '));
+  }
   const coachAOtherDevice = await signIn(`${PREFIX}coachA`);
   r = await api('POST', '/api/account/password', coachA.token, { new_password: 'Changed-Pass-99' });
   check('Password change without current password rejected', r.status === 400);

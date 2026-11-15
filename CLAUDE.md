@@ -45,7 +45,11 @@ Start `web/` from a copy of `legacy/manager` (it already has auth, roles, RLS, a
 - Web: `cd web && npm install && npm run dev` (port 3000) · `npm run lint` (tsc) · `npm run build`
 - DB: `cd web && npm run db:migrate` (migrations are idempotent, applied in filename order)
 - Scheduler: `cd scheduler && pip install -r requirements.txt && uvicorn app.main:app --reload --port 8000` · tests: `python -m pytest -q -p no:cacheprovider` (tests use a temp DB; never point them at a real database)
-- Security tests: `cd web && npm run test:security` (extend `scripts/test-security.ts` for every new protected endpoint)
+- Security tests: `cd web && npm run test:security` (offline registry/guard suite always; live suite when Supabase keys are set). Every new route must declare `auth` (+ `page` for locked data) in `server/routes/*` — the offline suite fails otherwise.
+- Offline everything: `cd web && npm run test:offline` (security registry + unit + database tests on PGlite — no Supabase needed). DB tests: `npm run test:db`.
+- Scheduler on Postgres: `cd web && npm run db:test-server -- 55432` then `cd scheduler && SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres python -m pytest -q -p no:cacheprovider`
+- Permission matrix doc: `cd web && npm run docs:security-matrix` → `docs/SECURITY_MATRIX.md`
+- Deployment: `docs/DEPLOYMENT.md`
 
 ## Definition of done for any feature
 

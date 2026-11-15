@@ -13,6 +13,24 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 9 — Hardening (offline part ✅ 2026-11-22; live part needs Supabase)
+
+Done
+- `20261122000000_fk_indexes`: indexes on every single-column foreign key (52 were missing, mostly audit actors / academy ids).
+- Super Admin **backup / export** (`GET /api/admin/export`, Settings → Page locks & PINs): JSON of all academy data; Contacts / Achievements / Fees only when unlocked in that session; never PIN hashes, unlock sessions or recovery data; audited.
+- Live security suite extended: sweeps **all 76 registered routes** with real tokens (signed out → 401, coach → 403, admin on Super-Admin routes → 403).
+- `docs/SECURITY_MATRIX.md` generated from the route registry (`npm run docs:security-matrix`).
+- CI moved to the repo root (`.github/workflows/ci.yml`): gitleaks, web lint + build + offline security + DB tests + `npm audit`, scheduler pytest. Dependabot for web, scheduler, actions.
+- `docs/DEPLOYMENT.md` (Supabase → Render → Netlify → import → go-live checklist). `npm run test:offline` runs everything that needs no keys.
+
+Checks
+- offline security 19/19 · unit 4/4 · DB 69/69 · scheduler 305 (SQLite) / 304 (Postgres, known test-mode artefact) · lint ✅ · build ✅ · `npm audit` 0.
+
+Still open (need the database / a browser session)
+- Live security suite and a real two-connection approval race test.
+- Mobile and accessibility pass in a browser (tables already turn into cards on phones; dialogs trap Escape; focus rings from tokens).
+- Owner items in the table at the top.
+
 ## Phase 8 — Today, Student Profile, search, month-end ✅ (2026-11-21)
 
 Done

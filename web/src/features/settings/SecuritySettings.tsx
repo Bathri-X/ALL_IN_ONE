@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { KeyRound, Lock, Mail, ShieldCheck, Unlock } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Skeleton, Toggle } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
+import { downloadApiFile } from '../../lib/download';
 import { LOCK_LABELS, notifyLocksChanged } from '../locks/api';
 import type { LockKey } from '../../app/nav';
 
@@ -55,6 +56,10 @@ export const SecuritySettings: React.FC = () => {
         ))}
       </div>
       <RecoveryCard info={data.recovery} onChanged={load} />
+      <Card>
+        <CardHeader title="Backup / export" subtitle="One JSON file of the academy's data. Contacts, Achievements and Fees are included only if you unlocked those pages in this session (or their lock is off). PINs and recovery data are never exported." />
+        <Button onClick={() => downloadApiFile('/api/admin/export', 'clevermate-export.json').catch((e) => setError(e.message))}>Download export</Button>
+      </Card>
     </div>
   );
 };
