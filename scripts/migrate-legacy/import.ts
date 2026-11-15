@@ -114,7 +114,7 @@ async function ensureAccounts(c: any, specs: AccountSpec[]) {
   );
   const missing = specs.filter((s) => !existing.has(s.username.toLowerCase()) && !(s.id && [...existing.values()].includes(s.id)));
   if (!APPLY) {
-    report.accounts_missing_in_dry_run = missing.map((m) => `${m.username} (${m.role}${m.designation ? `, ${m.designation}` : ''})`);
+    report.accounts_missing_in_dry_run.push(...missing.map((m) => `${m.username} (${m.role}${m.designation ? `, ${m.designation}` : ''})`));
     return;
   }
   if (!missing.length) return;
@@ -181,11 +181,55 @@ async function ensureAccounts(c: any, specs: AccountSpec[]) {
 }
 
 // ───────────────────────────── Manager export (generic, UUIDs kept) ─────────────────────────────
+/** RFC 4180 CSV (quoted fields, "" escapes, newlines inside quotes) → rows of strings. */
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(field); field = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); field = '';
+      if (row.length > 1 || row[0] !== '') rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+/** One table of the export: <name>.json, <name>.csv or Supabase's <name>_rows.csv. Empty CSV cells = null. */
 function readJson(dir: string, name: string): any[] {
-  const p = path.join(dir, `${name}.json`);
-  if (!fs.existsSync(p)) return [];
-  const v = JSON.parse(fs.readFileSync(p, 'utf8'));
-  return Array.isArray(v) ? v : [];
+  const json = path.join(dir, `${name}.json`);
+  if (fs.existsSync(json)) {
+    const v = JSON.parse(fs.readFileSync(json, 'utf8'));
+    return Array.isArray(v) ? v : [];
+  }
+  const csv = [path.join(dir, `${name}.csv`), path.join(dir, `${name}_rows.csv`)].find((p) => fs.existsSync(p));
+  if (!csv) return [];
+  const [head, ...body] = parseCsv(fs.readFileSync(csv, 'utf8').replace(/^﻿/, ''));
+  if (!head) return [];
+  return body.map((r) =>
+    Object.fromEntries(
+      head.map((h, i) => {
+        const v = r[i] ?? '';
+        if (v === '') return [h, null];
+        if (v === 'true' || v === 'false') return [h, v === 'true'];
+        if ((h === 'metadata' || h === 'details' || h.endsWith('_json')) && /^[[{]/.test(v)) {
+          try { return [h, JSON.parse(v)]; } catch { return [h, v]; }
+        }
+        return [h, v];
+      })
+    )
+  );
 }
 
 async function columnsOf(c: any, table: string): Promise<Set<string>> {
@@ -198,11 +242,29 @@ async function columnsOf(c: any, table: string): Promise<Set<string>> {
   return new Set(r.rows.map((x: any) => x.column_name));
 }
 
+/** Account ids that exist in the target right now (refreshed after accounts are created). */
+let knownProfiles: Set<string> | null = null;
+const OPTIONAL_PROFILE_REFS = ['created_by', 'updated_by', 'deleted_by', 'changed_by', 'left_by', 'assigned_coach_id', 'reviewed_by', 'voided_by'];
+const REQUIRED_PROFILE_REFS = ['user_id', 'coach_id'];
+const deferred: Record<string, number> = {};
+
 async function copyRows(c: any, table: string, rows: any[], conflict: string, update = false) {
   if (!rows.length) return 0;
   const cols = await columnsOf(c, table);
   let n = 0;
-  for (const row of rows) {
+  for (const orig of rows) {
+    let row = orig;
+    // Only Clevermate tables hold account uuids (scheduler.*.coach_id is a coach NAME).
+    if (knownProfiles && table.startsWith('public.')) {
+      row = { ...orig };
+      // In a dry run the old accounts are not created yet: optional "…by" links are left empty, rows that
+      // belong to an account are counted (they import on --apply, where the accounts keep their ids).
+      if (REQUIRED_PROFILE_REFS.some((k) => k in row && row[k] && !knownProfiles!.has(row[k]))) {
+        deferred[table] = (deferred[table] || 0) + 1;
+        continue;
+      }
+      for (const k of OPTIONAL_PROFILE_REFS) if (row[k] && !knownProfiles.has(row[k])) row[k] = null;
+    }
     const keys = Object.keys(row).filter((k) => cols.has(k));
     if (!keys.length) continue;
     const vals = keys.map((k) => (row[k] !== null && typeof row[k] === 'object' && !Array.isArray(row[k]) ? JSON.stringify(row[k]) : row[k]));
@@ -226,6 +288,7 @@ async function importManager(c: any, dir: string) {
       passwordHash: (authUsers.get(p.id) as any)?.encrypted_password || undefined,
     }))
   );
+  knownProfiles = new Set((await c.query(`select id::text from public.profiles`)).rows.map((r: any) => r.id));
   // Profiles may already exist (created above); fill the remaining columns.
   for (const p of profiles) {
     await c.query(
@@ -452,6 +515,10 @@ async function main() {
   }
   console.log(`\nSource rows: ${Object.entries(report.source_counts).map(([k, v]) => `${k}=${v}`).join(', ')}`);
   console.log(`Students: ${report.students_matched_by_code} matched by code, ${report.students_matched_by_name.length} by exact name, ${report.students_created.length} created, ${report.students_ambiguous_name.length} ambiguous.`);
+  if (Object.keys(deferred).length) {
+    console.log(`Rows waiting for their account (import on --apply): ${Object.entries(deferred).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+    report.notes.push(`deferred until accounts exist: ${JSON.stringify(deferred)}`);
+  }
   console.log(`Composite (sibling) records to split by hand: ${report.composite_records.length}. Unresolved levels: ${report.unresolved_levels.length}.`);
   if (report.accounts_missing_in_dry_run.length) console.log(`Accounts --apply would create: ${report.accounts_missing_in_dry_run.length}`);
   console.log(`\nFull report (contains names — keep private): ${file}`);

@@ -49,3 +49,6 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-11-20 — Months before the joining date or after leaving are "Not enrolled" and excluded from pending; fee 0 = "No fee (0)", also excluded. — features/04 A cell states.
 - 2026-11-20 — The paid / pending donut uses status tokens success-700 / danger-400 (validated for colour-blind separation in light mode), a hatch on Pending, direct labels with icons, a legend and hover tooltip; the fee table is the table view. — Spec fixes green/red; red/green needs secondary encoding.
 - 2026-11-20 — Fees module switch is enforced in the database (`fees_require`): off → every fee function refuses and the nav item is hidden; nothing is deleted. — features/04 A "optional module".
+- 2026-11-16 — (Owner) Missed classes are compensated only through Action Center → Absences: Reschedule / Hold / Cancel. No automatic carry-over. Compensation classes carry a "C" badge everywhere. — Owner decision; spec in features/05.
+- 2026-11-16 — (Owner) Holidays button: any number of dates; the engine suggests compensation for every affected class and the admin reviews before anything moves (or places classes manually). Own Action Center sections: Absences, On hold, Holiday changes. — Owner decision; spec in features/05.
+- 2026-11-16 — (Owner) No parent portal, no WhatsApp/SMS reminders, no PDF receipts. — Owner decision.

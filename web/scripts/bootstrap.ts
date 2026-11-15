@@ -74,7 +74,9 @@ async function main() {
   const { data: existing, error: exErr } = await admin
     .from('profiles')
     .select('username')
-    .eq('role', 'super_admin');
+    .eq('role', 'super_admin')
+    // Throw-away accounts of `npm run test:security` never count as the real Super Admin.
+    .not('username', 'ilike', 'zz\\_test\\_%');
   if (exErr) throw new Error(`Schema not installed? ${exErr.message}`);
   if (existing && existing.length > 0) {
     console.log(`✓ Super Admin already exists (${existing.map((e) => e.username).join(', ')}). Nothing to create.`);

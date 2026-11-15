@@ -29,7 +29,7 @@ export async function resolveActor(authorization?: string | null): Promise<Actor
 
   const { data: profile, error } = await admin
     .from('profiles')
-    .select('id, role, username, full_name, account_status, coach_profiles(coach_status)')
+    .select('id, role, username, full_name, account_status, coach_profiles!coach_profiles_user_id_fkey(coach_status)')
     .eq('id', userData.user.id)
     .maybeSingle();
   if (error) throw new HttpError(500, 'Could not load your profile.');

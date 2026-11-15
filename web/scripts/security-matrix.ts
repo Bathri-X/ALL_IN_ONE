@@ -8,7 +8,7 @@ const rows = buildRoutes()
   .slice()
   .sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method))
   .map((r) => {
-    const w = [...who[r.auth]];
+    const w: string[] = [...who[r.auth]];
     if (r.page) for (const i of [2, 3]) if (w[i] === '✓') w[i] = `🔒 ${r.page}`;
     return `| \`${r.method}\` | \`${r.path}\` | ${w.join(' | ')} | ${r.summary} |`;
   });
