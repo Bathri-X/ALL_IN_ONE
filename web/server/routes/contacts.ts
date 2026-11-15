@@ -79,6 +79,21 @@ export const contactRoutes: RouteDef[] = [
     },
   },
   {
+    method: 'GET',
+    path: '/api/contacts/students/:id',
+    auth: 'staff',
+    page: 'contacts',
+    summary: "One student's contact details (Student Profile tab)",
+    handler: async (ctx) => {
+      const id = uuid(ctx.params.id, 'student');
+      const rows = await rpc<any[]>('contacts_list_students', { p_actor: ctx.actor.id, p_include_past: true });
+      const row = rows.find((r) => r.student_id === id);
+      if (!row) throw new HttpError(404, 'Student not found.');
+      const urls = await signMany([row.photo_path]);
+      return ok({ contact: { ...row, photo_url: row.photo_path ? urls.get(row.photo_path) || null : null } });
+    },
+  },
+  {
     method: 'PUT',
     path: '/api/contacts/students/:id',
     auth: 'staff',

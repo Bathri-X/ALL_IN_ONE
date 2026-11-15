@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, UserPlus, RefreshCw, Edit3, Archive, RotateCcw, ExternalLink, Users, GraduationCap, Save } from 'lucide-react';
 import { ACADEMY_LEVELS, CoachDirectoryEntry, Student, StudentStatus, UserProfile, isStaffRole } from '../../types';
@@ -287,7 +288,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
               ) : (
                 visible.map((s) => (
                   <tr key={s.id} data-student-row={s.full_name} className="border-t border-slate-100 hover:bg-slate-50/60">
-                    <td className="px-3 py-2 font-semibold text-slate-900">{s.full_name}</td>
+                    <td className="px-3 py-2 font-semibold text-slate-900"><Link to={`/students/${s.id}`} className="hover:underline">{s.full_name}</Link></td>
                     <td className="px-3 py-2"><ChessId site="chesscom" username={s.chesscom_username} /></td>
                     <td className="px-3 py-2"><ChessId site="lichess" username={s.lichess_username} /></td>
                     <td className="px-3 py-2">

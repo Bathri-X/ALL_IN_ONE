@@ -13,6 +13,17 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 8 — Today, Student Profile, search, month-end ✅ (2026-11-21)
+
+Done
+- Migration `20261121000000_profile_and_month_end`: `student_progress` (topics covered through approved attendance → class logs, readiness % per level, class history), `month_end_progress` + `month_end_set_step`.
+- Server: `/api/today/staff` (classes now & next with status, approvals, not submitted > 2 h, quota alerts), `/api/students/:id/profile|progress`, `/api/contacts/students/:id`, `/api/month-end`.
+- UI: staff **Today** Command Center (8 cards; zero = green tick; Fees / Achievements / Birthdays cards call the locked endpoints and show "Locked" on 423; quick actions; approve-all-matching), **Student Profile 360°** (header with quota bar; Overview, Schedule + .ics, Attendance & quota, Classes & curriculum with readiness %, Achievements 🔒, Fees 🔒, Contact 🔒 — PIN inline, data only after unlock), **Month-end close** (6 steps with live counts, links, saved ticks), Students list links to profiles. Global search (Ctrl/⌘ K) since Phase 0.
+
+Checks
+- `npm run test:db` 69/69 · offline security 19/19 · `npm run lint` ✅ · `vite build` ✅.
+- Not yet looked at in a browser: the app needs the Supabase project to sign in (see "Needed from the owner").
+
 ## Phase 7 — Fees ✅ (2026-11-20)
 
 Done

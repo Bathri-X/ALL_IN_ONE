@@ -10,8 +10,9 @@ import { securityRoutes } from './security';
 import { contactRoutes } from './contacts';
 import { recordRoutes } from './records';
 import { feeRoutes } from './fees';
+import { overviewRoutes } from './overview';
 
 /** Every API route of Clevermate. Order does not matter (paths are exact patterns). */
 export function buildRoutes(): RouteDef[] {
-  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes, ...lockRoutes, ...securityRoutes, ...contactRoutes, ...recordRoutes, ...feeRoutes];
+  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes, ...lockRoutes, ...securityRoutes, ...contactRoutes, ...recordRoutes, ...feeRoutes, ...overviewRoutes];
 }

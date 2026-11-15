@@ -1,0 +1,149 @@
+/**
+ * Phase 8 read models: the staff Today command center, the Student Profile header / progress and the
+ * month-end checklist. Locked data (fees, achievements, birthdays) is NOT here — the Today page asks the
+ * locked endpoints itself and shows "Locked" on a 423, so the locks can't be bypassed through Today.
+ */
+import { HttpError, ok } from '../core/http';
+import type { RouteDef } from '../core/router';
+import { getAdmin, rpc } from '../core/supabase';
+import { loadSessions } from './sessions';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Academy-local (India) date and time. */
+function local(now = new Date()) {
+  const d = new Date(now.getTime() + 5.5 * 3600_000);
+  return { date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, minutes: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+const addDays = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const mins = (t: string | null) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 0);
+
+export const overviewRoutes: RouteDef[] = [
+  {
+    method: 'GET',
+    path: '/api/today/staff',
+    auth: 'staff',
+    summary: 'Command Center: classes now & next, approvals, not submitted, quota alerts',
+    handler: async (ctx) => {
+      const admin = getAdmin();
+      const { date: today, minutes: nowMin } = local();
+      const month = today.slice(0, 7);
+      const [sessions, recent, pending, quota] = await Promise.all([
+        loadSessions({ from: today, to: today }),
+        loadSessions({ from: addDays(today, -2), to: today }),
+        admin.from('attendance_requests').select('id, session_key, coach_id, class_date, start_time, batch_label, submitted_at, coach:profiles!attendance_requests_coach_id_fkey(full_name)', { count: 'exact' }).eq('status', 'pending').order('submitted_at').limit(6),
+        rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null }),
+      ]);
+      const keys = [...new Set(recent.map((s) => s.session_key))];
+      const [{ data: reqs }, { data: recs }] = await Promise.all([
+        keys.length ? admin.from('attendance_requests').select('session_key, status').in('session_key', keys).neq('status', 'withdrawn') : Promise.resolve({ data: [] as any[] }),
+        keys.length ? admin.from('attendance_records').select('session_key').in('session_key', keys).eq('status', 'active') : Promise.resolve({ data: [] as any[] }),
+      ]);
+      const reqBy = new Map((reqs || []).map((r: any) => [r.session_key, r.status]));
+      const approved = new Set((recs || []).map((r: any) => r.session_key));
+      const statusOf = (s: { session_key: string; class_date: string; start_time: string; end_time: string | null }) => {
+        if (approved.has(s.session_key)) return 'approved';
+        if (reqBy.get(s.session_key) === 'pending') return 'submitted';
+        if (reqBy.has(s.session_key)) return String(reqBy.get(s.session_key));
+        if (s.class_date === today && mins(s.start_time) > nowMin) return 'upcoming';
+        if (s.class_date === today && mins(s.end_time || s.start_time) > nowMin) return 'in_progress';
+        return 'not_submitted';
+      };
+      const notSubmitted = recent.filter((s) => {
+        if (approved.has(s.session_key) || reqBy.has(s.session_key)) return false;
+        const endedMin = s.class_date === today ? nowMin - mins(s.end_time || s.start_time) : 24 * 60;
+        return endedMin > 120; // ended more than 2 hours ago
+      });
+      const low = quota.filter((q) => q.quota !== null && q.remaining !== null && q.remaining > 0 && q.remaining <= 2);
+      const zero = quota.filter((q) => q.quota !== null && q.remaining !== null && q.remaining <= 0);
+      return ok({
+        today,
+        classes: sessions.map((s) => ({ id: s.id, start_time: s.start_time, end_time: s.end_time, coach_name: s.coach_name, coach_id: s.coach_id, batch_label: s.batch_label || s.level_name, students: s.students.length, status: statusOf(s) })),
+        approvals: { count: pending.count || 0, top: pending.data || [] },
+        not_submitted: notSubmitted.map((s) => ({ id: s.id, class_date: s.class_date, start_time: s.start_time, coach_name: s.coach_name, batch_label: s.batch_label || s.level_name, students: s.students.length })),
+        quota: { low: low.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), low_count: low.length, zero: zero.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), zero_count: zero.length },
+      });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/students/:id/profile',
+    auth: 'staff',
+    summary: 'Student Profile header (no contact / fee / record data)',
+    handler: async (ctx) => {
+      if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
+      const { data: s, error } = await getAdmin()
+        .from('students')
+        .select('id, full_name, level, level_unresolved, batch_type, status, student_code, joining_date, left_at, chesscom_username, lichess_username, region_timezone, tournament_pref, notes, assigned_coach_id, coach:profiles!students_assigned_coach_id_fkey(full_name)')
+        .eq('id', ctx.params.id)
+        .maybeSingle();
+      if (error) throw new HttpError(500, 'Could not load the student.');
+      if (!s) throw new HttpError(404, 'Student not found.');
+      const month = local().date.slice(0, 7);
+      const q = await rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: ctx.params.id });
+      return ok({ student: s, month, quota: q[0] || null });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/students/:id/progress',
+    auth: 'staff',
+    summary: 'Class history and curriculum progress (level-up readiness)',
+    handler: async (ctx) => {
+      if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
+      return ok({ progress: await rpc('student_progress', { p_actor: ctx.actor.id, p_student: ctx.params.id }) });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/month-end',
+    auth: 'staff',
+    summary: 'Month-end close: live counts per step + saved progress',
+    handler: async (ctx) => {
+      const month = ctx.query.get('month') || '';
+      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      const admin = getAdmin();
+      const [y, m] = month.split('-').map(Number);
+      const last = `${month}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
+      const [{ count: pendingCount }, sessions, { data: prog }, quota] = await Promise.all([
+        admin.from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending').eq('month', month),
+        loadSessions({ from: `${month}-01`, to: last }),
+        admin.from('month_end_progress').select('steps, updated_at').eq('month', month).maybeSingle(),
+        rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null }),
+      ]);
+      const keys = sessions.map((s) => s.session_key);
+      const covered = new Set<string>();
+      for (let i = 0; i < keys.length; i += 300) {
+        const chunk = keys.slice(i, i + 300);
+        const [{ data: r1 }, { data: r2 }] = await Promise.all([
+          admin.from('attendance_requests').select('session_key').in('session_key', chunk).neq('status', 'withdrawn'),
+          admin.from('attendance_records').select('session_key').in('session_key', chunk).eq('status', 'active'),
+        ]);
+        (r1 || []).forEach((r: any) => covered.add(r.session_key));
+        (r2 || []).forEach((r: any) => covered.add(r.session_key));
+      }
+      const notSubmitted = sessions.filter((s) => !covered.has(s.session_key)).length;
+      const under = quota.filter((q) => q.quota !== null && q.completed < q.quota).length;
+      const over = quota.filter((q) => q.over_quota).length;
+      const noQuota = quota.filter((q) => q.quota === null && q.status === 'current').length;
+      return ok({ month, steps: prog?.steps || {}, counts: { pending: pendingCount || 0, not_submitted: notSubmitted, sessions: sessions.length, under_quota: under, over_quota: over, no_quota: noQuota } });
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/api/month-end',
+    auth: 'staff',
+    summary: 'Tick / untick a month-end step',
+    handler: async (ctx) => {
+      const month = String(ctx.body?.month || '');
+      const step = String(ctx.body?.step || '');
+      if (!MONTH.test(month) || typeof ctx.body?.done !== 'boolean') throw new HttpError(400, 'Give month, step and done.');
+      return ok({ success: true, ...(await rpc('month_end_set_step', { p_actor: ctx.actor.id, p_month: month, p_step: step, p_done: ctx.body.done })) });
+    },
+  },
+];
