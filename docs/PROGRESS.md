@@ -13,6 +13,16 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 6 — Achievements ✅ (2026-11-19)
+
+Done
+- Migration `20261119000000_records`: `tournament_records` (soft delete, FIDE-only fields constraint, awards ⊂ trophy/medal/certificate, https evidence), `student_fide_ids`, validation `records_errors`, save / delete / list / default FIDE ID / required toggle — audited.
+- Server `/api/records/*` — staff + page lock `records`.
+- UI **Achievements** (LockGate, required toggle, filters student / category / format / award / year, list and by-student views, ordinal positions, evidence links, drawer form with FIDE section shown only for FIDE, default FIDE ID, delete with confirm). `RecordsPanel` is reused by the Student Profile tab.
+
+Checks
+- `npm run test:db` 59/59 (9 new, every features/02 acceptance item). Offline security: records — 423 with no data on all 7 routes without unlock; lock OFF → Admin allowed, Coach still 403 ✅.
+
 ## Phase 5 — Contacts ✅ (2026-11-18)
 
 Done
