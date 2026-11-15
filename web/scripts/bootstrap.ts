@@ -4,7 +4,10 @@
  *   2. Stores the deletion PIN as a bcrypt hash (from DELETE_PIN in .env) — ONLY if no PIN
  *      exists yet. Re-running bootstrap never replaces a PIN a Super Admin has changed.
  *
- *   npm run bootstrap -- --username SUPERADMIN --name "Master Admin"
+ *   npm run bootstrap -- --username SUPERADMIN --name "Master Admin" --recovery-email owner@example.com
+ *
+ * The first Super Admin becomes the PIN-recovery owner; --recovery-email is stored unverified and a
+ * verification link is printed (open it while signed in as that Super Admin).
  *
  * Forgotten PIN (emergency only): put a new 4-digit DELETE_PIN in .env and run
  *   npm run bootstrap -- --reset-pin
@@ -17,6 +20,7 @@ import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { usernameToAuthEmail, USERNAME_PATTERN } from '../shared/accounts';
 import { generateTempPassword } from '../server/apiCore';
+import { createHash, randomBytes } from 'node:crypto';
 
 dotenv.config();
 
@@ -107,10 +111,29 @@ async function main() {
     p_metadata: { username },
   });
 
+  // PIN recovery owner + recovery e-mail (features/04 B: captured at the first Super Admin registration).
+  await admin.from('app_settings').update({ recovery_owner_id: created.user.id }).eq('id', 1);
+  const recovery = arg('recovery-email', '').trim().toLowerCase();
+  let verifyLink = '';
+  if (recovery) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recovery)) throw new Error('--recovery-email is not a valid address.');
+    const token = randomBytes(32).toString('base64url');
+    const { error: rErr } = await admin.from('recovery_contacts').upsert({
+      profile_id: created.user.id,
+      email: recovery,
+      verify_token_hash: createHash('sha256').update(token).digest('hex'),
+      verify_expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
+    });
+    if (rErr) throw new Error(`Could not store the recovery e-mail: ${rErr.message}`);
+    verifyLink = `${(process.env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '')}/security/verify-email?token=${encodeURIComponent(token)}`;
+  }
+
   console.log('\n════════════════════════════════════════════');
   console.log('  SUPER ADMIN CREATED');
   console.log(`  Login ID : ${username}`);
   console.log(`  Password : ${password}   (one-time — you must change it at first login)`);
+  if (verifyLink) console.log(`  Verify the recovery e-mail (sign in first, valid 24 h):\n  ${verifyLink}`);
+  else console.log('  No --recovery-email given: set it in Settings → Page locks & PINs before using page locks.');
   console.log('════════════════════════════════════════════\n');
 }
 

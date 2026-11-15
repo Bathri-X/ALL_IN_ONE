@@ -23,7 +23,7 @@ import { MorePage } from './pages/coach/MorePage';
 import { MyRequestsPage } from './pages/coach/MyRequestsPage';
 import { MySchedulePage } from './pages/coach/MySchedulePage';
 import { ProfilePage } from './pages/coach/ProfilePage';
-import { PinResetPage } from './pages/PinResetPage';
+import { PinResetPage, VerifyEmailPage } from './pages/PinResetPage';
 import { MonthEndPage } from './pages/MonthEndPage';
 
 export default function App() {
@@ -118,6 +118,7 @@ const AppRoutes: React.FC = () => (
       <Route path="/settings/:tab" element={<RequireStaff><SettingsPage /></RequireStaff>} />
       <Route path="/month-end" element={<RequireStaff><MonthEndPage /></RequireStaff>} />
       <Route path="/security/reset-pin" element={<RequireSuperAdmin><PinResetPage /></RequireSuperAdmin>} />
+      <Route path="/security/verify-email" element={<RequireSuperAdmin><VerifyEmailPage /></RequireSuperAdmin>} />
 
       {/* Coach pages */}
       <Route path="/my-students" element={<MyStudentsPage />} />

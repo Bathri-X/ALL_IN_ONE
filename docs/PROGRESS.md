@@ -13,6 +13,17 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 4 — Security layer ✅ (2026-11-17)
+
+Done
+- Migration `20261117000000_page_locks`: `page_locks` (3 independent locks, bcrypt PIN), `page_unlock_sessions` (hashed tokens, idle/max expiry), `pin_attempts` per page + IP hash, `pin_recovery_tokens`, append-only `security_audit`; functions lock_check / lock_status / lock_unlock (rate limits) / relock / revoke-all / set enabled / set PIN / recovery e-mail set + verify / recovery request + consume / security overview; role-change trigger revokes sessions; delete-PIN counting separated from page PINs.
+- Server: `requirePageAccess` backed by `lock_check`; `/api/locks/*` (status, unlock → httpOnly cookie, lock now, revoke-all on sign-out, forgot); `/api/security/*` (Super Admin: overview, toggle, PIN with current-PIN or password re-check, recovery e-mail + verify, reset); pluggable mailer.
+- UI: Settings → **Page locks & PINs** (three cards: toggle, set / change PIN, open sessions, recent access; recovery e-mail card with masked address), **LockGate / LockedScreen** with "Forgot PIN", reset-PIN and verify-e-mail pages, lock icons in the sidebar. Bootstrap makes the first Super Admin the recovery owner (`--recovery-email`).
+
+Checks
+- `npm run test:db` 42/42 (12 new: Super-Admin-only admin, weak / reused PINs, hashed storage, locked for Admin and Super Admin without session, per-user + per-page sessions, idle / max expiry, 5-failure cooldown, 20-per-IP block, revocation on PIN change / toggle / role change, recovery only to the verified owner, single use, expiry, no browser access, append-only audit).
+- Offline security: coach refused on 35 admin/locked routes, Admin refused on all 6 Super-Admin routes ✅; the 423 checks wait for the locked pages (Phases 5–7).
+
 ## Phase 3 — Attendance ✅ (2026-11-16)
 
 Done

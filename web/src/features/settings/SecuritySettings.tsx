@@ -1,8 +1,210 @@
-import React from 'react';
-import { Card, EmptyState } from '../../components/ui';
+import React, { useCallback, useEffect, useState } from 'react';
+import { KeyRound, Lock, Mail, ShieldCheck, Unlock } from 'lucide-react';
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, Skeleton, Toggle } from '../../components/ui';
+import { apiFetch } from '../../lib/api';
+import { LOCK_LABELS, notifyLocksChanged } from '../locks/api';
+import type { LockKey } from '../../app/nav';
 
-export const SecuritySettings: React.FC = () => (
-  <Card>
-    <EmptyState title="Coming soon" message="This settings section is being built (see docs/PROGRESS.md)." />
-  </Card>
-);
+interface LockInfo {
+  page: LockKey;
+  enabled: boolean;
+  pin_set: boolean;
+  pin_set_at: string | null;
+  updated_at: string;
+  updated_by: string | null;
+  active_sessions: number;
+  recent: { at: string; action: string; by: string | null }[];
+}
+interface Overview {
+  locks: LockInfo[];
+  recovery: { owner_id: string | null; is_owner: boolean; owner_name: string | null; email_masked: string | null; verified: boolean };
+}
+
+const ACTION_TEXT: Record<string, string> = {
+  unlock_success: 'Unlocked', unlock_failed: 'Wrong PIN', rate_limited: 'Paused (too many wrong PINs)', lock_enabled: 'Lock turned on',
+  lock_disabled: 'Lock turned off', pin_set: 'PIN set', pin_changed: 'PIN changed', pin_reset: 'PIN reset by e-mail',
+  pin_change_failed: 'PIN change refused', recovery_requested: 'Reset link requested', recovery_completed: 'Reset completed', recovery_failed: 'Reset link refused',
+};
+
+/** Settings → Page locks & PINs (Super Admin only; the route and every API refuse others). */
+export const SecuritySettings: React.FC = () => {
+  const [data, setData] = useState<Overview | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    apiFetch<{ overview: Overview }>('/api/security/overview')
+      .then((r) => setData(r.overview))
+      .catch((e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  if (error) return <Alert tone="danger">{error}</Alert>;
+  if (!data)
+    return (
+      <Card>
+        <Skeleton lines={6} />
+      </Card>
+    );
+  return (
+    <div className="space-y-4">
+      <Alert tone="info">
+        Each locked page asks for its own 6-digit PIN before showing anything — also for Super Admins. Unlocking lasts while someone keeps working (30 minutes idle, 8 hours at most). Changing a PIN or a lock signs everyone out of that page.
+      </Alert>
+      <div className="grid lg:grid-cols-3 gap-4">
+        {data.locks.map((l) => (
+          <LockCard key={l.page} info={l} onChanged={load} />
+        ))}
+      </div>
+      <RecoveryCard info={data.recovery} onChanged={load} />
+    </div>
+  );
+};
+
+const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, onChanged }) => {
+  const [newPin, setNewPin] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [usePassword, setUsePassword] = useState(!info.pin_set);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const label = LOCK_LABELS[info.page];
+
+  const toggle = async (enabled: boolean) => {
+    setMsg(null);
+    try {
+      await apiFetch(`/api/security/locks/${info.page}`, { method: 'PUT', body: { enabled } });
+      notifyLocksChanged();
+      onChanged();
+    } catch (e: any) {
+      setMsg({ tone: 'danger', text: e.message });
+    }
+  };
+  const savePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    if (!/^\d{6}$/.test(newPin)) return setMsg({ tone: 'danger', text: 'The new PIN must be 6 digits.' });
+    if (newPin !== confirm) return setMsg({ tone: 'danger', text: 'The two PINs do not match.' });
+    setBusy(true);
+    try {
+      const r = await apiFetch<{ message: string }>(`/api/security/locks/${info.page}/pin`, {
+        method: 'POST',
+        body: usePassword ? { new_pin: newPin, password } : { new_pin: newPin, current_pin: current },
+      });
+      setMsg({ tone: 'success', text: r.message });
+      setNewPin('');
+      setConfirm('');
+      setCurrent('');
+      setPassword('');
+      notifyLocksChanged();
+      onChanged();
+    } catch (err: any) {
+      setMsg({ tone: 'danger', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        icon={info.enabled ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
+        title={label}
+        subtitle={info.pin_set ? `PIN set ${info.pin_set_at ? new Date(info.pin_set_at).toLocaleDateString() : ''}` : 'No PIN yet'}
+        action={<Badge tone={info.enabled ? 'success' : 'neutral'}>{info.enabled ? 'Locked' : 'Off'}</Badge>}
+      />
+      <Toggle checked={info.enabled} disabled={!info.pin_set} onChange={toggle} label={`Lock ${label}`} description={info.pin_set ? `${info.active_sessions} open unlock session(s)` : 'Set a PIN first'} />
+      <form onSubmit={savePin} className="mt-4 space-y-2 border-t border-border pt-4">
+        <div className="text-sm font-medium text-fg flex items-center gap-1.5">
+          <KeyRound className="w-4 h-4" /> {info.pin_set ? 'Change PIN' : 'Set PIN'}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Input type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" placeholder="New PIN" value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))} aria-label="New PIN" />
+          <Input type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" placeholder="Repeat" value={confirm} onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))} aria-label="Repeat new PIN" />
+        </div>
+        {usePassword ? (
+          <Input type="password" autoComplete="current-password" placeholder="Your login password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Login password" />
+        ) : (
+          <Input type="password" inputMode="numeric" maxLength={6} autoComplete="off" placeholder="Current PIN" value={current} onChange={(e) => setCurrent(e.target.value.replace(/\D/g, ''))} aria-label="Current PIN" />
+        )}
+        {info.pin_set && (
+          <button type="button" className="text-xs text-fg-muted underline cursor-pointer" onClick={() => setUsePassword((v) => !v)}>
+            {usePassword ? 'Use the current PIN instead' : 'Confirm with my login password instead'}
+          </button>
+        )}
+        {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+        <Button type="submit" size="sm" variant="primary" loading={busy}>
+          Save PIN
+        </Button>
+      </form>
+      {info.recent.length > 0 && (
+        <div className="mt-4 border-t border-border pt-3">
+          <div className="text-xs font-medium text-fg-muted mb-1">Recent access</div>
+          <ul className="text-xs space-y-0.5 max-h-40 overflow-y-auto">
+            {info.recent.map((a, i) => (
+              <li key={i} className="flex justify-between gap-2">
+                <span className={/fail|rate|refused/.test(a.action) ? 'text-danger-700' : 'text-fg'}>{ACTION_TEXT[a.action] || a.action}{a.by ? ` · ${a.by}` : ''}</span>
+                <span className="text-fg-subtle whitespace-nowrap">{new Date(a.at).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+};
+
+const RecoveryCard: React.FC<{ info: Overview['recovery']; onChanged: () => void }> = ({ info, onChanged }) => {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const canEdit = info.is_owner || !info.owner_id;
+  return (
+    <Card>
+      <CardHeader
+        icon={<Mail className="w-4 h-4" />}
+        title="PIN recovery e-mail"
+        subtitle="“Forgot PIN” links go only to this address, and only its Super Admin (signed in) can use them."
+        action={info.verified ? <Badge tone="success"><ShieldCheck className="w-3 h-3" /> Verified</Badge> : <Badge tone="warning">Not verified</Badge>}
+      />
+      <p className="text-sm text-fg mb-3">
+        {info.email_masked ? (
+          <>
+            {info.email_masked} · owner {info.owner_name}
+          </>
+        ) : (
+          'No recovery e-mail yet.'
+        )}
+      </p>
+      {canEdit ? (
+        <form
+          className="flex flex-wrap gap-2 items-end"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setMsg(null);
+            try {
+              const r = await apiFetch<{ message: string }>('/api/security/recovery-email', { method: 'POST', body: { email } });
+              setMsg({ tone: 'success', text: r.message });
+              setEmail('');
+              onChanged();
+            } catch (err: any) {
+              setMsg({ tone: 'danger', text: err.message });
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Field label={info.email_masked ? 'Change recovery e-mail' : 'Recovery e-mail'} htmlFor="rec-email" className="flex-1 min-w-64">
+            <Input id="rec-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your e-mail address" required />
+          </Field>
+          <Button type="submit" loading={busy}>
+            Send verification link
+          </Button>
+        </form>
+      ) : (
+        <p className="text-xs text-fg-muted">Only {info.owner_name} can change it.</p>
+      )}
+      {msg && <Alert tone={msg.tone} className="mt-3">{msg.text}</Alert>}
+    </Card>
+  );
+};
