@@ -107,6 +107,10 @@ export interface AppSettings {
   coach_can_delete_classes: boolean;
   coach_can_delete_month: boolean;
   archive_retention_days: number;
+  contacts_required_enabled?: boolean;
+  records_required_enabled?: boolean;
+  fees_module_enabled?: boolean;
+  academy_name?: string;
 }
 
 export interface AuditLogEntry {

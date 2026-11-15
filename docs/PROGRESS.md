@@ -13,6 +13,17 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 5 — Contacts ✅ (2026-11-18)
+
+Done
+- Migration `20261118000000_contacts`: `student_contacts`, `staff_contacts` (no browser access), private `people-photos` bucket, `contact_errors` validation, save functions (names / designation written to the one students / profiles row, audit with field names only), lists with completeness and "missing required", birthdays, required toggle.
+- Server `/api/contacts/*` — every route `staff` + page lock `contacts`; signed photo uploads / 5-minute signed reads.
+- UI **Contacts** (LockGate; "Enable Required Details" toggle on top; Students / Coaches tabs; search; "missing required" and "past students" filters; completeness chips; drawer forms with placeholders, required markers, inline errors, server errors mapped to fields, photo resize + upload, up to 5 emergency contacts). Settings → **Validation** (both toggles) and **Academy** (name, Fees module switch for Super Admin).
+
+Checks
+- `npm run test:db` 50/50 (8 new: toggle OFF saves with a name only, formats always checked, toggle ON refused without DOB with field names, toggling changes no rows, staff rules, rename goes to the one student row with the actor, audit has field names only, no browser access, photo path ownership).
+- Offline security: contacts — lock ON without unlock → 423 with no data on all 8 routes for Admin and Super Admin ✅.
+
 ## Phase 4 — Security layer ✅ (2026-11-17)
 
 Done
