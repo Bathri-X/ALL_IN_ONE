@@ -1,0 +1,193 @@
+/**
+ * Typed client for the scheduling engine, through the staff-only server proxy
+ * (/api/schedule/engine/* → engine /api/*). Same operations as the old scheduler UI's api.js.
+ * The browser never holds the engine token; coaches can't reach any of this (403 on the server).
+ */
+import { apiFetch, ApiError } from '../../lib/api';
+import { getSupabase } from '../../lib/supabase';
+
+const E = '/api/schedule/engine';
+const q = (params: Record<string, string | number | boolean | null | undefined>) => {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') sp.set(k, String(v));
+  const s = sp.toString();
+  return s ? `?${s}` : '';
+};
+const get = <T = any>(path: string) => apiFetch<T>(`${E}${path}`);
+const post = <T = any>(path: string, body: unknown = {}) => apiFetch<T>(`${E}${path}`, { method: 'POST', body });
+const del = <T = any>(path: string) => apiFetch<T>(`${E}${path}`, { method: 'DELETE' });
+
+export const isWaking = (err: unknown) => err instanceof ApiError && err.code === 'scheduler_waking';
+export const isNotConfigured = (err: unknown) => err instanceof ApiError && err.code === 'scheduler_not_configured';
+
+export interface EngineClass {
+  class_id: string;
+  date: string;
+  day: string;
+  time_slot: string;
+  coach_name: string;
+  batch_name?: string | null;
+  student_level: string;
+  batch_type: string;
+  student_ids: string[];
+  student_names: string[];
+  warnings: string[];
+  is_manual_override?: boolean;
+}
+
+export interface EffectiveSchedule {
+  month: string;
+  scheduled_classes: EngineClass[];
+  [k: string]: any;
+}
+
+// ── Schedule / outputs ──
+export const engine = {
+  health: () => get('/health'),
+  config: () => get('/config'),
+  updateConfig: (c: unknown) => post('/config', c),
+  runSchedule: (start_date: string, end_date: string) => post('/schedule/run', { start_date, end_date }),
+  effective: (month: string) => get<EffectiveSchedule>(`/effective-schedule${q({ month })}`),
+  activeSchedule: (month: string) => get(`/schedule/latest/active${q({ month })}`),
+  output: (scheduleId: string, n: 1 | 2 | 3 | 5, month: string) => get(`/schedule/${encodeURIComponent(scheduleId)}/output${n}${q({ month })}`),
+  setStatus: (scheduleId: string, status: string) => post(`/schedule/${encodeURIComponent(scheduleId)}/status`, { status }),
+  validateOverride: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/validate-override`, data),
+  manualEdit: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/manual-edit`, data),
+  assignStudent: (scheduleId: string, student_id: string, class_id: string) => post(`/schedule/${encodeURIComponent(scheduleId)}/assign-student`, { student_id, class_id }),
+  createClassForStudent: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/create-class-for-student`, data),
+  deleteClass: (scheduleId: string, classId: string) => del(`/schedule/${encodeURIComponent(scheduleId)}/class/${encodeURIComponent(classId)}`),
+  createClass: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/classes`, data),
+  validate: (scheduleId: string, month: string) => get(`/schedule/${encodeURIComponent(scheduleId)}/validate${q({ month })}`),
+  coachWhatsApp: (scheduleId: string, coach: string, month: string) => get<{ message?: string; text?: string; whatsapp?: string }>(`/schedule/${encodeURIComponent(scheduleId)}/coach/${encodeURIComponent(coach)}/whatsapp${q({ month })}`),
+  reassignBatchCoach: (data: unknown) => post('/schedule/reassign-batch-coach', data),
+
+  // ── Exceptions (ⓒ overlay) ──
+  validateException: (data: unknown) => post('/schedule/exception/validate', data),
+  applyException: (data: unknown) => post('/schedule/exception/apply', data),
+  revertException: (id: string, month: string) => post(`/schedule/exception/${encodeURIComponent(id)}/revert${q({ month })}`),
+  exceptions: (month: string, status = 'active') => get(`/schedule/exceptions${q({ month, status })}`),
+
+  // ── Month plans / baselines ──
+  baselineStatus: (month: string) => get(`/baseline/status${q({ month })}`),
+  activateBaseline: (month: string, version: number, user = 'Admin') => post('/baseline/activate', { month, version, user }),
+  discardBaseline: (month: string) => post('/baseline/discard', { month }),
+  generateNextMonth: (source_month: string, target_year: number, target_month: number, user = 'Admin') =>
+    post('/baseline/generate-next-month', { source_month, target_year, target_month, user }),
+  promoteEffective: (month: string, user = 'Admin') => post('/baseline/promote-effective', { month, user }),
+  actualCompleted: (month: string, current_date?: string) => get(`/baseline/actual-completed${q({ month, current_date })}`),
+
+  // ── Master data ──
+  masterData: () => get('/master/data'),
+  masterStudents: () => get('/master/students'),
+  masterStats: () => get('/master/stats'),
+  saveStudent: (s: unknown) => post('/master/students', s),
+  studentBreak: (id: string, data: unknown) => post(`/master/students/${encodeURIComponent(id)}/break`, data),
+  resumeBreak: (id: string, breakId: string, return_date: string) => post(`/master/students/${encodeURIComponent(id)}/break/${encodeURIComponent(breakId)}/resume`, { return_date }),
+  cancelBreak: (id: string, breakId: string) => post(`/master/students/${encodeURIComponent(id)}/break/${encodeURIComponent(breakId)}/cancel`),
+  markLeft: (id: string, left_date: string, reason: string) => post(`/master/students/${encodeURIComponent(id)}/leave`, { left_date, reason }),
+  reactivate: (id: string) => post(`/master/students/${encodeURIComponent(id)}/reactivate`),
+  leftStudents: () => get('/master/students-left'),
+  deleteStudent: (id: string, scope = 'remove_from_schedule') => del(`/master/students/${encodeURIComponent(id)}${q({ scope })}`),
+  saveCoach: (c: unknown) => post('/master/coaches', c),
+  deleteCoach: (name: string, scope = 'remove_from_schedule') => del(`/master/coaches/${encodeURIComponent(name)}${q({ scope })}`),
+  batches: () => get('/master/batches'),
+  saveBatch: (b: unknown) => post('/master/batches', b),
+  deleteBatch: (id: string, scope = 'remove_from_schedule') => del(`/master/batches/${encodeURIComponent(id)}${q({ scope })}`),
+  convertBatchType: (student_id: string, new_batch_type: string, month: string) => post('/master/student/convert-batch', { student_id, new_batch_type, month }),
+  changeLevel: (student_id: string, new_level: string, reason: string, month: string) => post('/master/student/change-level', { student_id, new_level, reason, month }),
+  dataSummary: () => get('/data/summary'),
+  clearAll: () => post('/master/clear-all'),
+
+  // ── Coach priority matrix ──
+  priorityMatrix: () => get('/master/coaches/priority-matrix'),
+  movePriority: (level: string, coach_name: string, direction: 'up' | 'down') => post('/master/coaches/priority/move', { level, coach_name, direction }),
+  setPriority: (level: string, coach_name: string, new_priority: number) => post('/master/coaches/priority', { level, coach_name, new_priority }),
+  removePriority: (level: string, coach_name: string) => del(`/master/coaches/priority${q({ level, coach_name })}`),
+  addPriority: (level: string, coach_name: string, new_priority: number | null = null) => post('/master/coaches/priority/add', { level, coach_name, new_priority }),
+
+  // ── Engine ──
+  settings: () => get('/engine/settings'),
+  updateSettings: (s: unknown) => post('/engine/settings', s),
+  suggestions: (student_id: string, needed_classes: number, month: string) => get(`/engine/suggestions${q({ student_id, needed_classes, month })}`),
+  acceptSuggestion: (p: unknown) => post('/engine/suggestions/accept', p),
+  smartBatches: (month: string) => get(`/engine/smart-batches${q({ month })}`),
+  consolidation: (month: string) => get(`/engine/consolidation-advisor${q({ month })}`),
+  enqueue: (task_type: string, payload: unknown = {}) => post('/engine/tasks/enqueue', { task_type, payload }),
+  taskStatus: () => get('/engine/tasks/status'),
+  coachAvailability: (params: Record<string, string | undefined>) => get(`/coach-availability${q(params)}`),
+
+  // ── Records / attention / activity ──
+  deletedRecords: () => get('/deleted-records'),
+  restoreDeleted: (id: string) => post(`/deleted-records/${encodeURIComponent(id)}/restore`),
+  attentionIssues: (month: string) => get(`/attention/issues${q({ month })}`),
+  resolveIssue: (id: string, month: string, resolved_by = 'Admin') => post(`/attention/issues/${encodeURIComponent(id)}/resolve`, { month, resolved_by }),
+  activity: (month?: string | null, after_id = 0, limit = 50) => get(`/activity${q({ month, after_id, limit })}`),
+  flagReview: (id: string, note: string) => post(`/master/students/${encodeURIComponent(id)}/review`, { note }),
+  resolveReview: (id: string) => post(`/master/students/${encodeURIComponent(id)}/review/resolve`, {}),
+  engineAudit: (month?: string | null, limit = 100) => get(`/audit-logs${q({ month, limit })}`),
+
+  // ── Action Center ──
+  actionCenter: (month: string, compute = false) => get(`/action-center${q({ month, compute: compute ? 1 : 0 })}`),
+  previewFix: (p: unknown) => post('/action-center/preview', p),
+  acceptFix: (p: unknown) => post('/action-center/accept', p),
+  acceptFixesBulk: (month: string, accepts: unknown[]) => post('/action-center/accept-bulk', { month, accepts }),
+  undo: (month: string, done_id: string) => post('/action-center/undo', { month, done_id }),
+  resolveItem: (month: string, item_id: string, title: string, issue_ids: string[]) => post('/action-center/resolve', { month, item_id, title, issue_ids }),
+  snoozeItem: (month: string, item_id: string, title: string) => post('/action-center/snooze', { month, item_id, title }),
+  acceptBatchIdea: (p: unknown) => post('/action-center/batch-idea/accept', p),
+  studentWeek: (id: string, month: string, week_start: string) => get(`/action-center/student/${encodeURIComponent(id)}/week${q({ month, week_start })}`),
+  coachWeek: (coach: string, month: string, week_start: string) => get(`/action-center/coach/${encodeURIComponent(coach)}/week${q({ month, week_start })}`),
+};
+
+/** Clevermate-side scheduling actions. */
+export const scheduling = {
+  status: () => apiFetch<{ configured: boolean; awake: boolean }>('/api/schedule/status'),
+  publish: (month: string) =>
+    apiFetch<{ sessions: number; cancelled: number; quotasSeeded: number; unmatchedStudents: string[]; unmatchedCoaches: string[] }>('/api/schedule/publish', {
+      method: 'POST',
+      body: { month },
+    }),
+  coachLinks: () => apiFetch<{ links: { coach_name: string; profile_id: string | null; profile_name: string | null; active: boolean }[] }>('/api/schedule/coach-links'),
+  linkCoach: (coach_name: string, profile_id: string | null) => apiFetch('/api/schedule/coach-links', { method: 'PUT', body: { coach_name, profile_id } }),
+  async upload(target: 'master' | 'baseline', file: File, fields: Record<string, string> = {}) {
+    if (file.size > 8 * 1024 * 1024) throw new Error('File is larger than 8 MB.');
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return apiFetch('/api/schedule/upload', { method: 'POST', body: { target, filename: file.name, base64: btoa(bin), fields } });
+  },
+};
+
+/** Downloads a file (Excel / .ics) from the engine through the proxy and saves it. */
+export async function downloadEngineFile(path: string, fallbackName: string) {
+  const { data } = (await getSupabase()?.auth.getSession()) ?? { data: { session: null } };
+  const res = await fetch(`${E}${path}`, { headers: data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {} });
+  if (!res.ok) {
+    let msg = `Download failed (${res.status}).`;
+    try {
+      msg = (await res.json()).error || msg;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(msg);
+  }
+  const disp = res.headers.get('content-disposition') || '';
+  const name = /filename="?([^";]+)"?/i.exec(disp)?.[1] || fallbackName;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const engineFiles = {
+  template: () => downloadEngineFile('/download-template', 'clevermate_import_template.xlsx'),
+  monthlyMatrix: (scheduleId: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/export-monthly-excel${q({ month })}`, `schedule_${month}.xlsx`),
+  coachExcel: (scheduleId: string, coach: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/coach/${encodeURIComponent(coach)}/export-excel${q({ month })}`, `${coach}_${month}.xlsx`),
+  coachIcs: (scheduleId: string, coach: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/coach/${encodeURIComponent(coach)}/export-ics${q({ month })}`, `${coach}_${month}.ics`),
+  studentIcs: (scheduleId: string, studentCode: string, month: string) => downloadEngineFile(`/schedule/${encodeURIComponent(scheduleId)}/student/${encodeURIComponent(studentCode)}/export-ics${q({ month })}`, `${studentCode}_${month}.ics`),
+  baselineTemplate: (month: string) => downloadEngineFile(`/baseline/template${q({ month })}`, `baseline_template_${month}.xlsx`),
+  activeBaseline: (month: string) => downloadEngineFile(`/baseline/export-active${q({ month })}`, `baseline_${month}.xlsx`),
+};

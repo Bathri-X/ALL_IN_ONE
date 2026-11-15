@@ -1,4 +1,53 @@
 import React from 'react';
-import { PlaceholderPage } from './Placeholder';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { CalendarDays } from 'lucide-react';
+import { PageHeader, Tabs } from '../components/ui';
+import { DayPlanner } from '../features/schedule/DayPlanner';
+import { WeekView } from '../features/schedule/WeekView';
+import { MonthPlans } from '../features/schedule/MonthPlans';
+import { ActionCenter } from '../features/schedule/ActionCenter';
+import { CoachWorkload } from '../features/schedule/CoachWorkload';
+import { monthOf, todayISO } from '../features/schedule/shared';
 
-export const SchedulePage: React.FC = () => <PlaceholderPage title="Schedule" description="Day planner, week, month plans, action center and coach workload." phase="Phase 2" />;
+type Tab = 'day' | 'week' | 'months' | 'attention' | 'workload';
+
+/** Schedule (NAVIGATION.md #3): Day Planner · Week · Month Plans · Action Center · Coach Workload. */
+export const SchedulePage: React.FC = () => {
+  const { tab = 'day' } = useParams();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const date = params.get('date') || todayISO();
+  const month = params.get('month') || monthOf(date);
+  const setDate = (d: string) => setParams((p) => {
+    p.set('date', d);
+    p.delete('month');
+    return p;
+  });
+  const setMonth = (m: string) => setParams((p) => {
+    p.set('month', m);
+    return p;
+  });
+  const go = (t: Tab, extra?: Record<string, string>) => navigate({ pathname: `/schedule/${t}`, search: new URLSearchParams({ date, ...(extra || {}) }).toString() });
+
+  return (
+    <>
+      <PageHeader title="Schedule" icon={<CalendarDays className="w-5 h-5" />} description="Plan classes with the scheduling engine. Every change is checked against the academy's rules." />
+      <Tabs<Tab>
+        value={tab as Tab}
+        onChange={(t) => go(t)}
+        tabs={[
+          { id: 'day', label: 'Day Planner' },
+          { id: 'week', label: 'Week' },
+          { id: 'months', label: 'Month Plans' },
+          { id: 'attention', label: 'Action Center' },
+          { id: 'workload', label: 'Coach Workload' },
+        ]}
+      />
+      {tab === 'day' && <DayPlanner date={date} onDate={setDate} />}
+      {tab === 'week' && <WeekView date={date} onDate={setDate} onOpenDay={(d) => go('day', { date: d })} />}
+      {tab === 'months' && <MonthPlans month={month} onMonth={setMonth} />}
+      {tab === 'attention' && <ActionCenter month={month} onMonth={setMonth} />}
+      {tab === 'workload' && <CoachWorkload month={month} onMonth={setMonth} />}
+    </>
+  );
+};

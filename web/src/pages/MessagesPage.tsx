@@ -1,4 +1,199 @@
-import React from 'react';
-import { PlaceholderPage } from './Placeholder';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Copy, MessageSquare, Send } from 'lucide-react';
+import { Alert, Button, Card, EmptyState, FilterBar, PageHeader, Select, Skeleton, Tabs } from '../components/ui';
+import { engine } from '../features/schedule/engineApi';
+import { EngineView, useEngine } from '../features/schedule/useEngine';
+import { DatePicker, MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
+import { copyToClipboard, shareToWhatsApp } from '../lib/reportUtils';
+import { DailyReportSection } from '../components/DailyReportSection';
+import { getSupabase } from '../lib/supabase';
+import { NEUTRAL_THEME } from '../lib/themes';
+import type { Batch, CoachDirectoryEntry } from '../types';
 
-export const MessagesPage: React.FC = () => <PlaceholderPage title="Messages" description="WhatsApp coach schedule and daily class report." phase="Phase 2" />;
+type Tab = 'coach' | 'academy' | 'daily';
+
+/**
+ * ONE Messages page (ARCHITECTURE §4): the engine's WhatsApp coach schedule (+ whole-academy text) and
+ * the coach-workspace daily class report, each with copy / share.
+ */
+export const MessagesPage: React.FC = () => {
+  const [params, setParams] = useSearchParams();
+  const tab = (params.get('tab') as Tab) || 'coach';
+  return (
+    <>
+      <PageHeader title="Messages" icon={<MessageSquare className="w-5 h-5" />} description="Ready-to-send WhatsApp texts: coach schedules and daily class reports." />
+      <Tabs<Tab>
+        value={tab}
+        onChange={(t) => setParams({ tab: t })}
+        tabs={[
+          { id: 'coach', label: 'Coach schedule' },
+          { id: 'academy', label: 'Whole academy' },
+          { id: 'daily', label: 'Daily class report' },
+        ]}
+      />
+      {tab === 'coach' && <CoachSchedule />}
+      {tab === 'academy' && <AcademyMessage />}
+      {tab === 'daily' && <DailyReport />}
+    </>
+  );
+};
+
+const MessageBox: React.FC<{ text: string }> = ({ text }) => {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Card>
+      <div className="flex gap-2 mb-3">
+        <Button
+          icon={<Copy className="w-4 h-4" />}
+          onClick={async () => {
+            if (await copyToClipboard(text)) {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2500);
+            }
+          }}
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+        <Button variant="success" icon={<Send className="w-4 h-4" />} onClick={() => shareToWhatsApp(text)}>
+          Share to WhatsApp
+        </Button>
+      </div>
+      <pre className="whitespace-pre-wrap text-sm font-mono bg-surface-muted rounded-md p-3 max-h-[60vh] overflow-y-auto text-fg">{text}</pre>
+    </Card>
+  );
+};
+
+const CoachSchedule: React.FC = () => {
+  const [month, setMonth] = useState(monthOf(todayISO()));
+  const [coach, setCoach] = useState('');
+  const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  return (
+    <EngineView state={state} reload={reload}>
+      {([eff, active]: [any, any]) => {
+        const coaches: string[] = (eff.coach_summaries || []).map((c: any) => c.coach_name).sort();
+        const scheduleId = active?.schedule_id || active?.schedule?.schedule_id;
+        const load = async (name: string) => {
+          setCoach(name);
+          setText(null);
+          setError('');
+          if (!name) return;
+          try {
+            if (!scheduleId) throw new Error('No schedule for this month yet (Schedule → Month Plans).');
+            const r: any = await engine.coachWhatsApp(scheduleId, name, month);
+            setText(r.message || r.text || r.whatsapp || r.whatsapp_text || JSON.stringify(r));
+          } catch (e: any) {
+            setError(e.message);
+          }
+        };
+        return (
+          <>
+            <FilterBar>
+              <MonthPicker value={month} onChange={(m) => { setMonth(m); setText(null); }} />
+              <Select value={coach} onChange={(e) => load(e.target.value)} className="w-auto" aria-label="Coach">
+                <option value="">Choose a coach</option>
+                {coaches.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </Select>
+            </FilterBar>
+            {error && <Alert tone="danger">{error}</Alert>}
+            {!coach ? (
+              <Card>
+                <EmptyState title="Choose a coach" message="Their schedule for the month appears here, ready to send." />
+              </Card>
+            ) : text === null && !error ? (
+              <Card>
+                <Skeleton lines={8} />
+              </Card>
+            ) : text ? (
+              <MessageBox text={text} />
+            ) : null}
+          </>
+        );
+      }}
+    </EngineView>
+  );
+};
+
+const AcademyMessage: React.FC = () => {
+  const [month, setMonth] = useState(monthOf(todayISO()));
+  const { state, reload } = useEngine(() => engine.effective(month), [month]);
+  return (
+    <>
+      <FilterBar>
+        <MonthPicker value={month} onChange={setMonth} />
+      </FilterBar>
+      <EngineView state={state} reload={reload}>
+        {(eff: any) => (eff.whatsapp_plain_text ? <MessageBox text={eff.whatsapp_plain_text} /> : <Card><EmptyState title="No classes this month" /></Card>)}
+      </EngineView>
+    </>
+  );
+};
+
+/** The coach-workspace daily report, for any coach (staff can read every coach's class log). */
+const DailyReport: React.FC = () => {
+  const [date, setDate] = useState(todayISO());
+  const [coaches, setCoaches] = useState<CoachDirectoryEntry[]>([]);
+  const [coachId, setCoachId] = useState('');
+  const [batches, setBatches] = useState<Batch[] | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    getSupabase()!
+      .rpc('student_coach_directory')
+      .then(({ data, error: e }) => {
+        if (e) setError(e.message);
+        setCoaches(((data || []) as CoachDirectoryEntry[]).filter((c) => c.active));
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!coachId) return;
+    setBatches(null);
+    getSupabase()!
+      .from('batches')
+      .select('id, user_id, syllabus_id, work_date, start_time, end_time, class_name, topic, homework, class_type, class_status, notes, created_at, updated_at')
+      .eq('user_id', coachId)
+      .eq('work_date', date)
+      .is('deleted_at', null)
+      .then(({ data, error: e }) => {
+        if (e) setError(e.message);
+        setBatches((data || []) as Batch[]);
+      });
+  }, [coachId, date]);
+
+  const theme = useMemo(() => ({ name: 'Monday' as const, ...NEUTRAL_THEME }), []);
+  return (
+    <>
+      <FilterBar>
+        <DatePicker value={date} onChange={setDate} />
+        <Select value={coachId} onChange={(e) => setCoachId(e.target.value)} className="w-auto" aria-label="Coach">
+          <option value="">Choose a coach</option>
+          {coaches.map((c) => (
+            <option key={c.user_id} value={c.user_id}>
+              {c.full_name}
+            </option>
+          ))}
+        </Select>
+      </FilterBar>
+      {error && <Alert tone="danger">{error}</Alert>}
+      {!coachId ? (
+        <Card>
+          <EmptyState title="Choose a coach" message="Their logged classes for the day become a WhatsApp report (demo classes are never included)." />
+        </Card>
+      ) : batches === null ? (
+        <Card>
+          <Skeleton lines={5} />
+        </Card>
+      ) : (
+        <Card padded={false}>
+          <DailyReportSection currentDateStr={date} batches={batches} theme={theme} />
+        </Card>
+      )}
+    </>
+  );
+};

@@ -11,6 +11,7 @@ import { CurriculumPage } from '../components/curriculum/CurriculumPage';
 import { WeeklyReportsPage } from '../components/reports/WeeklyReportsPage';
 import { AdminDashboard } from '../components/admin/AdminDashboard';
 import { SupabaseSetupModal } from '../components/SupabaseSetupModal';
+import { SchedulerCoachLinks } from '../features/coaches/SchedulerCoachLinks';
 
 export const WorkspaceRoute: React.FC = () => {
   const { coachProfile, settings, reloadProfile } = useAuth();
@@ -74,6 +75,9 @@ export const CoachesRoute: React.FC = () => {
         title="Coaches"
         description="Coach and admin accounts: create, reset passwords, activate / deactivate, coach role, availability and classes."
       />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-6">
+        <SchedulerCoachLinks />
+      </div>
     </div>
   );
 };

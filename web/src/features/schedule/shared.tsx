@@ -1,0 +1,93 @@
+import React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Badge, Button, Input } from '../../components/ui';
+import type { EngineClass } from './engineApi';
+
+export const pad2 = (n: number) => String(n).padStart(2, '0');
+export const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+export const monthOf = (iso: string) => iso.slice(0, 7);
+export const addDays = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+export const addMonths = (month: string, n: number) => {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+};
+export const monthLabel = (month: string) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+};
+export const dayLabel = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+/** Monday of the week containing iso. */
+export const weekStart = (iso: string) => {
+  const d = new Date(`${iso}T12:00:00`);
+  const dow = (d.getDay() + 6) % 7;
+  return addDays(iso, -dow);
+};
+
+/** "07:00 PM" → minutes since midnight, for sorting. */
+export function slotMinutes(slot: string): number {
+  const m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(slot || '');
+  if (!m) return 24 * 60;
+  let h = Number(m[1]) % 12;
+  if ((m[3] || '').toUpperCase() === 'PM') h += 12;
+  if (!m[3]) h = Number(m[1]);
+  return h * 60 + Number(m[2]);
+}
+
+export const BATCH_LABEL: Record<string, string> = { G: 'Group', L: 'Limited', I: 'Individual' };
+
+export const MonthPicker: React.FC<{ value: string; onChange: (m: string) => void }> = ({ value, onChange }) => (
+  <div className="inline-flex items-center gap-1">
+    <Button size="icon" variant="ghost" aria-label="Previous month" onClick={() => onChange(addMonths(value, -1))}>
+      <ChevronLeft className="w-4 h-4" />
+    </Button>
+    <Input type="month" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} className="w-40" aria-label="Month" />
+    <Button size="icon" variant="ghost" aria-label="Next month" onClick={() => onChange(addMonths(value, 1))}>
+      <ChevronRight className="w-4 h-4" />
+    </Button>
+  </div>
+);
+
+export const DatePicker: React.FC<{ value: string; onChange: (d: string) => void }> = ({ value, onChange }) => (
+  <div className="inline-flex items-center gap-1">
+    <Button size="icon" variant="ghost" aria-label="Previous day" onClick={() => onChange(addDays(value, -1))}>
+      <ChevronLeft className="w-4 h-4" />
+    </Button>
+    <Input type="date" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} className="w-44" aria-label="Date" />
+    <Button size="icon" variant="ghost" aria-label="Next day" onClick={() => onChange(addDays(value, 1))}>
+      <ChevronRight className="w-4 h-4" />
+    </Button>
+    <Button size="sm" variant="ghost" onClick={() => onChange(todayISO())}>
+      Today
+    </Button>
+  </div>
+);
+
+export const ClassChips: React.FC<{ c: EngineClass }> = ({ c }) => (
+  <div className="flex flex-wrap gap-1">
+    <Badge tone="primary">{c.student_level}</Badge>
+    <Badge>{BATCH_LABEL[c.batch_type] || c.batch_type}</Badge>
+    {/tournament/i.test(c.batch_name || '') && <Badge tone="warning">Tournament</Badge>}
+    {c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : null}
+  </div>
+);
+
+/** Rule check result from the engine (validateException). */
+export interface Violation {
+  rule?: string;
+  rule_id?: string;
+  message?: string;
+  description?: string;
+  severity?: string;
+  can_override?: boolean;
+  overridable?: boolean;
+}
+export const violationText = (v: Violation) => v.message || v.description || v.rule || v.rule_id || 'Rule problem';
+export const isBlocking = (v: Violation) => v.can_override === false || v.overridable === false || /^(block|never|critical)$/i.test(v.severity || '');

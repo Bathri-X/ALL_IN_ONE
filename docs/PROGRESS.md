@@ -13,6 +13,20 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 2 — Scheduler screens in the new UI ✅ (2026-11-15)
+
+Done
+- **Schedule** (`/schedule/:tab`): Day Planner (classes by time, move / add student / remove student / cancel / new class, every change rule-checked by the engine first; rule problems shown and saved only as an exception with a reason; never-overridable rules block), Week (coach × day grid), Month Plans (status, upload / template / export, generate from previous month, save effective as new version, activate / discard draft, **Publish sessions & quotas**), Action Center (health, items, plan options from the engine, done / snooze), Coach Workload (classes, hours, seats, levels, Excel / .ics per coach).
+- **Messages**: coach WhatsApp schedule, whole-academy text, and the coach-workspace daily class report — one page, copy / share.
+- **Schedules + .ics** from published sessions: coach My Schedule (`/api/my/sessions`, `.ics`), staff `/api/sessions`, student sessions + `.ics` (used by Student Profile, Phase 8).
+- **Settings → Engine rules** (all engine settings as a form + trainer priority matrix) and **Import** (Excel upload, template, summary, Super-Admin clear-all with typed confirmation). **Coaches** page: scheduler coach ↔ account links.
+- Engine calls through the typed client `src/features/schedule/engineApi.ts`; cold start shows "Scheduler is waking up…" and retries (`useEngine`).
+
+Checks
+- `npm run lint` ✅ · `vite build` ✅ · unit 4/4 ✅ · offline security 9 ✅ / 5 ✗ (locked-page routes arrive in Phases 4–7) · proxy smoke against the local engine: admin 200, coach 403, docs 404.
+
+Not ported 1:1 (kept in the engine, reachable later if needed): drag-and-drop in the Day Planner (replaced by Move dialog), student breaks / leave editor of the old Master Data hub (students are edited in Clevermate Students), batch editor, smart-batch / consolidation advisor screens.
+
 ## Phase 1 — Unified data + scheduler on Postgres ✅ (2026-11-15)
 
 Done
