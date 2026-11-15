@@ -82,11 +82,12 @@ export async function publishMonth(month: string, actorId: string | null) {
     levelByName: new Map((levelRows.data || []).map((l: any) => [String(l.name).toLowerCase(), l.level])),
   });
   const res = await rpc<{ sessions: number; cancelled: number }>('publish_class_sessions', { p_month: month, p_sessions: mapped.sessions });
-  // Monthly quotas follow the engine's required classes (source = scheduler; manual overrides are kept).
-  const quotas = await rpc<{ seeded: number }>('seed_monthly_quotas_from_scheduler', { p_month: month }).catch((e) => {
-    console.warn('[publish] quota seeding skipped:', e.message);
-    return { seeded: 0 };
-  });
+  // Monthly quotas follow the engine's required classes for THIS month (manual overrides are kept).
+  const idByCode = new Map((studentRows.data || []).map((s: any) => [String(s.student_code).toUpperCase(), s.id]));
+  const quotaRows = ((r.json?.student_schedules || []) as any[])
+    .map((st) => ({ student_id: idByCode.get(String(st.student_id || '').toUpperCase()), quota: Number(st.required_classes) }))
+    .filter((q) => q.student_id && Number.isFinite(q.quota) && q.quota >= 0);
+  const quotas = await rpc<{ seeded: number }>('seed_monthly_quotas', { p_month: month, p_quotas: quotaRows });
   if (actorId) {
     await audit(actorId, 'scheduler.publish', 'class_sessions', month, {
       month, sessions: res.sessions, cancelled: res.cancelled, quotas_seeded: quotas.seeded,

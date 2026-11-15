@@ -3,8 +3,10 @@ import { systemRoutes } from './system';
 import { accountRoutes } from './accounts';
 import { scheduleRoutes } from './schedule';
 import { sessionRoutes } from './sessions';
+import { attendanceRoutes } from './attendance';
+import { navRoutes } from './nav';
 
 /** Every API route of Clevermate. Order does not matter (paths are exact patterns). */
 export function buildRoutes(): RouteDef[] {
-  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes];
+  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes];
 }

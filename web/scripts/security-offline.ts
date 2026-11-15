@@ -97,8 +97,21 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   }
   const lockAdmin = all.filter((r) => /^\/api\/security\//.test(r.path));
   check('Every /api/security route is Super Admin only', lockAdmin.every((r) => r.auth === 'super_admin'), lockAdmin.filter((r) => r.auth !== 'super_admin').map((r) => r.path).join(', '));
-  const staffPrefixes = /^\/api\/(admin|attendance\/(review|direct|records|quota|requests\/approve)|schedule|audit|settings|today\/staff|nav-counts|month-end|students\/[^/]+\/(profile|history))/;
-  const staffRoutes = all.filter((r) => staffPrefixes.test(r.path));
+  // [method or '*', path pattern] that must never be reachable by a coach.
+  const STAFF_ONLY: [string, RegExp][] = [
+    ['*', /^\/api\/admin\//],
+    ['*', /^\/api\/schedule\//],
+    ['*', /^\/api\/sessions$/],
+    ['*', /^\/api\/students\/[^/]+\//],
+    ['*', /^\/api\/attendance\/requests\/[^/]+\/review$/],
+    ['*', /^\/api\/attendance\/requests\/approve-matching$/],
+    ['*', /^\/api\/attendance\/(direct|records\/|history)/],
+    ['PUT', /^\/api\/attendance\/quota$/],
+    ['*', /^\/api\/(audit|nav-counts|month-end|today\/staff)/],
+    ['PUT', /^\/api\/settings\//],
+    ['POST', /^\/api\/settings\//],
+  ];
+  const staffRoutes = all.filter((r) => STAFF_ONLY.some(([m, re]) => (m === '*' || m === r.method) && re.test(r.path)));
   check('Admin-only modules are declared staff (or stricter)', staffRoutes.every((r) => r.auth === 'staff' || r.auth === 'super_admin'), staffRoutes.filter((r) => r.auth === 'user' || r.auth === 'public').map((r) => `${r.method} ${r.path}`).join(', '));
 
   console.log('\n── Offline: guards (handlers replaced by spies) ──');

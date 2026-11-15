@@ -1,4 +1,10 @@
 import React from 'react';
-import { PlaceholderPage } from './Placeholder';
+import { useAuth } from '../app/AuthContext';
+import { CoachToday } from '../features/today/CoachToday';
+import { StaffToday } from '../features/today/StaffToday';
 
-export const TodayPage: React.FC = () => <PlaceholderPage title="Today" description="What needs doing now." phase="Phase 8" />;
+/** Landing page: what needs doing now (coach: my classes; staff: the Command Center). */
+export const TodayPage: React.FC = () => {
+  const { isStaff } = useAuth();
+  return isStaff ? <StaffToday /> : <CoachToday />;
+};

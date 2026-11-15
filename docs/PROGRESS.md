@@ -13,6 +13,18 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 | 5 | Render service for the scheduler + a long random `SCHEDULER_TOKEN` | web server → scheduler calls | Render env + `web/.env` (`SCHEDULER_URL`, `SCHEDULER_TOKEN`) |
 | 6 | Cloudflare Turnstile site key for the new domain (optional) | login human check | Netlify env `VITE_TURNSTILE_SITE_KEY` |
 
+## Phase 3 — Attendance ✅ (2026-11-16)
+
+Done
+- Migrations `20261116000000_attendance` (requests, request students, official records with the partial unique index, monthly quotas, append-only `attendance_audit`; functions submit / withdraw / review / approve-matching / direct / reverse / correct / set quota / seed quotas / quota rows; append-only triggers on every audit table) and `20261116010000_finish_class` (class log + request in one transaction).
+- Server: `/api/attendance/*` (finish, withdraw, requests with roster differences, review, approve-matching, direct, reverse, correct, quota get/set, history), `/api/nav-counts`; publish seeds quotas from the engine's per-month required classes.
+- UI: coach **Today** (my classes, Finish class, not submitted, my requests), **Finish class** drawer (pre-filled roster, add make-up student, syllabus covered, homework, notes), **My Requests** (status chips, withdraw), **My Students** (quota bar, pending, last class); staff **Approvals** (grouped by date, schedule-match / unscheduled / wrong coach / wrong date / extra / absent flags, approve-all-matching, per-student reject with reason, J/K/A/R, 30 s refresh, direct entry, recently reviewed), **Attendance & Quota** (stats, filters, sortable table, history drawer with quota override and reverse).
+
+Checks
+- `npm run test:db` **30/30** — every acceptance item of features/03 (pending/rejected don't deduct, double approval deducts once, direct entry after approval doesn't deduct, reverse restores with audit prev/new + reason, coach refused on review/direct/reverse, coach sees only own requests, audit rows can't be changed by any role, one audit row per student per action) plus Finish-class atomicity.
+- `npm run lint` ✅ · offline security: coach refused on all 25 admin routes ✅ (locked-page checks still waiting for Phases 4–7).
+- Concurrency: guaranteed by `SELECT … FOR UPDATE` on the request + the partial unique index; PGlite is single-connection, so a true two-connection race test runs in the live suite once Supabase exists.
+
 ## Phase 2 — Scheduler screens in the new UI ✅ (2026-11-15)
 
 Done
