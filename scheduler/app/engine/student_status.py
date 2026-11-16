@@ -90,8 +90,16 @@ def adjusted_quota(student: Dict[str, Any], month: str, required: int) -> int:
     The month's class count: break days taken out in proportion to the days the student is available, and a
     student who joins mid-month gets the weekly share for the weeks left (8 a month = 2 a week).
     """
+    from app.config import active_config
     share = available_share(student, month)
     quota = required if share >= 1 else int(round((required or 0) * share))
+    if getattr(active_config(), "profile", "") == "clevermate":
+        # Clevermate (Q5): a joiner gets the classes that fit from the start date (break days skipped), once
+        start = _parse(student.get("start_date"))
+        first, last = month_bounds(month)
+        if start and first < start <= last:
+            return mid_month_fit_quota(student, month, required)
+        return 0 if (start and start > last) else quota
     return min(quota, mid_month_quota(student, month, required))
 
 
@@ -108,6 +116,30 @@ def mid_month_quota(student: Dict[str, Any], month: str, required: int) -> int:
     days_left = (last - start).days + 1
     weeks_left = -(-days_left // 7)
     return min(required or 0, weekly * weeks_left)
+
+
+def mid_month_fit_quota(student: Dict[str, Any], month: str, required: int) -> int:
+    """
+    Clevermate (owner, Q5): a student who starts during the month gets as many classes as fit in that month only —
+    the dates from the start date on which they are available, never more than the monthly count, nothing carried over.
+    """
+    from datetime import timedelta
+    start = _parse(student.get("start_date"))
+    first, last = month_bounds(month)
+    if not start or start <= first or start > last:
+        return required if not (start and start > last) else 0
+    prefs = {"Monday": "mon_pref", "Tuesday": "tue_pref", "Wednesday": "wed_pref", "Thursday": "thu_pref",
+             "Friday": "fri_pref", "Saturday": "sat_pref", "Sunday": "sun_pref"}
+    avail = student.get("availability") or {}
+    dates, d = 0, start
+    while d <= last:
+        day = d.strftime("%A")
+        pref = str(student.get(prefs[day]) or "No Preference").strip().lower()
+        available = bool(avail.get(day)) if avail else pref not in ("not available", "na", "no", "off", "unavailable", "false", "0")
+        if available and not is_blocked_on(student, d, respect_history=False):
+            dates += 1
+        d += timedelta(days=1)
+    return min(required or 0, dates)
 
 
 def current_break(student: Dict[str, Any], today: Optional[date] = None) -> Optional[Dict[str, Any]]:

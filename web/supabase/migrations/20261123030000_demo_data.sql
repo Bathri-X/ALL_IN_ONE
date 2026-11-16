@@ -82,9 +82,14 @@ begin
   for v_s in select * from jsonb_array_elements(p -> 'students') loop
     select s.id into v_id from public.students s where s.is_demo and s.full_name = v_s ->> 'name';
     if v_id is null then
-      insert into public.students (full_name, level, batch_type, availability, time_preference, assigned_coach_id, batch_id, is_demo)
+      -- They "joined" on the day of the first seed: the current month gets classes from that day on (never invented
+      -- past classes); later seeds keep that date.
+      insert into public.students (full_name, level, batch_type, availability, time_preference, assigned_coach_id, batch_id,
+                                   joining_date, start_date, is_demo)
       values (v_s ->> 'name', (v_s ->> 'level')::smallint, v_s ->> 'batch_type', v_s -> 'availability', v_s ->> 'time_preference',
-              (v_coach ->> (v_s ->> 'level'))::uuid, v_s ->> 'batch_id', true);
+              (v_coach ->> (v_s ->> 'level'))::uuid, v_s ->> 'batch_id',
+              coalesce(nullif(p ->> 'start_date', '')::date, (now() at time zone 'Asia/Kolkata')::date),
+              nullif(p ->> 'start_date', '')::date, true);
       v_created := v_created + 1;
     else
       update public.students s set
@@ -221,6 +226,10 @@ begin
   -- The students themselves (contacts, engine extras, class-log links and rosters cascade).
   delete from public.students where id = any(v_ids);
   get diagnostics v_k = row_count; v_n := v_n || jsonb_build_object('students', v_k);
+  -- Months that only held demo classes go back to "not built" (Step 3's month lifecycle).
+  if to_regclass('public.schedule_months') is not null then
+    execute 'delete from public.schedule_months m where not exists (select 1 from public.class_sessions cs where cs.month = m.month)';
+  end if;
 
   -- Put back the academy setting the seed changed (only if nobody changed it since).
   select value::jsonb into v_manifest from scheduler.active_metadata where key = 'demo_seed';

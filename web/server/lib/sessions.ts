@@ -12,6 +12,8 @@ export interface EngineClass {
   student_level?: string;
   batch_type?: string;
   student_ids?: string[];
+  /** Set by the engine when an exception (MKCA ⓒ) changed this class. */
+  exception_metadata?: { exception_id?: string; subtype?: string } | null;
 }
 
 export interface SessionInput {
@@ -27,6 +29,8 @@ export interface SessionInput {
   level: number | null;
   level_name: string | null;
   kind: 'regular' | 'tournament';
+  change_marker: 'changed' | null;
+  exception_id: string | null;
   student_ids: string[];
 }
 
@@ -103,10 +107,13 @@ export function mapEngineClasses(
       coach_name: c.coach_name,
       batch_id: c.batch_name || null,
       batch_label: c.batch_name || null,
-      batch_type: c.batch_type && ['G', 'L', 'I'].includes(c.batch_type) ? c.batch_type : null,
+      // The engine's "L" is Clevermate's Squad (S).
+      batch_type: c.batch_type === 'L' ? 'S' : c.batch_type && ['G', 'S', 'I'].includes(c.batch_type) ? c.batch_type : null,
       level: levelName ? maps.levelByName.get(levelName.toLowerCase()) ?? null : null,
       level_name: levelName,
       kind: /tournament/i.test(c.batch_name || '') ? 'tournament' : 'regular',
+      change_marker: c.exception_metadata ? 'changed' : null,
+      exception_id: c.exception_metadata?.exception_id ? String(c.exception_metadata.exception_id).slice(0, 120) : null,
       student_ids: [...new Set(ids)],
     });
   }

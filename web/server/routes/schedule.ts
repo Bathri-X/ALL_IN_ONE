@@ -15,6 +15,44 @@ const MONTH = /^\d{4}-\d{2}$/;
 const SUPER_ONLY = [/^master\/clear-all$/, /^master\/all$/];
 /** Engine paths the proxy never forwards (old self-hosted UI, docs, file serving). */
 const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./];
+/**
+ * Engine writes for data Clevermate now owns (the engine reads them from Clevermate, so an engine-side edit would be
+ * overwritten and silently lost). Refused with where to make the change instead.
+ */
+const CLEVERMATE_OWNED: { re: RegExp; methods: string[]; where: string }[] = [
+  { re: /^master\/coaches\/priority/, methods: ['POST', 'PUT', 'DELETE'], where: 'Settings → Engine rules → Trainer priority matrix' },
+  { re: /^config$/, methods: ['POST', 'PUT'], where: 'Settings → Academy Configuration' },
+  { re: /^master\/students$/, methods: ['POST'], where: 'Students' },
+  { re: /^master\/coaches(\/[^/]+)?$/, methods: ['POST', 'DELETE'], where: 'Coaches' },
+];
+
+/** The month(s) an engine change touches (date / month in the body or query, the class moved from). */
+function touchedMonths(ctx: RouteContext): string[] {
+  const b = ctx.body || {};
+  const out = new Set<string>();
+  const add = (v: unknown) => {
+    const m = String(v || '').match(/^(\d{4}-\d{2})/);
+    if (m) out.add(m[1]);
+  };
+  [b.month, b.date, b.before?.date, b.after?.date, ctx.query.get('month'), ctx.query.get('date')].forEach(add);
+  for (const it of Array.isArray(b.option_set_items) ? b.option_set_items : []) add(it?.date);
+  if (b.year && b.month && Number.isInteger(Number(b.month))) add(`${b.year}-${String(b.month).padStart(2, '0')}`);
+  return [...out];
+}
+
+/** I17: a change to a published (locked) month reaches its class sessions at once (Today, Finish class, coach schedule). */
+export async function resyncPublishedMonths(months: string[]): Promise<void> {
+  if (!months.length) return;
+  const { data } = await getAdmin().from('schedule_months').select('month').eq('state', 'locked').in('month', months);
+  for (const row of data || []) {
+    try {
+      const r = await publishMonth(row.month, null);
+      await rpc('schedule_month_mark_synced', { p_month: row.month, p_sessions: r.sessions });
+    } catch (err: any) {
+      console.error(`[schedule] re-sync of ${row.month} failed:`, err?.message || err);
+    }
+  }
+}
 
 async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   const rest = ctx.params.splat || '';
@@ -23,6 +61,8 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
     throw new HttpError(403, 'Only a Super Admin can clear all scheduling data.', 'forbidden');
   }
   const method = ctx.req.method.toUpperCase();
+  const owned = CLEVERMATE_OWNED.find((o) => o.re.test(rest) && o.methods.includes(method));
+  if (owned) throw new HttpError(409, `This is managed in Clevermate now: use ${owned.where}.`, 'managed_in_clevermate');
   const r = await schedulerFetch(`/api/${rest}`, {
     method,
     query: ctx.req.query,
@@ -30,7 +70,8 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
     actor: ctx.actor,
   });
   if (method !== 'GET' && r.status < 400) {
-    await audit(ctx.actor.id, 'scheduler.change', 'schedule', null, { method, path: `/${rest}`.slice(0, 200), status: r.status, source: 'scheduler' });
+    await audit(ctx.actor.id, 'scheduler.change', 'schedule', null, { method, path: `/${rest}`.slice(0, 200), status: r.status, source: 'scheduler', module: 'schedule' });
+    await resyncPublishedMonths(touchedMonths(ctx));
   }
   if (r.json !== undefined) {
     const body = Array.isArray(r.json) ? { success: r.status < 400, data: r.json } : { success: r.status < 400, ...r.json };
@@ -65,7 +106,8 @@ async function upload(ctx: RouteContext): Promise<ApiResponse> {
  */
 export async function publishMonth(month: string, actorId: string | null) {
   if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
-  const r = await schedulerFetch(`/api/effective-schedule/${month}`);
+  // A cold engine on a remote database can need well over the default wait to compute a whole month.
+  const r = await schedulerFetch(`/api/effective-schedule/${month}`, { timeoutMs: 120_000 });
   if (r.status >= 400) throw new HttpError(502, `The engine could not build ${month}.`);
   const classes: EngineClass[] = r.json?.scheduled_classes || [];
 
@@ -97,7 +139,103 @@ export async function publishMonth(month: string, actorId: string | null) {
   return { ...res, quotasSeeded: quotas.seeded, unmatchedStudents: mapped.unmatchedStudents, unmatchedCoaches: mapped.unmatchedCoaches, badTimes: mapped.badTimes };
 }
 
+const MODES = ['straight', 'mixed'];
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+async function monthRow(month: string) {
+  const { data } = await getAdmin().from('schedule_months').select('*').eq('month', month).maybeSingle();
+  return data as any;
+}
+
+/** A queued build: when the engine has finished, record it once and return the summary. */
+async function buildResult(actorId: string, taskId: string, month: string, mode: string | null) {
+  const r = await schedulerFetch(`/api/engine/tasks/${encodeURIComponent(taskId)}`);
+  if (r.status === 404) throw new HttpError(404, 'That build is no longer known to the engine (it restarted). Build again.', 'not_found');
+  const task = r.json?.task || {};
+  if (task.status === 'failed') {
+    throw new HttpError(422, `The engine could not build ${month}: ${String(task.error || 'unknown error').replace(/^\d{3}:\s*/, '')}`, 'build_failed');
+  }
+  if (task.status !== 'completed') return { done: false, task_id: taskId, status: task.status || 'queued' };
+  const summary = task.result || {};
+  if (summary.protected) return { done: true, protected: true, reason: summary.reason, summary };
+  await rpc('schedule_month_record_build', { p_actor: actorId, p_month: month, p_mixing: mode || summary.level_mixing || null, p_summary: summary, p_task_id: taskId });
+  return { done: true, protected: false, summary };
+}
+
 export const scheduleRoutes: RouteDef[] = [
+  {
+    method: 'GET',
+    path: '/api/schedule/months',
+    auth: 'staff',
+    summary: 'Month lifecycle: built / published (locked) per month',
+    handler: async (ctx) => {
+      const from = ctx.query.get('from');
+      const to = ctx.query.get('to');
+      let q = getAdmin().from('schedule_months').select('*').order('month');
+      if (from && MONTH.test(from)) q = q.gte('month', from);
+      if (to && MONTH.test(to)) q = q.lte('month', to);
+      const { data, error } = await q;
+      if (error) throw new HttpError(500, 'Could not load the months.');
+      return ok({ success: true, months: data || [] });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/schedule/build',
+    auth: 'staff',
+    summary: 'Build a month with the engine (Straight / Mixed); refused for a published month',
+    handler: async (ctx) => {
+      const month = String(ctx.body?.month || '');
+      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      const mode = ctx.body?.mode ? String(ctx.body.mode) : null;
+      if (mode && !MODES.includes(mode)) throw new HttpError(400, 'Mode must be Straight or Mixed.');
+      const row = await monthRow(month);
+      if (row?.state === 'locked') {
+        throw new HttpError(409, `${month} is published, so it is locked and was not rebuilt. Nothing was changed. Unlock it on Month plans first if you really want to rebuild it.`, 'locked');
+      }
+      const [y, m] = month.split('-').map(Number);
+      const q = await schedulerFetch('/api/engine/tasks/enqueue', {
+        method: 'POST', actor: ctx.actor,
+        body: { task_type: 'month_build', payload: { month, year: y, month_num: m, level_mixing: mode } },
+      });
+      if (q.status >= 400) throw new HttpError(502, 'The engine did not accept the build.', 'scheduler_error');
+      const taskId = String(q.json?.task?.task_id || '');
+      // Short builds come back in one request; long ones are polled by the page (web functions have a time limit).
+      for (let i = 0; i < 12; i++) {
+        await sleep(1500);
+        const res = await buildResult(ctx.actor.id, taskId, month, mode);
+        if (res.done) return ok({ success: true, task_id: taskId, ...res });
+      }
+      return ok({ success: true, done: false, task_id: taskId });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/schedule/build/:taskId',
+    auth: 'staff',
+    summary: 'Progress / result of a queued build',
+    handler: async (ctx) => {
+      const month = String(ctx.query.get('month') || '');
+      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      const mode = ctx.query.get('mode');
+      if (!/^[A-Za-z0-9_-]{4,80}$/.test(ctx.params.taskId)) throw new HttpError(400, 'Invalid build id.');
+      return ok({ success: true, task_id: ctx.params.taskId, ...(await buildResult(ctx.actor.id, ctx.params.taskId, month, mode && MODES.includes(mode) ? mode : null)) });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/schedule/unlock',
+    auth: 'staff',
+    summary: 'Unlock a published month (published sessions stay until the next publish)',
+    handler: async (ctx) => {
+      const month = String(ctx.body?.month || '');
+      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      const r = await schedulerFetch('/api/schedule/month-status', { method: 'POST', body: { month, status: 'Draft' }, actor: ctx.actor });
+      if (r.status >= 400 && r.status !== 404) throw new HttpError(502, 'The engine could not unlock the month.', 'scheduler_error');
+      await rpc('schedule_month_set_locked', { p_actor: ctx.actor.id, p_month: month, p_locked: false, p_publish: null });
+      return ok({ success: true, month, state: 'draft' });
+    },
+  },
   ...(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const).map<RouteDef>((method) => ({
     method,
     path: '/api/schedule/engine/*',
@@ -110,8 +248,20 @@ export const scheduleRoutes: RouteDef[] = [
     method: 'POST',
     path: '/api/schedule/publish',
     auth: 'staff',
-    summary: 'Publish a month into class sessions + seed quotas',
-    handler: async (ctx) => ok({ success: true, ...(await publishMonth(String(ctx.body?.month || ''), ctx.actor.id)) }),
+    summary: 'Publish a month: lock it (no rebuild; changes through exceptions) + class sessions + quotas',
+    handler: async (ctx) => {
+      const month = String(ctx.body?.month || '');
+      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      const lock = await schedulerFetch('/api/schedule/month-status', { method: 'POST', body: { month, status: 'Finalized' }, actor: ctx.actor });
+      if (lock.status === 404) throw new HttpError(409, `${month} has not been built yet. Build it first, check the Action Center, then publish.`, 'not_built');
+      if (lock.status >= 400) throw new HttpError(502, 'The engine could not lock the month.', 'scheduler_error');
+      const res = await publishMonth(month, ctx.actor.id);
+      await rpc('schedule_month_set_locked', {
+        p_actor: ctx.actor.id, p_month: month, p_locked: true,
+        p_publish: { sessions: res.sessions, cancelled: res.cancelled, quotas_seeded: res.quotasSeeded, unmatched_students: res.unmatchedStudents.length },
+      });
+      return ok({ success: true, state: 'locked', ...res });
+    },
   },
   {
     method: 'GET',

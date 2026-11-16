@@ -66,8 +66,9 @@ def validate_student_data(
 
     if is_new:
         lvl = str(data.get("student_level") or "").strip()
-        if lvl not in LEVEL_NUMBERS:
-            errors.append(f"Level '{lvl}' is not one of the 8 academy levels ({', '.join(LEVEL_NUMBERS)}).")
+        from app.config import official_levels
+        if lvl not in official_levels():
+            errors.append(f"Level '{lvl}' is not one of the academy levels ({', '.join(official_levels())}).")
         if not normalize_batch_type(data.get("batch_type") or data.get("batch")):
             errors.append("Batch type must be G (Group), L (Limited) or I (Individual).")
 
@@ -187,6 +188,8 @@ def _check_matrix_allows(coach: str, level: str):
     if is_non_teaching_staff(canon):
         raise ValueError(f"'{coach}' is a coordinator and never teaches regular classes.")
     num = LEVEL_NUMBERS.get(level)
+    if get_active_config().profile == "clevermate":
+        return  # Clevermate: who may teach a level is the academy's own list (Coaches), not MKCA's matrix
     if canon in COACH_QUALIFICATION_MATRIX and num is not None:
         lo, hi = COACH_QUALIFICATION_MATRIX[canon]
         if not (lo <= num <= hi):
@@ -201,6 +204,8 @@ def onboard_new_coaches(coaches: Optional[List[Dict[str, Any]]] = None) -> List[
     """
     from app.storage.database import load_master_data_db
     cfg = get_active_config()
+    if cfg.profile == "clevermate":
+        return []  # Clevermate: the level list is edited on the Coaches page and comes with the configuration
     if coaches is None:
         coaches = load_master_data_db().get("coaches", [])
     listed = {canonical_coach_name(n) for names in cfg.coach_priority.values() for n in names}
@@ -240,7 +245,7 @@ def get_authoritative_priority_matrix(coaches: Optional[List[Dict[str, Any]]] = 
     onboard_new_coaches(coaches)
 
     matrix = {}
-    for lvl in OFFICIAL_8_LEVELS:
+    for lvl in (cfg.student_levels if cfg.profile == "clevermate" else OFFICIAL_8_LEVELS):
         ordered = _visible_priority_names(lvl, coaches, cfg)
         matrix[lvl] = [
             {"coach_name": name, "priority": idx, "is_primary": (idx == 1)}

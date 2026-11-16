@@ -31,6 +31,8 @@ truncate scheduler.schedules, scheduler.batches, scheduler.active_metadata, sche
 delete from scheduler.student_prefs;
 delete from public.class_session_students;
 delete from public.students;
+-- This throw-away database runs MKCA's academy (the "mkca_legacy" profile); Clevermate tests set their own config.
+insert into scheduler.active_metadata (key, value) values ('engine_profile', 'mkca_legacy');
 """
 
 

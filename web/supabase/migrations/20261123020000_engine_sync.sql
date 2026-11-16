@@ -4,8 +4,11 @@
 --     A student created in Students reaches the engine at once (Clevermate ID + typed fields; no engine row needed).
 --   * scheduler.coaches   = VIEW over coach accounts (coach_scheduling + coach_level_priority) ∪ legacy name-only
 --     coach rules (Excel-imported trainers without an account).
---   * scheduler.active_metadata['clevermate_config'] = the Academy Configuration + coach keys, rewritten by triggers
---     on every configuration change. The engine builds its rules from it (scheduler/app/clevermate_config.py).
+--   * scheduler.clevermate_config = VIEW with the Academy Configuration + coach keys (engine_config_json()). The engine
+--     builds its rules from it (scheduler/app/clevermate_config.py); configuration changes bump the engine's cache version.
+--   * The scheduler's own test-suite runs MKCA's academy on a throw-away copy of this database: a database marked
+--     active_metadata['engine_profile'] = 'mkca_legacy' gets the Phase 1 views (MKCA level names, per-student quota).
+--     Production never has that mark.
 -- Writes from the engine (Excel upload, break / leave) go back into the typed columns; the views are computed, so
 -- nothing can loop. Safe to run more than once.
 
@@ -74,6 +77,12 @@ returns text language sql immutable set search_path = '' as $$
   select ltrim(to_char(p::time, 'HH12:MI AM'), '0')
 $$;
 
+-- The scheduler test-suite's MKCA profile (see header). Never set in production.
+create or replace function scheduler.legacy_profile()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from scheduler.active_metadata where key = 'engine_profile' and value = 'mkca_legacy')
+$$;
+
 -- ───────────────────────────── Level names: the engine's stable keys ─────────────────────────────
 insert into public.level_names (name, level, unresolved, sort_order)
 select 'Level ' || n, n, false, 100 + n from generate_series(1, 10) n
@@ -132,7 +141,13 @@ create or replace view scheduler.students as
   left join public.students ls on ls.id = s.linked_student_id
   cross join lateral (select coalesce(case when jsonb_typeof(scheduler.try_jsonb(p.data_json)) = 'object'
                                            then scheduler.try_jsonb(p.data_json) end, '{}'::jsonb) j) base
-  where s.status = 'current' and s.student_code is not null;
+  where s.status = 'current' and s.student_code is not null and not scheduler.legacy_profile()
+  union all
+  -- MKCA profile (scheduler test-suite only): the Phase 1 composition
+  select s.student_code, s.full_name, coalesce(p.level_name, public.level_to_name(s.level)),
+         case when s.batch_type = 'S' then 'L' else coalesce(s.batch_type, 'G') end, s.region_timezone, p.required_classes, p.data_json
+  from public.students s join scheduler.student_prefs p on p.student_id = s.id
+  where s.status = 'current' and s.student_code is not null and scheduler.legacy_profile();
 
 /* Engine → Clevermate. The engine echoes the whole record it read, so translating back is exact; anything the
    typed columns don't hold stays in student_prefs.data_json. */
@@ -174,6 +189,28 @@ begin
 
   v_code := upper(btrim(new.student_id));
   v_name := left(coalesce(nullif(regexp_replace(btrim(coalesce(new.student_name, '')), '\s+', ' ', 'g'), ''), v_code), 120);
+  if scheduler.legacy_profile() then
+    -- MKCA profile (scheduler test-suite only): Phase 1 behaviour, the engine's record kept as it is.
+    select l.level, l.unresolved into v_level, v_unres from public.level_names l where lower(l.name) = lower(btrim(coalesce(new.student_level, '')));
+    select s.id into v_id from public.students s where upper(s.student_code) = (case when tg_op = 'UPDATE' then upper(old.student_id) else v_code end);
+    if v_id is null then
+      insert into public.students (full_name, student_code, level, level_unresolved, batch_type, region_timezone)
+      values (v_name, v_code, coalesce(v_level, 1), coalesce(v_unres, false) or v_level is null,
+              case when new.batch_type in ('G', 'L', 'I') then new.batch_type end, nullif(btrim(coalesce(new.region_timezone, '')), ''))
+      returning id into v_id;
+    else
+      update public.students s set full_name = v_name, student_code = v_code, level = coalesce(v_level, s.level),
+        level_unresolved = coalesce(v_unres, false) or v_level is null,
+        batch_type = case when new.batch_type in ('G', 'L', 'I') then new.batch_type else s.batch_type end,
+        region_timezone = nullif(btrim(coalesce(new.region_timezone, '')), ''), status = 'current'
+      where s.id = v_id;
+    end if;
+    insert into scheduler.student_prefs (student_id, level_name, required_classes, data_json, updated_at)
+    values (v_id, new.student_level, coalesce(new.required_classes, 0), coalesce(new.data_json, '{}'), now())
+    on conflict (student_id) do update set level_name = excluded.level_name, required_classes = excluded.required_classes,
+      data_json = excluded.data_json, updated_at = now();
+    return new;
+  end if;
   v_level := (regexp_match(btrim(coalesce(new.student_level, '')), '^Level\s+(\d{1,2})$', 'i'))[1]::smallint;
   if v_level is null then
     select l.level, l.unresolved into v_level, v_unres from public.level_names l where lower(l.name) = lower(btrim(coalesce(new.student_level, '')));
@@ -310,14 +347,14 @@ create or replace view scheduler.coaches as
   join public.profiles p on p.id = cs.profile_id
   join public.coach_profiles c on c.user_id = cs.profile_id
   -- "excluded" only keeps a coach out of tournaments; they still teach regular classes.
-  where c.coach_status = 'active' and p.account_status = 'active'
+  where c.coach_status = 'active' and p.account_status = 'active' and not scheduler.legacy_profile()
   union all
   select r.coach_name, r.levels_handled_json, r.monthly_capacity_min, r.monthly_capacity_max, r.data_json
   from scheduler.coach_rules r
   where r.active
-    and not exists (select 1 from public.coach_scheduling cs
+    and (scheduler.legacy_profile() or not exists (select 1 from public.coach_scheduling cs
                     where upper(cs.engine_key) = upper(r.coach_name) or upper(r.coach_name) = any(cs.aliases)
-                       or (r.profile_id is not null and cs.profile_id = r.profile_id));
+                       or (r.profile_id is not null and cs.profile_id = r.profile_id)));
 
 /* Engine writes to a coach. Coach ACCOUNTS are edited in Clevermate (Coaches → scheduling), so engine writes to them
    are ignored; name-only trainers (Excel) keep the Phase 1 behaviour in scheduler.coach_rules. */
@@ -325,7 +362,8 @@ create or replace function scheduler.coaches_view_write()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare v_name text := btrim(coalesce(case when tg_op = 'DELETE' then old.coach_name else new.coach_name end, ''));
 begin
-  if exists (select 1 from public.coach_scheduling cs where upper(cs.engine_key) = upper(v_name) or upper(v_name) = any(cs.aliases)) then
+  if not scheduler.legacy_profile()
+     and exists (select 1 from public.coach_scheduling cs where upper(cs.engine_key) = upper(v_name) or upper(v_name) = any(cs.aliases)) then
     return case when tg_op = 'DELETE' then old else new end;
   end if;
   if tg_op = 'DELETE' then
@@ -395,41 +433,32 @@ $$;
 revoke execute on function public.engine_config_json() from public, anon, authenticated;
 grant execute on function public.engine_config_json() to service_role;
 
-create or replace function public.publish_engine_config()
-returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  insert into scheduler.active_metadata (key, value) values ('clevermate_config', public.engine_config_json()::text)
-  on conflict (key) do update set value = excluded.value
-  where scheduler.active_metadata.value is distinct from excluded.value;
-  return null;
-end $$;
-revoke execute on function public.publish_engine_config() from public, anon, authenticated;
+-- The engine reads its configuration here (always present; an engine "clear all" can't wipe it).
+create or replace view scheduler.clevermate_config as
+  select case when scheduler.legacy_profile() then null else public.engine_config_json()::text end as config;
 
 do $$
 declare t text;
 begin
-  foreach t in array array['public.academy_batch_types', 'public.academy_hours', 'public.academy_settings',
-                           'public.curriculum_levels', 'public.coach_scheduling'] loop
-    execute format('drop trigger if exists publish_engine_config on %s', t);
-    execute format('create trigger publish_engine_config after insert or update or delete on %s
-                    for each statement execute function public.publish_engine_config()', t);
-  end loop;
-  -- Anything the engine views read bumps the engine's cache version.
+  -- Anything the engine reads (views, configuration) bumps the engine's cache version.
   foreach t in array array['public.coach_scheduling', 'public.coach_level_priority', 'public.coach_profiles',
-                           'public.profiles', 'public.curriculum_levels'] loop
+                           'public.profiles', 'public.curriculum_levels', 'public.academy_batch_types', 'public.academy_hours',
+                           'public.academy_settings'] loop
     execute format('drop trigger if exists bump_data_version on %s', t);
     execute format('create trigger bump_data_version after insert or update or delete on %s
                     for each statement execute function scheduler.bump_data_version()', t);
   end loop;
 end $$;
 
-insert into scheduler.active_metadata (key, value) values ('clevermate_config', public.engine_config_json()::text)
-on conflict (key) do update set value = excluded.value;
-
 -- ───────────────────────────── Privileges for the engine role (functions used inside its views) ─────────────────────────────
+revoke all on scheduler.clevermate_config from public, anon, authenticated;
+grant select on scheduler.clevermate_config to service_role;
+grant execute on function scheduler.legacy_profile() to service_role;
 do $$ begin
   grant execute on function scheduler.try_jsonb(text), public.availability_to_engine(jsonb), public.availability_merge(jsonb, jsonb),
-    public.weekday_names(), public.hhmm12(text), public.coach_tournament_role_text(text) to scheduler_engine;
+    public.weekday_names(), public.hhmm12(text), public.coach_tournament_role_text(text), scheduler.legacy_profile(),
+    public.engine_config_json(), public.level_to_name(smallint) to scheduler_engine;
+  grant select on scheduler.clevermate_config to scheduler_engine;
 exception when undefined_object then
   raise notice 'scheduler_engine missing (%); grant manually.', sqlerrm;
 end $$;

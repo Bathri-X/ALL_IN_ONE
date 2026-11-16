@@ -140,6 +140,37 @@ export const engine = {
 };
 
 /** Clevermate-side scheduling actions. */
+export interface MonthState {
+  month: string;
+  state: 'draft' | 'locked';
+  level_mixing: 'straight' | 'mixed' | null;
+  build_summary: BuildSummary | null;
+  built_at: string | null;
+  locked_at: string | null;
+  published_at: string | null;
+  sessions_published: number | null;
+  quotas_seeded: number | null;
+  synced_at: string | null;
+}
+export interface BuildSummary {
+  protected?: boolean;
+  reason?: string;
+  classes?: number;
+  students?: number;
+  students_full?: number;
+  students_short?: number;
+  classes_missing?: number;
+  level_mixing?: string;
+}
+export interface BuildResponse {
+  done: boolean;
+  task_id?: string;
+  status?: string;
+  protected?: boolean;
+  reason?: string;
+  summary?: BuildSummary;
+}
+
 export const scheduling = {
   status: () => apiFetch<{ configured: boolean; awake: boolean }>('/api/schedule/status'),
   publish: (month: string) =>
@@ -147,6 +178,12 @@ export const scheduling = {
       method: 'POST',
       body: { month },
     }),
+  months: (from?: string, to?: string) =>
+    apiFetch<{ months: MonthState[] }>(`/api/schedule/months?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`).then((r) => r.months),
+  build: (month: string, mode: 'straight' | 'mixed') => apiFetch<BuildResponse>('/api/schedule/build', { method: 'POST', body: { month, mode } }),
+  buildStatus: (taskId: string, month: string, mode: string) =>
+    apiFetch<BuildResponse>(`/api/schedule/build/${encodeURIComponent(taskId)}?month=${month}&mode=${mode}`),
+  unlock: (month: string) => apiFetch<{ month: string; state: string }>('/api/schedule/unlock', { method: 'POST', body: { month } }),
   coachLinks: () => apiFetch<{ links: { coach_name: string; profile_id: string | null; profile_name: string | null; active: boolean }[] }>('/api/schedule/coach-links'),
   linkCoach: (coach_name: string, profile_id: string | null) => apiFetch('/api/schedule/coach-links', { method: 'PUT', body: { coach_name, profile_id } }),
   async upload(target: 'master' | 'baseline', file: File, fields: Record<string, string> = {}) {

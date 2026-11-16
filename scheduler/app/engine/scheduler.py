@@ -35,7 +35,7 @@ from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass
 from app.config import (
     SystemConfig, DEFAULT_CONFIG, is_non_teaching_staff, normalize_batch_type, batch_max_capacity,
-    are_levels_compatible, tournament_eligibility, tournament_group_for_level
+    are_levels_compatible, tournament_eligibility, tournament_group_for_level, official_levels
 )
 from app.engine.time_utils import generate_date_range, check_student_start_slot
 from app.constants.levels import OFFICIAL_LEVELS
@@ -181,7 +181,7 @@ def classify_students(
         sid = s.student_id
         info = info_map.get(sid, {})
         # Unresolved is judged on the CURRENT master record, so fixing the level / batch type takes effect
-        still_unresolved = s.level_unresolved or s.batch_type_unresolved or s.student_level not in OFFICIAL_LEVELS
+        still_unresolved = s.level_unresolved or s.batch_type_unresolved or s.student_level not in official_levels()
         if sid not in baseline_ids:
             kinds[sid] = "new"
         elif still_unresolved:
@@ -268,6 +268,26 @@ def _split_oversized_tournaments(classes: list, coaches: List[CoachModel], confi
             busy[(cls.date, cls.time_slot)].add(target)
             extra.append(new_cls)
     classes.extend(extra)
+
+def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_map: Dict[str, StudentModel]) -> Dict[str, int]:
+    """
+    Fixed monthly quota (Clevermate: 12): an existing student's repeated weekly pattern can give more or fewer dates
+    than the quota. Extra dates are dropped from the end of the month; a shortfall is returned (student -> classes
+    still to place) so the placer adds them around the pattern. Classes left with nobody are removed.
+    """
+    missing: Dict[str, int] = {}
+    for sid in recurring_ids:
+        s = student_map.get(sid)
+        if s is None:
+            continue
+        mine = sorted([c for c in projected if sid in c.member_ids()], key=lambda c: (c.date, c.start_min))
+        quota = int(s.required_classes or 0)
+        for cls in mine[quota:]:
+            cls.remove_member(sid)
+        if len(mine) < quota:
+            missing[sid] = quota - len(mine)
+    projected[:] = [c for c in projected if c.members]
+    return missing
 
 def _class_capacity(cls, config: SystemConfig) -> int:
     """Capacity of a projected regular class: the batch type most of its members have (Group 8 / Limited 3 / Individual 1)."""
@@ -358,13 +378,25 @@ def _run_engine(
     if not schedule_id:
         schedule_id = f"SCH_{uuid.uuid4().hex[:8].upper()}"
     target_dates = generate_date_range(start_date, end_date)
-    source = load_absolute_source()
+    source = load_absolute_source(month_key(target_dates[0])) if target_dates else load_absolute_source()
     patterns, _ = derive_recurring_patterns(source.get("classes", []))
     info_map = source.get("students", {})
     student_map = {s.student_id: s for s in students}
     kinds = classify_students(students, source, patterns, reschedule_student_ids or [])
+    clevermate = getattr(config, "profile", "") == "clevermate"
+    fixed_quota = getattr(config, "quota_mode", "dynamic") == "fixed"
+    if clevermate:
+        for s in students:
+            info = info_map.get(s.student_id) or {}
+            if kinds.get(s.student_id) == "no_pattern":
+                kinds[s.student_id] = "new"  # nothing repeats: placed like a new student (never left unscheduled)
+            elif kinds.get(s.student_id) == "recurring" and info and (
+                    str(info.get("student_level") or "") != s.student_level
+                    or normalize_batch_type(info.get("batch_type")) != normalize_batch_type(s.batch_type)):
+                kinds[s.student_id] = "new"  # level or batch type changed since the locked month: placed afresh
 
     # 1. Existing classes: exact replay of protected months, recurring patterns elsewhere
+    topups: Dict[str, Dict[str, int]] = {}  # fixed quota: month -> {student: classes still to place}
     segments = []
     existing = []
     recurring_ids = [sid for sid, k in kinds.items() if k == "recurring"]
@@ -378,6 +410,8 @@ def _run_engine(
             _split_oversized_tournaments(projected, coaches, config)
             _split_oversized_regular(projected, coaches, config, patterns,
                                      derive_all_coach_availability(source.get("classes", []), config))
+            if fixed_quota:
+                topups[month] = _fit_recurring_to_quota(projected, recurring_ids, student_map)
             existing.extend(projected)
     _flag_recurring_coaches(existing, coaches)
     any_protected = any(p for _, _, p in segments)
@@ -414,7 +448,16 @@ def _run_engine(
     placement: Dict[str, Dict[str, Any]] = {}
     for m_dates in month_runs:
         m_quotas = {sid: len(recurring_dates(patterns[sid].keys(), m_dates)) for sid in quotas}
-        state, m_placement = place_new_students(to_place, coaches, m_dates, config, running, derived, m_quotas, allowed)
+        m_place = list(to_place)
+        m_allowed = dict(allowed)
+        for sid, missing in (topups.get(month_key(m_dates[0])) or {}).items() if m_dates else []:
+            # Fixed quota: the repeated pattern gave fewer classes than the quota; place the rest (same coach first)
+            s_obj = student_map[sid]
+            pat_coach = Counter(p["coach_name"] for p in patterns.get(sid, {}).values()).most_common(1)
+            m_place.append(s_obj.model_copy(update={"preferred_coach": pat_coach[0][0]}) if pat_coach and not s_obj.preferred_coach else s_obj)
+            m_quotas[sid] = missing
+            m_allowed[sid] = {d.strftime("%Y-%m-%d") for d in m_dates}
+        state, m_placement = place_new_students(m_place, coaches, m_dates, config, running, derived, m_quotas, m_allowed)
         running = state.classes
         for sid, res in m_placement.items():
             agg = placement.setdefault(sid, {"placed": 0, "quota": 0, "coach": res.get("coach"), "reason": None, "notes": []})
@@ -461,10 +504,14 @@ def _run_engine(
             elif res.get("reason"):
                 tracker.record_failure_reason(sid, res["reason"])
         elif kind in ("recurring", "reschedule"):
-            tracker.set_required_classes(sid, (s.required_classes if any_protected else 0) + own_generated)
+            if fixed_quota:
+                generated_months = sum(1 for _, _, p in segments if not p)
+                tracker.set_required_classes(sid, (s.required_classes if any_protected else 0) + s.required_classes * generated_months)
+            else:
+                tracker.set_required_classes(sid, (s.required_classes if any_protected else 0) + own_generated)
             res = placement.get(sid, {})
             if res.get("reason"):
-                tracker.record_failure_reason(sid, f"RESCHEDULE: {res['reason']}")
+                tracker.record_failure_reason(sid, res["reason"] if (fixed_quota and kind == "recurring") else f"RESCHEDULE: {res['reason']}")
             elif any_protected:
                 tracker.record_failure_reason(
                     sid,

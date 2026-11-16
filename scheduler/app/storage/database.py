@@ -883,6 +883,42 @@ def get_latest_schedule_for_month_db(month: str, db_path: Optional[str] = None) 
     conn.close()
     return get_schedule_db(row["schedule_id"], target_path) if row else None
 
+def list_locked_months_db(db_path: Optional[str] = None) -> List[str]:
+    """Months (YYYY-MM) with a Finalized schedule run, newest first (Clevermate: published = locked)."""
+    target_path = db_path or get_db_path()
+    init_db(target_path)
+    conn = get_connection(target_path)
+    try:
+        rows = conn.execute("""
+            SELECT DISTINCT substr(start_date, 1, 7) AS m FROM schedules
+            WHERE status = 'Finalized' AND substr(start_date, 1, 7) = substr(end_date, 1, 7)
+        """).fetchall()
+    finally:
+        conn.close()
+    return sorted({r[0] for r in rows if r[0]}, reverse=True)
+
+def set_month_schedule_status_db(month: str, status: str, db_path: Optional[str] = None) -> List[str]:
+    """Clevermate lock / unlock: sets every run of that month to Finalized or Draft. Returns the schedule ids."""
+    target_path = db_path or get_db_path()
+    init_db(target_path)
+    conn = get_connection(target_path)
+    try:
+        rows = conn.execute("""
+            SELECT schedule_id FROM schedules WHERE substr(start_date, 1, 7) = ? AND substr(end_date, 1, 7) = ?
+            ORDER BY created_at DESC
+        """, (month, month)).fetchall()
+    finally:
+        conn.close()
+    ids = [r[0] for r in rows]
+    if status == "Finalized":
+        ids = ids[:1]  # lock the month's latest run only
+    for sid in ids:
+        sched = get_schedule_db(sid, target_path)
+        if sched and sched.get("status") != status:
+            sched["status"] = status
+            save_schedule_db(sched, target_path)
+    return ids
+
 def get_finalized_schedule_for_range_db(start_date: str, end_date: str, db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
     Returns the most recent Finalized schedule whose date range overlaps start_date..end_date (YYYY-MM-DD),
@@ -914,6 +950,33 @@ def save_system_config_db(config_dict: Dict[str, Any], db_path: Optional[str] = 
     cursor.execute("INSERT OR REPLACE INTO active_metadata (key, value) VALUES ('system_config', ?)", (json.dumps(config_dict),))
     conn.commit()
     conn.close()
+
+def load_clevermate_config_db(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """
+    Clevermate's Academy Configuration for the engine (app/clevermate_config.py), or None for MKCA's own academy.
+    An explicit active_metadata['clevermate_config'] wins (tests); on the Clevermate Postgres the view
+    scheduler.clevermate_config provides it (NULL on a database marked as the MKCA test profile).
+    """
+    target_path = db_path or get_db_path()
+    init_db(target_path)
+    conn = get_connection(target_path)
+    try:
+        row = conn.execute("SELECT value FROM active_metadata WHERE key = 'clevermate_config'").fetchone()
+        if row and row[0]:
+            return json.loads(row[0])
+        if using_postgres():
+            try:
+                row = conn.execute("SELECT config FROM clevermate_config").fetchone()
+            except Exception:
+                return None
+            if row and row[0]:
+                return json.loads(row[0])
+        return None
+    except Exception as e:
+        print(f"[CONFIG] Could not read the Clevermate configuration: {e}", flush=True)
+        return None
+    finally:
+        conn.close()
 
 def load_system_config_db(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
@@ -1387,6 +1450,8 @@ def seed_october_baseline_if_missing(db_path: Optional[str] = None):
     """
     target_path = db_path or get_db_path()
     init_db(target_path)
+    if load_clevermate_config_db(target_path):
+        return  # Clevermate's academy has no MKCA October schedule (data rules: no MKCA people or schedules)
     conn = get_connection(target_path)
     cursor = conn.cursor()
     cursor.execute("SELECT COUNT(*) FROM absolute_baselines WHERE month = '2026-10'")
@@ -1482,6 +1547,8 @@ def seed_september_baseline_if_missing(db_path: Optional[str] = None):
     init_db(target_path)
     conn = get_connection(target_path)
     cursor = conn.cursor()
+    if load_clevermate_config_db(target_path):
+        return
     cursor.execute("SELECT COUNT(*) FROM absolute_baselines WHERE month = '2026-09' AND status = 'Active'")
     cnt = cursor.fetchone()[0]
     conn.close()

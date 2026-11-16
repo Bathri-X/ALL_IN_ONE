@@ -287,8 +287,10 @@ class NewStudentPlacer:
                 # can repeat instead of drifting later)
                 p_rank = self._pattern_rank(opt, pattern or set(), weekly_slots)
                 repeats = -self._weeks_free(student, opt) if p_rank[0] == 1 or not pattern else 0
-                key = (opt.level_rank, p_rank, repeats, opt.pref_miss,
-                       0 if opt.kind == "join" else 1, adjacent,
+                # The coach's preferred timing ranks right after "join an existing class" (filling classes stays
+                # first, as in MKCA); among new classes, inside the preferred timing wins. MKCA configs have none: 0
+                key = (opt.level_rank, p_rank, repeats, opt.pref_miss, 0 if opt.kind == "join" else 1,
+                       self.rules.preferred_miss(opt.coach_key, opt.day, opt.start_min), adjacent,
                        d_str, opt.start_min, self._coach_rank(opt.coach_key, student))
                 if best_key is None or key < best_key:
                     best, best_key = opt, key

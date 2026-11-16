@@ -46,14 +46,22 @@ SATURDAY_9PM_EXCEPTION_RECORD_ID = "MKS00165 & MKS00164"
 # Bump when the defaults below change in a way older saved configs must be migrated to.
 CONFIG_SCHEMA_VERSION = 2
 
+def active_config() -> "SystemConfig":
+    """The configuration the running engine uses (main.set_current_config keeps this module's copy current)."""
+    return CURRENT_CONFIG
+
 def canonical_coach_name(name: Optional[str]) -> str:
-    """Upper-cased coach name with known aliases resolved (BATHRINATH -> BATHRI)."""
+    """Upper-cased coach name with the configured aliases resolved (MKCA: BATHRINATH -> BATHRI)."""
     clean = str(name or "").strip().upper()
-    return COACH_NAME_ALIASES.get(clean, clean)
+    cfg = globals().get("CURRENT_CONFIG")
+    aliases = getattr(cfg, "coach_name_aliases", None) if cfg is not None else None
+    return (aliases if aliases is not None else COACH_NAME_ALIASES).get(clean, clean)
 
 def is_non_teaching_staff(name: Optional[str]) -> bool:
-    """True for the coordinator (HEMA), who is never assigned regular classes."""
-    return canonical_coach_name(name) in [canonical_coach_name(n) for n in NON_TEACHING_STAFF]
+    """True for a coordinator (MKCA: HEMA), who is never assigned regular classes. Clevermate: from configuration."""
+    cfg = globals().get("CURRENT_CONFIG")
+    staff = getattr(cfg, "non_teaching_staff", None) if cfg is not None else None
+    return canonical_coach_name(name) in [canonical_coach_name(n) for n in (staff if staff is not None else NON_TEACHING_STAFF)]
 
 def apply_coach_qualification_matrix(
     coach_priority: Dict[str, List[str]],
@@ -124,6 +132,8 @@ class CoachScheduleLimits(BaseModel):
     monthly_min: Optional[int] = None
     monthly_max: Optional[int] = None
     days: Dict[str, CoachDayWindow] = {}
+    # Clevermate: the coach's preferred timing per weekday ("HH:MM-HH:MM"); inside it ranks first, never changes feasibility
+    preferred_windows: Dict[str, List[str]] = {}
 
 class TournamentGroup(BaseModel):
     group_id: str
@@ -230,9 +240,28 @@ def get_coach_schedule_limits(coach_name: str, config: Optional["SystemConfig"] 
     return cfg.coach_schedule_limits.get(canonical_coach_name(coach_name))
 
 def level_number(level: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[int]:
-    """1-8 for an official level, None for anything else."""
-    groups = (config.level_groups if config is not None else None) or LEVEL_NUMBERS
+    """The level's number (MKCA 1-8, Clevermate "Level N" -> N), None for anything else."""
+    cfg = config if config is not None else globals().get("CURRENT_CONFIG")
+    groups = (cfg.level_groups if cfg is not None else None) or LEVEL_NUMBERS
     return groups.get(str(level or "").strip())
+
+def official_levels(config: Optional["SystemConfig"] = None) -> List[str]:
+    """The academy's levels in order (MKCA's 8 named levels, or Clevermate's "Level 1".."Level 10")."""
+    cfg = config if config is not None else globals().get("CURRENT_CONFIG")
+    return list(cfg.student_levels) if cfg is not None else list(LEVEL_NUMBERS)
+
+def is_isolated_level(level: Optional[str], config: Optional["SystemConfig"] = None) -> bool:
+    """A level that never shares a class with another level (MKCA: Basic 1; Clevermate: levels 1 and 2)."""
+    cfg = config if config is not None else globals().get("CURRENT_CONFIG")
+    isolated = getattr(cfg, "isolated_levels", None) if cfg is not None else None
+    return str(level or "").strip() in (isolated if isolated is not None else ["Basic 1"])
+
+def batch_type_label(code: Optional[str], config: Optional["SystemConfig"] = None) -> str:
+    """Display name of a batch type code (Clevermate: L = Squad)."""
+    cfg = config if config is not None else globals().get("CURRENT_CONFIG")
+    labels = getattr(cfg, "batch_type_labels", None) if cfg is not None else None
+    c = normalize_batch_type(code)
+    return (labels or {"G": "Group", "L": "Limited", "I": "Individual"}).get(c, c or str(code or ""))
 
 def level_step_distance(level_a: Optional[str], level_b: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[int]:
     """Absolute number of level steps between two levels, None if either is unknown."""
@@ -244,14 +273,18 @@ def level_step_distance(level_a: Optional[str], level_b: Optional[str], config: 
 def level_compatibility(student_level: Optional[str], class_level: Optional[str], config: Optional["SystemConfig"] = None) -> str:
     """
     'exact' (same level), 'adjacent' (one level above or below; a fallback only when no exact option exists)
-    or 'incompatible' (2+ levels apart, unknown level, or Basic 1 with any other level).
+    or 'incompatible' (2+ levels apart, unknown level, or an isolated level with any other level).
+    Engine mode "straight" (Clevermate default): students are only ever combined with their own level.
     """
     dist = level_step_distance(student_level, class_level, config)
     if dist is None:
         return "incompatible"
     if dist == 0:
         return "exact"
-    if "Basic 1" in (str(student_level).strip(), str(class_level).strip()):
+    if is_isolated_level(student_level, config) or is_isolated_level(class_level, config):
+        return "incompatible"
+    cfg = config if config is not None else globals().get("CURRENT_CONFIG")
+    if getattr(cfg, "level_mixing", "mixed") == "straight":
         return "incompatible"
     return "adjacent" if dist == 1 else "incompatible"
 
@@ -338,7 +371,7 @@ def tournament_coach_order(
     order = []
 
     primary = canonical_coach_name(rules.primary_coordinator)
-    if day_name == "Sunday" and primary_assigned_today < rules.primary_coordinator_max_per_sunday:
+    if primary and day_name == "Sunday" and primary_assigned_today < rules.primary_coordinator_max_per_sunday:
         order.append(primary)
     for coordinator, coord_levels in rules.level_coordinators.items():
         c = canonical_coach_name(coordinator)
@@ -564,6 +597,25 @@ def get_default_rules_registry() -> List[ConstraintRule]:
     ]
 
 class SystemConfig(BaseModel):
+    # "mkca_legacy": MKCA's academy (the constants below; used by the existing test-suite).
+    # "clevermate": built from Clevermate's Academy Configuration (app/clevermate_config.py).
+    profile: str = "mkca_legacy"
+    # Levels that never share a class with another level
+    isolated_levels: List[str] = ["Basic 1"]
+    # "mixed" = MKCA (one level apart when nothing else fits); "straight" = own level only (Clevermate default)
+    level_mixing: str = "mixed"
+    # Staff who never teach regular classes (coordinators) and other spellings of coach names
+    non_teaching_staff: List[str] = Field(default_factory=lambda: list(NON_TEACHING_STAFF))
+    coach_name_aliases: Dict[str, str] = Field(default_factory=lambda: dict(COACH_NAME_ALIASES))
+    # "dynamic" = MKCA (an existing student gets every date of their usual weekdays); "fixed" = the student's
+    # monthly number every month (Clevermate: the academy quota, 12)
+    quota_mode: str = "dynamic"
+    # Where existing students' weekly patterns come from: MKCA's absolute month, or the latest locked month
+    pattern_source: str = "absolute_month"
+    # Display names of the batch type codes and the under-size wording ("Squad short by 1")
+    batch_type_labels: Dict[str, str] = Field(default_factory=lambda: {"G": "Group", "L": "Limited", "I": "Individual"})
+    short_by_wording: bool = False
+
     student_levels: List[str] = [
         "Basic 1",
         "Basic 2",

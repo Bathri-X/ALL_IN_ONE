@@ -60,14 +60,24 @@ def trigger_scheduling_run(req: ScheduleRequest):
         # A student starting during the month gets the weekly share for the weeks left (8 a month = 2 a week)
         start = str(s.get("start_date") or "")[:10]
         if start and s_date.isoformat() < start <= e_date.isoformat():
-            from app.engine.student_status import mid_month_quota
-            s = dict(s, required_classes=mid_month_quota(s, s_date.strftime("%Y-%m"), s.get("required_classes") or 0))
+            from app.engine.student_status import mid_month_fit_quota, mid_month_quota
+            # Clevermate (Q5): as many classes as fit from the start date; MKCA: the weekly share for the weeks left
+            fit = mid_month_fit_quota if getattr(_m.CURRENT_CONFIG, "profile", "") == "clevermate" else mid_month_quota
+            s = dict(s, required_classes=fit(s, s_date.strftime("%Y-%m"), s.get("required_classes") or 0))
         students.append(StudentModel(**s))
     coaches = [CoachModel(**c) for c in _m.ACTIVE_DATA.get("coaches", [])]
 
+    # Clevermate: the Build dialog's two buttons choose the engine mode for this run (Straight / Mixed)
+    run_cfg = _m.CURRENT_CONFIG
+    mode = (getattr(req, "level_mixing", None) or "").strip().lower()
+    if mode:
+        if mode not in ("straight", "mixed"):
+            raise HTTPException(status_code=400, detail="level_mixing must be 'straight' or 'mixed'.")
+        run_cfg = _m.CURRENT_CONFIG.model_copy(update={"level_mixing": mode})
+
     # October 2026 is an exact replay of the active absolute baseline (run_scheduler); the baseline itself is never written
     try:
-        result = run_scheduler(students, coaches, s_date, e_date, _m.CURRENT_CONFIG,
+        result = run_scheduler(students, coaches, s_date, e_date, run_cfg,
                                reschedule_student_ids=req.reschedule_student_ids or None)
     except ScheduleIntegrityError as e:
         raise HTTPException(status_code=422, detail=f"Schedule rejected: {e}")
@@ -78,6 +88,8 @@ def trigger_scheduling_run(req: ScheduleRequest):
         res_dict["accountability_passed"] = True
     res_dict["master_data_fingerprint"] = compute_master_data_fingerprint(config_dict=_m.CURRENT_CONFIG.model_dump())
     res_dict["is_stale"] = False
+    if mode:
+        res_dict["level_mixing"] = mode
     save_schedule_db(res_dict)
 
     # A run over one whole calendar month becomes that month's active baseline, which every page reads
@@ -315,6 +327,30 @@ def export_individual_student_ics(schedule_id: str, student_id: str, month: Opti
         media_type="text/calendar",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
+
+
+class MonthStatusRequest(BaseModel):
+    month: str
+    status: str
+
+
+@router.post("/api/schedule/month-status")
+def set_month_status(req: MonthStatusRequest):
+    """
+    Clevermate month lifecycle: "Finalized" locks the month (publishing) — re-runs are refused and later changes go
+    through the exception flow; the locked classes become the next month's pattern. "Draft" unlocks it.
+    """
+    import re as _re
+    if not _re.match(r"^\d{4}-\d{2}$", req.month or ""):
+        raise HTTPException(status_code=400, detail="Month must be YYYY-MM.")
+    if req.status not in ("Draft", "Finalized"):
+        raise HTTPException(status_code=400, detail="Status must be 'Draft' or 'Finalized'")
+    from app.storage.database import set_month_schedule_status_db
+    ids = set_month_schedule_status_db(req.month, req.status)
+    if not ids:
+        raise HTTPException(status_code=404, detail=f"No schedule has been built for {req.month} yet. Build it first.")
+    ScheduleEventBus.emit_change(req.month)
+    return {"month": req.month, "status": req.status, "schedule_ids": ids}
 
 
 @router.post("/api/schedule/{schedule_id}/status")

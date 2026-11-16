@@ -400,8 +400,8 @@ def save_master_student(req: MasterStudentRequest):
                     "breaks", "status_history", "status", "review_note", "requirement_mode", "start_date", "batch_name"):
             if key in prev_record and key not in s_dict:
                 s_dict[key] = prev_record[key]
-        from app.constants.levels import OFFICIAL_LEVELS
-        if s_dict.get("student_level") in OFFICIAL_LEVELS and s_dict.get("student_level") != prev_record.get("student_level"):
+        from app.config import official_levels
+        if s_dict.get("student_level") in official_levels() and s_dict.get("student_level") != prev_record.get("student_level"):
             s_dict["level_unresolved"] = False
         if s_dict.get("batch_type") in ("G", "L", "I") and s_dict.get("batch_type") != prev_record.get("batch_type"):
             s_dict["batch_type_unresolved"] = False

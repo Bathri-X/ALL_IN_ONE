@@ -3,6 +3,9 @@
  *
  *   npm run seed:demo                 create / refresh (idempotent: a second run changes nothing)
  *   npm run seed:demo -- --remove     delete ONLY demo rows and the demo logins (refuses if real data depends on them)
+ *   npm run seed:demo -- --schedule   after seeding: build this month and next with the engine (Straight), publish
+ *                                     both (lock + class sessions + quotas) and report who was placed — needs
+ *                                     SCHEDULER_URL / SCHEDULER_TOKEN and the Supabase keys, like the web server
  *   options: --db <postgres url> (default SUPABASE_DB_URL) · --auth=local-test (local throw-away database only:
  *            logins are inserted directly instead of through the Supabase Admin API)
  *
@@ -27,6 +30,7 @@ const arg = (name: string) => {
   return args[i].includes('=') ? args[i].split('=').slice(1).join('=') : args[i + 1];
 };
 const REMOVE = args.includes('--remove');
+const SCHEDULE = args.includes('--schedule');
 const LOCAL_AUTH = arg('auth') === 'local-test';
 const dbUrl = (arg('db') || process.env.SUPABASE_DB_URL || '').trim();
 
@@ -117,6 +121,8 @@ async function seed(c: pg.Client) {
     students,
     batches,
     morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] },
+    // The day the demo students "join" (India time): the current month is planned from today on.
+    start_date: new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10),
   };
   await c.query('begin');
   try {
@@ -129,6 +135,62 @@ async function seed(c: pg.Client) {
   } catch (e) {
     await c.query('rollback');
     throw e;
+  }
+}
+
+/** Build + publish this month and next through the same code the web server uses; prints the report. */
+async function buildAndPublish(c: pg.Client) {
+  const actor = await actorId(c);
+  const { schedulerFetch } = await import('../server/core/scheduler');
+  const { publishMonth } = await import('../server/routes/schedule');
+  const { rpc } = await import('../server/core/supabase');
+  const now = new Date(Date.now() + 5.5 * 3600_000);
+  const months = [0, 1].map((n) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + n, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+  console.log('\n── Build and publish ──');
+  for (const month of months) {
+    const row = (await c.query(`select state from public.schedule_months where month = $1`, [month])).rows[0];
+    if (row?.state === 'locked') {
+      console.log(`${month}: already published (locked) — left as it is.`);
+      continue;
+    }
+    const [y, m] = month.split('-').map(Number);
+    const started = Date.now();
+    const q = await schedulerFetch('/api/engine/tasks/enqueue', {
+      method: 'POST', body: { task_type: 'month_build', payload: { month, year: y, month_num: m, level_mixing: 'straight' } },
+    });
+    if (q.status >= 400) fail(`The engine refused the build of ${month} (${q.status}).`);
+    let task: any = q.json?.task;
+    while (task && !['completed', 'failed'].includes(task.status)) {
+      await new Promise((r) => setTimeout(r, 2000));
+      task = (await schedulerFetch(`/api/engine/tasks/${task.task_id}`, { timeoutMs: 30_000 })).json?.task;
+    }
+    if (!task || task.status === 'failed') fail(`The build of ${month} failed: ${task?.error || 'unknown error'}`);
+    let sum = task.result || {};
+    if (sum.protected) {
+      // Locked in the engine but not yet published here (e.g. an earlier run stopped half-way): publish it as it is.
+      console.log(`${month}: already locked in the engine — publishing it as it is.`);
+      sum = (await c.query(`select build_summary from public.schedule_months where month = $1`, [month])).rows[0]?.build_summary || {};
+    } else {
+      await rpc('schedule_month_record_build', { p_actor: actor, p_month: month, p_mixing: 'straight', p_summary: sum, p_task_id: task.task_id });
+    }
+    const lock = await schedulerFetch('/api/schedule/month-status', { method: 'POST', body: { month, status: 'Finalized' } });
+    if (lock.status >= 400) fail(`Could not lock ${month} in the engine (${lock.status}).`);
+    const pub = await publishMonth(month, actor);
+    await rpc('schedule_month_set_locked', {
+      p_actor: actor, p_month: month, p_locked: true,
+      p_publish: { sessions: pub.sessions, cancelled: pub.cancelled, quotas_seeded: pub.quotasSeeded, unmatched_students: pub.unmatchedStudents.length },
+    });
+    const ac = (await schedulerFetch(`/api/action-center?month=${month}`, { timeoutMs: 120_000 })).json || {};
+    const n = ac.counts || {};
+    console.log(`${month}: built in ${Math.round((Date.now() - started) / 1000)} s — ${sum.classes} classes; ` +
+      `${sum.students_full} of ${sum.students} students have all their classes, ${sum.students_short} short (${sum.classes_missing} classes missing).`);
+    console.log(`         published & locked: ${pub.sessions} class sessions, ${pub.quotasSeeded} quotas` +
+      `${pub.unmatchedStudents.length ? `, ${pub.unmatchedStudents.length} student IDs not matched` : ''}${pub.unmatchedCoaches.length ? `, coaches without an account: ${pub.unmatchedCoaches.join(', ')}` : ''}.`);
+    console.log(`         Action Center: ${n.need_you ?? '?'} need you (${n.missing_students ?? 0} students missing ${n.missing_classes ?? 0} classes, ` +
+      `${n.needs_fix ?? 0} to fix, ${n.needs_ok ?? 0} need your OK), ${n.fyi ?? 0} for your info; health ${ac.health?.score ?? '?'}.`);
   }
 }
 
@@ -167,7 +229,10 @@ async function main() {
   await c.connect();
   try {
     if (REMOVE) await remove(c);
-    else await seed(c);
+    else {
+      await seed(c);
+      if (SCHEDULE) await buildAndPublish(c);
+    }
   } finally {
     await c.end();
   }

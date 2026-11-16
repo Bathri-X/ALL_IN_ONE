@@ -41,7 +41,8 @@ export function slotMinutes(slot: string): number {
   return h * 60 + Number(m[2]);
 }
 
-export const BATCH_LABEL: Record<string, string> = { G: 'Group', L: 'Limited', I: 'Individual' };
+/** Batch type names (the engine's "L" is Clevermate's Squad). Academy Configuration may rename them; see batchTypeName(). */
+export const BATCH_LABEL: Record<string, string> = { G: 'Group', L: 'Squad', S: 'Squad', I: 'Individual' };
 
 export const MonthPicker: React.FC<{ value: string; onChange: (m: string) => void }> = ({ value, onChange }) => (
   <div className="inline-flex items-center gap-1">

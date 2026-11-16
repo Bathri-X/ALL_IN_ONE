@@ -52,6 +52,21 @@ class NewPlacementCoachRules:
         coach = self.coach_map.get(canonical_coach_name(coach_key))
         return bool(coach) and coach.can_handle_level(level, self.config)
 
+    def preferred_miss(self, coach_key: str, day_name: str, start_min: int) -> int:
+        """0 when the class lies inside the coach's preferred timing that day (or the coach has none), else 1."""
+        limits = get_coach_schedule_limits(canonical_coach_name(coach_key), self.config)
+        preferred = getattr(limits, "preferred_windows", None) or {}
+        if limits is None or not preferred:
+            return 0
+        end_min = start_min + (self.config.class_duration_minutes or 60)
+        for w in preferred.get(day_name, []):
+            parts = str(w).replace("–", "-").split("-")
+            a = parse_time_to_minutes(parts[0]) if parts else None
+            b = parse_time_to_minutes(parts[1]) if len(parts) > 1 else None
+            if a is not None and b is not None and a <= start_min and end_min <= b:
+                return 0
+        return 1
+
     def priority_rank(self, coach_key: str, level: str) -> int:
         names = [canonical_coach_name(n) for n in self.config.coach_priority.get(str(level).strip(), [])]
         key = canonical_coach_name(coach_key)

@@ -359,6 +359,9 @@ def has_explicit_slot_permission(student: Any, weekday: str, start: str, config:
     """
     if is_approved_slot_exception(_student_field(student, "student_id"), weekday, start, config):
         return True
+    rule = get_slot_rule(weekday, start, config)
+    if rule is not None and getattr(rule, "note", "") == "morning" and _student_field(student, "is_morning_available"):
+        return True  # Clevermate morning slots: only for students whose time preference is Morning
     start_min = parse_time_to_minutes(start or "")
     if start_min is None:
         return False

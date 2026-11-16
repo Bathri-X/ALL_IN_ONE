@@ -578,8 +578,9 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
     so a break October already had repeats here; nothing is changed, it is reported for the admin to fix.
     One issue per weekly slot (weekday, start, coach) and rule, naming the dates it happens on.
     """
-    from app.config import DEFAULT_CONFIG, batch_max_capacity
-    cfg = config or DEFAULT_CONFIG
+    from app.config import active_config, batch_max_capacity, is_isolated_level
+    from app.engine.time_utils import is_approved_slot_exception
+    cfg = config or active_config()
     label = month_label(month)
     found: Dict[Tuple[str, str, str, str], Dict[str, Any]] = {}
 
@@ -599,9 +600,12 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
         by_coach_day[(coach, str(cls.get("date", "")))].append(cls)
         start = _slot_minutes(cls.get("time_slot"))
         weekday = _class_weekday(cls)
-        close = 15 * 60 if weekday == "Sunday" else 21 * 60
-        if start + 60 > close and not (weekday == "Saturday" and sids == ["MKS00165 & MKS00164"]):
-            note("ENDS_AFTER_HOURS", "action", cls, f"the class ends after {'3:00 PM' if weekday == 'Sunday' else '9:00 PM'}")
+        latest = str((cfg.latest_class_end or {}).get(weekday) or ("15:00" if weekday == "Sunday" else "21:00"))
+        close = int(latest[:2]) * 60 + int(latest[3:5])
+        if (start + (cfg.class_duration_minutes or 60) > close and not (weekday == "Saturday" and sids == ["MKS00165 & MKS00164"])
+                and not any(is_approved_slot_exception(x, weekday, str(cls.get("time_slot", "")).split("-")[0].strip(), cfg) for x in sids)):
+            closing = f"{(close // 60) % 12 or 12}:{close % 60:02d} {'AM' if close < 720 else 'PM'}"
+            note("ENDS_AFTER_HOURS", "action", cls, f"the class ends after {closing}")
         if cls.get("is_tournament"):
             t_max = cfg.tournament_rules.max_size
             if len(sids) > t_max:
@@ -623,11 +627,16 @@ def schedule_rule_issues(month: str, classes: List[Dict[str, Any]], student_map:
             note("OVER_CAPACITY", "action", cls, f"{len(sids)} students in a {types[0]} class (max {caps[0]})")
         if len(types) > 1:
             note("BATCH_TYPE_MIXED", "info", cls, f"the class mixes batch types {', '.join(types)}")
-        nums = sorted({level_number(student_map[s].get("student_level")) for s in sids if s in student_map} - {None})
+        nums = sorted({level_number(student_map[s].get("student_level"), cfg) for s in sids if s in student_map} - {None})
         if nums and nums[-1] - nums[0] >= 2:
             note("LEVEL_GAP", "info", cls, "the class puts levels two or more apart together")
-        if 1 in nums and len(nums) > 1:
-            note("BASIC1_MIXED", "info", cls, "the class mixes Basic 1 with another level")
+        iso = sorted({student_map[s].get("student_level") for s in sids if s in student_map and is_isolated_level(student_map[s].get("student_level"), cfg)})
+        if iso and len(nums) > 1:
+            note("BASIC1_MIXED", "info", cls, f"the class mixes {iso[0]} with another level")
+        if getattr(cfg, "short_by_wording", False) and len(types) == 1 and types[0] in cfg.batch_types and types[0] != "I":
+            b_cfg = cfg.batch_types[types[0]]
+            if 0 < len(sids) < b_cfg.min_capacity:
+                note("UNDER_MIN_SIZE", "info", cls, f"{b_cfg.name} short by {b_cfg.min_capacity - len(sids)} ({len(sids)} of {b_cfg.min_capacity}–{b_cfg.max_capacity})")
 
     for (coach, c_date), day_classes in by_coach_day.items():
         if not coach or coach == "UNASSIGNED":

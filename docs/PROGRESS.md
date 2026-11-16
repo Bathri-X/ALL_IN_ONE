@@ -2,7 +2,89 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
-## Group B — Foundation & engine (Steps 1–3) · in progress
+## Hand-over — Group B (Foundation & engine, Steps 1–3) · 2026-11-16 · **waiting for the owner**
+
+> **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers and
+> the Group B entries) → `docs/OPEN_QUESTIONS.md` (Q39–Q41) → `docs/FEATURE_MAP.md` → `docs/ARCHITECTURE_PLAN.md`
+> (§9 Step 4). Ask the owner about any doubt and start only after the owner's OK.
+
+**Finished**
+- **Step 1 — Foundation:** Academy Configuration (batch types I / S / G with L → S, level rules on the one curriculum
+  level list, hours, morning slots, tournaments, quota 12, engine mode) with impact check → typed confirmation → audit
+  before → after → version history; people model (Clevermate ID `CM00001…`, availability windows, time preference,
+  FIDE ID + ratings on students and coaches, keep-exact spelling, coach scheduling rules + level priority, class-log ↔
+  student links, gender in Contact Details); the engine reads Clevermate's students, coaches and configuration; shared
+  name formatter, person picker, availability editor, strict confirmation, back arrow on every page with URL-kept state;
+  importer reduced to curriculum + settings.
+- **Step 2 — Demo data:** `npm run seed:demo` (idempotent, every row `is_demo`) and `-- --remove` (only demo rows,
+  refuses while real data depends on them, puts the morning setting back, deletes the demo logins); `-- --schedule`
+  builds and publishes this month and next.
+- **Step 3 — Engine:** Clevermate profile of the MKCA engine (hours → start times, morning only on request, Squad 4 /
+  Group 7–8 with "short by N" flags, levels 1–2 isolated, **Straight / Mixed** modes, coach preferred timing first,
+  most-classes coach wins, fixed quota 12, next month repeats the latest locked month, mid-month joiners get what fits);
+  month lifecycle: **Build schedule** dialog (queued build, summary), **Publish & lock** (sessions + quotas), Unlock with
+  the month typed, published months re-synced after every change; Settings → Engine rules → Trainer priority matrix edits
+  Clevermate's coach levels; live refresh hook.
+- **Live database (Supabase):** the 5 new migrations applied; demo seeded (10 coach logins, 200 students A1–J20, 80
+  batches; morning slots switched on); **November 2026 and December 2026 built (Straight), published and locked**:
+
+  | Month | Classes = sessions | Students with all their classes | Short (classes missing) | Quotas | Action Center |
+  |---|---:|---:|---:|---|---|
+  | Nov 2026 (from 16 Nov, "what fits") | 517 | 152 of 200 | 48 (172) | 4–9 each, 1,407 in all | 209 need you (161 tournament prompts), 25 FYI, health 61 |
+  | Dec 2026 (repeats November's pattern) | 960 | 153 of 200 | 47 (273) | 12 each | 207 need you (160 tournament prompts), 28 FYI, health 62 |
+
+  Nearly every short student is an **Individual** (December: 42 of 54 Individuals short, vs 3 of 94 Group and 2 of 52
+  Squad): each needs 12 one-to-one classes from the one coach of their level, and most coaches reach the engine's default
+  limit of 100 classes a month. The 160 "need your OK" items are MKCA's "add this new student to a Sunday tournament";
+  Step 6 makes the engine create the Sunday tournaments itself.
+- Checks: lint ✅ · offline security 19 / 19 ✅ · unit 9 / 9 ✅ · DB 86 / 86 ✅ · build ✅ · scheduler pytest SQLite
+  **318 / 318** ✅ (305 MKCA + 13 Clevermate) · Postgres mode 316 / 317 before the last quota test was added (the one
+  failure is the known September-replay artefact of Phase 1) · live: migrations, seed, two builds and publishes ✅. Not run: the live security suite (Step 8).
+- Skipped / not finished, and why: the Students and Coaches **forms** with the new fields, rolling the picker and the
+  name formatter out to every page, and live refresh on every page are Step 4 (Group C) by the build order; the
+  "over quota" flag on approvals waits for Step 5.
+
+**Findings that need a decision or shape Group C**
+1. **Speed:** with the engine on this computer and the database in Tokyo, the Action Center took **~3 minutes** per month
+   (seconds on a local database); a build takes 3–10 s. The engine has to run next to the database, with background plan
+   computation on, before Group C rebuilds the Action Center (Q40).
+2. **Capacity:** one coach per level with 100 classes a month can't give 20 students 12 classes each when a level has
+   8–9 Individuals (Q39).
+3. The engine is not deployed yet (`SCHEDULER_URL` is empty), so the Schedule pages show "not configured" until it is
+   (owner item 5 below). For this run it ran on this computer, against the live database, with a throw-away token.
+
+**Please check in the browser** (run the engine as in `docs/DEPLOYMENT.md` and set `SCHEDULER_URL` / `SCHEDULER_TOKEN`
+for the Schedule pages)
+1. Settings → **Academy Configuration**: the defaults (hours, Squad 4, Group 7–8, levels 1–2 "never mixes", quota 12,
+   morning slots ON from the demo). Change Group maximum to 6 and press **Check changes**: December's classes with 7–8
+   students are listed and need a typed confirmation (press Undo changes afterwards).
+2. Schedule → **Month plans** → December 2026: "Published · locked" with the build summary; then January 2027 → **Build
+   schedule** → Straight / Mixed buttons.
+3. Any page: the **Back** arrow and the browser tab title; Settings → Engine rules → **Trainer priority matrix** (one coach
+   per level).
+4. **Contacts** → a student or coach → the new **Gender** field.
+5. Sign in as a demo coach (login IDs `kirthi`, `harish`, … `bathri`; passwords on this computer, see below, or reset them
+   on Coaches) → Today shows their classes from today.
+
+**Questions** (`docs/OPEN_QUESTIONS.md`, defaults in brackets)
+- Q39 Demo capacity: keep the engine-default coach limits and the random Individual counts (a realistic stress test with
+  ~47 students short), or give the demo coaches more room / fewer Individuals? [keep as it is]
+- Q40 Hosting: run the engine on Render in **Singapore** (closest to the Tokyo database) with background plans on, and
+  move the database later if needed? [yes]
+- Q41 The temporary passwords of the 10 demo coaches were printed once to a private file on this computer (not in the
+  repo or the chat). Should I reset them so you choose new ones, or will you reset them on Coaches? [you reset them]
+
+**Next:** Group C — switch to **Sonnet 5.5 · high**, then send: `Continue with Group C from prompt.md`
+
+### Step 3 — Engine ✅ (2026-11-16)
+- Engine: `scheduler/app/clevermate_config.py` (profile from `scheduler.clevermate_config` + coach accounts), MKCA's
+  constants read from the active config (levels, isolated levels, aliases, coordinator, closing times), morning permission,
+  under-size wording, preferred-timing rank, pattern source = latest locked month, fixed-quota trim / top-up, "what fits"
+  for joiners, queued `month_build` + `POST /api/schedule/month-status`; `tests/test_clevermate_profile.py` (13).
+- Web: migration `20261124000000_month_lifecycle` (`schedule_months`, changed marker on sessions, publish v2); routes
+  `GET /api/schedule/months`, `POST /api/schedule/build`, `GET /api/schedule/build/:taskId`, `POST /api/schedule/unlock`,
+  Publish = lock; re-sync of published months after engine changes; proxy refuses engine writes Clevermate owns; Build
+  schedule dialog + lifecycle card on Month plans; Trainer priority matrix on Clevermate data; `useLiveVersion`.
 
 ### Step 2 — Demo data ✅ (2026-11-16)
 - Migration `20261123030000_demo_data` (`demo_seed`, `demo_remove_blockers`, `demo_remove`); generator

@@ -6,7 +6,9 @@
  *     preferred Mon–Fri 5–8 PM; daily / monthly limits = the engine defaults.
  *   - 200 students A1…J20 (letter = level), assigned to their level's coach, quota = the academy's 12.
  *     Batch types split randomly per level, keeping Squad = 4 and Group = 7–8 per class (Q34).
- *   - Weekly availability: 2–4 days inside the academy hours; 2 students per level prefer Morning (6–8 AM windows).
+ *   - Weekly availability: 2–4 days inside the academy hours; students of one Group / Squad batch share the batch's
+ *     3 days (some have one extra day), Individuals have their own; 2 per level prefer Morning (6–8 AM windows).
+ *   - Students "joined" on the day of the first seed (start date): the current month gets classes from that day on.
  *   - No contact details at all (no DOB, phone, e-mail or gender).
  * Pure: no database access (the seed script and the database tests both use it).
  */
@@ -116,9 +118,13 @@ export function buildDemoData(seed = DEMO_SEED): { students: DemoStudent[]; batc
       const word = type === 'G' ? 'G' : type === 'S' ? 'S' : 'I';
       const batch_id = `DEMO-L${level}-${word}${batchNo}`;
       batches.push({ batch_id, batch_name: `${word} Level ${level} Batch ${batchNo}`, level, batch_type: type, student_names: [...groupNames].sort(natural) });
+      // A shared batch meets together, so its students share the batch's days (each may have one extra free day);
+      // Individuals each get their own random days.
+      const shared = type === 'I' ? null : batchDays(rand);
       for (const name of groupNames) {
         const morningPref = morningNames.has(name);
-        students.push({ name, level, batch_type: type, batch_id, time_preference: morningPref ? 'morning' : 'none', availability: availabilityFor(morningPref, rand) });
+        const availability = morningPref || !shared ? availabilityFor(morningPref, rand) : memberAvailability(shared, rand);
+        students.push({ name, level, batch_type: type, batch_id, time_preference: morningPref ? 'morning' : 'none', availability });
       }
     };
     split.G.forEach((size, i) => add('G', take(size), i + 1));
@@ -127,6 +133,28 @@ export function buildDemoData(seed = DEMO_SEED): { students: DemoStudent[]; batc
   }
   students.sort((a, b) => a.level - b.level || natural(a.name, b.name));
   return { students, batches, splits };
+}
+
+/** A shared batch's days: 3 days inside the hours, with the batch's window on each (fixed seed). */
+function batchDays(rand: () => number): Availability {
+  const out: Availability = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), [] as [string, string][]]));
+  for (const d of shuffle([0, 1, 2, 3, 4, 5, 6], rand).slice(0, 3).sort()) {
+    const [a, b] = d === 6 ? pick(SUNDAY_WINDOWS.filter(([x, y]) => y - x >= 3), rand) : pick(EVENING_WINDOWS.filter(([x, y]) => y - x >= 3), rand);
+    out[String(d)] = [[hh(a), hh(b)]];
+  }
+  return out;
+}
+
+/** A batch member: the batch's 3 days, and sometimes one more free day of their own (2–4 days in total). */
+function memberAvailability(shared: Availability, rand: () => number): Availability {
+  const out: Availability = JSON.parse(JSON.stringify(shared));
+  const free = [0, 1, 2, 3, 4, 5, 6].filter((d) => out[String(d)].length === 0);
+  if (rand() < 0.4) {
+    const d = pick(free, rand);
+    const [a, b] = d === 6 ? pick(SUNDAY_WINDOWS, rand) : pick(EVENING_WINDOWS, rand);
+    out[String(d)] = [[hh(a), hh(b)]];
+  }
+  return out;
 }
 
 /** 2–4 available days inside the academy hours; Morning students get 6–8 AM windows on Mon–Sat days. */

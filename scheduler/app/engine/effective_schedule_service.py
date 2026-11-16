@@ -14,6 +14,7 @@ from app.storage.database import (
     seed_october_baseline_if_missing, seed_september_baseline_if_missing, load_master_data_db, get_db_path
 )
 from app.config import canonical_coach_name, is_non_teaching_staff, tournament_eligibility, normalize_batch_type
+from app.config import is_isolated_level
 from app.engine.student_status import adjusted_quota, is_blocked_on, is_left, left_before, student_breaks
 from app.engine.rule_engine import (
     ABSOLUTE_SCHEDULE_MONTH, get_active_config, get_coach_reference, is_coach_qualified,
@@ -507,8 +508,8 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
                 tourn_req = "Sunday Tournament Required (Eligible Group Session)"
             elif normalize_batch_type(s_btype) == "I":
                 tourn_req = "Sunday Tournament Excluded (Individual Batch - Regular Class Only)"
-            elif s_lvl == "Basic 1":
-                tourn_req = "Sunday Tournament Excluded (Basic 1 - Regular Class Only)"
+            elif is_isolated_level(s_lvl, cfg):
+                tourn_req = f"Sunday Tournament Excluded ({s_lvl} - Regular Class Only)"
             elif tourn_day == "Friday":
                 tourn_req = f"Sunday Tournament Excluded ({s_lvl} - Friday Tournament Only)"
             else:

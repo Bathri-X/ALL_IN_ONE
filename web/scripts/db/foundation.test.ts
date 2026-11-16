@@ -75,8 +75,8 @@ test('academy configuration: a saved change is versioned, audited with before â†
   assert.deepEqual(v.map((x) => Number(x.version)), [1, 2]);
   assert.equal(v[1].reason, 'Morning slots for the demo');
   await assert.rejects(t.service(`delete from public.academy_config_versions`), /append-only/);
-  const eng = await t.service(`select value from scheduler.active_metadata where key = 'clevermate_config'`);
-  const ec = JSON.parse(eng[0].value);
+  const eng = await t.service(`select config from scheduler.clevermate_config`);
+  const ec = JSON.parse(eng[0].config);
   assert.equal(ec.profile, 'clevermate');
   assert.equal(ec.morning.enabled, true);
   assert.equal(ec.scheduling.level_mixing, 'mixed');

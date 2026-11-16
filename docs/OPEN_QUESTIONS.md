@@ -74,6 +74,18 @@ work that doesn't depend on an answer continues with the default.
 37. ✅ ANSWERED (owner: yes) — **What does an absence look like after a compensation class is given?** ["Absent — G Level 3 Batch 1, Tue 4 Nov 6 PM →
     C on Fri 7 Nov 6 PM"]
 38. ✅ ANSWERED (owner: yes) — **Who sees absences?** [admins everywhere; a coach sees absences of their own classes and students]
+
+**Fifth round (open, 2026-11-16, from the Group B demo build — see the hand-over in PROGRESS.md):**
+
+39. **Demo capacity.** In December 47 of 200 demo students are short (42 of them Individuals): one coach per level, the
+    engine's default limit of 100 classes a month, and up to 9 Individuals in a level (9 × 12 one-to-one classes).
+    [Keep it as a realistic stress test; I can give the demo coaches more room (e.g. 140 a month, 6 a weekday) or limit
+    Individuals per level if you prefer.] — *demo data only*
+40. **Where the engine runs.** From this computer, against the database in Tokyo, the Action Center took about 3 minutes
+    for a month (seconds on a local database). [Deploy the engine on Render in Singapore (closest region) with background
+    plan computation on; move the database later only if it is still slow.] — *before Step 4's Action Center work*
+41. **Demo coach passwords.** The 10 temporary passwords were printed once to a private file on the owner's computer
+    (not in the repo, not in the chat). [You reset them on Coaches → Reset password when you want to sign in as a coach.]
 >
 > Owner answers of 2026-11-16 (second round) for Q3, Q5, Q7–Q12, Q15, Q17, Q18, Q21, Q25, Q27 are in `DECISIONS.md`. Follow-up doubts are Q29–Q34 below.
 

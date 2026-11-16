@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from app.security import install_security, allowed_origins, read_excel_upload
 from app.engine.plan_cache import cached_option_sets
 
-from app.config import DEFAULT_CONFIG, SystemConfig, save_config, load_config, normalize_batch_type, batch_max_capacity, is_non_teaching_staff, COACH_NAME_ALIASES
+from app.config import DEFAULT_CONFIG, SystemConfig, save_config, load_config, normalize_batch_type, batch_max_capacity, is_non_teaching_staff, COACH_NAME_ALIASES, official_levels
 from app.models.student import StudentModel
 from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass
@@ -351,6 +351,8 @@ def mirror_priorities_to_coaches(repair_config: bool = False) -> int:
     from app.storage.database import save_single_coach_db
     from app.engine.master_data_service import OFFICIAL_8_LEVELS
     cfg = CURRENT_CONFIG
+    if cfg.profile == "clevermate":
+        return 0  # Clevermate: who teaches which level is edited on the Coaches page and comes with the configuration
     if repair_config:
         for lvl, names in list(cfg.coach_priority.items()):
             clean = []
@@ -400,11 +402,13 @@ def ensure_active_data():
 
     # Load persisted configuration if exists
     saved_cfg = load_system_config_db()
+    base_cfg = None
     if saved_cfg:
         try:
             cfg = SystemConfig(**saved_cfg)
             cfg.sync_from_rules_registry()
             set_current_config(cfg)
+            base_cfg = cfg
         except Exception as e:
             print(f"[STARTUP] Could not parse saved DB config: {e}", flush=True)
 
@@ -415,6 +419,7 @@ def ensure_active_data():
         ACTIVE_DATA["parsing_errors"] = []
         ACTIVE_DATA["filename"] = "Empty (Clean Slate)"
         ACTIVE_DATA["upload_timestamp"] = ""
+        _apply_clevermate_profile(base_cfg)
         return
 
     # Load master data directly from SQLite database as the single source of truth
@@ -429,6 +434,12 @@ def ensure_active_data():
     ACTIVE_DATA["parsing_errors"] = data.get("parsing_errors", [])
     ACTIVE_DATA["filename"] = data.get("last_filename") or ("Master Data" if (ACTIVE_DATA["students"] or ACTIVE_DATA["batches"]) else "Empty (Clean Slate)")
     ACTIVE_DATA["upload_timestamp"] = data.get("last_upload_timestamp") or ""
+    _apply_clevermate_profile(base_cfg)
+
+def _apply_clevermate_profile(base_cfg: Optional[SystemConfig]):
+    """Clevermate's academy (when the database provides its configuration) replaces MKCA's constants."""
+    from app.clevermate_config import apply_clevermate_profile
+    apply_clevermate_profile(ACTIVE_DATA.get("coaches", []), base_cfg, set_current_config)
 
 def sync_active_schedule_master_data():
     """
@@ -1111,6 +1122,8 @@ class ScheduleRequest(BaseModel):
     random_seed: Optional[int] = 42
     # Existing students the admin explicitly asked to reschedule (generated months only, spec §1/§3)
     reschedule_student_ids: Optional[List[str]] = None
+    # Clevermate: the engine mode chosen in the Build dialog ("straight" / "mixed"); empty = the academy default
+    level_mixing: Optional[str] = None
 
 def engine_run_reasons(month: str) -> List[Dict[str, Any]]:
     """
@@ -1410,7 +1423,7 @@ def register_baseline_people(baseline: Dict[str, Any]) -> Dict[str, List[str]]:
             "batch_type": btype or "G", "batch": s.get("batch_name") or "", "mkca_rating": s.get("mkca_rating"),
             "required_classes": s.get("required_classes") or s.get("classes_scheduled_count") or 0,
             "additional_comments": s.get("note") or "", "start_date": f"{month}-01" if month else None,
-            "level_unresolved": level not in OFFICIAL_LEVELS, "batch_type_unresolved": btype not in ("G", "L", "I")
+            "level_unresolved": level not in official_levels(), "batch_type_unresolved": btype not in ("G", "L", "I")
         })
         known_students.add(sid)
         added_students.append(sid)
@@ -1612,6 +1625,34 @@ def _handle_schedule_generate(payload: Dict[str, Any]):
     return {"schedule_id": res_dict["schedule_id"], "classes_count": len(res_dict.get("scheduled_classes", []))}
 
 engine_queue.register_handler("schedule_generate", _handle_schedule_generate)
+
+
+def build_summary(res: Dict[str, Any]) -> Dict[str, Any]:
+    """What the Build schedule dialog shows: classes, students with all their classes, what still needs the admin."""
+    if res.get("protected"):
+        return {"protected": True, "reason": res.get("protected_reason"), "schedule_id": res.get("schedule_id")}
+    short = [u for u in res.get("unscheduled_records", []) or [] if (u.get("remaining_classes") or 0) > 0]
+    total = int(res.get("total_students_considered") or 0)
+    return {
+        "protected": False,
+        "schedule_id": res.get("schedule_id"),
+        "classes": len(res.get("scheduled_classes", []) or []),
+        "students": total,
+        "students_full": max(total - len(short), 0),
+        "students_short": len(short),
+        "classes_missing": sum(int(u.get("remaining_classes") or 0) for u in short),
+        "level_mixing": res.get("level_mixing") or getattr(CURRENT_CONFIG, "level_mixing", None),
+        "baseline_version": res.get("baseline_version"),
+    }
+
+
+def _handle_month_build(payload: Dict[str, Any]):
+    """Clevermate's Build schedule (queued so a long build never hits a web-function time limit)."""
+    from app.routers.schedule import trigger_scheduling_run
+    req = ScheduleRequest(year=int(payload["year"]), month=int(payload["month_num"]), level_mixing=payload.get("level_mixing") or None)
+    return build_summary(trigger_scheduling_run(req))
+
+engine_queue.register_handler("month_build", _handle_month_build)
 engine_queue.register_handler("recompute", lambda payload: get_effective_schedule(payload.get("month", "2026-10")))
 
 

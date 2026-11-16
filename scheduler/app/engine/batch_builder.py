@@ -193,10 +193,17 @@ class EngineClass:
         else:
             level_label, type_label, batch_label = self.derived_labels()
         warnings = list(self.warnings)
-        if type_label == "G" and not self.protected and len(self.members) < config.batch_types["G"].min_capacity:
-            warnings.append(
-                f"Soft notice: Group Batch size is {len(self.members)} (recommended min {config.batch_types['G'].min_capacity}). Scheduled to preserve student quota."
-            )
+        b_cfg = config.batch_types.get(type_label) if type_label in ("G", "L") else None
+        if b_cfg is not None and not self.protected and len(self.members) < b_cfg.min_capacity:
+            if getattr(config, "short_by_wording", False):
+                warnings.append(
+                    f"Soft notice: {b_cfg.name} short by {b_cfg.min_capacity - len(self.members)} ({len(self.members)} of "
+                    f"{b_cfg.min_capacity}–{b_cfg.max_capacity}). Scheduled to preserve student quota."
+                )
+            elif type_label == "G":
+                warnings.append(
+                    f"Soft notice: Group Batch size is {len(self.members)} (recommended min {config.batch_types['G'].min_capacity}). Scheduled to preserve student quota."
+                )
         return ScheduledClass(
             class_id=self.class_id,
             date=self.date,

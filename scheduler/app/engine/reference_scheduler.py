@@ -359,11 +359,34 @@ def _baseline_to_source(baseline: Dict[str, Any], source: str) -> Dict[str, Any]
         "exceptions": list(baseline.get("baseline_exceptions") or [])
     }
 
-def load_absolute_source() -> Dict[str, Any]:
+def _pattern_source_mode() -> str:
+    from app.config import active_config
+    return getattr(active_config(), "pattern_source", "absolute_month")
+
+def _latest_locked_source(before_month: Optional[str]) -> Dict[str, Any]:
+    """Clevermate: the latest locked (published) month before before_month — its classes as locked, without later
+    changes (manual changes in one month never alter the next month's pattern)."""
+    try:
+        from app.storage.database import get_active_baseline_db, list_locked_months_db
+        for month in list_locked_months_db():
+            if before_month and month >= before_month:
+                continue
+            base = get_active_baseline_db(month)
+            if base and base.get("classes_data"):
+                return _baseline_to_source(base, "locked")
+    except Exception as e:
+        print(f"[REFERENCE_ENGINE] Could not read the locked months: {e}")
+    return {"source": "none", "month": None, "version": None, "file_name": "", "classes": [], "students": {}, "exceptions": []}
+
+def load_absolute_source(before_month: Optional[str] = None) -> Dict[str, Any]:
     """
-    The absolute (October 2026) schedule: the ACTIVE baseline for ABSOLUTE_SCHEDULE_MONTH in the DB, read-only.
-    The legacy reference_oct_schedule.json is used only when the DB has no such baseline.
+    The schedule existing students' weekly patterns come from.
+    MKCA: the absolute (October 2026) schedule, the ACTIVE baseline for ABSOLUTE_SCHEDULE_MONTH in the DB, read-only
+    (the legacy reference_oct_schedule.json only when the DB has no such baseline).
+    Clevermate: the latest locked month before before_month (none yet = every student is placed as new).
     """
+    if _pattern_source_mode() == "latest_locked":
+        return _latest_locked_source(before_month)
     try:
         from app.storage.database import get_active_baseline_db
         base = get_active_baseline_db(ABSOLUTE_SCHEDULE_MONTH)
@@ -394,8 +417,18 @@ def get_protected_month_source(month: str, absolute_source: Optional[Dict[str, A
     """
     The schedule a month must replay exactly, or None when the month is generated.
     The absolute month always replays its source; any other month replays only an ACTIVE baseline the admin
-    uploaded or finalized (never one the system seeded or drafted).
+    uploaded or finalized (never one the system seeded or drafted). Clevermate: a locked month replays its baseline.
     """
+    if _pattern_source_mode() == "latest_locked":
+        try:
+            from app.storage.database import get_active_baseline_db, list_locked_months_db
+            if month in list_locked_months_db():
+                base = get_active_baseline_db(month)
+                if base and base.get("classes_data"):
+                    return _baseline_to_source(base, "locked")
+        except Exception:
+            pass
+        return None
     if month == ABSOLUTE_SCHEDULE_MONTH:
         src = absolute_source if absolute_source is not None else load_absolute_source()
         return src if src.get("classes") else None

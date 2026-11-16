@@ -23,6 +23,7 @@ from app.engine import clock
 from typing import Dict, Any, List, Tuple, Optional
 from collections import defaultdict
 
+from app.config import is_isolated_level
 from app.config import (
     canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility,
     normalize_batch_type, batch_types_compatible, batch_max_capacity, tournament_eligibility
@@ -472,7 +473,7 @@ def evaluate_hard_feasibility(
         return False, "level_unknown"
     comp = level_compatibility(s_lvl, candidate.get("student_level"), cfg)
     if comp == "incompatible":
-        if "Basic 1" in (s_lvl, str(candidate.get("student_level") or "").strip()):
+        if is_isolated_level(s_lvl, cfg) or is_isolated_level(str(candidate.get("student_level") or "").strip(), cfg):
             return False, "basic1_isolation"
         return False, "level_mismatch"
 

@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, X } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Spinner } from '../../components/ui';
+import { apiFetch } from '../../lib/api';
+import { displayCoachName } from '../../../shared/names';
+import { useAcademyConfig } from '../academy/api';
 import { engine } from '../schedule/engineApi';
 import { EngineView, useEngine } from '../schedule/useEngine';
 
@@ -107,75 +110,107 @@ const Scalar: React.FC<{ id: string; value: Json; onChange: (v: Json) => void }>
   return <Input id={id} value={value === null ? '' : String(value)} onChange={(e) => onChange(e.target.value)} />;
 };
 
-interface Level {
-  level: string;
-  coaches: { coach_name: string; priority: number; is_primary: boolean }[];
+interface CoachRule {
+  profile_id: string;
+  full_name: string;
+  engine_key: string;
+  name_keep_exact: boolean;
+  active: boolean;
+  levels: { level: number; rank: number }[];
 }
 
+/**
+ * Trainer qualification & priority matrix (MKCA M6.09) on Clevermate's coach accounts: for each level, the coaches who
+ * may teach it, in the order the engine tries them. Saved in Clevermate (coach_level_priority, audited); the engine
+ * reads it with the academy configuration.
+ */
 const PriorityMatrix: React.FC = () => {
-  const { state, reload } = useEngine(() => Promise.all([engine.priorityMatrix(), engine.masterData().catch(() => ({}))]), []);
+  const { config } = useAcademyConfig();
+  const [coaches, setCoaches] = useState<CoachRule[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
-  const [adding, setAdding] = useState<Record<string, string>>({});
-  const run = async (fn: () => Promise<any>) => {
+  const [adding, setAdding] = useState<Record<number, string>>({});
+  const load = () =>
+    apiFetch<{ coaches: CoachRule[] }>('/api/coaches/scheduling')
+      .then((r) => setCoaches(r.coaches))
+      .catch((e) => setError(e.message));
+  useEffect(() => {
+    load();
+  }, []);
+
+  const order = (level: number) =>
+    (coaches || [])
+      .map((c) => ({ c, rank: c.levels.find((l) => l.level === level)?.rank }))
+      .filter((x) => x.rank !== undefined)
+      .sort((a, b) => a.rank! - b.rank!)
+      .map((x) => x.c);
+  const save = async (level: number, ids: string[]) => {
     setMsg(null);
     try {
-      await fn();
-      reload();
+      await apiFetch(`/api/coach-priority/${level}`, { method: 'PUT', body: { profile_ids: ids } });
+      await load();
     } catch (e: any) {
       setMsg({ tone: 'danger', text: e.message });
     }
   };
+
   return (
     <Card>
-      <CardHeader title="Trainer priority matrix" subtitle="For each level, the coaches who may teach it, in the order the engine tries them." />
+      <CardHeader title="Trainer priority matrix" subtitle="For each level, the coaches who may teach it, in the order the engine tries them. Changes are saved at once and audited." />
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
-      <EngineView state={state} reload={reload}>
-        {([matrix, master]: [any, any]) => {
-          const levels: Level[] = matrix.levels || [];
-          const allCoaches: string[] = [...new Set<string>([...(master?.coaches || []).map((c: any) => c.coach_name), ...levels.flatMap((l) => l.coaches.map((c) => c.coach_name))])].sort();
-          return (
-            <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {levels.map((l) => (
-                <div key={l.level} className="border border-border rounded-md p-3">
-                  <div className="font-semibold text-sm text-fg mb-2">{l.level}</div>
-                  <ol className="space-y-1">
-                    {l.coaches
-                      .slice()
-                      .sort((a, b) => a.priority - b.priority)
-                      .map((c, i, arr) => (
-                        <li key={c.coach_name} className="flex items-center gap-1 text-sm">
-                          <span className="w-5 text-fg-muted tabular-nums">{c.priority}</span>
-                          <span className="flex-1 text-fg">{c.coach_name}</span>
-                          {c.is_primary && <Badge tone="primary">Primary</Badge>}
-                          <Button size="icon" variant="ghost" aria-label="Move up" disabled={i === 0} onClick={() => run(() => engine.movePriority(l.level, c.coach_name, 'up'))}>
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button size="icon" variant="ghost" aria-label="Move down" disabled={i === arr.length - 1} onClick={() => run(() => engine.movePriority(l.level, c.coach_name, 'down'))}>
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button size="icon" variant="ghost" aria-label={`Remove ${c.coach_name}`} onClick={() => run(() => engine.removePriority(l.level, c.coach_name))}>
-                            <X className="w-3.5 h-3.5" />
-                          </Button>
-                        </li>
-                      ))}
-                  </ol>
-                  <div className="flex gap-1 mt-2">
-                    <Select value={adding[l.level] || ''} onChange={(e) => setAdding({ ...adding, [l.level]: e.target.value })} aria-label={`Add coach to ${l.level}`}>
-                      <option value="">Add a coach…</option>
-                      {allCoaches.filter((n) => !l.coaches.some((c) => c.coach_name === n)).map((n) => (
-                        <option key={n}>{n}</option>
-                      ))}
-                    </Select>
-                    <Button size="icon" aria-label="Add" disabled={!adding[l.level]} onClick={() => run(() => engine.addPriority(l.level, adding[l.level]))}>
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                  </div>
+      {error && <Alert tone="danger">{error}</Alert>}
+      {!coaches || !config ? (
+        !error && <Spinner label="Loading coaches…" />
+      ) : coaches.length === 0 ? (
+        <EmptyState title="No coach accounts yet" message="Create coaches on the Coaches page; then choose here which levels each may teach." />
+      ) : (
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+          {config.levels.map((lv) => {
+            const list = order(lv.number);
+            const ids = list.map((c) => c.profile_id);
+            return (
+              <div key={lv.number} className="border border-border rounded-md p-3">
+                <div className="font-semibold text-sm text-fg mb-2">
+                  Level {lv.number} <span className="text-fg-muted font-normal">· {lv.name}</span>
                 </div>
-              ))}
-            </div>
-          );
-        }}
-      </EngineView>
+                {list.length === 0 && <p className="text-xs text-warning-800 mb-1">No coach teaches this level yet.</p>}
+                <ol className="space-y-1">
+                  {list.map((c, i) => (
+                    <li key={c.profile_id} className="flex items-center gap-1 text-sm">
+                      <span className="w-5 text-fg-muted tabular-nums">{i + 1}</span>
+                      <span className="flex-1 text-fg">{displayCoachName(c.full_name, c.name_keep_exact)}</span>
+                      {!c.active && <Badge tone="warning">Inactive</Badge>}
+                      {i === 0 && <Badge tone="primary">Primary</Badge>}
+                      <Button size="icon" variant="ghost" aria-label="Move up" disabled={i === 0}
+                        onClick={() => save(lv.number, ids.map((x, j) => (j === i - 1 ? ids[i] : j === i ? ids[i - 1] : x)))}>
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button size="icon" variant="ghost" aria-label="Move down" disabled={i === list.length - 1}
+                        onClick={() => save(lv.number, ids.map((x, j) => (j === i + 1 ? ids[i] : j === i ? ids[i + 1] : x)))}>
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </Button>
+                      <Button size="icon" variant="ghost" aria-label={`Remove ${c.full_name}`} onClick={() => save(lv.number, ids.filter((x) => x !== c.profile_id))}>
+                        <X className="w-3.5 h-3.5" />
+                      </Button>
+                    </li>
+                  ))}
+                </ol>
+                <div className="flex gap-1 mt-2">
+                  <Select value={adding[lv.number] || ''} onChange={(e) => setAdding({ ...adding, [lv.number]: e.target.value })} aria-label={`Add coach to level ${lv.number}`}>
+                    <option value="">Add a coach…</option>
+                    {coaches.filter((c) => !ids.includes(c.profile_id)).map((c) => (
+                      <option key={c.profile_id} value={c.profile_id}>{displayCoachName(c.full_name, c.name_keep_exact)}</option>
+                    ))}
+                  </Select>
+                  <Button size="icon" aria-label="Add" disabled={!adding[lv.number]} onClick={() => save(lv.number, [...ids, adding[lv.number]]).then(() => setAdding({ ...adding, [lv.number]: '' }))}>
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </Card>
   );
 };

@@ -5,7 +5,7 @@ from datetime import datetime, date, time
 
 from app.config import (
     DEFAULT_CONFIG, LEVEL_NUMBERS, NON_TEACHING_STAFF, COACH_NAME_ALIASES, WEEKDAY_NAMES,
-    canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility,
+    canonical_coach_name, is_non_teaching_staff, level_number, level_compatibility, is_isolated_level,
     normalize_batch_type, batch_max_capacity, tournament_eligibility, get_coach_schedule_limits
 )
 from app.engine.time_utils import (
@@ -337,15 +337,23 @@ def check_regular_level_compatibility(levels: List[str], config=None) -> Tuple[b
     if len(distinct) <= 1:
         return True, "", "ok"
 
-    # Check NEVER: Basic 1 mixed with ANY other level (Rule 1 Absolute Exception)
-    if "Basic 1" in distinct:
-        return False, "Level compatibility violation (Hard): Basic 1 students must attend Basic 1 batches ONLY and can NEVER be mixed with any other level (Rule 1).", "hard"
+    # Check NEVER: an isolated level (MKCA: Basic 1) mixed with ANY other level (Rule 1 Absolute Exception)
+    isolated = [l for l in distinct if is_isolated_level(l, cfg)]
+    if isolated:
+        if "Basic 1" in isolated:
+            return False, "Level compatibility violation (Hard): Basic 1 students must attend Basic 1 batches ONLY and can NEVER be mixed with any other level (Rule 1).", "hard"
+        return False, f"Level compatibility violation (Hard): {isolated[0]} students attend {isolated[0]} classes ONLY and are never mixed with any other level.", "hard"
 
     # Check NEVER: 2 or more levels apart (Rule 1)
     nums = [level_number(l, cfg) for l in distinct]
     min_num, max_num = min(nums), max(nums)
+    by_num = {v: k for k, v in (cfg.level_groups or LEVEL_MAP).items()}
     if max_num - min_num >= 2:
-        return False, f"Level compatibility violation (Hard): Levels are 2 or more steps apart ({LEVEL_BY_NUM.get(min_num)} vs {LEVEL_BY_NUM.get(max_num)}). Combining non-adjacent levels is strictly prohibited (Rule 1).", "hard"
+        return False, f"Level compatibility violation (Hard): Levels are 2 or more steps apart ({by_num.get(min_num)} vs {by_num.get(max_num)}). Combining non-adjacent levels is strictly prohibited (Rule 1).", "hard"
+
+    # Straight mode (Clevermate default): only ever the student's own level
+    if getattr(cfg, "level_mixing", "mixed") == "straight":
+        return False, f"Level compatibility violation (Hard): the engine runs in Straight mode, so a class has one level only (found {', '.join(distinct)}).", "hard"
 
     # One level apart: allowed only as a fallback when no exact-level option exists
     return True, f"Controlled adjacent-level combination ({', '.join(distinct)}) is permitted only as a fallback when no exact-level option exists.", "soft"
@@ -655,10 +663,11 @@ def validate_all_rules_for_occurrence(
                     continue
                 s_obj = student_master_map.get(sid, {})
                 s_name = s_obj.get("student_name", sid)
-                if s_lvl == "Basic 1" or class_lvl == "Basic 1":
+                if is_isolated_level(s_lvl, cfg) or is_isolated_level(class_lvl, cfg):
+                    iso = s_lvl if is_isolated_level(s_lvl, cfg) else class_lvl
                     violations.append({
-                        "rule_name": "Basic 1 Absolute Exception",
-                        "reason": f"Level compatibility violation (Hard): Basic 1 students must attend Basic 1 batches ONLY. Student {s_name} ({s_lvl}) cannot be placed in a {class_lvl} batch (Rule 1).",
+                        "rule_name": "Basic 1 Absolute Exception" if iso == "Basic 1" else "Isolated Level",
+                        "reason": f"Level compatibility violation (Hard): {iso} students must attend {iso} batches ONLY. Student {s_name} ({s_lvl}) cannot be placed in a {class_lvl} batch (Rule 1).",
                         "exact_values": f"Student Level: {s_lvl}, Class Level: {class_lvl}",
                         "severity": "hard"
                     })

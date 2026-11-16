@@ -1,13 +1,20 @@
 # Architecture plan — integration & expansion (prompt.md Steps 1–8)
 
-Status: **approved by the owner 2026-11-16; Group B in progress.** Groups B–F follow this plan; any change is made here
+Status: **approved by the owner 2026-11-16; Group B (Steps 1–3) built.** Groups B–F follow this plan; any change is made here
 and explained in `DECISIONS.md`.
 
 > **Changes made while building Step 1** (details in `DECISIONS.md`, 2026-11-16 Group B): Squad keeps the engine code `L`
 > internally (S ↔ L at the views); morning / tournament / quota settings are one row `academy_settings`; availability is
 > JSON on `students` / `coach_scheduling` (no `student_availability` / `coach_availability` tables); the engine reads its
-> configuration from `scheduler.active_metadata['clevermate_config']`, written by database triggers (no push from
-> web/server, so `server/core/engineConfig.ts` is not needed); no per-student quota column (the academy quota is used). Inputs: `FEATURE_MAP.md` (what exists, row ids used below),
+> configuration from the view `scheduler.clevermate_config` (no push from web/server, so `server/core/engineConfig.ts`
+> is not needed); no per-student quota column (the academy quota is used).
+>
+> **Changes made while building Steps 2–3:** the month lifecycle needs only `schedule_months` + `change_marker` /
+> `exception_id` on `class_sessions` (the engine's Finalized flag is the lock; `tournament_id`, `is_compensation` etc.
+> come with Steps 5–6); Publish = lock (engine `POST /api/schedule/month-status`) + sessions + quotas; builds are queued
+> (`month_build` task, `GET /api/schedule/build/:taskId`); a mid-month joiner gets the classes that fit (Q5); the
+> coach's preferred timing ranks after joining an existing class; demo batch members share their batch's days. Details:
+> `DECISIONS.md` (Group B, Steps 2–3). Inputs: `FEATURE_MAP.md` (what exists, row ids used below),
 `OPEN_QUESTIONS.md` (Q16–Q28 — the plan uses the proposed defaults until they're answered).
 
 ## 1. Principles

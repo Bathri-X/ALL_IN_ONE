@@ -24,6 +24,7 @@ from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.config import batch_max_capacity, level_compatibility, level_number, normalize_batch_type
+from app.config import is_isolated_level
 from app.engine import objective
 from app.engine.reason_text import (
     batch_type_word, coach_label, explain_rejections, friendly_date, friendly_time, friendly_when, join_words, short_day,
@@ -638,10 +639,10 @@ def explain_and_levers(ctx: _PlanContext, needed: int, best_covered: int, units:
             ctx.student, ctx._starts_cache = saved_student, saved_cache
 
     # d) A one-level-apart class with a coach who teaches the next level
-    if level_number(level, ctx.cfg) is not None and level != "Basic 1":
+    if level_number(level, ctx.cfg) is not None and not is_isolated_level(level, ctx.cfg):
         neighbours = []
         for other in ctx.cfg.coach_priority:
-            if other != level and other != "Basic 1" and level_compatibility(level, other, ctx.cfg) == "adjacent":
+            if other != level and not is_isolated_level(other, ctx.cfg) and level_compatibility(level, other, ctx.cfg) == "adjacent":
                 neighbours.append(other)
         tried = set()
         saved_level = ctx.level

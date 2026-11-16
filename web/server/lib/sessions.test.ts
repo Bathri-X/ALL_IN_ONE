@@ -41,3 +41,19 @@ test('mapEngineClasses links coaches and students, reports what it could not mat
   assert.deepEqual(r.unmatchedCoaches, ['Unknown']);
   assert.equal(r.badTimes.length, 1);
 });
+
+test('mapEngineClasses: engine class type "L" is published as Squad (S); a class an exception changed is marked', () => {
+  const r = mapEngineClasses(
+    [
+      { class_id: 'Q1', date: '2026-12-01', time_slot: '05:00 PM', coach_name: 'MOULIKA', student_level: 'Level 3', batch_type: 'L', student_ids: [] },
+      { class_id: 'Q2', date: '2026-12-02', time_slot: '06:00 PM', coach_name: 'MOULIKA', student_level: 'Level 3', batch_type: 'G', student_ids: [],
+        exception_metadata: { exception_id: 'EXC_9', subtype: 'manual' } },
+    ],
+    { coachIdByName: new Map([['moulika', 'p3']]), studentIdByCode: new Map(), levelByName: new Map([['level 3', 3]]) }
+  );
+  assert.equal(r.sessions[0].batch_type, 'S');
+  assert.equal(r.sessions[0].change_marker, null);
+  assert.equal(r.sessions[1].change_marker, 'changed');
+  assert.equal(r.sessions[1].exception_id, 'EXC_9');
+  assert.equal(r.sessions[1].level, 3);
+});
