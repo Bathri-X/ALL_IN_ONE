@@ -14,7 +14,7 @@ const MONTH = /^\d{4}-\d{2}$/;
 /** Engine operations that wipe or rebuild everything: Super Admin only. */
 const SUPER_ONLY = [/^master\/clear-all$/, /^master\/all$/];
 /** Engine paths the proxy never forwards (old self-hosted UI, docs, file serving). */
-const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./];
+const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./, /^deleted-records\/[^/]+\/permanent$/, /^master\/all$/];
 /**
  * Engine writes for data Clevermate now owns (the engine reads them from Clevermate, so an engine-side edit would be
  * overwritten and silently lost). Refused with where to make the change instead.

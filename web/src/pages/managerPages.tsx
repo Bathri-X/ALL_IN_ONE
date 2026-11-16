@@ -3,6 +3,7 @@
  * Each one is the single implementation of its feature: Students, Curriculum, Class Reports, Workspace,
  * and account management (Coaches) are not duplicated anywhere else.
  */
+import { CoachRules } from '../features/coaches/CoachRules';
 import React, { useState } from 'react';
 import { useAuth, useProfile } from '../app/AuthContext';
 import { Workspace } from '../components/Workspace';
@@ -76,7 +77,7 @@ export const CoachesRoute: React.FC = () => {
         description="Coach and admin accounts: create, reset passwords, activate / deactivate, coach role, availability and classes."
       />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-6">
-        <SchedulerCoachLinks />
+        <CoachRules />
       </div>
     </div>
   );

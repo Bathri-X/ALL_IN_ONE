@@ -2,7 +2,7 @@ import { getSupabase } from './supabase';
 import type { CoachDirectoryEntry, Student, StudentStatus } from '../types';
 
 const STUDENT_COLUMNS =
-  'id, full_name, chesscom_username, lichess_username, joining_date, level, assigned_coach_id, status, left_at, left_by, created_by, created_at, updated_by, updated_at';
+  'id, full_name, chesscom_username, lichess_username, joining_date, level, assigned_coach_id, status, left_at, left_by, created_by, created_at, updated_by, updated_at, student_code, batch_type, availability, time_preference, preferred_coach_id, batch_id, fide_id, fide_classical, fide_rapid, fide_blitz, name_keep_exact, start_date, standing_exceptions, linked_student_id, level_unresolved';
 
 export const USERNAME_PATTERN = /^[A-Za-z0-9_-]{2,30}$/;
 

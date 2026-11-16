@@ -169,6 +169,22 @@ export interface Student {
   created_at: string;
   updated_by: string | null;
   updated_at: string;
+  // Scheduling fields (Step 1): the Clevermate ID and everything the engine needs
+  student_code?: string | null;
+  batch_type?: 'I' | 'S' | 'G' | 'L' | null;
+  availability?: Record<string, [string, string][]> | null;
+  time_preference?: 'evening' | 'morning' | 'sunday' | 'none';
+  preferred_coach_id?: string | null;
+  batch_id?: string | null;
+  fide_id?: string | null;
+  fide_classical?: number | null;
+  fide_rapid?: number | null;
+  fide_blitz?: number | null;
+  name_keep_exact?: boolean;
+  start_date?: string | null;
+  standing_exceptions?: string[];
+  linked_student_id?: string | null;
+  level_unresolved?: boolean;
 }
 
 export interface CoachDirectoryEntry {

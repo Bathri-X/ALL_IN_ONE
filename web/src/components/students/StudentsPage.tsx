@@ -17,6 +17,9 @@ import {
 } from '../../lib/students';
 import { getTodayString, parseISODate } from '../../lib/dateUtils';
 import { ModalShell } from '../admin/AccountModals';
+import { StudentForm } from '../../features/students/StudentForm';
+import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { batchTypeName } from '../../../shared/academyConfig';
 import { fetchLevelNames } from '../../lib/curriculum';
 
 const input =
@@ -52,6 +55,13 @@ const ChessId: React.FC<{ site: 'chesscom' | 'lichess'; username: string | null 
   );
 };
 
+/** Required details an old record still lacks (shown under "Missing details"; completed when the record is next edited). */
+export const missingDetails = (s: Student): string[] => [
+  ...(s.batch_type ? [] : ['batch type']),
+  ...(s.availability ? [] : ['availability']),
+  ...(s.level_unresolved ? ['level'] : []),
+];
+
 interface StudentsPageProps {
   profile: UserProfile;
   navbar?: React.ReactNode;
@@ -70,6 +80,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('all');
   const [coachFilter, setCoachFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [missingOnly, setMissingOnly] = useState(false);
   // Default order: Level 1 → Level 10, and A–Z by name within each level.
   const [sort, setSort] = useState<'name' | 'joined' | 'level'>('level');
   const [editing, setEditing] = useState<Student | 'new' | null>(null);
@@ -118,12 +130,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
     const rows = students.filter((s) => {
       if (s.status !== tab) return false;
       if (levelFilter !== 'all' && String(s.level) !== levelFilter) return false;
+      if (typeFilter !== 'all' && (s.batch_type === 'L' ? 'S' : s.batch_type) !== typeFilter) return false;
+      if (missingOnly && missingDetails(s).length === 0) return false;
       if (coachFilter === 'mine' && s.assigned_coach_id !== profile.id) return false;
       if (coachFilter === 'none' && s.assigned_coach_id) return false;
       if (!['all', 'mine', 'none'].includes(coachFilter) && s.assigned_coach_id !== coachFilter) return false;
       if (!q) return true;
       const coach = s.assigned_coach_id ? coachById.get(s.assigned_coach_id) : undefined;
-      return [s.full_name, s.chesscom_username, s.lichess_username, coach?.full_name, coach?.username, `level ${s.level}`]
+      return [s.full_name, s.student_code, s.chesscom_username, s.lichess_username, coach?.full_name, coach?.username, `level ${s.level}`]
         .some((v) => v && v.toLowerCase().includes(q));
     });
     return rows.sort((a, b) =>
@@ -133,7 +147,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           ? a.level - b.level || a.full_name.localeCompare(b.full_name)
           : a.full_name.localeCompare(b.full_name)
     );
-  }, [students, tab, query, levelFilter, coachFilter, sort, coachById, profile.id]);
+  }, [students, tab, query, levelFilter, coachFilter, typeFilter, missingOnly, sort, coachById, profile.id]);
+  const missingCount = useMemo(() => students.filter((s) => s.status === tab && missingDetails(s).length > 0).length, [students, tab]);
 
   // Show a saved record straight away, then refresh everything in the background.
   const applySaved = (saved: Student) => {
@@ -246,6 +261,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             <option value="all">All levels</option>
             {ACADEMY_LEVELS.map((l) => <option key={l} value={String(l)}>Level {l}{levelNames[l] ? ` · ${levelNames[l]}` : ''}</option>)}
           </select>
+          <select id="students-type-filter" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={filterSel} aria-label="Batch type">
+            <option value="all">All batch types</option>
+            <option value="I">Individual</option><option value="S">Squad</option><option value="G">Group</option>
+          </select>
+          <label className="inline-flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" checked={missingOnly} onChange={(e) => setMissingOnly(e.target.checked)} /> Missing details ({missingCount})</label>
           <select id="students-coach-filter" value={coachFilter} onChange={(e) => setCoachFilter(e.target.value)} className={filterSel}>
             <option value="all">All coaches</option>
             {isCoach && <option value="mine">My students</option>}
@@ -269,6 +289,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="text-left px-3 py-2">Student</th>
+                <th className="text-left px-3 py-2">Batch</th>
                 <th className="text-left px-3 py-2">chess.com ID</th>
                 <th className="text-left px-3 py-2">lichess ID</th>
                 <th className="text-left px-3 py-2">Level</th>
@@ -281,14 +302,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             <tbody>
               {visible.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
                     {loading ? 'Loading…' : query || levelFilter !== 'all' || coachFilter !== 'all' ? 'No students match your search.' : tab === 'current' ? 'No current students yet.' : 'No past students.'}
                   </td>
                 </tr>
               ) : (
                 visible.map((s) => (
                   <tr key={s.id} data-student-row={s.full_name} className="border-t border-slate-100 hover:bg-slate-50/60">
-                    <td className="px-3 py-2 font-semibold text-slate-900"><Link to={`/students/${s.id}`} className="hover:underline">{s.full_name}</Link></td>
+                    <td className="px-3 py-2 font-semibold text-slate-900">
+                      <Link to={`/students/${s.id}`} className="hover:underline">{displayStudentName(s.full_name, s.name_keep_exact)}</Link>
+                      {s.student_code && <span className="ml-1.5 font-mono text-[10px] text-slate-500">{s.student_code}</span>}
+                      {missingDetails(s).length > 0 && <span className="ml-1.5 text-[10px] rounded bg-amber-50 border border-amber-200 text-amber-800 px-1" title={`Missing: ${missingDetails(s).join(', ')}`}>missing details</span>}
+                    </td>
+                    <td className="px-3 py-2">{s.batch_type ? batchTypeName(null, s.batch_type) : <span className="text-slate-400">—</span>}</td>
                     <td className="px-3 py-2"><ChessId site="chesscom" username={s.chesscom_username} /></td>
                     <td className="px-3 py-2"><ChessId site="lichess" username={s.lichess_username} /></td>
                     <td className="px-3 py-2">
@@ -296,7 +322,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                       {levelNames[s.level] && <div className="mt-0.5 text-[10px] text-slate-500 whitespace-nowrap">{levelNames[s.level]}</div>}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{fmtDate(s.joining_date)}</td>
-                    <td className="px-3 py-2">{coachName(s.assigned_coach_id) || <span className="text-slate-400">Not assigned</span>}</td>
+                    <td className="px-3 py-2">{coachName(s.assigned_coach_id) ? displayCoachName(coachName(s.assigned_coach_id)) : <span className="text-slate-400">Not assigned</span>}</td>
                     {tab === 'past' && <td className="px-3 py-2 whitespace-nowrap">{fmtDate(s.left_at)}</td>}
                     {canEdit && <td className="px-3 py-2">{actions(s)}</td>}
                   </tr>
@@ -317,7 +343,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
               <div key={s.id} data-student-card={s.full_name} className="bg-white border border-slate-200 rounded-lg p-3 text-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-bold text-sm text-slate-900">{s.full_name}</div>
+                    <div className="font-bold text-sm text-slate-900">{displayStudentName(s.full_name, s.name_keep_exact)} {s.student_code && <span className="font-mono text-[10px] text-slate-500">{s.student_code}</span>}</div>
                     <div className="text-slate-500 mt-0.5">
                       Joined {fmtDate(s.joining_date)}
                       {s.status === 'past' && ` · Left ${fmtDate(s.left_at)}`}
@@ -341,15 +367,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
       </main>
 
       {editing && (
-        <StudentFormModal
+        <StudentForm
           editing={editing === 'new' ? null : editing}
-          coaches={coaches}
-          levelNames={levelNames}
           onClose={() => setEditing(null)}
-          onSaved={(msg, saved) => {
+          onSaved={(msg) => {
             setEditing(null);
             flash(msg);
-            applySaved(saved);
+            load();
           }}
         />
       )}
@@ -387,118 +411,5 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         </ModalShell>
       )}
     </div>
-  );
-};
-
-// ───────────────────────────── Add / edit form ─────────────────────────────
-const StudentFormModal: React.FC<{
-  editing: Student | null;
-  coaches: CoachDirectoryEntry[];
-  levelNames: Record<number, string>;
-  onClose: () => void;
-  onSaved: (message: string, saved: Student) => void;
-}> = ({ editing, coaches, levelNames, onClose, onSaved }) => {
-  const [form, setForm] = useState({
-    full_name: editing?.full_name || '',
-    chesscom: editing?.chesscom_username || '',
-    lichess: editing?.lichess_username || '',
-    joining_date: editing?.joining_date || getTodayString(),
-    level: String(editing?.level || 1),
-    coach: editing?.assigned_coach_id || '',
-  });
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
-
-  // Active coaches, plus the currently assigned one even if they are now inactive.
-  const coachOptions = coaches.filter((c) => c.active || c.user_id === editing?.assigned_coach_id);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    const full_name = form.full_name.trim().replace(/\s+/g, ' ');
-    const chesscom = extractUsername(form.chesscom, 'chesscom');
-    const lichess = extractUsername(form.lichess, 'lichess');
-    if (!full_name) return setError('Please enter the student’s name.');
-    if (full_name.length > 120) return setError('The name is too long (120 characters max).');
-    if (chesscom && !USERNAME_PATTERN.test(chesscom)) return setError('The chess.com ID can only contain letters, numbers, "_" and "-" (2–30 characters).');
-    if (lichess && !USERNAME_PATTERN.test(lichess)) return setError('The lichess ID can only contain letters, numbers, "_" and "-" (2–30 characters).');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.joining_date)) return setError('Please choose the joining date.');
-
-    const fields = {
-      full_name,
-      chesscom_username: chesscom || null,
-      lichess_username: lichess || null,
-      joining_date: form.joining_date,
-      level: Number(form.level),
-      assigned_coach_id: form.coach || null,
-    };
-    setSaving(true);
-    try {
-      if (editing) {
-        onSaved(`${full_name}’s details were saved.`, await updateStudent(editing.id, fields));
-      } else {
-        onSaved(`${full_name} was added to Current Students.`, await addStudent(fields));
-      }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <ModalShell
-      title={editing ? `Edit student · ${editing.full_name}` : 'Add student'}
-      icon={editing ? <Users className="w-5 h-5 text-blue-600" /> : <GraduationCap className="w-5 h-5 text-blue-600" />}
-      onClose={onClose}
-    >
-      <form onSubmit={submit} className="pt-4 space-y-3 text-sm" noValidate>
-        <label className="block">
-          <span className="text-xs font-semibold text-slate-600">Student name *</span>
-          <input id="student-form-name" value={form.full_name} onChange={set('full_name')} maxLength={120} className={input} placeholder="e.g. Arjun Kumar" autoFocus />
-        </label>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <label className="block">
-            <span className="text-xs font-semibold text-slate-600">chess.com ID</span>
-            <input id="student-form-chesscom" value={form.chesscom} onChange={set('chesscom')} className={`${input} font-mono`} placeholder="username or profile link" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-          </label>
-          <label className="block">
-            <span className="text-xs font-semibold text-slate-600">lichess ID</span>
-            <input id="student-form-lichess" value={form.lichess} onChange={set('lichess')} className={`${input} font-mono`} placeholder="username or profile link" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-          </label>
-        </div>
-        <p className="text-[11px] text-slate-500 -mt-1">Both IDs are optional and can be added later. You can paste the profile link; the ID is picked out automatically.</p>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <label className="block">
-            <span className="text-xs font-semibold text-slate-600">Joining date *</span>
-            <input id="student-form-joined" type="date" value={form.joining_date} onChange={set('joining_date')} min="2000-01-01" className={input} />
-          </label>
-          <label className="block">
-            <span className="text-xs font-semibold text-slate-600">Clevermate level *</span>
-            <select id="student-form-level" value={form.level} onChange={set('level')} className={input}>
-              {ACADEMY_LEVELS.map((l) => <option key={l} value={String(l)}>Level {l}{levelNames[l] ? ` – ${levelNames[l]}` : ''}</option>)}
-            </select>
-          </label>
-        </div>
-        <label className="block">
-          <span className="text-xs font-semibold text-slate-600">Assigned coach</span>
-          <select id="student-form-coach" value={form.coach} onChange={set('coach')} className={input}>
-            <option value="">Not assigned</option>
-            {coachOptions.map((c) => (
-              <option key={c.user_id} value={c.user_id}>{c.full_name} ({c.username}){c.active ? '' : ' — inactive'}</option>
-            ))}
-          </select>
-        </label>
-        {error && <div id="student-form-error" className="rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{error}</div>}
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="px-3 py-2 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Cancel</button>
-          <button id="student-form-save" type="submit" disabled={saving} className="px-3 py-2 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60">
-            <Save className="w-3.5 h-3.5" /> {saving ? 'Saving…' : editing ? 'Save changes' : 'Add student'}
-          </button>
-        </div>
-      </form>
-    </ModalShell>
   );
 };
