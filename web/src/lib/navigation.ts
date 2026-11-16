@@ -37,7 +37,7 @@ const ROUTES: RouteInfo[] = [
   { pattern: /^\/more\/(requests|schedule|profile)\/?$/, title: (m) => ({ requests: 'My requests', schedule: 'My schedule', profile: 'My profile' } as Record<string, string>)[m[1]], parent: '/more' },
   { pattern: /^\/account\/password\/?$/, title: 'Change password', parent: '/today' },
   ...([
-    ['approvals', 'Approvals'], ['messages', 'Messages'], ['coaches', 'Coaches'], ['attendance', 'Attendance & quota'],
+    ['approvals', 'Approvals'], ['messages', 'Messages'], ['coaches', 'Coaches'], ['batches', 'Batches'], ['attendance', 'Attendance & quota'],
     ['fees', 'Fees'], ['achievements', 'Achievements'], ['contacts', 'Contacts'], ['audit', 'Audit'], ['month-end', 'Month-end close'],
     ['workspace', 'My Workspace'], ['curriculum', 'Curriculum'], ['class-reports', 'Weekly class reports'], ['my-students', 'My students'],
     ['more', 'More'],

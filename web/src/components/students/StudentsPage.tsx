@@ -79,7 +79,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   const [tab, setTab] = useState<StudentStatus>('current');
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('all');
-  const [coachFilter, setCoachFilter] = useState('all');
+  const [coachFilter, setCoachFilter] = useState(isStaffRole(profile.role) ? 'all' : 'mine');
   const [typeFilter, setTypeFilter] = useState('all');
   const [missingOnly, setMissingOnly] = useState(false);
   // Default order: Level 1 → Level 10, and A–Z by name within each level.
@@ -310,7 +310,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                 visible.map((s) => (
                   <tr key={s.id} data-student-row={s.full_name} className="border-t border-slate-100 hover:bg-slate-50/60">
                     <td className="px-3 py-2 font-semibold text-slate-900">
-                      <Link to={`/students/${s.id}`} className="hover:underline">{displayStudentName(s.full_name, s.name_keep_exact)}</Link>
+                      {canEdit ? <Link to={`/students/${s.id}`} className="hover:underline">{displayStudentName(s.full_name, s.name_keep_exact)}</Link> : displayStudentName(s.full_name, s.name_keep_exact)}
                       {s.student_code && <span className="ml-1.5 font-mono text-[10px] text-slate-500">{s.student_code}</span>}
                       {missingDetails(s).length > 0 && <span className="ml-1.5 text-[10px] rounded bg-amber-50 border border-amber-200 text-amber-800 px-1" title={`Missing: ${missingDetails(s).join(', ')}`}>missing details</span>}
                     </td>

@@ -2,7 +2,85 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
-## Hand-over — Group B (Foundation & engine, Steps 1–3) · 2026-11-16 · **waiting for the owner**
+## Hand-over — Group C (Step 4: Schedule & Action Center parity) · 2026-11-16 · **waiting for the owner**
+
+> **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers and
+> the Group B / C entries) → `docs/OPEN_QUESTIONS.md` → `docs/FEATURE_MAP.md` → `docs/ARCHITECTURE_PLAN.md` (§9 Steps
+> 5–6). Ask the owner about any doubt and start only after the owner's OK.
+
+**Finished**
+- **Action Center rebuilt** (Schedule → Action Center): summary cards that filter; groups *Fix now* / *Your decision* /
+  *For your info*; one best-fix button per item; plan tabs *Same routine / Best fit / Finish soonest* (the old "never
+  shows a plan" bug is fixed — it now reads the engine's `option_sets`); **preview before anything is saved**; "Accept
+  anyway" with a kind and a reason; *Accept all recommended* with one combined preview and one Undo; toasts with Undo;
+  keys J / K / Enter / U / "/"; a week drawer for a student or a coach; **More** menu: coach free time, deleted &
+  restored (Restore only), approved exceptions with Revert, smart batches, merge small batches.
+- **One shared change layer** for every edit of a class: rules are checked first and shown with the exact values; a
+  hard rule that can never be overridden blocks; otherwise kind + reason, and the class gets the **C** / **Changed**
+  marker (tournament trophy). Used by **drag and drop** (class to day / time, student to class, missing student to
+  class), the Edit / New class drawer (academy start times, qualified coaches, students picked by name / ID), + Student,
+  and removing a student.
+- **Schedule pages:** Day Planner with ribbon, banner, search, "Changed only"; **Full schedule** (matrix + board, filters,
+  sort, Excel export); **Student schedule** and **Coach schedule** views; **Coach workload**; Messages → **By day**;
+  calendar lock below 100 % (staff can "Download anyway").
+- **People:** Students form with every field (Clevermate ID, level, batch type, preferred coach, availability per
+  weekday, morning preference, FIDE, standing exceptions, linked student, start date), batch-type and *Missing details*
+  filters; student profile → **Breaks & level** (break / resume, level change with history, batch-type conversion, mark
+  as left / reactivate); Coaches → **Scheduling rules** editor (levels, availability, limits, tournament role, FIDE);
+  **People → Batches** page; coaches see a view-only Students list again.
+- **Settings → Engine rules → How the engine plans** (five stages, hard rules vs soft targets from the engine).
+- **Owner Q21 enforced:** nothing is permanently deleted — the nightly purge is unscheduled, `purge_deleted_batches()`
+  returns 0, the proxy refuses permanent deletes, the batch editor archives.
+- **Today:** a card with the month build summary (classes, quotas met, students short).
+- Migration `20261124010000_step4_people_rules.sql` is applied to the live database.
+- FEATURE_MAP: ✅ **224** · ⚠️ 45 · ❌ 41 of 310 (was 150 / 70 / 90).
+
+**Checks (all run just now):** lint ✅ · build ✅ · offline security 19 / 19 ✅ · unit 9 / 9 ✅ · DB 88 / 88 ✅ · scheduler
+pytest **318 / 318** ✅. The Action Center's contract was **also verified against the real engine on the live data**
+(plans, preview, validate: shapes match what the screens read). **Not done: any test in a browser or on a phone** — the
+session had no login, so the screens compile and match the engine's answers but nobody has looked at them yet. Please
+treat the list below as the first real look.
+
+**Please check in the browser** (engine reachable, `SCHEDULER_URL` / `SCHEDULER_TOKEN` set)
+1. Schedule → **Action Center**: pick a student short of classes → the three plan tabs → **Preview** → *Use this plan* →
+   toast → **Undo**. Try *Accept anyway* on a rule-breaking choice (it asks for a kind and a reason).
+2. **Day Planner**: drag a class to another day, drag a student to another class — the rule check must appear first;
+   a class changed by exception shows **Changed**, a compensation shows **C**.
+3. **Full schedule**: search, sort, Export; **Student schedule** (the calendar button is locked while the month is under
+   100 %); **Coach schedule**; **Coach workload**; Messages → **By day**.
+4. **Students** → add / edit a student (all fields, Morning, per-day availability); *Missing details* filter; open a
+   profile → **Breaks & level** (start a break, change level with a reason, mark as left, reactivate).
+5. **Coaches** → a coach → **Scheduling rules**; **People → Batches**; sign in as a demo coach → More → All Students
+   shows only their students.
+6. Settings → Engine rules → **How the engine plans**.
+
+**Not built in Group C (honest list)** — all kept in FEATURE_MAP as ⚠️ / ❌ and DECISIONS
+- "New trainer assignment" box (M2.22); unplaced-records view and single-class suggestions (M5.22); data-fix levers on
+  the *missing* card (M5.27, they open the student instead); group-by and week chips (M5.14); sticky accept bar on
+  phones (M5.15).
+- Recent-changes feed (M0.11–M0.12); month banner stats (M0.03 / M0.04); collapsible desktop sidebar (M0.15); the health
+  score on Today (only the build-summary card is there); month plans preview / validation report / actual completed (M9).
+- Smart batch **Create** from the More menu is information only; Dispatch dialog and Print PDF (M3.07).
+- The shared name formatter and person picker are on the schedule, students and coaches pages but **not yet** on
+  Approvals, Records, Fees, Contacts, Finish class and the Workspace student field; live refresh exists on the schedule
+  pages only.
+
+**Questions** — none blocking. One to decide (default in brackets): the not-built list above is mostly small; shall these
+move into Group D / E as they touch those pages anyway? [Yes — each is done with the page that needs it; M2.22 and M5.22
+in Group D with absences, the rest in Group E / F.]
+
+**Owner items still open:** deploy the engine (Render, Singapore — `SCHEDULER_URL` / `SCHEDULER_TOKEN` are empty, so
+the Schedule pages show "not configured" until then); reset the demo coach passwords on Coaches.
+
+**Next:** Group D (Steps 5–6: absences & holidays, tournaments) — **switch to Opus 5.5 · xhigh, then send:
+`Continue with Group D from prompt.md`**.
+
+### Step 4 — Schedule & Action Center parity ✅ (2026-11-16, not browser-tested)
+Four commits: Action Center + Day Planner + rule-checked changes; Full schedule, Student / Coach schedule, workload,
+Messages by day; Students form, coach rules editor, no purge; Breaks & level, Batches page, coach view-only Students,
+Today build card, engine explainer. See the hand-over above and the Group C entries in `docs/DECISIONS.md`.
+
+## Hand-over — Group B (Foundation & engine, Steps 1–3) · 2026-11-16 · approved by the owner — Group C done
 
 > **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers and
 > the Group B entries) → `docs/OPEN_QUESTIONS.md` (Q39–Q41) → `docs/FEATURE_MAP.md` → `docs/ARCHITECTURE_PLAN.md`

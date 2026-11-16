@@ -8,6 +8,7 @@ import { useAuth } from '../../app/AuthContext';
 import { attendanceApi } from '../attendance/api';
 import { clock } from '../sessions/api';
 import { inr } from '../../pages/FeesPage';
+import { ScheduleCard } from './ScheduleCard';
 
 interface TodayData {
   today: string;
@@ -116,6 +117,8 @@ export const StaffToday: React.FC = () => {
               </ul>
             )}
           </Card>
+
+          <ScheduleCard />
 
           <Card>
             <CardHeader icon={<CheckSquare className="w-4 h-4" />} title="Approvals waiting" action={<Badge tone={d.approvals.count ? 'warning' : 'success'}>{d.approvals.count}</Badge>} />

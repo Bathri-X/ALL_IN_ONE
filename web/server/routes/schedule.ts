@@ -34,7 +34,7 @@ function touchedMonths(ctx: RouteContext): string[] {
     const m = String(v || '').match(/^(\d{4}-\d{2})/);
     if (m) out.add(m[1]);
   };
-  [b.month, b.date, b.before?.date, b.after?.date, ctx.query.get('month'), ctx.query.get('date')].forEach(add);
+  [b.month, b.date, b.before?.date, b.after?.date, b.start_date, b.end_date, b.return_date, b.left_date, ctx.query.get('month'), ctx.query.get('date')].forEach(add);
   for (const it of Array.isArray(b.option_set_items) ? b.option_set_items : []) add(it?.date);
   if (b.year && b.month && Number.isInteger(Number(b.month))) add(`${b.year}-${String(b.month).padStart(2, '0')}`);
   return [...out];

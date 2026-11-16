@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Selec
 import { apiFetch } from '../../lib/api';
 import { displayCoachName } from '../../../shared/names';
 import { useAcademyConfig } from '../academy/api';
+import { EngineExplained } from './EngineExplained';
 import { engine } from '../schedule/engineApi';
 import { EngineView, useEngine } from '../schedule/useEngine';
 
@@ -16,6 +17,7 @@ export const EngineSettings: React.FC = () => (
   <div className="space-y-4">
     <SettingsEditor />
     <PriorityMatrix />
+    <EngineExplained />
   </div>
 );
 

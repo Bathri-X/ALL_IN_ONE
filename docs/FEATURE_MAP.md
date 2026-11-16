@@ -9,17 +9,17 @@ re-reading the legacy code. Update the Status and Step columns at the end of eve
 Center parity · 5 Absences & holidays · 6 Tournaments · 7 Audit page · 8 Integrity & live checks). Q# = question in
 `OPEN_QUESTIONS.md` that the row waits for.
 
-## Counts (after Group B, 2026-11-16; Group A start: ✅ 112 · ⚠️ 69 · ❌ 129)
+## Counts (after Group C, 2026-11-16; Group A start: ✅ 112 · ⚠️ 69 · ❌ 129; after Group B: ✅ 150 · ⚠️ 70 · ❌ 90)
 
 | Section | Rows | ✅ | ⚠️ | ❌ |
 |---|---:|---:|---:|---:|
-| A. MKCA pages M0–M11 | 154 | 53 | 32 | 69 |
-| B. Chess Manager pages C0–C6 | 60 | 53 | 6 | 1 |
-| C. Overlaps (LEGACY_PAGES §C) | 7 | 1 | 6 | 0 |
-| D. prompt.md requirements, hours, tournaments, gender, data rules, demo data, unfinished work | 55 | 28 | 17 | 10 |
-| E. Integration links (Step 0.5) | 23 | 12 | 7 | 4 |
+| A. MKCA pages M0–M11 | 154 | 114 | 18 | 22 |
+| B. Chess Manager pages C0–C6 | 60 | 56 | 3 | 1 |
+| C. Overlaps (LEGACY_PAGES §C) | 7 | 4 | 3 | 0 |
+| D. prompt.md requirements, hours, tournaments, gender, data rules, demo data, unfinished work | 55 | 34 | 13 | 8 |
+| E. Integration links (Step 0.5) | 23 | 13 | 6 | 4 |
 | F. Owner additions (answers of 2026-11-16) | 11 | 3 | 2 | 6 |
-| **Total** | **310** | **150** | **70** | **90** |
+| **Total** | **310** | **224** | **45** | **41** |
 
 **Owner answers win.** Where `DECISIONS.md` (owner answers of 2026-11-16) differs from `prompt.md` or from an older row
 here, the owner answer applies — e.g. the quota is 12 for every student (not 8 / 12), Sunday tournaments are per level
@@ -96,26 +96,26 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
 | M2.01 | Prev Day / Today / Next Day; the picked day is remembered | Schedule → Day Planner date picker, `?date=` in the URL | ✅ | — |
-| M2.02 | Ribbon of every day of the month with its class count, Sunday tinted, selected highlighted | — | ❌ | 4 |
-| M2.03 | Day banner with CLASSES / COACHES / STUDENTS and the Sunday "ends ≤ 3 PM" badge | Count + day label only | ⚠️ | 4 |
-| M2.04 | Search the day (time slot, coach, level, student name or ID) | — | ❌ | 4 |
+| M2.02 | Ribbon of every day of the month with its class count, Sunday tinted, selected highlighted | Day Planner ribbon: every day with its class count; Sunday tinted; a class dropped on a day moves there | ✅ | 4 |
+| M2.03 | Day banner with CLASSES / COACHES / STUDENTS and the Sunday "ends ≤ 3 PM" badge | Day banner: classes / coaches / students + Sunday closing badge | ✅ | 4 |
+| M2.04 | Search the day (time slot, coach, level, student name or ID) | Search the day (time, coach, level, student name or ID) | ✅ | 4 |
 | M2.05 | Coach filter | Day Planner coach select | ✅ | — |
-| M2.06 | "Filter ⓒ only" + "Showing X of Y classes" | — | ❌ | 4 (Q16) |
+| M2.06 | "Filter ⓒ only" + "Showing X of Y classes" | 'Changed only' filter + 'Showing X of Y classes' (kept in the URL) | ✅ | 4 |
 | M2.07 | Class card: time, coach, batch name, level, batch type | Day Planner card + `ClassChips` | ✅ | — |
-| M2.08 | Tournament badge with the tournament name | Badge only when the batch name contains "tournament" | ⚠️ | 6 |
-| M2.09 | **ⓒ badge** with popover (kind: Compensation / Rule exception / Manual change, "single occurrence", author, time, reason, broken rules) and **Revert (restore baseline)** | — | ❌ | 4 (Q16) |
+| M2.08 | Tournament badge with the tournament name | Tournament badge from the engine's is_tournament | ✅ | 4 |
+| M2.09 | **ⓒ badge** with popover (kind: Compensation / Rule exception / Manual change, "single occurrence", author, time, reason, broken rules) and **Revert (restore baseline)** | ClassMarkers: C (compensation) / Changed with popover (kind, author, time, reason, broken rules) + Revert | ✅ | 4 |
 | M2.10 | Warning badges on a class (conflict, requires assignment) | "N notes" badge with the warnings as tooltip | ✅ | — |
-| M2.11 | Capacity "x / max students", "N seats open" / "Batch full" | — | ❌ | 4 |
-| M2.12 | Student chips with × remove — rule-checked first, "shortfall goes to Attention" | Remove saves directly **without** the rule check | ⚠️ | 4 |
-| M2.13 | **Edit class** dialog: coach, level, batch type, date, time; roster editor; suggestions (enrolled in this batch ★, same level 🎯), grouped student list with search; over-capacity confirm; **Preview rules** (HARD/SOFT + exact values / "Rule validation passed"); Save; Delete class | — | ❌ | 4 |
-| M2.14 | **Reschedule**: date from the 1st of the month to the end of next month, time from that weekday's slot table (permission-only marked, current slot kept), teaching coaches only ("current coach") | "Move" with a free-text time, any date, every coach | ⚠️ | 4 |
-| M2.15 | **+ Student**: search name / ID, candidates ranked by fit with notes (has a class this day · level unknown · different level · different batch type), unplaced students first | Plain select of all students | ⚠️ | 4 |
+| M2.11 | Capacity "x / max students", "N seats open" / "Batch full" | Capacity 'x / max' from Academy Configuration, 'N seats open' / 'Squad full' | ✅ | 4 |
+| M2.12 | Student chips with × remove — rule-checked first, "shortfall goes to Attention" | Removing a student is rule-checked first (ChangeDialog); the shortfall goes to the Action Center | ✅ | 4 |
+| M2.13 | **Edit class** dialog: coach, level, batch type, date, time; roster editor; suggestions (enrolled in this batch ★, same level 🎯), grouped student list with search; over-capacity confirm; **Preview rules** (HARD/SOFT + exact values / "Rule validation passed"); Save; Delete class | Edit class drawer: date, academy start times, qualified coaches, roster by picker, Preview rules, Save, Delete class | ✅ | 4 |
+| M2.14 | **Reschedule**: date from the 1st of the month to the end of next month, time from that weekday's slot table (permission-only marked, current slot kept), teaching coaches only ("current coach") | Reschedule: academy start times (incl. morning), coaches qualified for the level, current coach marked | ✅ | 4 |
+| M2.15 | **+ Student**: search name / ID, candidates ranked by fit with notes (has a class this day · level unknown · different level · different batch type), unplaced students first | + Student: picker by name / ID, rule check with the reasons | ⚠️ | 4 |
 | M2.16 | Cancel class (confirm; students return to the Action Center as missing a class) | Day Planner → Cancel class | ✅ | — |
-| M2.17 | **New class**: coach (teaching only), slot buttons from the weekday table (permission-only *), level list, batch type with its capacity, optional batch name, several initial students with capacity check | "New class" with one student and a free-text level | ⚠️ | 4 |
-| M2.18 | **Rule-violation dialog**: hard / soft counts, "saving marks this class ⓒ, applies to this date only", rule name + reason + exact values, never-overridable rules block saving, kind (Rule exception / Compensation / Manual change) + mandatory reason → "Acknowledge & Accept" | Problems shown as the text "Rule problem" (bug), no kind choice, saved with subtype `exception` (bug) | ⚠️ | 4 |
+| M2.17 | **New class**: coach (teaching only), slot buttons from the weekday table (permission-only *), level list, batch type with its capacity, optional batch name, several initial students with capacity check | New class: coach, start-time list, level list, batch type with its capacity, students by picker | ✅ | 4 |
+| M2.18 | **Rule-violation dialog**: hard / soft counts, "saving marks this class ⓒ, applies to this date only", rule name + reason + exact values, never-overridable rules block saving, kind (Rule exception / Compensation / Manual change) + mandatory reason → "Acknowledge & Accept" | RuleProblems: hard / soft counts, rule + reason + exact values, never-overridable blocks, kind + reason becomes Changed | ✅ | 4 |
 | M2.19 | A change refused by a never-overridable rule is logged to Recent changes (`/activity/refused`) | — | ❌ | 4 |
 | M2.20 | Never save an unchecked change (rule check failure aborts) | Move / Add / New check first (see M2.12 for removal) | ✅ | — |
-| M2.21 | **Drag and drop** (MKCA: Full schedule board — see fact 1); keep the Move dialog | — | ❌ | 4 |
+| M2.21 | **Drag and drop** (MKCA: Full schedule board — see fact 1); keep the Move dialog | Drag and drop in the Day Planner (class to day / time, student to class, missing student to class), all rule-checked; board in Full schedule | ✅ | 4 |
 | M2.22 | **New trainer assignment** box: pick a trainer → plan each unplaced student of their levels with that trainer → Assign; give a removed coach's upcoming classes to the trainer | — | ❌ | 4 |
 | M2.23 | Empty day: "No classes … Add first class" | Empty state + New class | ✅ | — |
 | M2.24 | Coordinator never offered for regular classes | Engine rule (unchanged); list becomes empty config (D2) | ✅ | — |
@@ -126,9 +126,9 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 |---|---|---|:-:|:-:|
 | M3.01 | Whole-academy WhatsApp schedule text, one-click copy | Messages → Whole academy | ✅ | — |
 | M3.02 | One coach's month message | Messages → Coach schedule | ✅ | — |
-| M3.03 | One card per date (slots with coaches, 🏆, ⓒ) and a **Copy** per day | — | ❌ | 4 |
-| M3.04 | "Hide ⓒ markers in copy" and "Filter ⓒ only" | — | ❌ | 4 (Q16) |
-| M3.05 | Cards: total classes, quotas completed %, seats filled, need attention | — | ❌ | 4 |
+| M3.03 | One card per date (slots with coaches, 🏆, ⓒ) and a **Copy** per day | Messages, By day: one card per date with Copy, markers | ✅ | 4 |
+| M3.04 | "Hide ⓒ markers in copy" and "Filter ⓒ only" | 'Changed classes only' and 'Hide markers in copy' | ✅ | 4 |
+| M3.05 | Cards: total classes, quotas completed %, seats filled, need attention | Stat cards: classes, quotas met, seats, need attention | ✅ | 4 |
 | M3.06 | "Run monthly engine" button | — | ❌ | 4 |
 | M3.07 | **Dispatch** dialog: Excel (.xlsx timetable + roster) + Calendar (.ics) + WhatsApp (opens wa.me with note) in one go; editable text preview; Copy text; **Print PDF** | Coach workload: Excel and .ics buttons only | ⚠️ | 4 |
 | M3.08 | Chess Manager daily class report on the same page | Messages → Daily class report | ✅ | — |
@@ -138,54 +138,54 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
-| M4.01 | Month matrix: date / day / time (+ tournament, ⓒ), coach, level & batch, count, student names, warnings or "✓ Compatible", Edit class | — (Schedule → Week is a coach × day grid) | ❌ | 4 |
-| M4.02 | Search, date range + Clear, coach, level filters; sort by date / coach / level / batch size; "Showing X of Y"; date span | — | ❌ | 4 |
-| M4.03 | **Export** the monthly matrix (Excel) | — (client function exists, no button) | ❌ | 4 |
-| M4.04 | **Validate** the whole schedule ("Valid (0 violations)" / "N violations · K historical") | — | ❌ | 4 |
-| M4.05 | **Drag & drop board** view (cards per date; drop class / student on a class) | — | ❌ | 4 |
+| M4.01 | Month matrix: date / day / time (+ tournament, ⓒ), coach, level & batch, count, student names, warnings or "✓ Compatible", Edit class | Schedule, Full schedule: month matrix with markers, count, names, Compatible / notes, Edit | ✅ | 4 |
+| M4.02 | Search, date range + Clear, coach, level filters; sort by date / coach / level / batch size; "Showing X of Y"; date span | Search, date range, coach, level, sort, 'Showing X of Y', span | ✅ | 4 |
+| M4.03 | **Export** the monthly matrix (Excel) | Export (Excel) button | ✅ | 4 |
+| M4.04 | **Validate** the whole schedule ("Valid (0 violations)" / "N violations · K historical") | Validate button (result format to confirm in a browser) | ⚠️ | 4 |
+| M4.05 | **Drag & drop board** view (cards per date; drop class / student on a class) | Board view: a card per date; a class dropped on another date moves there (checked first) | ✅ | 4 |
 | M4.06 | Week view (Clevermate addition) | Schedule → Week | ✅ | — |
 
 ### M5 — Action Center · Output 3 (`ActionCenter/*`, `AttentionReportView.jsx`, `GeneralIssuesPanel.jsx`, `NewTrainerAssignmentBox.jsx`, backend `action_center.py`, `routers/attention.py`, `engine/option_builder.py`, `suggestion_engine.py`)
 
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
-| M5.01 | Header: "Action Center · <Month>", status line, health score + band (tooltip with the parts) | Health badge + status line | ⚠️ | 4 |
-| M5.02 | Summary cards that filter: Missing classes, Needs a fix, Needs your OK, For your info | — | ❌ | 4 |
-| M5.03 | Groups **Fix now / Your decision / For your info** (FYI collapsed), 30 per page as you scroll | Two lists (needs you / FYI) | ⚠️ | 4 |
-| M5.04 | Every item kind: missing classes, class of a removed coach, rule & data issues (every category of `reason_text.py`, same problem on several dates grouped), new batch ideas, merge ideas | Items come from the same API, but fixes for ideas / reassignments can't be applied and categories aren't worded | ⚠️ | 4 |
-| M5.05 | Big **best-fix** button per card ("Join X's batch, Tue & Thu 6 PM (5/8 → 6/8)") + badges + notes | — | ❌ | 4 |
-| M5.06 | Plan sets **Same routine / Best fit / Finish soonest** as tabs with counts, hints, recommended tab preselected | "Options" button — **never shows a plan** (reads `option_sets[].options`) | ❌ | 4 |
-| M5.07 | Option card: weekly pattern in words, "x of N classes · continuity", badges, dates (new class vs joins a batch), notes, Preview, Use this plan | — | ❌ | 4 |
-| M5.08 | **Preview before apply**: "Classes this month a of R → b of R", each change (with classmates), problems; Save (Enter) | — (accepts directly) | ❌ | 4 |
-| M5.09 | "Accept anyway…" for overridable problems: kind + mandatory reason → "Save as an exception" | — | ❌ | 4 |
-| M5.10 | Reasons "why nothing fits", **What would fix it** levers (re-checked, with what they fix), Details fold with check counts | — | ❌ | 4 |
-| M5.11 | **Accept all recommended (N)** with one combined preview; skipped plans listed; one Undo | — | ❌ | 4 |
-| M5.12 | Toast "Saved — Undo" (10 s), **Done today** list with Undo per row, U = undo last | — | ❌ | 4 |
+| M5.01 | Header: "Action Center · <Month>", status line, health score + band (tooltip with the parts) | Header: health score + band (tooltip with the parts) + status line | ✅ | 4 |
+| M5.02 | Summary cards that filter: Missing classes, Needs a fix, Needs your OK, For your info | Summary cards that filter: Missing classes, Needs a fix, Needs your OK, For your info | ✅ | 4 |
+| M5.03 | Groups **Fix now / Your decision / For your info** (FYI collapsed), 30 per page as you scroll | Groups Fix now / Your decision / For your info (FYI collapsed), 30 at a time | ✅ | 4 |
+| M5.04 | Every item kind: missing classes, class of a removed coach, rule & data issues (every category of `reason_text.py`, same problem on several dates grouped), new batch ideas, merge ideas | Every item kind: missing classes, removed-coach classes, rule and data issues (grouped dates), batch ideas, merge ideas | ✅ | 4 |
+| M5.05 | Big **best-fix** button per card ("Join X's batch, Tue & Thu 6 PM (5/8 → 6/8)") + badges + notes | Big best-fix button + badges + notes | ✅ | 4 |
+| M5.06 | Plan sets **Same routine / Best fit / Finish soonest** as tabs with counts, hints, recommended tab preselected | Plan tabs Same routine / Best fit / Finish soonest with counts and hints, recommended preselected (fixed: reads option_sets; verified on live data) | ✅ | 4 |
+| M5.07 | Option card: weekly pattern in words, "x of N classes · continuity", badges, dates (new class vs joins a batch), notes, Preview, Use this plan | Option card: pattern in words, classes covered, existing vs new, badges, notes, Preview, Use this plan | ✅ | 4 |
+| M5.08 | **Preview before apply**: "Classes this month a of R → b of R", each change (with classmates), problems; Save (Enter) | Preview before apply: classes a of R to b of R, each change with classmates, problems; Enter saves | ✅ | 4 |
+| M5.09 | "Accept anyway…" for overridable problems: kind + mandatory reason → "Save as an exception" | 'Accept anyway': kind + mandatory reason, saved as an exception | ✅ | 4 |
+| M5.10 | Reasons "why nothing fits", **What would fix it** levers (re-checked, with what they fix), Details fold with check counts | Reasons why nothing fits, 'What would fix it' levers (open student / see coach week), Details fold | ✅ | 4 |
+| M5.11 | **Accept all recommended (N)** with one combined preview; skipped plans listed; one Undo | Accept all recommended (N) with one combined preview, skipped plans reported, one Undo | ✅ | 4 |
+| M5.12 | Toast "Saved — Undo" (10 s), **Done today** list with Undo per row, U = undo last | Toast 'Saved, Undo' (10 s), Done today list with Undo, U = undo last | ✅ | 4 |
 | M5.13 | Done (resolve) and "Remind me next month" (snooze) | Done / Snooze buttons | ✅ | — |
-| M5.14 | Search (student, coach or date, "/" focuses), chips (level, batch type, coach, week), group by (student / coach / day / problem), Clear filters | — | ❌ | 4 |
-| M5.15 | Keys J / K / Enter / U / "/" with hint; sticky "Accept" bar on phones | — | ❌ | 4 |
-| M5.16 | Detail drawer: a student's or coach's week (booked, suggested, free seats x/cap, free times; previous / next week; coach free hours) | — | ❌ | 4 |
-| M5.17 | Confirm dialogs: "Create this batch?" (batch idea) and "Give the class to X?" (removed coach, other coaches who could) | — | ❌ | 4 |
-| M5.18 | More → **Coach free time** (date, weekday, coach, level, status filters; coaches tracked / with open slots / open hours; table with occupied and open slots) | — | ❌ | 4 |
-| M5.19 | More → **Deleted & restored** (types, scopes, classes preserved / routed, Restore, scope change) | — | ❌ | 4 (Q21) |
-| M5.20 | More → **Approved exceptions** (id, date & slot, coach, action, students, reason / by, Revert) | — | ❌ | 4 |
-| M5.21 | Live issue list (General): search, category filter, Action / Info groups, Resolve, recent changes inside | Issues appear as items; no category filter / separate list | ⚠️ | 4 |
+| M5.14 | Search (student, coach or date, "/" focuses), chips (level, batch type, coach, week), group by (student / coach / day / problem), Clear filters | Search ('/'), level / batch type / coach filters in the URL; group-by and week chips not built | ⚠️ | 4 |
+| M5.15 | Keys J / K / Enter / U / "/" with hint; sticky "Accept" bar on phones | Keys J / K / Enter / U / '/'; sticky accept bar on phones not built | ⚠️ | 4 |
+| M5.16 | Detail drawer: a student's or coach's week (booked, suggested, free seats x/cap, free times; previous / next week; coach free hours) | WeekDrawer: a student's or coach's week (booked, suggested, free seats, free times), previous / next week | ✅ | 4 |
+| M5.17 | Confirm dialogs: "Create this batch?" (batch idea) and "Give the class to X?" (removed coach, other coaches who could) | Confirm dialogs: Create this batch? / Give the class to X? | ✅ | 4 |
+| M5.18 | More → **Coach free time** (date, weekday, coach, level, status filters; coaches tracked / with open slots / open hours; table with occupied and open slots) | More, Coach free time (coach, date, status filters, totals, open slots) | ✅ | 4 |
+| M5.19 | More → **Deleted & restored** (types, scopes, classes preserved / routed, Restore, scope change) | More, Deleted and restored (Restore only, no permanent delete, Q21) | ✅ | 4 |
+| M5.20 | More → **Approved exceptions** (id, date & slot, coach, action, students, reason / by, Revert) | More, Approved exceptions with Revert | ✅ | 4 |
+| M5.21 | Live issue list (General): search, category filter, Action / Info groups, Resolve, recent changes inside | Issues appear as grouped cards; no separate category-filtered list | ⚠️ | 4 |
 | M5.22 | Unplaced records view: Mark reviewed (review flag), single-class suggestions (T1–T7, fill, purity, coach rank), create a class for the student, emergency-overtime confirm | — | ❌ | 4 |
-| M5.23 | **Smart batch opportunities** and **Consolidation advisor** screens | — (endpoints unused) | ❌ | 4 |
+| M5.23 | **Smart batch opportunities** and **Consolidation advisor** screens | More, Smart batch opportunities and Merge small batches (info only; Create not wired) | ⚠️ | 4 |
 | M5.24 | "Finding the best fix…" while plans compute; re-check while pending; Recompute | Spinner + "Recompute plans" | ✅ | — |
 | M5.25 | Light / dark theme | Global theme switch | ✅ | — |
 | M5.26 | New sections **Absences**, **On hold**, **Holiday changes** (features/05) | — | ❌ | 5 |
-| M5.27 | Data fixes on the missing card (set level / batch type / classes per month → Open student) | — | ❌ | 4 |
+| M5.27 | Data fixes on the missing card (set level / batch type / classes per month → Open student) | Data-fix levers (set level / batch type / classes) open the student | ⚠️ | 4 |
 
 ### M6 — Coach workload · Output 4 (`CoachWorkloadView.jsx`, `TrainerPriorityMatrix.jsx`)
 
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
-| M6.01 | Per coach: classes, hours, student reach, target (max / month), utilisation %, status (Optimal / Under-utilised / Above target — info only) | Schedule → Coach Workload: classes, hours, seats, levels | ⚠️ | 4 |
-| M6.02 | Totals: coaches, hours, average utilisation | — | ❌ | 4 |
-| M6.03 | Search coach or level; status filter; "Showing X of Y" | — | ❌ | 4 |
-| M6.04 | View timetable per coach (each class with roster) with Edit class / Cancel class | — | ❌ | 4 |
-| M6.05 | Add class for a coach | — | ❌ | 4 |
+| M6.01 | Per coach: classes, hours, student reach, target (max / month), utilisation %, status (Optimal / Under-utilised / Above target — info only) | Workload: classes, hours, seats, target (max), utilisation %, status Optimal / Under-utilised / Above target (info only) | ✅ | 4 |
+| M6.02 | Totals: coaches, hours, average utilisation | Totals: coaches, hours, average utilisation | ✅ | 4 |
+| M6.03 | Search coach or level; status filter; "Showing X of Y" | Search coach or level, status filter, 'Showing X of Y' | ✅ | 4 |
+| M6.04 | View timetable per coach (each class with roster) with Edit class / Cancel class | Timetable per coach (Coach schedule view, with Edit class) | ✅ | 4 |
+| M6.05 | Add class for a coach | Add class for a coach (prefilled coach) | ✅ | 4 |
 | M6.06 | Download coach Excel (timetable + roster) | Coach Workload → Excel | ✅ | — |
 | M6.07 | Download coach .ics | Coach Workload → .ics | ✅ | — |
 | M6.08 | Dispatch & share (see M3.07) | Excel + .ics only | ⚠️ | 4 |
@@ -196,34 +196,34 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
 | M7.01 | All students' timetables: search name / ID, level filter, totals (fully scheduled x/y, average completion) | — (one student at a time in Student Profile) | ❌ | 4 |
-| M7.02 | Per student: "x / y classes", completion %, copy student ID | Student Profile header quota bar (no copy ID) | ⚠️ | 4 |
-| M7.03 | Sessions list (day, date, time, coach, batch, ⓒ) | Student Profile → Schedule (published sessions, no markers) | ⚠️ | 4 |
+| M7.02 | Per student: "x / y classes", completion %, copy student ID | Student schedule: x / y classes, completion bar, Clevermate ID shown | ✅ | 4 |
+| M7.03 | Sessions list (day, date, time, coach, batch, ⓒ) | Sessions list (day, date, time, coach, batch, C / Changed / tournament) | ✅ | 4 |
 | M7.04 | .ics download | Student Profile → Calendar (.ics) | ✅ | — |
-| M7.05 | **Calendar lock**: .ics only at 100% scheduled, with the explanation dialog | — | ❌ | 4 (Q23) |
-| M7.06 | Status "Full monthly quota met" / "Shortfall of N classes" | Quota bar (attendance-based) | ⚠️ | 4 |
+| M7.05 | **Calendar lock**: .ics only at 100% scheduled, with the explanation dialog | Calendar lock below 100 % with explanation + staff 'Download anyway' | ✅ | 4 |
+| M7.06 | Status "Full monthly quota met" / "Shortfall of N classes" | Status 'Full monthly quota scheduled' / 'Shortfall of N classes' | ✅ | 4 |
 
 ### M8 — Students & coaches · Master Data Hub (`MasterDataView.jsx`, `BatchesTab.jsx`, `StudentStatusPanel.jsx`)
 
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
-| M8.01 | Student scheduling fields: next free student code, level, batch type, classes / month, region / timezone, preferred coach, standing exceptions, linked student (shared Individual), mid-month start date, active, notes | — (Students form has Chess Manager's fields; scheduling fields only via Excel) | ❌ | 1 + 4 |
+| M8.01 | Student scheduling fields: next free student code, level, batch type, classes / month, region / timezone, preferred coach, standing exceptions, linked student (shared Individual), mid-month start date, active, notes | Students form: level, batch type, preferred coach, batch, standing exceptions, linked student, start date, FIDE, keep-exact | ✅ | 4 |
 | M8.02 | More than 12 classes / month needs a written reason | — | ❌ | 4 |
-| M8.03 | "Explicit morning availability" | Student `time_preference` = Morning (data + server); form in Step 4 | ⚠️ | 4 |
-| M8.04 | Per-weekday availability: ON / OFF + from–to | `students.availability` (windows per weekday, [] = unavailable) + `availability_errors`; form in Step 4 | ⚠️ | 4 |
-| M8.05 | Availability presets with Mon–Fri / Mon–Sat buttons, copy a day to Mon–Fri, several windows per day, remove a window (MKCA's coach form) | `AvailabilityEditor` (presets from the hours, Mon–Sat copy, several windows); used by the forms in Step 4 | ⚠️ | 4 |
+| M8.03 | "Explicit morning availability" | Time preference Morning on the Students form | ✅ | 4 |
+| M8.04 | Per-weekday availability: ON / OFF + from–to | Per-weekday availability on the Students form | ✅ | 4 |
+| M8.05 | Availability presets with Mon–Fri / Mon–Sat buttons, copy a day to Mon–Fri, several windows per day, remove a window (MKCA's coach form) | AvailabilityEditor with presets from the hours, on the Students and Coaches forms | ✅ | 4 |
 | M8.06 | Tournament eligibility shown (derived from level + batch type) | — | ❌ | 4 |
-| M8.07 | Level change with reason and **level history** | — | ❌ | 4 |
-| M8.08 | **Batch-type conversion** (G / L / I) with confirm | — | ❌ | 4 |
-| M8.09 | **Break**: apply (start, optional end, note), resume ("back from"), cancel, history; break badges in the list | — | ❌ | 4 |
-| M8.10 | **Mark as left** (date, reason) + Left Students list + Reactivate (history kept) | Students → Remove to Past / Restore (no leaving reason, schedule not told) | ⚠️ | 4 |
-| M8.11 | 3-scope removal (remove from schedule / archive / permanently delete) | Students move to Past (never erased) | ⚠️ | 4 (Q21) |
-| M8.12 | Student list: batch type and level filters, search incl. region, A–Z, weekday availability letters, assigned batch | Students list (level / coach filters) | ⚠️ | 4 |
-| M8.13 | Coach scheduling rules: aliases, tournament role, flex trainer, levels + per-level priority, monthly min / max, daily caps Mon–Sun, preferred-timing editor (presets, day tabs, slot buttons, custom slot, raw text), Sunday preference, special comments | `coach_scheduling` + `coach_level_priority` + `PATCH /api/coaches/:id/scheduling`, `PUT /api/coach-priority/:level`; editor in Step 4 | ⚠️ | 4 |
-| M8.14 | Coach list: aliases, tournament role, flex, levels with priority, daily caps, Sunday, batches | — | ❌ | 4 |
-| M8.15 | **Batch editor**: create / edit (id, name auto-pattern, type with capacities, level, fixed trainer, min / max, weekly slots from the slot table, enrolled students), cards / table, search, filters, sorts, status (Empty / Overfilled / Below min / Full / Optimal), enroll / remove student (confirm if in another batch), delete | — | ❌ | 4 |
+| M8.07 | Level change with reason and **level history** | Student profile, Breaks and level: level change with reason + level history | ✅ | 4 |
+| M8.08 | **Batch-type conversion** (G / L / I) with confirm | Batch-type conversion with confirm | ✅ | 4 |
+| M8.09 | **Break**: apply (start, optional end, note), resume ("back from"), cancel, history; break badges in the list | Break: apply (start, optional end, note), resume, cancel, history | ✅ | 4 |
+| M8.10 | **Mark as left** (date, reason) + Left Students list + Reactivate (history kept) | Mark as left (date, reason) + Reactivate; mirrored on Past Students | ✅ | 4 |
+| M8.11 | 3-scope removal (remove from schedule / archive / permanently delete) | Archive only, no permanent delete (Q21) | ✅ | 4 |
+| M8.12 | Student list: batch type and level filters, search incl. region, A–Z, weekday availability letters, assigned batch | Students list: batch type + level filters, search incl. Clevermate ID, Missing details filter; availability letters not shown | ⚠️ | 4 |
+| M8.13 | Coach scheduling rules: aliases, tournament role, flex trainer, levels + per-level priority, monthly min / max, daily caps Mon–Sun, preferred-timing editor (presets, day tabs, slot buttons, custom slot, raw text), Sunday preference, special comments | Coaches, Scheduling rules: name, aliases, levels, availability, limits, daily caps, tournament role, flex, comments, FIDE | ✅ | 4 |
+| M8.14 | Coach list: aliases, tournament role, flex, levels with priority, daily caps, Sunday, batches | Coach list: levels with priority, availability, limits | ✅ | 4 |
+| M8.15 | **Batch editor**: create / edit (id, name auto-pattern, type with capacities, level, fixed trainer, min / max, weekly slots from the slot table, enrolled students), cards / table, search, filters, sorts, status (Empty / Overfilled / Below min / Full / Optimal), enroll / remove student (confirm if in another batch), delete | People, Batches: create / edit, type with capacity, level, trainer, slots, students by picker, filters, status, archive | ✅ | 4 |
 | M8.16 | Reset to scratch / clear all | Settings → Master data import (Super Admin, typed confirm) | ✅ | — |
 | M8.17 | Re-run engine on updated data | — | ❌ | 4 |
-| M8.18 | Stat cards: batches, students, coaches, G / L / I batches | — | ❌ | 4 |
+| M8.18 | Stat cards: batches, students, coaches, G / L / I batches | Batches page stat cards | ✅ | 4 |
 
 ### M9 — Month plans · Absolute Schedule Space (`AbsoluteScheduleView.jsx`, `baseline_service.py`, `routers/month_plans.py`)
 
@@ -246,8 +246,8 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
-| M10.01 | The 5-stage engine explanation with its rule cards (Flexible Capacity Pools, Operating Window Fallbacks, Early Restriction Guards, Target Weekly Pacing, Daily Uniqueness Guarantee, Strict Quota Cap, Dynamic Trainer Assignment, Level Qualification Matrix, Workload & Overlap Caps, Pacing Target Relaxation, Open Seat Prioritization, Supplemental Qualified Sessions, Mathematical Invariant, Root-Cause Categorization, Actionable Admin Guidance) | — | ❌ | 4 |
-| M10.02 | Hard rules vs soft targets list (category, enforcement, rationale) | — | ❌ | 4 |
+| M10.01 | The 5-stage engine explanation with its rule cards (Flexible Capacity Pools, Operating Window Fallbacks, Early Restriction Guards, Target Weekly Pacing, Daily Uniqueness Guarantee, Strict Quota Cap, Dynamic Trainer Assignment, Level Qualification Matrix, Workload & Overlap Caps, Pacing Target Relaxation, Open Seat Prioritization, Supplemental Qualified Sessions, Mathematical Invariant, Root-Cause Categorization, Actionable Admin Guidance) | Settings, Engine rules: How the engine plans (five stages) | ✅ | 4 |
+| M10.02 | Hard rules vs soft targets list (category, enforcement, rationale) | Hard rules vs soft targets read from the engine's rule list | ✅ | 4 |
 | M10.03 | Trainer qualification matrix view | Settings → Engine rules (editable) | ✅ | — |
 | M10.04 | Operating hours & capacities (batch types, Sunday policy, slot windows) | Settings → Academy Configuration (batch types, levels, hours, morning, tournaments, quota) with impact preview | ✅ | 1 |
 | M10.05 | Live engine parameters: capacities, objective weights, Sunday cutoff; save | Settings → Engine rules | ✅ | — |
@@ -319,7 +319,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 |---|---|---|:-:|:-:|
 | C2.01 | Current / Past tabs with counts | `/students` | ✅ | — |
 | C2.02 | Search by name, chess.com, lichess, coach | `/students` | ✅ | — |
-| C2.03 | Level and coach filters, **"My students" for coaches** (coaches could open the list, view only) | Route is staff-only; coaches have My Students instead | ⚠️ | 4 (Q22) |
+| C2.03 | Level and coach filters, **"My students" for coaches** (coaches could open the list, view only) | Coaches reach the view-only Students list (More, All Students), default 'My students' | ✅ | 4 |
 | C2.04 | Sort Level 1 → 10 / A–Z / newest joined | `/students` | ✅ | — |
 | C2.05 | chess.com / lichess IDs (profile link accepted, opens profile / games) | `/students` | ✅ | — |
 | C2.06 | Joining date, level 1–10, assigned coach | `/students` | ✅ | — |
@@ -356,7 +356,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | C5.02 | Coaches tab (view profile & syllabus, classes, coach profile, edit, reset password, coaching status) | Coaches → Coaches | ✅ | — |
 | C5.03 | Admins tab (create, reset, activate / deactivate, change role — Super Admin only, last-Super-Admin guard, add Coach role) | Coaches → Admins | ✅ | — |
 | C5.04 | Classes tab (filters, edit, delete, schedule a class for a coach, delete a month) | Coaches → Classes | ✅ | — |
-| C5.05 | Archive (restore deleted classes) — and the retention purge | Coaches → Archive; nightly purge still on | ⚠️ | 4 (Q21) |
+| C5.05 | Archive (restore deleted classes) — and the retention purge | Archive kept; nightly purge off | ✅ | 4 |
 | C5.06 | Audit Log | Audit page | ✅ | — |
 | C5.07 | Settings: deletion PIN change, coach deletion permissions, retention days | Settings → Deletion & archive | ✅ | — |
 | C5.08 | Temporary password shown once + "Copy login details" | `CredentialNotice` | ✅ | — |
@@ -372,7 +372,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | C6.05 | Bootstrap (first Super Admin, PIN, `--reset-pin`) | `npm run bootstrap` (+ recovery e-mail) | ✅ | — |
 | C6.06 | Migrate script (idempotent, refuses other projects) | `npm run db:migrate` | ✅ | — |
 | C6.07 | Live security tests | Offline suite ✅; live suite never run with keys | ⚠️ | 8 |
-| C6.08 | Nightly archive purge (`purge_deleted_batches`, pg_cron) | Still scheduled | ⚠️ | 4 (Q21) |
+| C6.08 | Nightly archive purge (`purge_deleted_batches`, pg_cron) | Purge unscheduled and the function refuses to delete (migration 20261124010000) | ✅ | 4 |
 
 ---
 
@@ -380,12 +380,12 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 
 | # | Topic | Status | Step | What is missing |
 |---|---|:-:|:-:|---|
-| O.01 | One Students page + Student Profile with all fields of both | ⚠️ | 1 + 4 | MKCA scheduling fields, breaks, left reason, batch, availability |
-| O.02 | One coach record = account + scheduling rules | ⚠️ | 1 + 4 | Rules keyed by coach *name*, linked by hand; no rules editor |
+| O.01 | One Students page + Student Profile with all fields of both | ✅ | 4 |  |
+| O.02 | One coach record = account + scheduling rules | ✅ | 4 |  |
 | O.03 | Today (admin and coach) with every card | ⚠️ | 4 | MKCA Home cards (M1) |
 | O.04 | One Messages page with both message types | ⚠️ | 4–6 | M3 rows, C and tournament markers |
 | O.05 | One Audit page, all sources | ⚠️ | 7 | Activity log, deleted records, per-module view |
-| O.06 | Delete / restore: both kept, nothing hard-deleted | ⚠️ | 4 | Purge job + MKCA permanent delete (Q21) |
+| O.06 | Delete / restore: both kept, nothing hard-deleted | ✅ | 4 |  |
 | O.07 | Settings with Academy Config, Engine rules, Security, Validation | ✅ | 1 | Academy Configuration added |
 
 ---
@@ -404,15 +404,15 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | R5c | Engine reads capacities and level rules from the configuration | The engine builds its rules from Academy Configuration (`scheduler.clevermate_config`) | ✅ | 3 |
 | R5d | A change that would break existing students / batches / schedules is blocked or confirmed with the exact list; every change audited | `academy_config_impact` + `academy_config_save`: blocked (level in use) / typed confirmation (over-size, outside hours) / info, version check, audit before → after | ✅ | 1 |
 | R5e | Batch types never mix; over-size blocked; under-size → Action Center ("Squad short by 1", "Group short by N") | Batch types never mix; over the maximum blocked; under the minimum flagged on the class ("Squad short by 1 (3 of 4–4)") and in the Action Center (`UNDER_MIN_SIZE`) | ✅ | 3 |
-| R6a | Students — required: name, monthly quota, level, batch type (/ batch), weekly availability (per weekday or unavailable) | `student_save` enforces name, level, batch type, weekly availability (quota = academy setting); form in Step 4 | ⚠️ | 4 |
-| R6b | Students — optional: preferred coach, chess.com, lichess, FIDE | chess.com / lichess ✅; preferred coach, FIDE missing | ⚠️ | 4 |
+| R6a | Students — required: name, monthly quota, level, batch type (/ batch), weekly availability (per weekday or unavailable) | Students form requires name, level, batch type, weekly availability; quota is the academy's | ✅ | 4 |
+| R6b | Students — optional: preferred coach, chess.com, lichess, FIDE | Preferred coach, chess.com, lichess, FIDE on the form | ✅ | 4 |
 | R6c | DOB, photo, gender in Contact Details (follow the toggle, behind the lock; DOB date picker) | DOB + photo + **gender** in Contact Details (toggle-aware, behind the lock) | ✅ | 1 |
 | R6d | One photo per person, shown only on Contacts and the profile header | Contacts ✅; profile header photo to verify | ⚠️ | 4 |
-| R6e | Old records missing required fields are not changed; "missing details" filter; validated when next edited | Contacts has it; Students doesn't | ❌ | 4 |
+| R6e | Old records missing required fields are not changed; "missing details" filter; validated when next edited | Missing details filter + badge; completed on the next edit | ✅ | 4 |
 | R6f | A new student is instantly available everywhere (scheduling, tournaments, attendance, fees, records) | A new student gets a Clevermate ID and is in the engine's student view at once (no engine row needed) | ✅ | 1 |
-| R7 | Coaches: every field of both systems; name, general availability, preferred timing, eligible levels, FIDE; engine tries preferred timing first | Coach accounts' general / preferred / morning windows and limits drive the engine; inside the preferred timing ranks first, general availability is the fallback (tests); rules editor in Step 4 | ⚠️ | 4 |
+| R7 | Coaches: every field of both systems; name, general availability, preferred timing, eligible levels, FIDE; engine tries preferred timing first | Coach rules editor with FIDE; engine uses preferred timing first | ✅ | 4 |
 | R8 | Complete MKCA Action Center on central data + Absences / On hold / Holiday changes | Thin version (M5) | ⚠️ | 4 + 5 |
-| R9 | Student Schedule and Coach Schedule views via the picker: quota, remaining, dates, times, coach / batch, status, C badges; changes show at once everywhere | Student Profile schedule tab; coach's own My Schedule; no staff picker views | ⚠️ | 4 |
+| R9 | Student Schedule and Coach Schedule views via the picker: quota, remaining, dates, times, coach / batch, status, C badges; changes show at once everywhere | Student schedule and Coach schedule views with the picker; live refresh | ✅ | 4 |
 | R10a | Reuse the MKCA engine: hard constraints, exceptions, mid-month recalculation (unchanged classes never overwritten) | Engine ported unchanged | ✅ | — |
 | R10b | Coach-allocation priority for new placements and reschedules; existing students keep pattern and coach; engine tests | `place_student` keeps the most-classes coach; tests `test_allocation_priority_most_classes_wins`, preferred timing, existing student keeps pattern / coach (`tests/test_clevermate_profile.py`) | ✅ | 3 |
 | R11a | Tournament mode toggle in Academy Configuration | Academy Configuration → Tournaments: Automatic / Manual | ✅ | 1 |
@@ -446,7 +446,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | S3 | 200 students A1…J20 (20 per level), **12 classes each**, batch types split randomly with a fixed seed into I / S / G (Squad = 4, Group = 7–8 per class), seeded random availability 2–4 days, 2 Morning per level, a Clevermate ID each, contacts empty | 200 students A1–J20, quota 12 (academy), random I / S / G split per level (fixed seed; Squad 4, Group 7–8 per batch), 2–4 days availability inside the hours, 2 Morning per level, master batches, Clevermate IDs, no contacts | ✅ | 2 |
 | S4 | Generate + publish this month and next; report placed students and Action Center issues | `npm run seed:demo -- --schedule`; live run 2026-11-16: Nov 517 / Dec 960 sessions published & locked, 152 / 153 of 200 students with all classes, Action Center ~208 need you each (160 tournament prompts until Step 6) — PROGRESS hand-over | ✅ | 3 |
 | U1 | features/05 Absences / On hold / Holiday changes / C badges | — | ❌ | 5 |
-| U2 | MKCA screens not ported 1:1 (DnD, breaks / leave editor, batch editor, smart-batch / consolidation advisor) | See M2.21, M8.09–M8.10, M8.15, M5.23 | ❌ | 4 |
+| U2 | MKCA screens not ported 1:1 (DnD, breaks / leave editor, batch editor, smart-batch / consolidation advisor) | Drag and drop, breaks / leave editor, batch editor, smart-batch advisor rebuilt | ✅ | 4 |
 | U3 | Live checks: security suite, two-connection approval race, browser mobile + accessibility pass | — | ❌ | 8 |
 | U4 | Switch off the MKCA people import (keep curriculum / settings) | = D1 | ✅ | 1 |
 
@@ -478,7 +478,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | I16 | **(new)** Coach set inactive → their classes flagged for reassignment (MKCA COACH_INACTIVE) | ⚠️ | 4 | `coach_status` and `coach_rules.active` not linked |
 | I17 | **(new)** A Day Planner / Action Center change after publishing updates `class_sessions` (Today, Finish class, coach schedule) | ✅ | 3 | After every successful engine change through the proxy, the touched published months are re-published into `class_sessions` (Changed marker + exception id) |
 | I18 | **(new)** Holidays, tournament conversion and absence reschedules share one preview → confirm → apply → undo service | ❌ | 5 + 6 | |
-| I19 | **(new)** Level change in Students ↔ engine level ↔ curriculum progress / readiness | ⚠️ | 4 | Level saved, engine not told, no level history |
+| I19 | **(new)** Level change in Students ↔ engine level ↔ curriculum progress / readiness | ✅ | 4 | Level change in the profile goes to the engine + history |
 
 ---
 

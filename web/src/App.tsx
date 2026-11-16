@@ -25,6 +25,7 @@ import { MySchedulePage } from './pages/coach/MySchedulePage';
 import { ProfilePage } from './pages/coach/ProfilePage';
 import { PinResetPage, VerifyEmailPage } from './pages/PinResetPage';
 import { MonthEndPage } from './pages/MonthEndPage';
+import { BatchesPage } from './pages/BatchesPage';
 
 export default function App() {
   if (!isSupabaseConfigured()) {
@@ -105,10 +106,12 @@ const AppRoutes: React.FC = () => (
       <Route path="/schedule" element={<RequireStaff><SchedulePage /></RequireStaff>} />
       <Route path="/schedule/:tab" element={<RequireStaff><SchedulePage /></RequireStaff>} />
       <Route path="/messages" element={<RequireStaff><MessagesPage /></RequireStaff>} />
-      <Route path="/students" element={<RequireStaff><StudentsRoute /></RequireStaff>} />
+      {/* Coaches get the view-only list back (owner Q22): no contacts, fees or records */}
+      <Route path="/students" element={<StudentsRoute />} />
       <Route path="/students/:id" element={<RequireStaff><StudentProfilePage /></RequireStaff>} />
       <Route path="/students/:id/:tab" element={<RequireStaff><StudentProfilePage /></RequireStaff>} />
       <Route path="/coaches" element={<RequireStaff><CoachesRoute /></RequireStaff>} />
+      <Route path="/batches" element={<RequireStaff><BatchesPage /></RequireStaff>} />
       <Route path="/attendance" element={<RequireStaff><AttendancePage /></RequireStaff>} />
       <Route path="/fees" element={<RequireStaff><FeesPage /></RequireStaff>} />
       <Route path="/achievements" element={<RequireStaff><AchievementsPage /></RequireStaff>} />

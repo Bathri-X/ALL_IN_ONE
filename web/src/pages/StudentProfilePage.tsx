@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, User } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, ProgressBar, Skeleton, Tabs } from '../components/ui';
 import { apiFetch } from '../lib/api';
+import { displayStudentName } from '../../shared/names';
 import { useAuth } from '../app/AuthContext';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { StudentAttendancePanel } from './AttendancePage';
@@ -12,15 +13,16 @@ import { ClassSession, clock, sessionsApi } from '../features/sessions/api';
 import { MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
 import { downloadApiFile } from '../lib/download';
 import type { QuotaRow } from '../features/attendance/api';
+import { StudentSchedulePanel } from '../features/students/StudentSchedulePanel';
 import { FIELD_LABELS } from '../features/contacts/validation';
 
-type Tab = 'overview' | 'schedule' | 'attendance' | 'progress' | 'achievements' | 'fees' | 'contact';
+type Tab = 'overview' | 'schedule' | 'breaks' | 'attendance' | 'progress' | 'achievements' | 'fees' | 'contact';
 interface Profile {
   id: string; full_name: string; level: number; level_unresolved: boolean; batch_type: string | null; status: string; student_code: string | null;
   joining_date: string; left_at: string | null; chesscom_username: string | null; lichess_username: string | null; region_timezone: string | null;
   tournament_pref: string | null; notes: string | null; coach: { full_name: string } | null;
 }
-const BT: Record<string, string> = { G: 'Group', L: 'Limited', I: 'Individual' };
+const BT: Record<string, string> = { G: 'Group', L: 'Squad', S: 'Squad', I: 'Individual' };
 
 /** Student Profile 360° (NAVIGATION.md). Locked tabs show the PIN screen inline; their data loads only after unlock. */
 export const StudentProfilePage: React.FC = () => {
@@ -49,8 +51,7 @@ export const StudentProfilePage: React.FC = () => {
   const t = tab as Tab;
   return (
     <>
-      <Link to="/students" className="text-sm text-fg-muted hover:text-fg inline-flex items-center gap-1 mb-2"><ArrowLeft className="w-4 h-4" /> Students</Link>
-      <PageHeader title={p.full_name} icon={<User className="w-5 h-5" />} description={[p.student_code, p.coach?.full_name ? `Coach ${p.coach.full_name}` : 'No coach assigned'].filter(Boolean).join(' · ')} />
+      <PageHeader title={displayStudentName(p.full_name)} icon={<User className="w-5 h-5" />} description={[p.student_code, p.coach?.full_name ? `Coach ${p.coach.full_name}` : 'No coach assigned'].filter(Boolean).join(' · ')} />
       <Card className="mb-4 flex flex-wrap items-center gap-4">
         <Badge tone="primary">Level {p.level}{p.level_unresolved ? ' (to confirm)' : ''}</Badge>
         {p.batch_type && <Badge>{BT[p.batch_type]}</Badge>}
@@ -72,6 +73,7 @@ export const StudentProfilePage: React.FC = () => {
         tabs={[
           { id: 'overview', label: 'Overview' },
           { id: 'schedule', label: 'Schedule' },
+          { id: 'breaks', label: 'Breaks & level' },
           { id: 'attendance', label: 'Attendance & quota' },
           { id: 'progress', label: 'Classes & curriculum' },
           { id: 'achievements', label: 'Achievements 🔒' },
@@ -81,6 +83,7 @@ export const StudentProfilePage: React.FC = () => {
       />
       {t === 'overview' && <Overview p={p} />}
       {t === 'schedule' && <ScheduleTab id={id} />}
+      {t === 'breaks' && <StudentSchedulePanel studentId={id} studentCode={p.student_code} status={p.status} onChanged={load} />}
       {t === 'attendance' && <StudentAttendancePanel studentId={id} month={month || monthOf(todayISO())} initialQuota={quota?.quota ?? null} onChanged={load} />}
       {t === 'progress' && <ProgressTab id={id} />}
       {t === 'achievements' && <LockGate page="records" inline><RecordsPanel studentId={id} studentName={p.full_name} /></LockGate>}

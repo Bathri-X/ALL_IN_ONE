@@ -1,7 +1,6 @@
 import {
   Activity, BadgeIndianRupee, BookOpen, CalendarDays, CheckSquare, ClipboardList, Contact, Home, LayoutGrid,
-  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap,
-} from 'lucide-react';
+  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 /** Page lock keys (features/04 B). */
@@ -30,6 +29,7 @@ export const STAFF_NAV: NavItem[] = [
   { path: '/workspace', label: 'My Workspace', icon: NotebookPen, group: 'Daily', coachOnly: true },
   { path: '/students', label: 'Students', icon: Users, group: 'People' },
   { path: '/coaches', label: 'Coaches', icon: UserCog, group: 'People' },
+  { path: '/batches', label: 'Batches', icon: Layers, group: 'People' },
   { path: '/class-reports', label: 'Class Reports', icon: ClipboardList, group: 'Teaching' },
   { path: '/curriculum', label: 'Curriculum', icon: BookOpen, group: 'Teaching' },
   { path: '/attendance', label: 'Attendance & Quota', icon: Activity, group: 'Teaching' },
@@ -52,6 +52,7 @@ export const COACH_NAV: NavItem[] = [
 /** Pages reachable from the coach "More" page. */
 export const COACH_MORE: { path: string; label: string; description: string; icon: LucideIcon }[] = [
   { path: '/more/requests', label: 'My Requests', description: 'Attendance requests and their status', icon: CheckSquare },
+  { path: '/students', label: 'All Students', description: 'Everyone in the academy (view only)', icon: Users },
   { path: '/class-reports', label: 'Class Reports', description: 'Weekly class reports and last-class search', icon: ClipboardList },
   { path: '/more/schedule', label: 'My Schedule', description: 'Your classes this month, with calendar download', icon: LayoutGrid },
   { path: '/more/profile', label: 'Profile & password', description: 'Your details, availability and password', icon: UserCog },
