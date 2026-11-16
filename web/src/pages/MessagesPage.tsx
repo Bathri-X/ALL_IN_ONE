@@ -7,11 +7,14 @@ import { EngineView, useEngine } from '../features/schedule/useEngine';
 import { DatePicker, MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
 import { copyToClipboard, shareToWhatsApp } from '../lib/reportUtils';
 import { DailyReportSection } from '../components/DailyReportSection';
+import { allDaysText, buildDayMessages } from '../../shared/messages';
+import { Toggle, StatCard } from '../components/ui';
+import { useLiveVersion } from '../lib/useLiveVersion';
 import { getSupabase } from '../lib/supabase';
 import { NEUTRAL_THEME } from '../lib/themes';
 import type { Batch, CoachDirectoryEntry } from '../types';
 
-type Tab = 'coach' | 'academy' | 'daily';
+type Tab = 'days' | 'coach' | 'academy' | 'daily';
 
 /**
  * ONE Messages page (ARCHITECTURE §4): the engine's WhatsApp coach schedule (+ whole-academy text) and
@@ -19,7 +22,7 @@ type Tab = 'coach' | 'academy' | 'daily';
  */
 export const MessagesPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
-  const tab = (params.get('tab') as Tab) || 'coach';
+  const tab = (params.get('tab') as Tab) || 'days';
   return (
     <>
       <PageHeader title="Messages" icon={<MessageSquare className="w-5 h-5" />} description="Ready-to-send WhatsApp texts: coach schedules and daily class reports." />
@@ -27,11 +30,13 @@ export const MessagesPage: React.FC = () => {
         value={tab}
         onChange={(t) => setParams({ tab: t })}
         tabs={[
+          { id: 'days', label: 'By day' },
           { id: 'coach', label: 'Coach schedule' },
           { id: 'academy', label: 'Whole academy' },
           { id: 'daily', label: 'Daily class report' },
         ]}
       />
+      {tab === 'days' && <ByDay />}
       {tab === 'coach' && <CoachSchedule />}
       {tab === 'academy' && <AcademyMessage />}
       {tab === 'daily' && <DailyReport />}
@@ -194,6 +199,69 @@ const DailyReport: React.FC = () => {
           <DailyReportSection currentDateStr={date} batches={batches} theme={theme} />
         </Card>
       )}
+    </>
+  );
+};
+
+/** One card per date with a Copy each (MKCA Output 1): markers C · Changed · 🏆, "Changed only", hide markers in the copy. */
+const ByDay: React.FC = () => {
+  const [month, setMonth] = useState(monthOf(todayISO()));
+  const [hide, setHide] = useState(false);
+  const [changedOnly, setChangedOnly] = useState(false);
+  const [copied, setCopied] = useState('');
+  const { state, reload } = useEngine(() => engine.effective(month), [month]);
+  useLiveVersion(reload);
+  const copy = async (key: string, text: string) => {
+    if (await copyToClipboard(text)) {
+      setCopied(key);
+      setTimeout(() => setCopied(''), 2000);
+    }
+  };
+  return (
+    <>
+      <FilterBar>
+        <MonthPicker value={month} onChange={setMonth} />
+        <Toggle checked={changedOnly} onChange={setChangedOnly} label="Changed classes only" />
+        <Toggle checked={hide} onChange={setHide} label="Hide markers in copy" />
+      </FilterBar>
+      <EngineView state={state} reload={reload}>
+        {(eff: any) => {
+          const days = buildDayMessages(eff.scheduled_classes || [], { changedOnly });
+          if (days.length === 0) return <Card><EmptyState title={changedOnly ? 'No changed classes this month' : 'No classes this month'} /></Card>;
+          return (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+                <StatCard label="Classes" value={eff.total_classes ?? 0} />
+                <StatCard label="Quotas met" value={`${eff.quotas_met ?? 0} / ${eff.total_students ?? 0}`} hint={eff.quotas_completed != null ? `${eff.quotas_completed}% of classes` : undefined} />
+                <StatCard label="Student seats" value={eff.student_seats ?? 0} />
+                <StatCard label="Need attention" value={eff.need_attention ?? 0} />
+              </div>
+              <div className="flex gap-2 mb-3">
+                <Button icon={<Copy className="w-4 h-4" />} onClick={() => copy('all', allDaysText(days, hide))}>{copied === 'all' ? 'Copied' : 'Copy the whole month'}</Button>
+                <Button variant="success" icon={<Send className="w-4 h-4" />} onClick={() => shareToWhatsApp(allDaysText(days, hide))}>Share to WhatsApp</Button>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {days.map((d) => (
+                  <Card key={d.date}>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <h3 className="text-sm font-semibold">{d.heading}</h3>
+                      <Button size="sm" icon={<Copy className="w-3.5 h-3.5" />} onClick={() => copy(d.date, d.text(hide))}>{copied === d.date ? 'Copied' : 'Copy'}</Button>
+                    </div>
+                    <ul className="text-sm space-y-0.5">
+                      {d.slots.map((s) => (
+                        <li key={s.time}>
+                          <span className="font-medium">⏰ {s.time}</span> — {s.coaches.join(', ')}
+                          {s.markers.map((m) => <span key={m} className="ml-1 text-xs rounded px-1 bg-surface-muted">{m}</span>)}
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                ))}
+              </div>
+            </>
+          );
+        }}
+      </EngineView>
     </>
   );
 };

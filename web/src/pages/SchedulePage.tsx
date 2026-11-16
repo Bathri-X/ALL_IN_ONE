@@ -7,9 +7,11 @@ import { WeekView } from '../features/schedule/WeekView';
 import { MonthPlans } from '../features/schedule/MonthPlans';
 import { ActionCenter } from '../features/schedule/ActionCenter';
 import { CoachWorkload } from '../features/schedule/CoachWorkload';
+import { FullSchedule } from '../features/schedule/FullSchedule';
+import { CoachSchedule, StudentSchedule } from '../features/schedule/PersonSchedule';
 import { monthOf, todayISO } from '../features/schedule/shared';
 
-type Tab = 'day' | 'week' | 'months' | 'attention' | 'workload';
+type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'workload';
 
 /** Schedule (NAVIGATION.md #3): Day Planner · Week · Month Plans · Action Center · Coach Workload. */
 export const SchedulePage: React.FC = () => {
@@ -38,6 +40,9 @@ export const SchedulePage: React.FC = () => {
         tabs={[
           { id: 'day', label: 'Day Planner' },
           { id: 'week', label: 'Week' },
+          { id: 'full', label: 'Full schedule' },
+          { id: 'students', label: 'Student schedule' },
+          { id: 'coaches', label: 'Coach schedule' },
           { id: 'months', label: 'Month Plans' },
           { id: 'attention', label: 'Action Center' },
           { id: 'workload', label: 'Coach Workload' },
@@ -45,6 +50,9 @@ export const SchedulePage: React.FC = () => {
       />
       {tab === 'day' && <DayPlanner date={date} onDate={setDate} />}
       {tab === 'week' && <WeekView date={date} onDate={setDate} onOpenDay={(d) => go('day', { date: d })} />}
+      {tab === 'full' && <FullSchedule month={month} onMonth={setMonth} />}
+      {tab === 'students' && <StudentSchedule month={month} onMonth={setMonth} />}
+      {tab === 'coaches' && <CoachSchedule month={month} onMonth={setMonth} />}
       {tab === 'months' && <MonthPlans month={month} onMonth={setMonth} />}
       {tab === 'attention' && <ActionCenter month={month} onMonth={setMonth} />}
       {tab === 'workload' && <CoachWorkload month={month} onMonth={setMonth} />}

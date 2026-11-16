@@ -1,0 +1,155 @@
+/**
+ * Student schedule and Coach schedule (prompt requirement 9, MKCA M7): pick a student or coach in the shared picker and
+ * see their month — quota, remaining, dates, times, coach / batch, status, and the C / Changed / tournament markers.
+ * Any change anywhere shows here at once (live refresh). The student's calendar (.ics) is locked until 100 % of their
+ * monthly classes are scheduled (with the explanation); staff can still "Download anyway" for a partial calendar.
+ */
+import React, { useState } from 'react';
+import { Download, Lock } from 'lucide-react';
+import { Alert, Badge, Button, Card, EmptyState, FilterBar, Modal, ProgressBar } from '../../components/ui';
+import { PersonPicker, PersonName } from '../../components/people/PersonPicker';
+import type { PersonOption } from '../people/api';
+import { engine, engineFiles, EffectiveSchedule, EngineClass } from './engineApi';
+import { EngineView, useEngine } from './useEngine';
+import { batchLabel, MonthPicker, monthLabel, slotMinutes } from './shared';
+import { ClassMarkers } from './ClassMarkers';
+import { useUrlState } from '../../lib/navigation';
+import { useLiveVersion } from '../../lib/useLiveVersion';
+import { displayCoachName } from '../../../shared/names';
+import { useCoaches } from './lookups';
+
+const sessionRows = (classes: EngineClass[]) =>
+  classes.slice().sort((a, b) => a.date.localeCompare(b.date) || slotMinutes(a.time_slot) - slotMinutes(b.time_slot));
+
+export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
+  const [studentId, setStudentId] = useUrlState('student');
+  const [person, setPerson] = useState<PersonOption | null>(null);
+  const [lock, setLock] = useState(false);
+  const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
+  useLiveVersion(reload);
+  return (
+    <>
+      <FilterBar>
+        <MonthPicker value={month} onChange={onMonth} />
+        <div className="w-80">
+          <PersonPicker kind="student" value={person?.id ?? null} placeholder="Pick a student" onChange={(_id, p) => (setPerson(p), setStudentId(p?.code || '', { push: true }))} />
+        </div>
+      </FilterBar>
+      <EngineView state={state} reload={reload}>
+        {([sched, active]: [EffectiveSchedule, any]) => {
+          const code = person?.code || studentId;
+          if (!code) return <Card><EmptyState title="Pick a student" message="Search by name or Clevermate ID to see their month: quota, remaining, dates, times, coach and markers." /></Card>;
+          const rec = (sched.student_schedules || []).find((s: any) => String(s.student_id).toUpperCase() === code.toUpperCase());
+          const scheduleId: string | undefined = active?.schedule_id || active?.schedule?.schedule_id;
+          if (!rec) return <Alert tone="warning">{code} has no schedule in {monthLabel(month)} (not in this month's plan).</Alert>;
+          const sessions = sessionRows(rec.classes || []);
+          const done = rec.scheduled_classes_count ?? sessions.length;
+          const need = rec.required_classes || 0;
+          const full = need > 0 && done >= need;
+          return (
+            <Card className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="text-lg font-semibold"><PersonName kind="student" name={rec.student_name} code={rec.student_id} /></div>
+                  <div className="text-sm text-fg-muted">{rec.student_level} · {batchLabel(rec.batch_type)}</div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={full ? 'success' : 'warning'}>{full ? 'Full monthly quota scheduled' : `Shortfall of ${Math.max(need - done, 0)} class${need - done === 1 ? '' : 'es'}`}</Badge>
+                  {scheduleId && (
+                    <Button size="sm" icon={full ? <Download className="w-4 h-4" /> : <Lock className="w-4 h-4" />} onClick={() => (full ? engineFiles.studentIcs(scheduleId, rec.student_id, month) : setLock(true))}>
+                      Calendar (.ics)
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between text-sm mb-1"><span>{done} of {need} classes scheduled</span><span className="text-fg-muted">{Math.max(need - done, 0)} remaining</span></div>
+                <ProgressBar value={done} max={Math.max(need, 1)} tone={full ? 'success' : 'warning'} label="Scheduled classes" />
+              </div>
+              <SessionTable sessions={sessions} coachCol onReverted={reload} />
+              <Modal open={lock} onClose={() => setLock(false)} title="Student calendar is locked" footer={
+                <>
+                  <Button variant="secondary" onClick={() => setLock(false)}>Close</Button>
+                  <Button onClick={() => (engineFiles.studentIcs(scheduleId!, rec.student_id, month), setLock(false))}>Download anyway</Button>
+                </>}>
+                <p className="text-sm">The calendar is released to a student only when 100 % of their monthly classes are scheduled ({done} of {need} now), so a half-finished timetable is never shared.
+                  Staff can still download the partial calendar for checking; do not send it on.</p>
+              </Modal>
+            </Card>
+          );
+        }}
+      </EngineView>
+    </>
+  );
+};
+
+export const CoachSchedule: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
+  const [coachKey, setCoachKey] = useUrlState('coach');
+  const coaches = useCoaches();
+  const [personId, setPersonId] = useState<string | null>(null);
+  const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
+  useLiveVersion(reload);
+  return (
+    <>
+      <FilterBar>
+        <MonthPicker value={month} onChange={onMonth} />
+        <div className="w-80">
+          <PersonPicker kind="coach" value={personId} placeholder="Pick a coach"
+            onChange={(id) => {
+              setPersonId(id);
+              setCoachKey(coaches.find((c) => c.profile_id === id)?.engine_key || '', { push: true });
+            }} />
+        </div>
+      </FilterBar>
+      <EngineView state={state} reload={reload}>
+        {([sched, active]: [EffectiveSchedule, any]) => {
+          if (!coachKey) return <Card><EmptyState title="Pick a coach" message="See their month: classes, hours, students, and every change." /></Card>;
+          const mine = sessionRows(sched.scheduled_classes.filter((c) => c.coach_name.toUpperCase() === coachKey.toUpperCase()));
+          const summary = (sched.coach_summaries || []).find((s: any) => String(s.coach_name).toUpperCase() === coachKey.toUpperCase());
+          const scheduleId: string | undefined = active?.schedule_id || active?.schedule?.schedule_id;
+          return (
+            <Card className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="text-lg font-semibold">{displayCoachName(coachKey)}</div>
+                  <div className="text-sm text-fg-muted">{mine.length} classes · {summary?.total_hours ?? mine.length} hours · {summary?.unique_students ?? new Set(mine.flatMap((c) => c.student_ids)).size} student seats</div>
+                </div>
+                {scheduleId && (
+                  <div className="flex gap-1">
+                    <Button size="sm" icon={<Download className="w-4 h-4" />} onClick={() => engineFiles.coachExcel(scheduleId, coachKey, month)}>Excel</Button>
+                    <Button size="sm" icon={<Download className="w-4 h-4" />} onClick={() => engineFiles.coachIcs(scheduleId, coachKey, month)}>.ics</Button>
+                  </div>
+                )}
+              </div>
+              <SessionTable sessions={mine} onReverted={reload} />
+            </Card>
+          );
+        }}
+      </EngineView>
+    </>
+  );
+};
+
+const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onReverted: () => void }> = ({ sessions, coachCol, onReverted }) =>
+  sessions.length === 0 ? (
+    <p className="text-sm text-fg-muted">No classes this month.</p>
+  ) : (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="text-xs text-fg-muted text-left">
+          <tr><th className="py-1 pr-3">Date</th><th className="pr-3">Time</th>{coachCol ? <th className="pr-3">Coach</th> : <th className="pr-3">Students</th>}<th className="pr-3">Level · batch</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {sessions.map((c) => (
+            <tr key={c.class_id} className="border-t border-border">
+              <td className="py-1.5 pr-3 whitespace-nowrap">{c.day?.slice(0, 3)} {c.date.slice(5)}</td>
+              <td className="pr-3 whitespace-nowrap">{c.time_slot}</td>
+              {coachCol ? <td className="pr-3 font-medium">{displayCoachName(c.coach_name)}</td> : <td className="pr-3 tabular-nums">{c.student_ids.length}</td>}
+              <td className="pr-3">{c.batch_name || c.student_level} · {batchLabel(c.batch_type)}</td>
+              <td><ClassMarkers c={c} onReverted={onReverted} />{!c.exception_metadata && !c.is_tournament && <span className="text-xs text-fg-muted">Planned</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
