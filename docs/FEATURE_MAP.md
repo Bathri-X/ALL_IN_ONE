@@ -18,7 +18,12 @@ Center parity · 5 Absences & holidays · 6 Tournaments · 7 Audit page · 8 Int
 | C. Overlaps (LEGACY_PAGES §C) | 7 | 0 | 7 | 0 |
 | D. prompt.md requirements, hours, tournaments, gender, data rules, demo data, unfinished work | 55 | 4 | 18 | 33 |
 | E. Integration links (Step 0.5) | 23 | 6 | 9 | 8 |
-| **Total** | **299** | **112** | **69** | **118** |
+| F. Owner additions (answers of 2026-11-16) | 11 | 0 | 0 | 11 |
+| **Total** | **310** | **112** | **69** | **129** |
+
+**Owner answers win.** Where `DECISIONS.md` (owner answers of 2026-11-16) differs from `prompt.md` or from an older row
+here, the owner answer applies — e.g. the quota is 12 for every student (not 8 / 12), Sunday tournaments are per level
+every Sunday, and weekday tournaments are mixed-level compensation tournaments (section F).
 
 Reading the numbers: Chess Manager is almost complete (its screens were copied unchanged). The MKCA side is where the
 work is: the engine and its API are fully ported (M11 is 13 ✅ of 14), but most MKCA **screens** were rebuilt thinly in
@@ -438,7 +443,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | D4 | Scheduler tests keep anonymised fixtures; nothing real in the app database | Fixtures anonymised ✅ (re-verify in Step 8) | ✅ | 8 |
 | S1 | `npm run seed:demo` (idempotent, `is_demo`), `-- --remove` deletes only demo rows | — | ❌ | 2 |
 | S2 | 10 coaches, one level each, temp passwords printed once, must change; availability Mon–Sat 5–9 PM + Sun 9–3 + morning Mon–Sat 6–8 AM; preferred Mon–Fri 5–8 PM | — | ❌ | 2 |
-| S3 | 200 students A1…J20 (20 per level), batch types 14 G / 4 S / 2 I, quotas 8 / 12, seeded random availability 2–4 days, 2 Morning per level, contacts empty | — | ❌ | 2 (Q25) |
+| S3 | 200 students A1…J20 (20 per level), **12 classes each**, batch types split randomly with a fixed seed into I / S / G (Squad = 4, Group = 7–8 per class), seeded random availability 2–4 days, 2 Morning per level, a Clevermate ID each, contacts empty | — | ❌ | 2 |
 | S4 | Generate + publish this month and next; report placed students and Action Center issues | — | ❌ | 3 |
 | U1 | features/05 Absences / On hold / Holiday changes / C badges | — | ❌ | 5 |
 | U2 | MKCA screens not ported 1:1 (DnD, breaks / leave editor, batch editor, smart-batch / consolidation advisor) | See M2.21, M8.09–M8.10, M8.15, M5.23 | ❌ | 4 |
@@ -476,6 +481,22 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | I19 | **(new)** Level change in Students ↔ engine level ↔ curriculum progress / readiness | ⚠️ | 4 | Level saved, engine not told, no level history |
 
 ---
+
+## F. Owner additions (answers of 2026-11-16, `DECISIONS.md`) — in build order
+
+| # | Feature | Status | Step |
+|---|---|:-:|:-:|
+| N1 | **Clevermate ID** for every student: given automatically when the student is created, never reused or changed, shown next to the name everywhere (lists, pickers, schedules, reports, messages, exports, audit), searchable in the picker | ❌ | 1 (Q35) |
+| N2 | **Monthly quota = 12 for every student** (academy setting, not edited per student); extra classes go into an existing class or a new slot; approving beyond 12 is accepted and flagged "over quota" | ❌ | 1 + 3 |
+| N3 | **Morning on request**: a student who asks for a 6 AM (6–8 AM) class gets one when a coach is free that morning | ❌ | 3 |
+| N4 | **Engine mode buttons** in Build schedule: **Straight** (own level only, default) and **Mixed** (exactly MKCA: one level apart only when nothing else fits, with the admin's OK); levels 1–2 never mix in either | ❌ | 3 |
+| N5 | **Every month keeps the same pattern**: manual changes in one month never change the next month's pattern | ❌ | 3 |
+| N6 | **Absent shown everywhere**: whenever a student missed a class, every page that shows that class or the student's history (class reports, profile, attendance history, timetables, Day Planner, Today, coach pages, messages) shows "Absent — <batch>, <date> <time>" | ❌ | 5 (Q36–Q38) |
+| N7 | **Sunday tournament every Sunday** for every eligible student (levels 3–10, any batch type), own level only, run by the level's coach, inside the 12 classes; levels 1–2 none | ❌ | 6 |
+| N8 | **Can't attend Sunday** → the engine suggests a **regular class only**; the admin may instead add the student to a manual weekday tournament by hand | ❌ | 6 |
+| N9 | **Manual tournament** on any date (created by the academy); every student added (e.g. students who were on leave) uses **one class of their 12** once their attendance is approved | ❌ | 6 |
+| N10 | **Weekday compensation tournament** (mixed levels / batch types allowed by the admin) offered by the Reschedule button for a missed class | ❌ | 6 |
+| N11 | **Grand tournament** once a month: levels 3–6 and 7–10, 7:00–8:30 PM, any coach, counts as one of the 12; date set by the admin (usually the month before) like an academy holiday for levels 3–10 only — the engine moves their classes of that day (preview → apply → undo); levels 1–2 keep their classes | ❌ | 6 |
 
 ## Appendix 1 — MKCA API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
 

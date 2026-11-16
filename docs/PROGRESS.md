@@ -4,6 +4,11 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
 ## Hand-over — Group A (Understand & architect) · 2026-11-16 · **waiting for the owner's approval**
 
+> **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers of
+> 2026-11-16 win over prompt.md) → `docs/OPEN_QUESTIONS.md` → `docs/FEATURE_MAP.md` (incl. section F) →
+> `docs/ARCHITECTURE_PLAN.md` (§9 = the ordered build checklist). Ask the owner about any doubt and start only after the
+> owner's OK.
+
 **Finished**
 - Read both legacy projects completely (MKCA: every page, component, the 104 API endpoints and the engine; Chess Manager:
   every page, the server API and all migrations) and the current Clevermate code.

@@ -61,6 +61,17 @@ work that doesn't depend on an answer continues with the default.
     [Only eligible students who **already have a class that day** are converted (one class stays one class). Eligible students without a class that day are listed in the preview with "Add (uses 1 class of the quota)" unticked by default.] — *Step 6*
 
 > ✅ Q28–Q34 ANSWERED 2026-11-16 (third round) — see `DECISIONS.md`.
+
+**Fourth round (open, 2026-11-16):**
+
+35. **Clevermate ID format.** [`CM` + 5 digits, e.g. `CM00001`, given in order of creation, never reused; demo students get
+    the same kind of ID (A1 = `CM00001` …)] Also for coaches? [no — coaches keep their login ID]
+36. **When does "Absent" appear?** [as soon as the coach submits the class without that student it shows "Absent
+    (waiting for approval)"; after the admin approves it shows "Absent"; a class with no submission yet shows "Not
+    submitted", never "Absent"]
+37. **What does an absence look like after a compensation class is given?** ["Absent — G Level 3 Batch 1, Tue 4 Nov 6 PM →
+    C on Fri 7 Nov 6 PM"]
+38. **Who sees absences?** [admins everywhere; a coach sees absences of their own classes and students]
 >
 > Owner answers of 2026-11-16 (second round) for Q3, Q5, Q7–Q12, Q15, Q17, Q18, Q21, Q25, Q27 are in `DECISIONS.md`. Follow-up doubts are Q29–Q34 below.
 

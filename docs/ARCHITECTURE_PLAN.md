@@ -67,7 +67,7 @@ writes (service-role functions only), every change audited with before → after
 
 | Table | Change |
 |---|---|
-| `students` | + `monthly_quota smallint` (required for new / edited rows, nullable for old ones → "missing details"), `time_preference` (`evening` / `morning` / `sunday` / `none`), `preferred_coach_id uuid → profiles`, `batch_id text` (optional master batch, Q26), `fide_id`, `fide_classical / fide_rapid / fide_blitz smallint 0–3500` (Q24), `name_keep_exact bool`, `start_date date` (mid-month start), `standing_exceptions text[]`, `linked_student_id uuid`, `is_demo bool`; `batch_type` check becomes `I / S / G` (+ legacy `L` accepted and mapped to `S` by trigger); `student_code` generated (`S00001…`) when missing so every student reaches the engine (I13) |
+| `students` | **Clevermate ID** = `student_code`, given automatically by a sequence when the student is created (format Q35), unique, never reused or edited, shown next to the name everywhere (N1); + `monthly_quota smallint` (= the academy quota, 12; kept per month in `monthly_quotas`), `time_preference` (`evening` / `morning` / `sunday` / `none`), `preferred_coach_id uuid → profiles`, `batch_id text` (optional master batch, Q26), `fide_id`, `fide_classical / fide_rapid / fide_blitz smallint 0–3500` (Q24), `name_keep_exact bool`, `start_date date` (mid-month start), `standing_exceptions text[]`, `linked_student_id uuid`, `is_demo bool`; `batch_type` check becomes `I / S / G` (+ legacy `L` accepted and mapped to `S` by trigger); `student_code` generated (`S00001…`) when missing so every student reaches the engine (I13) |
 | `student_availability` (new) | `student_id`, `weekday`, `starts`, `ends` (several rows per day); "unavailable" = no row for that day with `unavailable_days smallint[]` on students for an explicit "not available"; validated inside academy hours (+ morning window only when `time_preference = morning`) |
 | `profiles` | + `fide_id`, `fide_classical / rapid / blitz`, `name_keep_exact`, `is_demo` |
 | `coach_scheduling` (new, pk `profile_id`) | `engine_key` (unique, upper-case, = username by default), `eligible_levels smallint[]`, `monthly_min`, `monthly_max`, `daily_caps smallint[7]`, `tournament_role` (`regular_and_tournament` / `tournament_only` / `last_resort` / `excluded`), `flex`, `aliases text[]`, `sunday_preference`, `special_comments`, `active` (follows `coach_profiles.coach_status`), `is_demo` |
@@ -242,10 +242,12 @@ Quota is **12 classes a month for every student**; every tournament uses one of 
 - **Sunday tournament (Automatic mode)**: every eligible student (levels 3–10, any batch type) plays **every Sunday**,
   with **their own level only**, run by their level's coach, at the configured Sunday tournament slot. The engine places
   these first (≈4 per month), then the remaining classes (≈8) on weekdays. MKCA's classification stays (a Sunday class
-  at a tournament slot is a tournament; size 2–20); MKCA's `TOURNAMENT_REQUIRED` item stays for anyone who can't be fitted
-  (e.g. not free on Sundays → they get regular classes instead and the item explains why).
+  at a tournament slot is a tournament; size 2–20). A student who **can't attend on Sunday** gets **regular classes
+  only** from the engine (the engine never suggests a weekday tournament for them); the Action Center item says why, and
+  the admin may add them by hand to a manual weekday tournament.
 - **Manual tournament**: the academy creates a tournament on any date directly (levels, batch types, time, coach) and
-  assigns students; preview → confirm → undo.
+  adds students (e.g. students who took leave); preview → confirm → undo. **Every added student uses one class of their
+  12** — counted when their attendance for that tournament is approved, exactly like any class, never twice.
 - **Weekday compensation tournament (mixed levels)**: for a student who missed their Sunday tournament or took a weekday
   leave. Offered by the **Reschedule** button (Action Center → Absences) next to the normal compensation slots; the admin
   decides whether levels / batch types mix. Counts as one class (C marker + tournament marker).
@@ -263,6 +265,14 @@ Quota is **12 classes a month for every student**; every tournament uses one of 
 first; `plans/holiday` lists every class on the dates / scope and asks the option builder per student (holiday dates
 excluded); both return MKCA's reasons and levers when nothing fits. Applying = exception records (subtype
 `compensation`) through `apply-many`.
+
+### 5.9b Absent shown everywhere (N6, Step 5)
+One source: `absence_cases` (features/05) + the session roster. A SQL view `v_student_class_status` gives, per student
+and session: `attended` / `absent` / `pending` / `not_submitted` / `compensated (C on <date>)`. Every page that shows a
+class or a student's history reads it and renders the shared `ClassMarkers` "Absent — <batch>, <date> <time>" chip:
+Weekly Class Reports (each day's card lists absentees of that class), Student Profile (schedule, attendance, classes),
+Attendance & Quota history, Student / Coach timetables, Day Planner (past days), Today (staff + coach), coach My Students,
+Messages daily report, exports. Built once in Step 5, rolled out to every page in the same step.
 
 ### 5.10 Configuration impact
 `POST /api/config/impact` replays the effective schedule of the current and future months against the proposed
@@ -410,12 +420,71 @@ upcoming classes (`COACH_INACTIVE`) → Action Center "Give the class to …" / 
 Each step ends with: `npm run lint`, `npm run build`, `npm run test:offline` (security registry + unit + DB), scheduler
 pytest (SQLite + Postgres mode), and the live security suite once keys are set.
 
-## 9. Build order → groups
+## 9. Build order — step-by-step checklist
 
-| Group | Steps | Delivers |
+### 9.0 Rules before starting any group (for every session / agent)
+1. Read, in this order: `prompt.md` → `docs/PROGRESS.md` (top hand-over: which group is next) → **`docs/DECISIONS.md`
+   (owner answers of 2026-11-16 override prompt.md where they differ)** → `docs/OPEN_QUESTIONS.md` → `docs/FEATURE_MAP.md`
+   (rows of the step, incl. section F) → this plan → `CLAUDE.md` → the feature spec of the step (`docs/features/`).
+2. If anything is unclear, **ask the owner first and start only after the owner's OK.**
+3. Build in the order below; each item names its FEATURE_MAP rows. Update FEATURE_MAP + PROGRESS at the end of each step.
+
+### Step 1 — Foundation (Group B)
+1. Migration `academy_config`: batch types I / S / G (L → S), level rules (levels 1–2 isolated, no tournaments; 3–10 own
+   Sunday tournament), academy hours, morning window, tournament settings (Sunday every week, grand tournament), quota 12,
+   engine mode default Straight — R5a–R5d, H1–H2, R11a, N2.
+2. Config reader (`server/core/config.ts`, `GET /api/academy-config`) + engine config sync — I10.
+3. Migration `people_model`: **Clevermate ID** (N1), FIDE on students + profiles (R1), keep-exact flag (R4), time
+   preference (H5), availability windows (M8.04), coach scheduling tables (R7, M8.13), `batch_students` (R3), gender (X1),
+   `is_demo`.
+4. Migration `engine_sync`: engine views on the typed tables, `Level N` keys, coach rules by profile id (I13, I14, R13).
+5. Shared: name formatter (R4), `PersonPicker` showing name + Clevermate ID + level + coach (R3), back arrow + URL state +
+   scroll memory (R2, M0.01), `AvailabilityEditor` with presets from the hours (H6, M8.05), `StrictConfirm`.
+6. Settings → **Academy Configuration** page with impact preview (R5d, H4, O.07).
+7. Importer: curriculum + settings only (D1, U4).
+8. Checks + commit.
+
+### Step 2 — Demo data (Group B)
+1. `npm run seed:demo` / `-- --remove`: 10 coaches (one level each, temp passwords, availability incl. morning), 200
+   students A1–J20 with Clevermate IDs, 12 classes, random I / S / G split (fixed seed), availability, 2 Morning per level,
+   empty contacts, master batches (S1–S3, D3). 2. Checks + commit.
+
+### Step 3 — Engine (Group B)
+1. Engine adapter + `mkca_legacy` test profile (5.1); hours / morning on request (H1–H3, N3); batch types (R5e); levels
+   + **engine modes Straight / Mixed** with the two Build buttons (N4).
+2. Pattern source + **same pattern every month** (Q20, N5); quota 12 + over-quota flag (N2).
+3. Coach preferred / general windows; allocation-priority tests (R7, R10b).
+4. Month lifecycle: **Build schedule** dialog (M0.05), Lock / Publish, session sync after every change (I12, I17).
+5. Generate + publish this month and next for the demo; report placed students and Action Center items (S4).
+6. Checks + commit, hand-over (end of Group B).
+
+### Step 4 — Schedule & Action Center parity (Group C)
+Fix first: Action Center plans (M5.06), rule-problem text / subtype / unchecked removal (M2.12, M2.18). Then, in this
+order: Day Planner (M2, incl. drag and drop M2.21) → Full schedule + board (M4) → Action Center (M5 except M5.26) → Coach
+workload + dispatch (M6, M3.07) → Student / Coach schedule views (M7, R9) → Messages (M3) → Students form with all fields
++ breaks / leave / conversion / level history (M8.01–M8.12, R6) → Coaches rules editor (M8.13–M8.14, R7) → batch editor
+(M8.15) → Month plans gaps (M9) → Settings explanation (M10) → Today / Home cards (M1) → coaches' view-only Students (C2.03),
+calendar lock (M7.05), purge off + no permanent delete (C5.05, C6.08, M8.11) → checks + commit, hand-over.
+
+### Step 5 — Absences & holidays (Group D)
+1. Change-set service (preview → confirm → apply → undo) (I18). 2. Absence detection, Absences / On hold sections,
+Reschedule / Hold / Cancel (M5.26, U1). 3. C classes + **"Absent" shown everywhere** (N6, 5.9b). 4. Holidays (features/05 B).
+5. Checks + commit.
+
+### Step 6 — Tournaments (Group D)
+1. Sunday tournament every Sunday per level (N7); can't attend Sunday → regular class only (N8). 2. Manual tournament on
+any date, added students use one class of their 12 (N9). 3. Weekday compensation tournament in Reschedule (N10).
+4. Grand tournament (N11) on the holiday flow. 5. Tournament markers everywhere + records linked to the session (T1–T4, I2,
+I5). 6. Checks + commit, hand-over (end of Group D).
+
+### Step 7 — Audit page (Group E) · Step 8 — Integrity & live checks (Group F)
+As in sections 4.2 / 7 / 8: audit by module with before → after and IST (R12, I8); then integrity check, live security
+suite, approval race test, mobile + accessibility pass, FEATURE_MAP all ✅ (U3).
+
+| Group | Steps | Model · effort |
 |---|---|---|
-| B | 1 · 2 · 3 | Config tables + reader + engine adapter, people model, formatter, picker, back navigation, importer switched off; demo seed; engine on config, allocation tests, month lifecycle (Build / Lock / Publish / sync), demo months generated and published |
-| C | 4 | Every MKCA screen at parity (FEATURE_MAP sections M0–M10), forms with the new fields, bugs of fact 6, DnD |
-| D | 5 · 6 | Change-set service, absences / hold / holidays with C, tournaments (automatic, manual, conversion) |
-| E | 7 | Audit page by module |
-| F | 8 | Integrity check, live security suite, race test, mobile + accessibility pass, FEATURE_MAP all ✅ |
+| B | 1 · 2 · 3 | Opus 5.5 · xhigh |
+| C | 4 | Sonnet 5.5 · high |
+| D | 5 · 6 | Opus 5.5 · xhigh |
+| E | 7 | Sonnet 5.5 · high |
+| F | 8 | Opus 5.5 · max |
