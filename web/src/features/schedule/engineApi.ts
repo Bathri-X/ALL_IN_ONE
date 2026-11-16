@@ -33,6 +33,51 @@ export interface EngineClass {
   student_names: string[];
   warnings: string[];
   is_manual_override?: boolean;
+  is_tournament?: boolean;
+  is_compensation?: boolean;
+  has_compensation?: boolean;
+  /** Set when an exception (MKCA ⓒ) changed this class: who, when, why, what broke, and how to revert. */
+  exception_metadata?: {
+    exception_id: string;
+    subtype?: string;
+    reason?: string;
+    author?: string;
+    created_at?: string;
+    violated_rules?: any[];
+    before?: any;
+    after?: any;
+  } | null;
+}
+
+/** The three kinds of plan the engine offers for a student's missing classes (Same routine / Best fit / Finish soonest). */
+export interface PlanOption {
+  set_id: string;
+  set_kind: 'A' | 'B' | 'C';
+  friendly_name?: string;
+  pattern_text?: string;
+  classes_covered?: number;
+  is_complete?: boolean;
+  needs_ok?: boolean;
+  badges?: string[];
+  items: any[];
+  notes?: string[];
+  title?: string;
+  coaches?: string[];
+}
+export interface PlanSets {
+  option_sets: PlanOption[];
+  recommended_set_id: string | null;
+  reasons?: string[];
+  levers?: any[];
+}
+
+export interface FixPreviewResult {
+  ok: boolean;
+  summary: string;
+  changes: { action: 'join' | 'new'; date: string; when: string; text: string; classmates: string[] }[];
+  problems: { text: string; can_override: boolean }[];
+  before: { scheduled: number; required: number };
+  after: { scheduled: number; required: number };
 }
 
 export interface EffectiveSchedule {
@@ -132,6 +177,8 @@ export const engine = {
   acceptFix: (p: unknown) => post('/action-center/accept', p),
   acceptFixesBulk: (month: string, accepts: unknown[]) => post('/action-center/accept-bulk', { month, accepts }),
   undo: (month: string, done_id: string) => post('/action-center/undo', { month, done_id }),
+  undoExceptions: (month: string, exception_ids: string[]) => post('/action-center/undo', { month, exception_ids }),
+  plans: (student_id: string, needed: number, month: string) => get<PlanSets>(`/engine/suggestions${q({ student_id, needed_classes: needed, month })}`),
   resolveItem: (month: string, item_id: string, title: string, issue_ids: string[]) => post('/action-center/resolve', { month, item_id, title, issue_ids }),
   snoozeItem: (month: string, item_id: string, title: string) => post('/action-center/snooze', { month, item_id, title }),
   acceptBatchIdea: (p: unknown) => post('/action-center/batch-idea/accept', p),

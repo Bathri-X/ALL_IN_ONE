@@ -44,6 +44,8 @@ export function slotMinutes(slot: string): number {
 /** Batch type names (the engine's "L" is Clevermate's Squad). Academy Configuration may rename them; see batchTypeName(). */
 export const BATCH_LABEL: Record<string, string> = { G: 'Group', L: 'Squad', S: 'Squad', I: 'Individual' };
 
+export const batchLabel = (code: string | null | undefined) => (code ? BATCH_LABEL[code] || code : '');
+
 export const MonthPicker: React.FC<{ value: string; onChange: (m: string) => void }> = ({ value, onChange }) => (
   <div className="inline-flex items-center gap-1">
     <Button size="icon" variant="ghost" aria-label="Previous month" onClick={() => onChange(addMonths(value, -1))}>
@@ -75,20 +77,22 @@ export const ClassChips: React.FC<{ c: EngineClass }> = ({ c }) => (
   <div className="flex flex-wrap gap-1">
     <Badge tone="primary">{c.student_level}</Badge>
     <Badge>{BATCH_LABEL[c.batch_type] || c.batch_type}</Badge>
-    {/tournament/i.test(c.batch_name || '') && <Badge tone="warning">Tournament</Badge>}
+    {(c.is_tournament || /tournament/i.test(c.batch_name || '')) && <Badge tone="warning">🏆 Tournament</Badge>}
     {c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : null}
   </div>
 );
 
-/** Rule check result from the engine (validateException). */
+/** Rule check result from the engine (validateException): rule_name, reason, exact_values, severity hard | soft. */
 export interface Violation {
-  rule?: string;
-  rule_id?: string;
-  message?: string;
-  description?: string;
+  rule_name?: string;
+  reason?: string;
+  exact_values?: string;
   severity?: string;
-  can_override?: boolean;
   overridable?: boolean;
+  pre_existing?: boolean;
 }
-export const violationText = (v: Violation) => v.message || v.description || v.rule || v.rule_id || 'Rule problem';
-export const isBlocking = (v: Violation) => v.can_override === false || v.overridable === false || /^(block|never|critical)$/i.test(v.severity || '');
+export const violationTitle = (v: Violation) => v.rule_name || 'Rule problem';
+export const violationText = (v: Violation) => [v.reason, v.exact_values].filter(Boolean).join(' ') || violationTitle(v);
+/** A rule that can never be overridden: the engine marks it overridable = false. */
+export const isBlocking = (v: Violation) => v.overridable === false;
+export const isHard = (v: Violation) => v.severity === 'hard';

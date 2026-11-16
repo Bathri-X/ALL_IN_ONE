@@ -1,128 +1,241 @@
-import React, { useMemo, useState } from 'react';
-import { CalendarX2, MoveRight, Plus, UserMinus, UserPlus } from 'lucide-react';
-import { Alert, Button, Card, ConfirmDialog, EmptyState, Field, FilterBar, Input, Modal, Select, Textarea } from '../../components/ui';
-import { engine, EngineClass } from './engineApi';
-import { EngineView, useEngine } from './useEngine';
-import { ClassChips, DatePicker, dayLabel, isBlocking, monthOf, slotMinutes, Violation, violationText } from './shared';
-
 /**
- * Day Planner: one day of the effective schedule. Every change goes through the engine's rule check
- * (validate) first; rule problems are shown and need a reason to be saved as an approved exception.
+ * Day Planner (MKCA M2, complete): the month ribbon with class counts, day banner, search, coach and "Changed only"
+ * filters, class cards with level / batch type / capacity / markers (C · Changed · 🏆), the edit drawer, + student, rule-
+ * checked removal, and drag and drop — drag a class onto another day (ribbon) or time (row) to move it, a student onto
+ * another class to move them, or a student who is missing classes onto a class to place them. Every change is checked
+ * by the engine first; the Move dialog (Edit) stays for keyboards and phones.
  */
+import React, { useMemo, useState } from 'react';
+import { CalendarX2, GripVertical, Pencil, Plus, UserMinus, UserPlus, Users } from 'lucide-react';
+import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Select, cx } from '../../components/ui';
+import { engine, EffectiveSchedule, EngineClass } from './engineApi';
+import { EngineView, useEngine } from './useEngine';
+import { batchLabel, ClassChips, DatePicker, dayLabel, monthOf, slotMinutes } from './shared';
+import { ClassEditor, EditorState } from './ClassEditor';
+import { ClassMarkers, isChanged } from './ClassMarkers';
+import { ChangeDialog } from './ChangeDialog';
+import { addStudentProposal, moveProposal, Proposal, removeStudentProposal } from './changes';
+import { useLiveVersion } from '../../lib/useLiveVersion';
+import { useUrlState } from '../../lib/navigation';
+import { useAcademyConfig } from '../academy/api';
+import { displayCoachName, displayStudentName } from '../../../shared/names';
+
+type Drag =
+  | { kind: 'class'; cls: EngineClass }
+  | { kind: 'student'; cls: EngineClass; id: string; name: string }
+  | { kind: 'missing'; id: string; name: string };
+type Pending = { title: string; message: React.ReactNode; steps: Proposal[]; reason: string };
+
+let dragging: Drag | null = null;
+
 export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }> = ({ date, onDate }) => {
   const month = monthOf(date);
-  const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.masterStudents().catch(() => [])]), [month]);
-  const [coachFilter, setCoachFilter] = useState('');
-  const [editing, setEditing] = useState<{ mode: 'move' | 'add_student' | 'new'; cls?: EngineClass } | null>(null);
-  const [removing, setRemoving] = useState<{ cls: EngineClass; studentId?: string } | null>(null);
+  const { config } = useAcademyConfig();
+  const { state, reload } = useEngine<EffectiveSchedule>(() => engine.effective(month), [month]);
+  const [coachFilter, setCoachFilter] = useUrlState('coach');
+  const [q, setQ] = useUrlState('q');
+  const [changedOnly, setChangedOnly] = useUrlState('changed');
+  const [editing, setEditing] = useState<EditorState | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [showMissing, setShowMissing] = useState(false);
+  const [over, setOver] = useState<string | null>(null);
+  useLiveVersion(reload);
+
+  const done = (text: string) => {
+    setEditing(null);
+    setPending(null);
+    setMsg({ tone: 'success', text });
+    reload();
+  };
+
+  const drop = (target: { cls?: EngineClass; date?: string; slot?: string }) => {
+    const d = dragging;
+    dragging = null;
+    setOver(null);
+    if (!d) return;
+    if (d.kind === 'class' && (target.date || target.slot)) {
+      const to = { date: target.date || d.cls.date, time_slot: target.slot || d.cls.time_slot, coach_name: d.cls.coach_name };
+      if (to.date === d.cls.date && to.time_slot === d.cls.time_slot) return;
+      setPending({
+        title: 'Move class', reason: 'Class moved by drag and drop',
+        message: <>Move <strong>{displayCoachName(d.cls.coach_name)}</strong>'s {d.cls.time_slot} class on {d.cls.date} to <strong>{to.date} {to.time_slot}</strong>?</>,
+        steps: [moveProposal(d.cls, to)],
+      });
+    } else if (d.kind === 'student' && target.cls && target.cls.class_id !== d.cls.class_id) {
+      setPending({
+        title: 'Move student', reason: 'Student moved by drag and drop',
+        message: <>Move <strong>{displayStudentName(d.name)}</strong> from {displayCoachName(d.cls.coach_name)}'s {d.cls.time_slot} class to {displayCoachName(target.cls.coach_name)}'s {target.cls.time_slot} class?</>,
+        steps: [removeStudentProposal(d.cls, d.id), addStudentProposal(target.cls, [d.id])],
+      });
+    } else if (d.kind === 'missing' && target.cls) {
+      setPending({
+        title: 'Place student', reason: 'Student placed by drag and drop',
+        message: <>Add <strong>{displayStudentName(d.name)}</strong> to {displayCoachName(target.cls.coach_name)}'s {target.cls.time_slot} class on {target.cls.date}?</>,
+        steps: [addStudentProposal(target.cls, [d.id])],
+      });
+    }
+  };
+  const dropProps = (key: string, target: { cls?: EngineClass; date?: string; slot?: string }) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragging) return;
+      e.preventDefault();
+      if (over !== key) setOver(key);
+    },
+    onDragLeave: () => setOver((o) => (o === key ? null : o)),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      drop(target);
+    },
+  });
 
   return (
     <EngineView state={state} reload={reload}>
-      {([sched, masterRaw]) => {
-        const classes = sched.scheduled_classes.filter((c) => c.date === date && (!coachFilter || c.coach_name === coachFilter));
-        const coaches = [...new Set(sched.scheduled_classes.map((c) => c.coach_name))].sort();
-        const master: any[] = Array.isArray(masterRaw) ? masterRaw : (masterRaw as any)?.students || (masterRaw as any)?.data || [];
+      {(sched: EffectiveSchedule) => {
+        const all = sched.scheduled_classes;
+        const needle = q.trim().toLowerCase();
+        const classes = all.filter((c) => {
+          if (c.date !== date) return false;
+          if (coachFilter && c.coach_name !== coachFilter) return false;
+          if (changedOnly && !isChanged(c)) return false;
+          if (!needle) return true;
+          return `${c.time_slot} ${c.coach_name} ${c.student_level} ${c.batch_name || ''} ${c.student_names.join(' ')} ${c.student_ids.join(' ')}`.toLowerCase().includes(needle);
+        });
+        const dayClasses = all.filter((c) => c.date === date);
+        const coaches = [...new Set(all.map((c) => c.coach_name))].sort() as string[];
+        const counts = new Map<string, number>();
+        all.forEach((c) => counts.set(c.date, (counts.get(c.date) || 0) + 1));
+        const [y, m] = month.split('-').map(Number);
+        const days = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
         const bySlot = new Map<string, EngineClass[]>();
-        classes
-          .slice()
-          .sort((a, b) => slotMinutes(a.time_slot) - slotMinutes(b.time_slot) || a.coach_name.localeCompare(b.coach_name))
+        classes.slice().sort((a, b) => slotMinutes(a.time_slot) - slotMinutes(b.time_slot) || a.coach_name.localeCompare(b.coach_name))
           .forEach((c) => bySlot.set(c.time_slot, [...(bySlot.get(c.time_slot) || []), c]));
+        const missing: any[] = (sched.attention_records || []).filter((r: any) => (r.remaining_classes || 0) > 0 && r.student_id && !r.pending_coach_reassignment);
+        const isSunday = new Date(`${date}T12:00:00`).getDay() === 0;
+        const sunday = config?.hours.find((h) => h.weekday === 6);
+        const capOf = (c: EngineClass) => config?.batch_types.find((b) => b.engine_code === c.batch_type)?.max_size ?? (c.batch_type === 'I' ? 1 : c.batch_type === 'L' ? 4 : 8);
+
         return (
           <>
             <FilterBar>
               <DatePicker value={date} onChange={onDate} />
+              <div className="relative">
+                <Input aria-label="Search the day" placeholder="Search time, coach, level, student…" className="w-64" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
               <Select value={coachFilter} onChange={(e) => setCoachFilter(e.target.value)} className="w-auto" aria-label="Coach">
                 <option value="">All coaches</option>
-                {coaches.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
+                {coaches.map((c) => <option key={c} value={c}>{displayCoachName(c)}</option>)}
               </Select>
-              <span className="text-sm text-fg-muted">{classes.length} classes · {dayLabel(date)}</span>
-              <Button variant="primary" size="sm" className="ml-auto" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing({ mode: 'new' })}>
-                New class
-              </Button>
+              <label className="inline-flex items-center gap-1.5 text-sm"><input type="checkbox" checked={Boolean(changedOnly)} onChange={(e) => setChangedOnly(e.target.checked ? '1' : '')} /> Changed only</label>
+              <span className="text-sm text-fg-muted">Showing {classes.length} of {dayClasses.length} classes</span>
+              <div className="ml-auto flex gap-2">
+                {missing.length > 0 && <Button size="sm" icon={<Users className="w-4 h-4" />} onClick={() => setShowMissing((v) => !v)}>Need a class ({missing.length})</Button>}
+                <Button variant="primary" size="sm" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing({ mode: 'new', date })}>New class</Button>
+              </div>
             </FilterBar>
+
+            {/* Ribbon: every day of the month with its class count; a class dropped on a day moves there */}
+            <div className="flex gap-1 overflow-x-auto pb-2 mb-3" role="tablist" aria-label="Days of the month">
+              {days.map((d) => {
+                const dow = new Date(`${d}T12:00:00`).getDay();
+                return (
+                  <button
+                    key={d} role="tab" aria-selected={d === date} onClick={() => onDate(d)}
+                    {...dropProps(`day-${d}`, { date: d })}
+                    className={cx('shrink-0 w-12 rounded-md border px-1 py-1 text-center cursor-pointer',
+                      d === date ? 'border-primary bg-primary text-on-primary' : dow === 0 ? 'border-border bg-primary-50' : 'border-border bg-surface',
+                      over === `day-${d}` && 'ring-2 ring-focus')}
+                  >
+                    <div className="text-[10px] opacity-80">{['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][dow]}</div>
+                    <div className="text-sm font-semibold leading-tight">{d.slice(8).replace(/^0/, '')}</div>
+                    <div className="text-[10px] tabular-nums">{counts.get(d) || '·'}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <Card className="flex flex-wrap items-center gap-4 mb-3 text-sm">
+              <span className="font-semibold">{dayLabel(date)}</span>
+              <span>{dayClasses.length} classes</span>
+              <span>{new Set(dayClasses.map((c) => c.coach_name)).size} coaches</span>
+              <span>{dayClasses.reduce((n, c) => n + c.student_ids.length, 0)} students</span>
+              {isSunday && sunday?.is_open && <Badge tone="warning">Sunday · classes end by {sunday.closes}</Badge>}
+            </Card>
             {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
-            {classes.length === 0 ? (
-              <Card>
-                <EmptyState icon={<CalendarX2 className="w-5 h-5" />} title="No classes on this day" message="Pick another date, or add a class." />
+
+            {showMissing && (
+              <Card className="mb-3">
+                <h3 className="text-sm font-semibold mb-1">Students who need a class</h3>
+                <p className="text-xs text-fg-muted mb-2">Drag a student onto a class below to place them (checked by the engine first).</p>
+                <ul className="flex flex-wrap gap-1.5">
+                  {missing.map((r: any) => (
+                    <li key={r.student_id} draggable onDragStart={() => (dragging = { kind: 'missing', id: r.student_id, name: r.student_name || r.student_id })} onDragEnd={() => setOver(null)}
+                      className="inline-flex items-center gap-1 text-xs bg-warning-50 border border-warning-200 rounded-full pl-1 pr-2 py-0.5 cursor-grab">
+                      <GripVertical className="w-3 h-3" /> {displayStudentName(r.student_name || r.student_id)} · {r.remaining_classes} left
+                    </li>
+                  ))}
+                </ul>
               </Card>
+            )}
+
+            {classes.length === 0 ? (
+              <Card><EmptyState icon={<CalendarX2 className="w-5 h-5" />} title={dayClasses.length ? 'No classes match' : 'No classes on this day'} message={dayClasses.length ? 'Clear the search or filters.' : 'Pick another date, or add the first class.'}
+                action={!dayClasses.length ? <Button variant="primary" onClick={() => setEditing({ mode: 'new', date })}>Add first class</Button> : undefined} /></Card>
             ) : (
               <div className="space-y-4">
                 {[...bySlot.entries()].map(([slot, list]) => (
-                  <section key={slot}>
+                  <section key={slot} {...dropProps(`slot-${slot}`, { slot })} className={cx('rounded-md', over === `slot-${slot}` && 'ring-2 ring-focus')}>
                     <h3 className="text-sm font-semibold text-fg mb-2">{slot}</h3>
                     <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {list.map((c) => (
-                        <Card key={c.class_id} className="space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <div className="font-semibold text-fg">{c.coach_name}</div>
-                              <div className="text-xs text-fg-muted">{c.batch_name || '—'}</div>
+                      {list.map((c) => {
+                        const cap = capOf(c);
+                        const seats = cap - c.student_ids.length;
+                        return (
+                          <Card key={c.class_id} draggable onDragStart={() => (dragging = { kind: 'class', cls: c })} onDragEnd={() => setOver(null)}
+                            {...dropProps(`cls-${c.class_id}`, { cls: c })} className={cx('space-y-2', over === `cls-${c.class_id}` && 'ring-2 ring-focus')}>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-semibold text-fg flex items-center gap-1"><GripVertical className="w-3.5 h-3.5 text-fg-subtle cursor-grab shrink-0" /> {displayCoachName(c.coach_name)}</div>
+                                <div className="text-xs text-fg-muted truncate">{c.batch_name || '—'}</div>
+                              </div>
+                              <div className="flex flex-col items-end gap-1"><ClassChips c={c} /><ClassMarkers c={c} onReverted={reload} /></div>
                             </div>
-                            <ClassChips c={c} />
-                          </div>
-                          <ul className="flex flex-wrap gap-1">
-                            {c.student_ids.map((id, i) => (
-                              <li key={id} className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5">
-                                {c.student_names[i] || id}
-                                <button
-                                  className="p-0.5 rounded-full hover:bg-danger-100 text-fg-muted hover:text-danger-700 cursor-pointer"
-                                  aria-label={`Remove ${c.student_names[i] || id}`}
-                                  onClick={() => setRemoving({ cls: c, studentId: id })}
-                                >
-                                  <UserMinus className="w-3 h-3" />
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            <Button size="sm" icon={<MoveRight className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'move', cls: c })}>
-                              Move
-                            </Button>
-                            <Button size="sm" icon={<UserPlus className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'add_student', cls: c })}>
-                              Add student
-                            </Button>
-                            <Button size="sm" variant="ghost" className="text-danger-700" onClick={() => setRemoving({ cls: c })}>
-                              Cancel class
-                            </Button>
-                          </div>
-                        </Card>
-                      ))}
+                            <div className="text-xs">
+                              <span className="font-medium tabular-nums">{c.student_ids.length} / {cap}</span>{' '}
+                              {c.is_tournament ? null : seats <= 0 ? <Badge tone="neutral">{batchLabel(c.batch_type)} full</Badge> : <span className="text-fg-muted">{seats} seat{seats === 1 ? '' : 's'} open</span>}
+                            </div>
+                            <ul className="flex flex-wrap gap-1">
+                              {c.student_ids.map((id, i) => (
+                                <li key={id} draggable onDragStart={(e) => (e.stopPropagation(), (dragging = { kind: 'student', cls: c, id, name: c.student_names[i] || id }))} onDragEnd={() => setOver(null)}
+                                  className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5 cursor-grab">
+                                  {displayStudentName(c.student_names[i] || id)}
+                                  <button className="p-0.5 rounded-full hover:bg-danger-100 text-fg-muted hover:text-danger-700 cursor-pointer" aria-label={`Remove ${c.student_names[i] || id}`}
+                                    onClick={() => setPending({
+                                      title: 'Remove student', reason: 'Student removed from the class in the Day Planner',
+                                      message: <>Take <strong>{displayStudentName(c.student_names[i] || id)}</strong> out of {displayCoachName(c.coach_name)}'s {c.time_slot} class on {c.date}? Any shortfall goes to the Action Center.</>,
+                                      steps: [removeStudentProposal(c, id)],
+                                    })}>
+                                    <UserMinus className="w-3 h-3" />
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                            <div className="flex flex-wrap gap-1 pt-1">
+                              <Button size="sm" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'edit', cls: c })}>Edit</Button>
+                              <Button size="sm" icon={<UserPlus className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'add_student', cls: c })}>Student</Button>
+                            </div>
+                          </Card>
+                        );
+                      })}
                     </div>
                   </section>
                 ))}
+                <p className="text-xs text-fg-muted">Tip: drag a class onto a day above or onto another time row to move it; drag a student onto another class to move them.</p>
               </div>
             )}
 
-            {editing && (
-              <ChangeModal
-                mode={editing.mode}
-                cls={editing.cls}
-                date={date}
-                coaches={coaches}
-                students={master}
-                onClose={() => setEditing(null)}
-                onSaved={(text) => {
-                  setEditing(null);
-                  setMsg({ tone: 'success', text });
-                  reload();
-                }}
-              />
-            )}
-            {removing && (
-              <RemoveDialog
-                cls={removing.cls}
-                studentId={removing.studentId}
-                onClose={() => setRemoving(null)}
-                onDone={(text, tone = 'success') => {
-                  setRemoving(null);
-                  setMsg({ tone, text });
-                  reload();
-                }}
-              />
-            )}
+            {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={done} />}
+            {pending && <ChangeDialog title={pending.title} message={pending.message} steps={pending.steps} reason={pending.reason} onClose={() => setPending(null)} onDone={done} />}
           </>
         );
       }}
@@ -130,241 +243,3 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
   );
 };
 
-const classKey = (c: EngineClass) => `${c.date}||${c.time_slot}||${c.coach_name}`;
-
-/** Validates with the engine; shows rule problems; saves (as an exception with a reason when needed). */
-const ChangeModal: React.FC<{
-  mode: 'move' | 'add_student' | 'new';
-  cls?: EngineClass;
-  date: string;
-  coaches: string[];
-  students: any[];
-  onClose: () => void;
-  onSaved: (msg: string) => void;
-}> = ({ mode, cls, date, coaches, students, onClose, onSaved }) => {
-  const [toDate, setToDate] = useState(cls?.date || date);
-  const [slot, setSlot] = useState(cls?.time_slot || '07:00 PM');
-  const [coach, setCoach] = useState(cls?.coach_name || coaches[0] || '');
-  const [studentId, setStudentId] = useState('');
-  const [level, setLevel] = useState(cls?.student_level || '');
-  const [batchType, setBatchType] = useState(cls?.batch_type || 'G');
-  const [reason, setReason] = useState('');
-  const [violations, setViolations] = useState<Violation[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  const pickable = useMemo(
-    () => students.filter((s) => !cls || !cls.student_ids.includes(s.student_id)).sort((a, b) => String(a.student_name).localeCompare(String(b.student_name))),
-    [students, cls]
-  );
-  const chosen = students.find((s) => s.student_id === studentId);
-
-  const proposal = () => {
-    const base = { month: monthOf(toDate), created_by: 'Admin' };
-    if (mode === 'move' && cls)
-      return {
-        ...base,
-        date: toDate,
-        time_slot: slot,
-        coach_name: coach,
-        class_id: cls.class_id,
-        class_key: classKey(cls),
-        action_type: 'reschedule',
-        affected_student_ids: cls.student_ids,
-        before: { coach_name: cls.coach_name, student_level: cls.student_level, batch_type: cls.batch_type, time_slot: cls.time_slot, date: cls.date, student_ids: cls.student_ids },
-        after: { coach_name: coach, student_level: cls.student_level, batch_type: cls.batch_type, time_slot: slot, date: toDate, student_ids: cls.student_ids },
-      };
-    if (mode === 'add_student' && cls)
-      return {
-        ...base,
-        month: monthOf(cls.date),
-        date: cls.date,
-        time_slot: cls.time_slot,
-        coach_name: cls.coach_name,
-        class_id: cls.class_id,
-        class_key: classKey(cls),
-        action_type: 'add_student',
-        affected_student_ids: [studentId],
-        before: cls,
-        after: { ...cls, student_ids: [...cls.student_ids, studentId] },
-      };
-    const lvl = level || chosen?.student_level || '';
-    return {
-      ...base,
-      date: toDate,
-      time_slot: slot,
-      coach_name: coach,
-      class_key: `${toDate}||${slot}||${coach}`,
-      action_type: 'add',
-      affected_student_ids: studentId ? [studentId] : [],
-      before: null,
-      after: { date: toDate, time_slot: slot, coach_name: coach, student_level: lvl, batch_type: batchType, student_ids: studentId ? [studentId] : [] },
-    };
-  };
-
-  const check = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const res: any = await engine.validateException(proposal());
-      setViolations(((res?.violations || []) as Violation[]).filter((v) => v.severity !== 'info'));
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = async () => {
-    if (!violations) return check();
-    const hasProblems = violations.length > 0;
-    if (violations.some(isBlocking)) return;
-    if (hasProblems && reason.trim().length < 5) {
-      setError('These rule problems need a reason (at least 5 characters) to be saved as an approved exception.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      await engine.applyException({
-        ...proposal(),
-        subtype: hasProblems ? 'exception' : 'manual',
-        violated_rules: violations,
-        reason: reason.trim() || (mode === 'move' ? 'Rescheduled from the Day Planner' : mode === 'new' ? 'Class added from the Day Planner' : 'Student added from the Day Planner'),
-      });
-      onSaved(mode === 'move' ? 'Class moved.' : mode === 'new' ? 'Class added.' : 'Student added.');
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const title = mode === 'move' ? 'Move class' : mode === 'new' ? 'New class' : 'Add a student to this class';
-  const needStudent = mode === 'add_student';
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={title}
-      description={cls ? `${cls.coach_name} · ${cls.time_slot} · ${cls.batch_name || cls.student_level}` : undefined}
-      footer={
-        <>
-          <Button onClick={onClose}>Close</Button>
-          <Button variant="primary" loading={busy} disabled={(needStudent && !studentId) || Boolean(violations?.some(isBlocking))} onClick={save}>
-            {violations ? (violations.length ? 'Save as exception' : 'Save') : 'Check rules'}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3" onChange={() => setViolations(null)}>
-        {mode !== 'add_student' && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Date" htmlFor="cm-date">
-              <Input id="cm-date" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-            </Field>
-            <Field label="Time" htmlFor="cm-slot" hint="e.g. 07:00 PM">
-              <Input id="cm-slot" value={slot} onChange={(e) => setSlot(e.target.value)} placeholder="Enter time, e.g. 07:00 PM" />
-            </Field>
-            <Field label="Coach" htmlFor="cm-coach" className="col-span-2">
-              <Select id="cm-coach" value={coach} onChange={(e) => setCoach(e.target.value)}>
-                {coaches.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-        )}
-        {(mode === 'add_student' || mode === 'new') && (
-          <Field label="Student" htmlFor="cm-student" required={needStudent}>
-            <Select id="cm-student" value={studentId} onChange={(e) => setStudentId(e.target.value)}>
-              <option value="">{mode === 'new' ? 'No student yet' : 'Choose a student'}</option>
-              {pickable.map((s) => (
-                <option key={s.student_id} value={s.student_id}>
-                  {s.student_name} · {s.student_level} · {s.batch_type}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-        {mode === 'new' && (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Level" htmlFor="cm-level">
-              <Input id="cm-level" value={level} onChange={(e) => setLevel(e.target.value)} placeholder={chosen?.student_level || 'Enter level, e.g. Beginner 1'} />
-            </Field>
-            <Field label="Batch type" htmlFor="cm-bt">
-              <Select id="cm-bt" value={batchType} onChange={(e) => setBatchType(e.target.value)}>
-                <option value="G">Group</option>
-                <option value="L">Limited</option>
-                <option value="I">Individual</option>
-              </Select>
-            </Field>
-          </div>
-        )}
-        {violations && violations.length === 0 && <Alert tone="success">All scheduling rules pass.</Alert>}
-        {violations && violations.length > 0 && (
-          <Alert tone={violations.some(isBlocking) ? 'danger' : 'warning'}>
-            <div className="font-medium mb-1">{violations.some(isBlocking) ? 'This change breaks a rule that can never be overridden:' : 'Rule problems — save only with a reason:'}</div>
-            <ul className="list-disc pl-5 space-y-0.5">
-              {violations.map((v, i) => (
-                <li key={i}>{violationText(v)}</li>
-              ))}
-            </ul>
-          </Alert>
-        )}
-        {violations && violations.length > 0 && !violations.some(isBlocking) && (
-          <Field label="Reason" htmlFor="cm-reason" required>
-            <Textarea id="cm-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this exception is approved" />
-          </Field>
-        )}
-        {error && <Alert tone="danger">{error}</Alert>}
-      </div>
-    </Modal>
-  );
-};
-
-const RemoveDialog: React.FC<{ cls: EngineClass; studentId?: string; onClose: () => void; onDone: (msg: string, tone?: 'success' | 'danger') => void }> = ({
-  cls,
-  studentId,
-  onClose,
-  onDone,
-}) => {
-  const [busy, setBusy] = useState(false);
-  const name = studentId ? cls.student_names[cls.student_ids.indexOf(studentId)] || studentId : '';
-  const go = async () => {
-    setBusy(true);
-    try {
-      if (studentId) {
-        await engine.applyException({
-          month: monthOf(cls.date), date: cls.date, time_slot: cls.time_slot, coach_name: cls.coach_name, class_id: cls.class_id,
-          class_key: classKey(cls), action_type: 'remove_student', affected_student_ids: [studentId], before: cls,
-          after: { ...cls, student_ids: cls.student_ids.filter((x) => x !== studentId) }, subtype: 'manual', violated_rules: [],
-          reason: 'Student removed from the class in the Day Planner', created_by: 'Admin',
-        });
-        onDone(`${name} removed from the class.`);
-      } else {
-        await engine.applyException({
-          month: monthOf(cls.date), date: cls.date, time_slot: cls.time_slot, coach_name: cls.coach_name, class_id: cls.class_id,
-          class_key: classKey(cls), action_type: 'delete', affected_student_ids: cls.student_ids, before: cls, after: null,
-          subtype: 'manual', violated_rules: [], reason: 'Class cancelled in the Day Planner', created_by: 'Admin',
-        });
-        onDone('Class cancelled. Its students are listed in the Action Center as missing a class.');
-      }
-    } catch (e: any) {
-      onDone(e.message, 'danger');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <ConfirmDialog
-      open
-      busy={busy}
-      title={studentId ? 'Remove student from class?' : 'Cancel this class?'}
-      message={studentId ? `${name} will be taken out of ${cls.coach_name}'s ${cls.time_slot} class on ${cls.date}.` : `${cls.coach_name} · ${cls.time_slot} on ${cls.date} (${cls.student_ids.length} students). The students move to the Action Center as missing a class.`}
-      confirmLabel={studentId ? 'Remove' : 'Cancel class'}
-      onConfirm={go}
-      onClose={onClose}
-    />
-  );
-};
