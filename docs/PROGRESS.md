@@ -2,7 +2,7 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
-## Hand-over — Group A (Understand & architect) · 2026-11-16 · **waiting for the owner's approval**
+## Hand-over — Group A (Understand & architect) · 2026-11-16 · **approved by the owner 2026-11-16 — Group B is next**
 
 > **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers of
 > 2026-11-16 win over prompt.md) → `docs/OPEN_QUESTIONS.md` → `docs/FEATURE_MAP.md` (incl. section F) →
@@ -22,7 +22,7 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 - Live database, read-only check: 0 students, 0 schedules, 0 sessions, curriculum 10 levels / 59 topics, 18 migrations
   applied, Contacts and Fees locks ON with PINs, Records lock OFF. **Super Admins: `SUPERADMIN` and `zz_test_super`** — the
   second was the account the live security suite leaves behind — **deleted 2026-11-16 with the owner's OK (Q28)**; only
-  `SUPERADMIN` remains. Owner answers to all questions (Q3–Q34) are in `DECISIONS.md`; the plan is updated (engine
+  `SUPERADMIN` remains. Owner answers to all questions (Q3–Q38) are in `DECISIONS.md`; the plan is updated (engine
   modes Straight / Mixed, Sunday tournament every Sunday, grand tournament, 12-class quota).
 - Checks: lint ✅ · offline security 19 / 19 ✅ · unit 4 / 4 ✅ · DB 69 / 69 ✅ · scheduler pytest 305 / 305 ✅ (SQLite) ·
   build and the Postgres-mode pytest not re-run (Group A changed no code) · live security suite not run — it writes test

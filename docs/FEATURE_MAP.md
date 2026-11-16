@@ -486,12 +486,12 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 
 | # | Feature | Status | Step |
 |---|---|:-:|:-:|
-| N1 | **Clevermate ID** for every student: given automatically when the student is created, never reused or changed, shown next to the name everywhere (lists, pickers, schedules, reports, messages, exports, audit), searchable in the picker | ❌ | 1 (Q35) |
+| N1 | **Clevermate ID** for every student (`CM00001`…, in creation order; not for coaches): given automatically when the student is created, never reused or changed, shown next to the name everywhere (lists, pickers, schedules, reports, messages, exports, audit), searchable in the picker | ❌ | 1 (Q35) |
 | N2 | **Monthly quota = 12 for every student** (academy setting, not edited per student); extra classes go into an existing class or a new slot; approving beyond 12 is accepted and flagged "over quota" | ❌ | 1 + 3 |
 | N3 | **Morning on request**: a student who asks for a 6 AM (6–8 AM) class gets one when a coach is free that morning | ❌ | 3 |
 | N4 | **Engine mode buttons** in Build schedule: **Straight** (own level only, default) and **Mixed** (exactly MKCA: one level apart only when nothing else fits, with the admin's OK); levels 1–2 never mix in either | ❌ | 3 |
 | N5 | **Every month keeps the same pattern**: manual changes in one month never change the next month's pattern | ❌ | 3 |
-| N6 | **Absent shown everywhere**: whenever a student missed a class, every page that shows that class or the student's history (class reports, profile, attendance history, timetables, Day Planner, Today, coach pages, messages) shows "Absent — <batch>, <date> <time>" | ❌ | 5 (Q36–Q38) |
+| N6 | **Absent shown everywhere**: whenever a student missed a class, every page that shows that class or the student's history (class reports, profile, attendance history, timetables, Day Planner, Today, coach pages, messages) shows "Absent — <batch>, <date> <time>" ("Absent (waiting for approval)" until the admin approves; "→ C on <date> <time>" once made up; "Not submitted" is never "Absent"; coaches see only their own classes and students) | ❌ | 5 (Q36–Q38 ✅) |
 | N7 | **Sunday tournament every Sunday** for every eligible student (levels 3–10, any batch type), own level only, run by the level's coach, inside the 12 classes; levels 1–2 none | ❌ | 6 |
 | N8 | **Can't attend Sunday** → the engine suggests a **regular class only**; the admin may instead add the student to a manual weekday tournament by hand | ❌ | 6 |
 | N9 | **Manual tournament** on any date (created by the academy); every student added (e.g. students who were on leave) uses **one class of their 12** once their attendance is approved | ❌ | 6 |

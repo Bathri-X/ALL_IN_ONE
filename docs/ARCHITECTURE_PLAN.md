@@ -67,7 +67,7 @@ writes (service-role functions only), every change audited with before → after
 
 | Table | Change |
 |---|---|
-| `students` | **Clevermate ID** = `student_code`, given automatically by a sequence when the student is created (format Q35), unique, never reused or edited, shown next to the name everywhere (N1); + `monthly_quota smallint` (= the academy quota, 12; kept per month in `monthly_quotas`), `time_preference` (`evening` / `morning` / `sunday` / `none`), `preferred_coach_id uuid → profiles`, `batch_id text` (optional master batch, Q26), `fide_id`, `fide_classical / fide_rapid / fide_blitz smallint 0–3500` (Q24), `name_keep_exact bool`, `start_date date` (mid-month start), `standing_exceptions text[]`, `linked_student_id uuid`, `is_demo bool`; `batch_type` check becomes `I / S / G` (+ legacy `L` accepted and mapped to `S` by trigger); `student_code` generated (`S00001…`) when missing so every student reaches the engine (I13) |
+| `students` | **Clevermate ID** = `student_code`, given automatically by a sequence when the student is created (`CM` + 5 digits, `CM00001…`, in creation order, Q35; coaches get none), unique, never reused or edited, shown next to the name everywhere (N1); + `monthly_quota smallint` (= the academy quota, 12; kept per month in `monthly_quotas`), `time_preference` (`evening` / `morning` / `sunday` / `none`), `preferred_coach_id uuid → profiles`, `batch_id text` (optional master batch, Q26), `fide_id`, `fide_classical / fide_rapid / fide_blitz smallint 0–3500` (Q24), `name_keep_exact bool`, `start_date date` (mid-month start), `standing_exceptions text[]`, `linked_student_id uuid`, `is_demo bool`; `batch_type` check becomes `I / S / G` (+ legacy `L` accepted and mapped to `S` by trigger); `student_code` generated (`CM00001…`) when missing so every student reaches the engine (I13) |
 | `student_availability` (new) | `student_id`, `weekday`, `starts`, `ends` (several rows per day); "unavailable" = no row for that day with `unavailable_days smallint[]` on students for an explicit "not available"; validated inside academy hours (+ morning window only when `time_preference = morning`) |
 | `profiles` | + `fide_id`, `fide_classical / rapid / blitz`, `name_keep_exact`, `is_demo` |
 | `coach_scheduling` (new, pk `profile_id`) | `engine_key` (unique, upper-case, = username by default), `eligible_levels smallint[]`, `monthly_min`, `monthly_max`, `daily_caps smallint[7]`, `tournament_role` (`regular_and_tournament` / `tournament_only` / `last_resort` / `excluded`), `flex`, `aliases text[]`, `sunday_preference`, `special_comments`, `active` (follows `coach_profiles.coach_status`), `is_demo` |
@@ -273,6 +273,10 @@ class or a student's history reads it and renders the shared `ClassMarkers` "Abs
 Weekly Class Reports (each day's card lists absentees of that class), Student Profile (schedule, attendance, classes),
 Attendance & Quota history, Student / Coach timetables, Day Planner (past days), Today (staff + coach), coach My Students,
 Messages daily report, exports. Built once in Step 5, rolled out to every page in the same step.
+Labels (Q36, Q37): `pending` (coach submitted the class without the student) = "Absent (waiting for approval)";
+`absent` (admin approved) = "Absent"; `not_submitted` = "Not submitted", never "Absent"; `compensated` = "Absent — G Level
+3 Batch 1, Tue 4 Nov 6 PM → C on Fri 7 Nov 6 PM". Who sees it (Q38): admins everywhere; a coach only rows of their own
+classes and their own students — enforced by the view's RLS / `SECURITY DEFINER` function, with a security test.
 
 ### 5.10 Configuration impact
 `POST /api/config/impact` replays the effective schedule of the current and future months against the proposed

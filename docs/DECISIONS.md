@@ -78,5 +78,13 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-11-16 — (Owner) Demo: all 200 students have 12 classes; the batch types are split randomly (fixed seed) into Individual, Squad and Group, keeping Squad = 4 and Group = 7–8 per class (Q34). The leftover test login `zz_test_super` may be removed (Q28). — Owner answer.
 - 2026-11-16 — (Owner, fourth answer) A student who can't attend the Sunday tournament: the engine suggests a **regular class only**; the admin may add them by hand to a manual weekday tournament. Every student added to a manual tournament uses **one class of their 12** (counted on approved attendance, never twice). — Owner answer.
 - 2026-11-16 — (Owner) Every student gets a **Clevermate ID**, and an absence is shown **everywhere** the class or the student's history appears ("Absent — batch, date time"). — Owner answer; FEATURE_MAP N1, N6; details Q35–Q38.
+- 2026-11-16 — (Owner, fourth round) Q35–Q38 defaults accepted. **Clevermate ID** = `CM` + 5 digits (`CM00001`),
+  given in order of creation, never reused; demo students get the same kind of ID; coaches get none and keep their login
+  ID (Q35). **"Absent" states:** coach submits the class without the student → "Absent (waiting for approval)"; admin
+  approves → "Absent"; no submission yet → "Not submitted", never "Absent" (Q36). **After a compensation class:**
+  "Absent — G Level 3 Batch 1, Tue 4 Nov 6 PM → C on Fri 7 Nov 6 PM" (Q37). **Who sees absences:** admins everywhere; a
+  coach only in their own classes and for their own students, enforced in the database, not only in the UI (Q38). — Owner
+  answer.
+- 2026-11-16 — (Owner) Group A plan approved; **Group B may start**. — Owner OK.
 - 2026-11-16 — (Owner) Work rule: every session reads the docs in the order of ARCHITECTURE_PLAN §9.0, asks the owner about any doubt first, and starts building only after the owner's OK. — Owner instruction.
 - 2026-11-16 — (Group A) New migrations are named from `20261123000000_…` on. — Earlier phases used file dates up to 2026-11-22 and migrations run in name order.

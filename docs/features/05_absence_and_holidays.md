@@ -44,7 +44,8 @@ Held classes don't change quota numbers until rescheduled (see quota rule below)
 - Shown everywhere with a **C** badge (tooltip "Compensation for Tue 4 Nov, 5 PM"): Student Schedule & .ics (summary
   prefixed "C · "), Day Planner, Week view, full schedule matrix, coach Today / Finish class roster, coach WhatsApp
   schedule message ("Arjun (C)"), Student Profile, Attendance history, Weekly class reports.
-- The missed session in the student's schedule shows **"Absent → C on 7 Nov"** (link to the C class).
+- The missed session in the student's schedule shows **"Absent — G Level 3 Batch 1, Tue 4 Nov 6 PM → C on Fri 7 Nov 6 PM"**
+  (link to the C class). Before the admin approves the class it reads "Absent (waiting for approval)" (Q36, Q37).
 - **Quota rule:** the missed class did not deduct (no approved attendance). The C class deducts **one** when attended
   and approved, like any class. So the student uses exactly the classes they are owed; nothing is counted twice.
   If the C class is also missed → a new absence case (linked as `previous_case_id`), same three options.
