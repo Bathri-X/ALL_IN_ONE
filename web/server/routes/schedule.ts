@@ -68,6 +68,8 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
     query: ctx.req.query,
     body: method === 'GET' || method === 'DELETE' ? undefined : ctx.body,
     actor: ctx.actor,
+    // Action Center lists and plan searches read the whole month; give them longer than a normal call.
+    timeoutMs: /^(action-center|engine\/suggestions)/.test(rest) ? 120_000 : undefined,
   });
   if (method !== 'GET' && r.status < 400) {
     await audit(ctx.actor.id, 'scheduler.change', 'schedule', null, { method, path: `/${rest}`.slice(0, 200), status: r.status, source: 'scheduler', module: 'schedule' });

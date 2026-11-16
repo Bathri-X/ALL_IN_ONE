@@ -45,6 +45,11 @@ export async function schedulerFetch(
   try {
     res = await fetch(url, { method: opts.method || 'GET', headers, body, signal: controller.signal });
   } catch (err: any) {
+    // Our own timeout fired: the engine is awake but this answer took too long. Not "waking up" (that retries forever).
+    if (controller.signal.aborted) {
+      console.error(`[scheduler] ${path} took longer than ${Math.round((opts.timeoutMs ?? 55_000) / 1000)} s`);
+      throw new HttpError(504, 'The scheduling engine is taking too long to answer. Please try again in a minute.', 'scheduler_slow');
+    }
     throw new HttpError(503, 'Scheduler is waking up… please try again in a few seconds.', 'scheduler_waking');
   } finally {
     clearTimeout(timer);

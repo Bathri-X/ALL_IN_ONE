@@ -393,11 +393,31 @@ def mirror_priorities_to_coaches(repair_config: bool = False) -> int:
         changed += 1
     return changed
 
-def ensure_active_data():
+_ACTIVE_DATA_LOADED_AT = 0.0
+_ACTIVE_DATA_TOKEN = None
+
+
+def ensure_active_data(max_age_s: float = 0.0):
     """
     Ensures master data (students & coaches) and system configuration is loaded from SQLite.
     If SQLite contains previously saved master data and config, loads it directly.
+    max_age_s > 0 skips the reload when the data was loaded that recently (helpers called once per student
+    inside one request, e.g. the Action Center, would otherwise reload everything for every student).
     """
+    global _ACTIVE_DATA_LOADED_AT, _ACTIVE_DATA_TOKEN
+    import time as _time
+    from app.storage.database import data_version_token
+    token = data_version_token() if max_age_s > 0 else None
+    if (max_age_s > 0 and token is not None and token == _ACTIVE_DATA_TOKEN
+            and _time.monotonic() - _ACTIVE_DATA_LOADED_AT < max_age_s):
+        return  # nothing was written since the last load (one cheap version read instead of a full reload)
+    if token is None:
+        token = data_version_token()
+    _ensure_active_data_load()
+    _ACTIVE_DATA_LOADED_AT, _ACTIVE_DATA_TOKEN = _time.monotonic(), token
+
+
+def _ensure_active_data_load():
     init_db()
 
     # Load persisted configuration if exists
@@ -877,7 +897,7 @@ class DeletedRecordRequest(BaseModel):
 
 def student_for_planning(student_id: str) -> Optional[Dict[str, Any]]:
     """The master student plus batch_mate_ids (same batch name, or listed in the same master batch), or None."""
-    ensure_active_data()
+    ensure_active_data(max_age_s=5.0)
     s_obj = next((s for s in ACTIVE_DATA["students"] if s["student_id"] == student_id), None)
     if not s_obj:
         return None
@@ -1359,7 +1379,7 @@ def _validate_issue_month(month: Optional[str]) -> str:
 
 def compute_attention_issues(month: str) -> List[Dict[str, Any]]:
     """All current Attention issues for a month, before resolved ids are filtered out."""
-    ensure_active_data()
+    ensure_active_data(max_age_s=5.0)
     all_students = load_master_data_db(include_inactive=True).get("students", [])
     active_ids = {s.get("student_id") for s in ACTIVE_DATA.get("students", [])}
     # A latest run built from older master data (fingerprint mismatch) says nothing about the current students
