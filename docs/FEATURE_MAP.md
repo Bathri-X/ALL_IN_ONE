@@ -62,7 +62,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
-| M0.01 | One address per page, old addresses redirect, browser tab shows the page name | React Router routes (`/today`, `/schedule/:tab`, …); page title per route not set | ⚠️ | 1 |
+| M0.01 | One address per page, old addresses redirect, browser tab shows the page name | Real URLs per page; browser tab shows the page name (`usePageTitle`, `src/lib/navigation.ts`) | ✅ | 1 |
 | M0.02 | One month that every page follows (‹ prev · This month · Next month · › · pick month) | Each Schedule tab has its own month/date picker kept in the URL; Messages / Workload / timetables don't share it; no This/Next-month presets | ⚠️ | 4 |
 | M0.03 | Month banner "<Month> Schedule · cycle dates · N days" with stats: total classes, quotas completed x/y, student seats, unresolved records / all resolved | — | ❌ | 4 |
 | M0.04 | Banner shrink / expand (compact one-line view with the same stats + Build) | — | ❌ | 4 |
@@ -208,9 +208,9 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 |---|---|---|:-:|:-:|
 | M8.01 | Student scheduling fields: next free student code, level, batch type, classes / month, region / timezone, preferred coach, standing exceptions, linked student (shared Individual), mid-month start date, active, notes | — (Students form has Chess Manager's fields; scheduling fields only via Excel) | ❌ | 1 + 4 |
 | M8.02 | More than 12 classes / month needs a written reason | — | ❌ | 4 |
-| M8.03 | "Explicit morning availability" | — (→ time preference Morning, H5) | ❌ | 1 |
-| M8.04 | Per-weekday availability: ON / OFF + from–to | — | ❌ | 1 + 4 |
-| M8.05 | Availability presets with Mon–Fri / Mon–Sat buttons, copy a day to Mon–Fri, several windows per day, remove a window (MKCA's coach form) | — | ❌ | 1 |
+| M8.03 | "Explicit morning availability" | Student `time_preference` = Morning (data + server); form in Step 4 | ⚠️ | 4 |
+| M8.04 | Per-weekday availability: ON / OFF + from–to | `students.availability` (windows per weekday, [] = unavailable) + `availability_errors`; form in Step 4 | ⚠️ | 4 |
+| M8.05 | Availability presets with Mon–Fri / Mon–Sat buttons, copy a day to Mon–Fri, several windows per day, remove a window (MKCA's coach form) | `AvailabilityEditor` (presets from the hours, Mon–Sat copy, several windows); used by the forms in Step 4 | ⚠️ | 4 |
 | M8.06 | Tournament eligibility shown (derived from level + batch type) | — | ❌ | 4 |
 | M8.07 | Level change with reason and **level history** | — | ❌ | 4 |
 | M8.08 | **Batch-type conversion** (G / L / I) with confirm | — | ❌ | 4 |
@@ -218,7 +218,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M8.10 | **Mark as left** (date, reason) + Left Students list + Reactivate (history kept) | Students → Remove to Past / Restore (no leaving reason, schedule not told) | ⚠️ | 4 |
 | M8.11 | 3-scope removal (remove from schedule / archive / permanently delete) | Students move to Past (never erased) | ⚠️ | 4 (Q21) |
 | M8.12 | Student list: batch type and level filters, search incl. region, A–Z, weekday availability letters, assigned batch | Students list (level / coach filters) | ⚠️ | 4 |
-| M8.13 | Coach scheduling rules: aliases, tournament role, flex trainer, levels + per-level priority, monthly min / max, daily caps Mon–Sun, preferred-timing editor (presets, day tabs, slot buttons, custom slot, raw text), Sunday preference, special comments | — (Coaches page: accounts + scheduler-name links only) | ❌ | 1 + 4 |
+| M8.13 | Coach scheduling rules: aliases, tournament role, flex trainer, levels + per-level priority, monthly min / max, daily caps Mon–Sun, preferred-timing editor (presets, day tabs, slot buttons, custom slot, raw text), Sunday preference, special comments | `coach_scheduling` + `coach_level_priority` + `PATCH /api/coaches/:id/scheduling`, `PUT /api/coach-priority/:level`; editor in Step 4 | ⚠️ | 4 |
 | M8.14 | Coach list: aliases, tournament role, flex, levels with priority, daily caps, Sunday, batches | — | ❌ | 4 |
 | M8.15 | **Batch editor**: create / edit (id, name auto-pattern, type with capacities, level, fixed trainer, min / max, weekly slots from the slot table, enrolled students), cards / table, search, filters, sorts, status (Empty / Overfilled / Below min / Full / Optimal), enroll / remove student (confirm if in another batch), delete | — | ❌ | 4 |
 | M8.16 | Reset to scratch / clear all | Settings → Master data import (Super Admin, typed confirm) | ✅ | — |
@@ -249,7 +249,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M10.01 | The 5-stage engine explanation with its rule cards (Flexible Capacity Pools, Operating Window Fallbacks, Early Restriction Guards, Target Weekly Pacing, Daily Uniqueness Guarantee, Strict Quota Cap, Dynamic Trainer Assignment, Level Qualification Matrix, Workload & Overlap Caps, Pacing Target Relaxation, Open Seat Prioritization, Supplemental Qualified Sessions, Mathematical Invariant, Root-Cause Categorization, Actionable Admin Guidance) | — | ❌ | 4 |
 | M10.02 | Hard rules vs soft targets list (category, enforcement, rationale) | — | ❌ | 4 |
 | M10.03 | Trainer qualification matrix view | Settings → Engine rules (editable) | ✅ | — |
-| M10.04 | Operating hours & capacities (batch types, Sunday policy, slot windows) | Engine rules form only | ⚠️ | 1 |
+| M10.04 | Operating hours & capacities (batch types, Sunday policy, slot windows) | Settings → Academy Configuration (batch types, levels, hours, morning, tournaments, quota) with impact preview | ✅ | 1 |
 | M10.05 | Live engine parameters: capacities, objective weights, Sunday cutoff; save | Settings → Engine rules | ✅ | — |
 | M10.06 | Saving re-runs the engine | — | ❌ | 4 |
 
@@ -270,7 +270,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M11.11 | Backups | Supabase backups + Super Admin export | ✅ | — |
 | M11.12 | Engine security (no browser access) | `SCHEDULER_TOKEN`, staff proxy | ✅ | — |
 | M11.13 | Real Sep–Dec baselines seeded from data files stay inert (no real data) | `SCHEDULER_DATA_DIR` unset (re-verify in Step 8) | ✅ | 8 |
-| M11.14 | People, named levels and hours hard-coded in `config.py`; October anchor month | Still hard-coded | ❌ | 1 + 3 |
+| M11.14 | People, named levels and hours hard-coded in `config.py`; October anchor month | People / levels / hours now in Clevermate tables and published to the engine (`clevermate_config`); engine adapter in Step 3 | ⚠️ | 3 |
 
 ---
 
@@ -386,7 +386,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | O.04 | One Messages page with both message types | ⚠️ | 4–6 | M3 rows, C and tournament markers |
 | O.05 | One Audit page, all sources | ⚠️ | 7 | Activity log, deleted records, per-module view |
 | O.06 | Delete / restore: both kept, nothing hard-deleted | ⚠️ | 4 | Purge job + MKCA permanent delete (Q21) |
-| O.07 | Settings with Academy Config, Engine rules, Security, Validation | ⚠️ | 1 | Academy Configuration |
+| O.07 | Settings with Academy Config, Engine rules, Security, Validation | ✅ | 1 | Academy Configuration added |
 
 ---
 
@@ -394,28 +394,28 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 
 | # | Requirement | Clevermate today | Status | Step |
 |---|---|---|:-:|:-:|
-| R1 | FIDE: one FIDE ID + optional Classical / Rapid / Blitz on student **and** coach profiles | Student FIDE ID only, behind the Records lock | ❌ | 1 (Q24) |
+| R1 | FIDE: one FIDE ID + optional Classical / Rapid / Blitz on student **and** coach profiles | FIDE ID + Classical / Rapid / Blitz on `students` and `profiles` (not locked, Q24), saved by `student_save`; forms in Step 4 | ⚠️ | 4 |
 | R1b | Tournament records keep their own FIDE fields (values at that time) | `tournament_records` | ✅ | — |
-| R2 | Back arrow on every page using history; filters / search / dates / tabs / scroll in URL or history state; parent page when opened directly | No back arrow; some state already in the URL (Schedule, Audit, Messages, Profile tab) | ❌ | 1 |
-| R3 | One searchable student / coach picker (name, code, level, coach), stores IDs, no free typing; old typed names kept and linked | Plain selects; Workspace class form is free text | ❌ | 1 + 4 |
-| R4 | Name display: coaches UPPERCASE, students Title Case, one formatter everywhere, "keep exact spelling" per person, display only | — | ❌ | 1 |
-| R5a | Batch types list (name, code, min, max, 1-on-1): I = 1, **S = exactly 4** (replaces L; L maps to S), G = 7–8; over-size blocked, under-size flagged | Engine has G / L / I with MKCA sizes; DB checks allow G / L / I only | ❌ | 1 |
-| R5b | Student levels list (number, name, order) linked to the curriculum levels — one list | `level_names` (MKCA names) and `curriculum_levels` are two lists | ⚠️ | 1 |
+| R2 | Back arrow on every page using history; filters / search / dates / tabs / scroll in URL or history state; parent page when opened directly | Back arrow on every page in the app shell (history first, parent page when opened directly), `useUrlState`, scroll per history entry | ✅ | 1 |
+| R3 | One searchable student / coach picker (name, code, level, coach), stores IDs, no free typing; old typed names kept and linked | `PersonPicker` + `/api/people/search|lookup` (IDs only, no free typing); used in Academy Configuration; rolled out to every chooser in Step 4 | ⚠️ | 4 |
+| R4 | Name display: coaches UPPERCASE, students Title Case, one formatter everywhere, "keep exact spelling" per person, display only | `web/shared/names.ts` (UPPERCASE coaches, Title Case students, keep-exact flag on students / profiles) — used by the picker; rollout in Step 4 | ⚠️ | 4 |
+| R5a | Batch types list (name, code, min, max, 1-on-1): I = 1, **S = exactly 4** (replaces L; L maps to S), G = 7–8; over-size blocked, under-size flagged | `academy_batch_types` I 1–1 · S 4–4 (L → S) · G 7–8, under-size flag / block; engine in Step 3 | ✅ | 1 |
+| R5b | Student levels list (number, name, order) linked to the curriculum levels — one list | Level rules on `curriculum_levels` (one list): isolated, tournament day / group, active | ✅ | 1 |
 | R5c | Engine reads capacities and level rules from the configuration | Engine config exists, filled with MKCA's academy | ⚠️ | 3 |
-| R5d | A change that would break existing students / batches / schedules is blocked or confirmed with the exact list; every change audited | — | ❌ | 1 + 3 |
+| R5d | A change that would break existing students / batches / schedules is blocked or confirmed with the exact list; every change audited | `academy_config_impact` + `academy_config_save`: blocked (level in use) / typed confirmation (over-size, outside hours) / info, version check, audit before → after | ✅ | 1 |
 | R5e | Batch types never mix; over-size blocked; under-size → Action Center ("Squad short by 1", "Group short by N") | Engine never-mix rule ✅; sizes MKCA's; flags only for Group min 4 | ⚠️ | 3 |
-| R6a | Students — required: name, monthly quota, level, batch type (/ batch), weekly availability (per weekday or unavailable) | Only name / level are on the form | ❌ | 1 + 4 (Q26) |
+| R6a | Students — required: name, monthly quota, level, batch type (/ batch), weekly availability (per weekday or unavailable) | `student_save` enforces name, level, batch type, weekly availability (quota = academy setting); form in Step 4 | ⚠️ | 4 |
 | R6b | Students — optional: preferred coach, chess.com, lichess, FIDE | chess.com / lichess ✅; preferred coach, FIDE missing | ⚠️ | 4 |
-| R6c | DOB, photo, gender in Contact Details (follow the toggle, behind the lock; DOB date picker) | DOB + photo ✅; gender ❌ | ⚠️ | 1 |
+| R6c | DOB, photo, gender in Contact Details (follow the toggle, behind the lock; DOB date picker) | DOB + photo + **gender** in Contact Details (toggle-aware, behind the lock) | ✅ | 1 |
 | R6d | One photo per person, shown only on Contacts and the profile header | Contacts ✅; profile header photo to verify | ⚠️ | 4 |
 | R6e | Old records missing required fields are not changed; "missing details" filter; validated when next edited | Contacts has it; Students doesn't | ❌ | 4 |
-| R6f | A new student is instantly available everywhere (scheduling, tournaments, attendance, fees, records) | Attendance / fees / records ✅; scheduling needs a student code + scheduler row | ⚠️ | 1 |
-| R7 | Coaches: every field of both systems; name, general availability, preferred timing, eligible levels, FIDE; engine tries preferred timing first | Accounts ✅; scheduling rules not editable; one availability text | ❌ | 1 + 3 + 4 |
+| R6f | A new student is instantly available everywhere (scheduling, tournaments, attendance, fees, records) | A new student gets a Clevermate ID and is in the engine's student view at once (no engine row needed) | ✅ | 1 |
+| R7 | Coaches: every field of both systems; name, general availability, preferred timing, eligible levels, FIDE; engine tries preferred timing first | Coach scheduling data model + API (general / preferred / morning availability, limits, levels); engine preferred-first in Step 3; editor in Step 4 | ⚠️ | 3 + 4 |
 | R8 | Complete MKCA Action Center on central data + Absences / On hold / Holiday changes | Thin version (M5) | ⚠️ | 4 + 5 |
 | R9 | Student Schedule and Coach Schedule views via the picker: quota, remaining, dates, times, coach / batch, status, C badges; changes show at once everywhere | Student Profile schedule tab; coach's own My Schedule; no staff picker views | ⚠️ | 4 |
 | R10a | Reuse the MKCA engine: hard constraints, exceptions, mid-month recalculation (unchanged classes never overwritten) | Engine ported unchanged | ✅ | — |
 | R10b | Coach-allocation priority for new placements and reschedules; existing students keep pattern and coach; engine tests | In `place_student` already (fact 5); no tests; reschedule paths unchecked | ⚠️ | 3 |
-| R11a | Tournament mode toggle in Academy Configuration | — | ❌ | 1 |
+| R11a | Tournament mode toggle in Academy Configuration | Academy Configuration → Tournaments: Automatic / Manual | ✅ | 1 |
 | R11b | Automatic = MKCA's Sunday rules and eligibility, run by the level's coach | Engine rules exist (coordinator-based); see fact 3 | ⚠️ | 6 (Q17) |
 | R11c | Manual mode: any date, eligible levels, eligible batch types | — | ❌ | 6 |
 | R11d | Weekday conversion: affected students' class becomes the tournament; no duplicates, no quota overrun; preview → confirm → undo; never in a protected month | — | ❌ | 6 (Q27) |
@@ -426,19 +426,19 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | R12e | Fees / Records / Contacts entries only after that page is unlocked | Fees ✅; Records and Contacts entries visible without unlock | ⚠️ | 7 |
 | R13 | One student ID, one coach ID, one session ID in every module | Engine keys students by code and coaches by name; class logs keep typed names | ⚠️ | 1 |
 | R14 | UI consistency: tokens, shared components, strict confirms for destructive and mass changes | Tokens + UI kit ✅; mass-change confirms to add with the new flows | ⚠️ | 4–8 |
-| H1 | Hours (editable): Mon–Sat 5–9 PM (last start 8 PM), Sun 9 AM–3 PM (last start 2 PM) | MKCA slot table (6 AM–10 PM with permission-only slots) | ❌ | 1 + 3 |
-| H2 | Morning 6–8 AM off by default; admin picks the days; only Morning-preference students with a morning-available coach | — | ❌ | 1 + 3 |
+| H1 | Hours (editable): Mon–Sat 5–9 PM (last start 8 PM), Sun 9 AM–3 PM (last start 2 PM) | `academy_hours` Mon–Sat 17–21, Sun 9–15 (editable); engine reads them in Step 3 | ⚠️ | 3 |
+| H2 | Morning 6–8 AM off by default; admin picks the days; only Morning-preference students with a morning-available coach | `academy_settings.morning_*` off by default, days + window; engine in Step 3 | ⚠️ | 3 |
 | H3 | Hours replace MKCA's hard-coded time rules; per-student `standing_exceptions` kept | — | ❌ | 3 |
-| H4 | Changing the hours lists affected classes, needs confirmation, is audited | — | ❌ | 1 + 3 |
-| H5 | Student time preference: Evening / Morning / Sunday / no preference | — | ❌ | 1 |
-| H6 | Availability presets generated from the hours (Evening, Morning when on, Sunday, Full, No preference); old presets removed; change with the hours | — | ❌ | 1 |
+| H4 | Changing the hours lists affected classes, needs confirmation, is audited | Impact preview lists upcoming classes outside the new hours; typed confirmation; audited | ✅ | 1 |
+| H5 | Student time preference: Evening / Morning / Sunday / no preference | `students.time_preference` evening / morning / sunday / none; form in Step 4 | ⚠️ | 4 |
+| H6 | Availability presets generated from the hours (Evening, Morning when on, Sunday, Full, No preference); old presets removed; change with the hours | `availabilityPresets()` generated from the hours (Evening, Morning when on, Sunday, Full, No preference); old MKCA presets gone | ✅ | 1 |
 | T1 | Every tournament attended uses one quota class, deducted on approval (or direct entry), never twice | One deduction per student per session ✅; tournament sessions not distinguished | ⚠️ | 6 |
 | T2 | Engine plans tournaments inside the quota | — | ❌ | 6 |
 | T3 | A missed tournament is an absence (Reschedule / Hold / Cancel) | — | ❌ | 5 + 6 |
 | T4 | Quota dashboard, timetable, profile show tournament classes with a marker, counted in Completed | — | ❌ | 6 |
-| X1 | Gender (Male / Female, optional) in Contact Details for students and coaches, follows the toggle, behind the lock | — | ❌ | 1 |
-| D1 | Importer: no MKCA students / coaches / schedules; Chess Manager only curriculum + settings; no old logins | Importer imports accounts, students, coaches and engine data | ❌ | 1 |
-| D2 | Person-tied rules → empty configuration (mechanism kept) | Hard-coded in `config.py` | ❌ | 1 + 3 |
+| X1 | Gender (Male / Female, optional) in Contact Details for students and coaches, follows the toggle, behind the lock | `gender` (male / female, optional) on `student_contacts` / `staff_contacts`, validated, listed, in the Contacts forms | ✅ | 1 |
+| D1 | Importer: no MKCA students / coaches / schedules; Chess Manager only curriculum + settings; no old logins | Importer: curriculum + settings (+ MKCA engine tuning) only; people paths removed, `--people` refused | ✅ | 1 |
+| D2 | Person-tied rules → empty configuration (mechanism kept) | Coordinator / exclusions are empty settings in Academy Configuration; engine constants replaced in Step 3 | ⚠️ | 3 |
 | D3 | Super Admin via `npm run bootstrap`; 10 coaches created fresh | Bootstrap ✅; coaches come with the demo seed | ⚠️ | 2 |
 | D4 | Scheduler tests keep anonymised fixtures; nothing real in the app database | Fixtures anonymised ✅ (re-verify in Step 8) | ✅ | 8 |
 | S1 | `npm run seed:demo` (idempotent, `is_demo`), `-- --remove` deletes only demo rows | — | ❌ | 2 |
@@ -448,7 +448,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | U1 | features/05 Absences / On hold / Holiday changes / C badges | — | ❌ | 5 |
 | U2 | MKCA screens not ported 1:1 (DnD, breaks / leave editor, batch editor, smart-batch / consolidation advisor) | See M2.21, M8.09–M8.10, M8.15, M5.23 | ❌ | 4 |
 | U3 | Live checks: security suite, two-connection approval race, browser mobile + accessibility pass | — | ❌ | 8 |
-| U4 | Switch off the MKCA people import (keep curriculum / settings) | = D1 | ❌ | 1 |
+| U4 | Switch off the MKCA people import (keep curriculum / settings) | = D1 | ✅ | 1 |
 
 ---
 
@@ -463,17 +463,17 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | I1.5 | A class logged without a session (demo / extra) still works | ✅ | — | "Log a class" |
 | I2 | Tournaments ↔ Finish class, class reports, Day Planner, coach messages, timetables, achievement records linked to the tournament session | ❌ | 6 | |
 | I3 | Absences ↔ approved attendance vs schedule → Action Center → plan builder → C class in every view + Finish class roster → quota counts once; holidays reuse the same plan builder and preview / confirm / undo | ❌ | 5 | |
-| I4 | Contacts adds only private fields; names stay on students / profiles; past students listed; gender | ⚠️ | 1 | Gender missing |
+| I4 | Contacts adds only private fields; names stay on students / profiles; past students listed; gender | ✅ | 1 | Gender added; names stay on the one students / profiles row |
 | I5 | Records: student by ID; profile FIDE ID / ratings pre-fill; tournament record links to the session | ⚠️ | 1 + 6 | Pre-fill only from the locked FIDE ID; no session link |
 | I6 | Fees follow joining / leaving dates; never block scheduling or attendance; Today totals only when unlocked | ✅ | — | |
 | I7 | Page PINs reuse the delete-PIN hashing and attempt limits; deletion PIN unchanged and separate | ✅ | — | |
 | I8 | One Audit page over audit_logs, attendance / fee / security audit, engine activity log, deleted-records ledger; old audit types readable | ⚠️ | 7 | Activity log + ledger missing |
 | I9 | Picker + name formatter everywhere (StudentNameField, coach selects, Day Planner, Master data, Action Center); old typed names linked | ❌ | 1 + 4 | |
-| I10 | Academy configuration: levels = curriculum levels (one list); engine and every form read capacities and hours from it | ❌ | 1 + 3 | |
+| I10 | Academy configuration: levels = curriculum levels (one list); engine and every form read capacities and hours from it | ⚠️ | 3 | One level list (curriculum); config tables + reader (`server/core/config.ts`) + published to the engine; engine reads it in Step 3 |
 | I11 | Messages: WhatsApp daily report + coach messages with C and tournament markers | ⚠️ | 4–6 | Markers missing |
 | I12 | **(new)** Month lifecycle: Build → review → Lock → Publish sessions + quotas; a re-run never changes a published class | ❌ | 3 | No Build in the UI; publishing doesn't lock |
-| I13 | **(new)** A student created in Students reaches the engine at once (code + scheduling row) | ❌ | 1 | Only Excel-imported students reach it |
-| I14 | **(new)** Coach account ↔ engine coach rules by account id, not name | ⚠️ | 1 | Linked by name by hand |
+| I13 | **(new)** A student created in Students reaches the engine at once (code + scheduling row) | ✅ | 1 | Every current student with a Clevermate ID is in `scheduler.students` (typed columns win) |
+| I14 | **(new)** Coach account ↔ engine coach rules by account id, not name | ✅ | 1 | Engine coaches = coach accounts (`coach_scheduling.engine_key`, linked by profile id); name-only Excel trainers kept |
 | I15 | **(new)** Break / leave / restore → future sessions, quota (MKCA `adjusted_quota`), fee months | ⚠️ | 4 | Remove → Past only |
 | I16 | **(new)** Coach set inactive → their classes flagged for reassignment (MKCA COACH_INACTIVE) | ⚠️ | 4 | `coach_status` and `coach_rules.active` not linked |
 | I17 | **(new)** A Day Planner / Action Center change after publishing updates `class_sessions` (Today, Finish class, coach schedule) | ❌ | 3 | Sessions change only on a manual re-publish |
@@ -486,8 +486,8 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 
 | # | Feature | Status | Step |
 |---|---|:-:|:-:|
-| N1 | **Clevermate ID** for every student (`CM00001`…, in creation order; not for coaches): given automatically when the student is created, never reused or changed, shown next to the name everywhere (lists, pickers, schedules, reports, messages, exports, audit), searchable in the picker | ❌ | 1 (Q35) |
-| N2 | **Monthly quota = 12 for every student** (academy setting, not edited per student); extra classes go into an existing class or a new slot; approving beyond 12 is accepted and flagged "over quota" | ❌ | 1 + 3 |
+| N1 | **Clevermate ID** for every student (`CM00001`…, in creation order; not for coaches): given automatically when the student is created, never reused or changed, shown next to the name everywhere (lists, pickers, schedules, reports, messages, exports, audit), searchable in the picker | ⚠️ | 1 + 4 |
+| N2 | **Monthly quota = 12 for every student** (academy setting, not edited per student); extra classes go into an existing class or a new slot; approving beyond 12 is accepted and flagged "over quota" | ⚠️ | 3 |
 | N3 | **Morning on request**: a student who asks for a 6 AM (6–8 AM) class gets one when a coach is free that morning | ❌ | 3 |
 | N4 | **Engine mode buttons** in Build schedule: **Straight** (own level only, default) and **Mixed** (exactly MKCA: one level apart only when nothing else fits, with the admin's OK); levels 1–2 never mix in either | ❌ | 3 |
 | N5 | **Every month keeps the same pattern**: manual changes in one month never change the next month's pattern | ❌ | 3 |

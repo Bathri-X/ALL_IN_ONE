@@ -69,10 +69,14 @@ test('scheduler views write into the one student list; delete = move to Past', a
     await t.db.exec(`reset role; reset search_path;`);
   }
   const one = await t.service(`select full_name, level, batch_type from public.students where id = $1`, [s1]);
-  assert.deepEqual(one[0], { full_name: 'Student One Renamed', level: 4, batch_type: 'L' });
+  // MKCA's Limited (L) is stored as Squad (S) since Step 1; the engine still sees "L".
+  assert.deepEqual(one[0], { full_name: 'Student One Renamed', level: 4, batch_type: 'S' });
   const nw = await t.service(`select status, level_unresolved from public.students where student_code = 'CM050'`);
   assert.deepEqual(nw[0], { status: 'past', level_unresolved: true });
-  assert.equal((await t.service(`select count(*)::int n from scheduler.students`))[0].n, 1);
+  // Every current student with a Clevermate ID reaches the engine (Student Two got CM00001 on insert).
+  const view = await t.service(`select student_id, student_level, batch_type from scheduler.students order by student_id`);
+  assert.equal(view.length, 2);
+  assert.deepEqual(view.find((r) => r.student_id === 'CM001'), { student_id: 'CM001', student_level: 'Level 4', batch_type: 'L' });
 });
 
 test('scheduler_engine cannot read anything outside its schema', async () => {

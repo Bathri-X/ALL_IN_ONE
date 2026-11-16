@@ -1,7 +1,13 @@
 # Architecture plan — integration & expansion (prompt.md Steps 1–8)
 
-Status: **waiting for the owner's approval** (Group A, 2026-11-16). After approval, Groups B–F follow this plan; any
-change is made here and explained in `DECISIONS.md`. Inputs: `FEATURE_MAP.md` (what exists, row ids used below),
+Status: **approved by the owner 2026-11-16; Group B in progress.** Groups B–F follow this plan; any change is made here
+and explained in `DECISIONS.md`.
+
+> **Changes made while building Step 1** (details in `DECISIONS.md`, 2026-11-16 Group B): Squad keeps the engine code `L`
+> internally (S ↔ L at the views); morning / tournament / quota settings are one row `academy_settings`; availability is
+> JSON on `students` / `coach_scheduling` (no `student_availability` / `coach_availability` tables); the engine reads its
+> configuration from `scheduler.active_metadata['clevermate_config']`, written by database triggers (no push from
+> web/server, so `server/core/engineConfig.ts` is not needed); no per-student quota column (the academy quota is used). Inputs: `FEATURE_MAP.md` (what exists, row ids used below),
 `OPEN_QUESTIONS.md` (Q16–Q28 — the plan uses the proposed defaults until they're answered).
 
 ## 1. Principles

@@ -17,6 +17,7 @@ export const REQUIRED: Record<ContactKind, string[]> = {
 export const FIELD_LABELS: Record<string, string> = {
   full_name: 'Name',
   date_of_birth: 'Date of birth',
+  gender: 'Gender',
   email: 'E-mail',
   parent_phone: "Parent's phone",
   student_phone: "Student's phone",

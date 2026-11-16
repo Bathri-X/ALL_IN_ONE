@@ -2,6 +2,26 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group B — Foundation & engine (Steps 1–3) · in progress
+
+### Step 1 — Foundation ✅ (2026-11-16)
+- Migrations `20261123000000_academy_config` (batch types I / S / G, level rules on the curriculum levels, hours, morning
+  window, tournaments incl. grand tournament, quota 12, engine mode; validate / impact / preview / save with version check,
+  typed confirmation, audit before → after, append-only history), `20261123010000_people_model` (Clevermate ID
+  `CM00001…`, student scheduling fields + availability, FIDE on students and profiles, keep-exact flag, `coach_scheduling`
+  + `coach_level_priority`, `batch_students`, gender in contacts, `student_save`, `coach_scheduling_save`,
+  `coach_priority_set`, `people_search`), `20261123020000_engine_sync` (engine student / coach views on the typed columns,
+  write-back from the engine, `clevermate_config` published to the engine, `live_version`).
+- Server: `server/core/config.ts`; routes `/api/academy-config` (+ preview, versions), `/api/people/search|lookup`,
+  `POST/PATCH /api/students`, `/api/coaches/scheduling`, `PATCH /api/coaches/:id/scheduling`, `PUT /api/coach-priority/:level`,
+  `/api/live-version`; contacts accept gender.
+- Shared: `web/shared/names.ts`, `web/shared/academyConfig.ts`; UI: back arrow + page titles + scroll memory in the app
+  shell, `useUrlState`, `PersonPicker` / `PersonName`, `AvailabilityEditor`, `StrictConfirm`, Settings → **Academy
+  Configuration**, gender in Contacts.
+- Importer: curriculum + settings only.
+- Checks: lint ✅ · offline security 19 / 19 ✅ · unit 8 / 8 ✅ · DB 80 / 80 ✅ (11 new) · build ✅ · importer smoke test
+  (dry run, apply, re-apply = no change) ✅.
+
 ## Hand-over — Group A (Understand & architect) · 2026-11-16 · **approved by the owner 2026-11-16 — Group B is next**
 
 > **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers of

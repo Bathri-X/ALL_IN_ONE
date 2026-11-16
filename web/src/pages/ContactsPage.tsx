@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Camera, Contact, Plus, Trash2, User } from 'lucide-react';
-import { Alert, Badge, Button, Card, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, SearchInput, Skeleton, Table, Tabs, Toggle } from '../components/ui';
+import { Alert, Badge, Button, Card, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, SearchInput, Select, Skeleton, Table, Tabs, Toggle } from '../components/ui';
 import type { Column } from '../components/ui';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch, ApiError } from '../lib/api';
@@ -175,8 +175,8 @@ const ContactForm: React.FC<{ kind: ContactKind; row: Row; required: boolean; on
   const r = row.raw;
   const [f, setF] = useState<Record<string, any>>(() =>
     kind === 'student'
-      ? { full_name: r.full_name, date_of_birth: r.date_of_birth || '', email: r.email || '', parent_phone: r.parent_phone || '', student_phone: r.student_phone || '' }
-      : { full_name: r.full_name, designation: r.designation || '', date_of_birth: r.date_of_birth || '', email: r.email || '', personal_phone: r.personal_phone || '', emergency_contacts: (r.emergency_contacts || []) as EmergencyContact[] }
+      ? { full_name: r.full_name, date_of_birth: r.date_of_birth || '', gender: r.gender || '', email: r.email || '', parent_phone: r.parent_phone || '', student_phone: r.student_phone || '' }
+      : { full_name: r.full_name, designation: r.designation || '', date_of_birth: r.date_of_birth || '', gender: r.gender || '', email: r.email || '', personal_phone: r.personal_phone || '', emergency_contacts: (r.emergency_contacts || []) as EmergencyContact[] }
   );
   const [photoPath, setPhotoPath] = useState<string | undefined>(undefined);
   const [photoPreview, setPhotoPreview] = useState<string | null>(row.photo_url);
@@ -276,6 +276,13 @@ const ContactForm: React.FC<{ kind: ContactKind; row: Row; required: boolean; on
         {input('full_name', kind === 'student' ? 'Student name' : 'Coach name', { placeholder: kind === 'student' ? 'Enter student name' : 'Enter coach name' })}
         {kind === 'staff' && input('designation', 'Designation', { placeholder: 'Enter designation, e.g. Senior Coach' })}
         {input('date_of_birth', 'Date of birth', { type: 'date', placeholder: 'Enter date of birth' })}
+        <Field label="Gender" htmlFor="cf-gender" hint="Optional." error={err('gender')}>
+          <Select id="cf-gender" value={f.gender || ''} onChange={(e) => set('gender', e.target.value)} invalid={Boolean(err('gender'))}>
+            <option value="">Not given</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </Select>
+        </Field>
         {input('email', 'E-mail', { type: 'email', placeholder: 'Enter e-mail address' })}
         {kind === 'student' ? (
           <>

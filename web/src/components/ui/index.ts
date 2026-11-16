@@ -11,3 +11,4 @@ export { Table } from './Table';
 export type { Column } from './Table';
 export { LockedScreen } from './LockedScreen';
 export { cx } from './cx';
+export { StrictConfirm } from './StrictConfirm';

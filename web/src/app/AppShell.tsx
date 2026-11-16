@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronDown, KeyRound, Lock, LogOut, Menu, Moon, Search, Sun, X, Monitor } from 'lucide-react';
+import { ArrowLeft, ChevronDown, KeyRound, Lock, LogOut, Menu, Moon, Search, Sun, X, Monitor } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { COACH_NAV, COLLAPSIBLE_GROUPS, NavItem, STAFF_GROUPS, STAFF_NAV } from './nav';
 import { useNavCounts } from './useNavCounts';
@@ -11,6 +11,7 @@ import { PWAInstallButton } from '../components/PWAInstallButton';
 import { rolesLabel } from '../types';
 import { getThemePref, setThemePref, ThemePref } from '../lib/theme';
 import { GlobalSearch } from '../features/search/GlobalSearch';
+import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigation';
 
 const BRAND = 'Clevermate';
 
@@ -23,6 +24,8 @@ export const AppShell: React.FC = () => {
   const { locks } = useLockStatus(isStaff);
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
+  usePageTitle();
+  useScrollMemory();
 
   // Ctrl/⌘ + K opens global search.
   useEffect(() => {
@@ -110,6 +113,7 @@ export const AppShell: React.FC = () => {
       </header>
 
       <main className={cx('px-4 sm:px-6 py-5 max-w-7xl mx-auto', !isStaff && 'pb-safe md:pb-5')}>
+        <BackBar />
         <Outlet />
       </main>
 
@@ -232,6 +236,23 @@ const ThemeSwitch: React.FC = () => {
       }}
     >
       <Icon className="w-4 h-4" />
+    </button>
+  );
+};
+
+/** The back arrow on every page except the home page (real history first, else the page's parent). */
+const BackBar: React.FC = () => {
+  const { canGoBack, goBack } = useBackNavigation();
+  const { pathname } = useLocation();
+  if (!canGoBack || /^\/today\/?$/.test(pathname)) return null;
+  return (
+    <button
+      type="button"
+      onClick={goBack}
+      className="-ml-1 mb-2 inline-flex items-center gap-1.5 h-8 px-2 rounded-md text-sm text-fg-muted hover:text-fg hover:bg-surface-muted cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus"
+      aria-label="Back"
+    >
+      <ArrowLeft className="w-4 h-4" /> Back
     </button>
   );
 };

@@ -100,7 +100,7 @@ export const contactRoutes: RouteDef[] = [
     page: 'contacts',
     summary: "Save a student's contact details",
     handler: async (ctx) => {
-      const fields = pick(ctx.body, ['full_name', 'date_of_birth', 'email', 'parent_phone', 'student_phone', 'photo_path']);
+      const fields = pick(ctx.body, ['full_name', 'date_of_birth', 'email', 'parent_phone', 'student_phone', 'gender', 'photo_path']);
       await checkPhoto(fields);
       return ok({ success: true, ...(await rpc('contacts_save_student', { p_actor: ctx.actor.id, p_student_id: uuid(ctx.params.id, 'student'), p_fields: fields })) });
     },
@@ -112,7 +112,7 @@ export const contactRoutes: RouteDef[] = [
     page: 'contacts',
     summary: "Save a coach's contact details",
     handler: async (ctx) => {
-      const fields = pick(ctx.body, ['full_name', 'designation', 'date_of_birth', 'email', 'personal_phone', 'emergency_contacts', 'photo_path']);
+      const fields = pick(ctx.body, ['full_name', 'designation', 'date_of_birth', 'email', 'personal_phone', 'gender', 'emergency_contacts', 'photo_path']);
       await checkPhoto(fields);
       return ok({ success: true, ...(await rpc('contacts_save_staff', { p_actor: ctx.actor.id, p_profile_id: uuid(ctx.params.id, 'account'), p_fields: fields })) });
     },
