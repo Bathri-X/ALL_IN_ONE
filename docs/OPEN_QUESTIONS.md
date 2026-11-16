@@ -60,6 +60,8 @@ work that doesn't depend on an answer continues with the default.
 27. **Weekday tournament conversion: who is "affected"?** "Turn their regular class that day into the tournament."
     [Only eligible students who **already have a class that day** are converted (one class stays one class). Eligible students without a class that day are listed in the preview with "Add (uses 1 class of the quota)" unticked by default.] — *Step 6*
 
+> ✅ Q28–Q34 ANSWERED 2026-11-16 (third round) — see `DECISIONS.md`.
+>
 > Owner answers of 2026-11-16 (second round) for Q3, Q5, Q7–Q12, Q15, Q17, Q18, Q21, Q25, Q27 are in `DECISIONS.md`. Follow-up doubts are Q29–Q34 below.
 
 29. **Level 0.** Students sometimes arrive as "level 0". Should level 0 be a real level (0–10, with its own coach and curriculum), or a temporary "not placed yet" state that is changed to 1 or 2 before scheduling?

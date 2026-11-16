@@ -56,11 +56,11 @@ writes (service-role functions only), every change audited with before → after
 | Table | Columns (key ones) | Defaults |
 |---|---|---|
 | `academy_batch_types` | `code` (pk, 1 letter), `name`, `min_size`, `max_size`, `one_on_one`, `under_size_policy` (`flag` / `block`), `aliases text[]`, `sort_order`, `active` | `I` Individual 1–1 one-on-one · `S` Squad 4–4 (aliases `{L}`, under-size flagged "Squad short by N") · `G` Group 7–8 (under-size flagged) |
-| `curriculum_levels` (+ columns) | `sort_order`, `isolated` (never shares a class), `tournament_day` (`none` / `sunday` / `friday`), `tournament_group` (smallint), `active` | Q18: L1 isolated + none · L2–4 group 1 · L5–6 group 2 · L7 group 3 · L8 friday · L9–10 group 4 |
+| `curriculum_levels` (+ columns) | `sort_order`, `isolated` (never shares a class), `tournament_day` (`none` / `sunday` / `friday`), `tournament_group` (smallint), `active` | Owner: L1 and L2 isolated + no tournaments · L3–L10 each its own Sunday tournament (no cross-level groups, no Friday tournament) |
 | `academy_hours` | `weekday` (0 = Mon … 6 = Sun), `opens`, `closes`, `class_minutes` (60), `slot_step_minutes` (60) | Mon–Sat 17:00–21:00 · Sun 09:00–15:00 |
 | `academy_morning` | `enabled`, `days smallint[]`, `opens`, `closes` | off · Mon–Sat · 06:00–08:00 |
-| `academy_tournament_settings` | `mode` (`automatic` / `manual`), `sunday_slots time[]`, `friday_slot`, `min_size`, `max_size`, `eligible_batch_types text[]`, `per_student_per_month`, `coordinator_profile_id` (null), `coordinator_min_per_sunday`, `coordinator_max_per_sunday`, `excluded_profile_ids uuid[]`, `lowest_priority_profile_ids uuid[]` | automatic · {10:00, 11:00, 13:30} · 17:30 · 2 · 20 · {G, S} · 1 · none (Q17) |
-| `academy_scheduling_settings` | `quota_mode` (`fixed` / `usual_weekdays`), `pattern_source` (`latest_published`), `tournaments_count_in_quota` (true) | fixed (Q19) · latest_published (Q20) |
+| `academy_tournament_settings` | `mode` (`automatic` / `manual`), `sunday_slots time[]`, `friday_slot`, `min_size`, `max_size`, `eligible_batch_types text[]`, `per_student_per_month`, `coordinator_profile_id` (null), `coordinator_min_per_sunday`, `coordinator_max_per_sunday`, `excluded_profile_ids uuid[]`, `lowest_priority_profile_ids uuid[]` | automatic · {10:00, 11:00, 13:30} · (no Friday) · 2 · 20 · {I, S, G} · every Sunday · none; + `grand_tournament` (levels 3–6 / 7–10, 19:00–20:30, date per month) |
+| `academy_scheduling_settings` | `monthly_quota` (12), `quota_mode` (`fixed` / `usual_weekdays`), `level_mixing` (`straight` / `mixed`), `pattern_source` (`latest_published`), `tournaments_count_in_quota` (true) | 12 · fixed · straight · latest_published |
 | `academy_config_versions` | `version`, `config jsonb`, `changed_by`, `changed_at`, `reason`, `impact jsonb` | append-only history (undo of a config change = apply an old version through the same preview) |
 
 **People (Step 1)**
@@ -202,10 +202,16 @@ new rule; coaches get morning starts only from their `morning` availability wind
 existing Attention categories with configured wording ("Squad short by 1", "Group short by 2") in "For your info";
 over-size stays blocked.
 
-### 5.4 Levels
-Stable keys `Level 1 … Level 10` with numbers from configuration; `isolated` replaces the "Basic 1" special case;
-±1-level fallback unchanged (needs the admin's OK). Tournament eligibility / groups / Friday day come from the level
-rules (Q18).
+### 5.4 Levels and the two engine modes (owner answers 2026-11-16)
+Stable keys `Level 1 … Level 10` with numbers from configuration; `isolated` replaces the "Basic 1" special case and is
+set for **levels 1 and 2** (never share a class with any other level, never play tournaments).
+**Engine mode, chosen with two buttons in the Build schedule dialog** (also stored as the academy default):
+- **Straight** (default) — a student is only ever placed with students of their own level (the ±1-level fallback is off).
+- **Mixed** — exactly MKCA's engine: same level first, one level apart only when nothing else fits and only with the
+  admin's OK; isolated levels (1, 2) still never mix.
+The mode is a run parameter (`level_mixing: straight | mixed`) read by `level_compatibility()`; the Action Center and
+Day Planner rule checks use the mode of the month's last build. Tournament eligibility is per level: **each level plays
+its own Sunday tournament** (levels 3–10; no cross-level Sunday groups).
 
 ### 5.5 People data (D2)
 Coach keys = `coach_scheduling.engine_key`; qualification = `eligible_levels` + `coach_level_priority`; windows and caps
@@ -231,16 +237,25 @@ from `coach_availability` / `coach_scheduling`; no coordinator unless `coordinat
   existing student keeps a coach with fewer free slots · reschedule picks the most-covering coach · Individual keeps one
   coach.
 
-### 5.8 Tournaments (R11, T1–T4, Q17, Q27)
-- **Automatic**: MKCA classification unchanged (a Sunday class at a tournament slot with eligible students *is* a
-  tournament; size 2–20; groups never mix; Friday slot for Friday levels) **plus** a generator step in `_run_engine` for new
-  placements: each eligible student gets `per_student_per_month` tournament places on Sundays (inside their quota,
-  their Sunday availability, run by their level's coach), joining the level group's tournament session. Anyone not fitted
-  keeps MKCA's `TOURNAMENT_REQUIRED` item.
-- **Manual**: the admin picks a date, levels, batch types (and time inside the hours) → `plans/tournament` returns the
-  affected students; a **weekday** tournament converts each affected student's class that day (one exception per class:
-  remove from the regular class, add to the tournament session; one class stays one class) — preview → confirm → undo via
-  change sets; never inside a protected month without an explicit exception.
+### 5.8 Tournaments (R11, T1–T4; owner answers 2026-11-16)
+Quota is **12 classes a month for every student**; every tournament uses one of them.
+- **Sunday tournament (Automatic mode)**: every eligible student (levels 3–10, any batch type) plays **every Sunday**,
+  with **their own level only**, run by their level's coach, at the configured Sunday tournament slot. The engine places
+  these first (≈4 per month), then the remaining classes (≈8) on weekdays. MKCA's classification stays (a Sunday class
+  at a tournament slot is a tournament; size 2–20); MKCA's `TOURNAMENT_REQUIRED` item stays for anyone who can't be fitted
+  (e.g. not free on Sundays → they get regular classes instead and the item explains why).
+- **Manual tournament**: the academy creates a tournament on any date directly (levels, batch types, time, coach) and
+  assigns students; preview → confirm → undo.
+- **Weekday compensation tournament (mixed levels)**: for a student who missed their Sunday tournament or took a weekday
+  leave. Offered by the **Reschedule** button (Action Center → Absences) next to the normal compensation slots; the admin
+  decides whether levels / batch types mix. Counts as one class (C marker + tournament marker).
+- **Grand tournament (once a month)**: levels 3–6 together and levels 7–10 together, **7:00–8:30 PM**, any coach runs it,
+  counts as one of the 12 classes. The admin sets the date (usually in the previous month) like an academy holiday
+  limited to levels 3–10: the engine moves those students' regular classes of that day (holiday plan → review → apply →
+  undo, same change-set flow); levels 1–2 keep their classes. Its 90-minute length is a per-tournament duration (regular
+  classes stay 60 min).
+- Never inside a protected month without an explicit exception; a month's manual changes never alter the next month's
+  pattern.
 - Sessions published with `kind = 'tournament'` from the engine's `is_tournament` flag (fixes M2.08).
 
 ### 5.9 Absences and holidays (features/05)
