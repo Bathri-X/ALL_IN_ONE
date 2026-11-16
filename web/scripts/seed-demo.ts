@@ -1,0 +1,179 @@
+/**
+ * Demo data for testing (prompt.md "Demo data"): 10 coaches (one level each) and 200 students A1–J20.
+ *
+ *   npm run seed:demo                 create / refresh (idempotent: a second run changes nothing)
+ *   npm run seed:demo -- --remove     delete ONLY demo rows and the demo logins (refuses if real data depends on them)
+ *   options: --db <postgres url> (default SUPABASE_DB_URL) · --auth=local-test (local throw-away database only:
+ *            logins are inserted directly instead of through the Supabase Admin API)
+ *
+ * Every row is flagged is_demo. Coach logins get a temporary password, printed ONCE here, that must be changed at the
+ * first sign-in. Students get no contact details. The acting Super Admin (the PIN-recovery owner, else the first
+ * Super Admin) is recorded in the audit log. Run `npm run bootstrap` first.
+ */
+import dotenv from 'dotenv';
+import pg from 'pg';
+import { createClient } from '@supabase/supabase-js';
+import { randomUUID } from 'node:crypto';
+import { usernameToAuthEmail } from '../shared/accounts';
+import { generateTempPassword } from '../server/apiCore';
+import { buildDemoData, DEMO_COACHES, demoCoachAvailability } from './demo/data';
+
+dotenv.config();
+
+const args = process.argv.slice(2);
+const arg = (name: string) => {
+  const i = args.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (i < 0) return undefined;
+  return args[i].includes('=') ? args[i].split('=').slice(1).join('=') : args[i + 1];
+};
+const REMOVE = args.includes('--remove');
+const LOCAL_AUTH = arg('auth') === 'local-test';
+const dbUrl = (arg('db') || process.env.SUPABASE_DB_URL || '').trim();
+
+function fail(msg: string): never {
+  console.error(`\n${msg}`);
+  process.exit(1);
+}
+
+if (!dbUrl || dbUrl.includes('[YOUR-PASSWORD]')) fail('SUPABASE_DB_URL is missing in .env (or pass --db).');
+const isLocal = /@(127\.0\.0\.1|localhost)[:/]/.test(dbUrl);
+if (LOCAL_AUTH && !isLocal) fail('--auth=local-test only works against a local throw-away database.');
+const apiUrl = (process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const ref = apiUrl.match(/https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+if (!isLocal && ref && !dbUrl.includes(ref)) fail(`SUPABASE_DB_URL does not point at project "${ref}" from VITE_SUPABASE_URL. Refusing.`);
+const oldRef = process.env.ORIGINAL_SUPABASE_PROJECT_REF?.trim();
+if (oldRef && dbUrl.includes(oldRef)) fail('SUPABASE_DB_URL points at the ORIGINAL project. Refusing.');
+
+const authAdmin = () => {
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!apiUrl || !key) fail('VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed to create / delete the demo logins.');
+  return createClient(apiUrl, key, { auth: { persistSession: false, autoRefreshToken: false } }).auth.admin;
+};
+
+async function actorId(c: pg.Client): Promise<string> {
+  const r = await c.query(
+    `select p.id from public.profiles p left join public.app_settings a on a.id = 1
+     where p.role = 'super_admin' and p.account_status = 'active' and not p.is_demo
+     order by (p.id = a.recovery_owner_id) desc nulls last, p.created_at limit 1`
+  );
+  if (!r.rows[0]) fail('No active Super Admin found. Run `npm run bootstrap` first.');
+  return r.rows[0].id;
+}
+
+async function ensureCoaches(c: pg.Client): Promise<{ id: string; level: number; engineKey: string }[]> {
+  const out: { id: string; level: number; engineKey: string }[] = [];
+  const printed: string[] = [];
+  for (const coach of DEMO_COACHES) {
+    const existing = (await c.query(`select id, is_demo, role from public.profiles where lower(username) = $1`, [coach.username])).rows[0];
+    let id: string;
+    if (existing) {
+      if (!existing.is_demo) fail(`A real account already uses the login ID "${coach.username}". Nothing was changed.`);
+      id = existing.id;
+      await c.query(`update public.profiles set account_status = 'active' where id = $1 and account_status <> 'active'`, [id]);
+      await c.query(`insert into public.coach_profiles (user_id) values ($1) on conflict (user_id) do update set coach_status = 'active' where public.coach_profiles.coach_status <> 'active'`, [id]);
+    } else {
+      const password = generateTempPassword();
+      const email = usernameToAuthEmail(coach.username);
+      if (LOCAL_AUTH) {
+        id = randomUUID();
+        await c.query(`insert into auth.users (id, email) values ($1, $2)`, [id, email]);
+      } else {
+        const { data, error } = await authAdmin().createUser({
+          email, password, email_confirm: true,
+          app_metadata: { app_role: 'coach' }, user_metadata: { username: coach.username, full_name: coach.name },
+        });
+        if (error || !data.user) fail(`Could not create the login for ${coach.name}: ${error?.message}`);
+        id = data.user.id;
+      }
+      try {
+        await c.query(
+          `insert into public.profiles (id, username, full_name, role, account_status, must_change_password, is_demo)
+           values ($1, $2, $3, 'coach', 'active', true, true)`,
+          [id, coach.username, coach.name]
+        );
+      } catch (e: any) {
+        if (!LOCAL_AUTH) await authAdmin().deleteUser(id);
+        fail(`Could not create the profile for ${coach.name}: ${e.message}`);
+      }
+      printed.push(`  ${coach.name.toUpperCase().padEnd(15)} login ID: ${coach.username.padEnd(14)} temporary password: ${password}`);
+    }
+    out.push({ id, level: coach.level, engineKey: coach.name.toUpperCase() });
+  }
+  if (printed.length) {
+    console.log('\n══ Demo coach logins — temporary passwords (shown ONCE, not saved; each must be changed at the first sign-in) ══');
+    printed.forEach((l) => console.log(l));
+    console.log('══════════════════════════════════════════════════════════════════════════════════════════════════\n');
+  }
+  return out;
+}
+
+async function seed(c: pg.Client) {
+  const actor = await actorId(c);
+  const coaches = await ensureCoaches(c);
+  const { students, batches, splits } = buildDemoData();
+  const avail = demoCoachAvailability();
+  const payload = {
+    coaches: coaches.map((x) => ({ profile_id: x.id, level: x.level, engine_key: x.engineKey, ...avail })),
+    students,
+    batches,
+    morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] },
+  };
+  await c.query('begin');
+  try {
+    const r = (await c.query(`select public.demo_seed($1, $2::jsonb) r`, [actor, JSON.stringify(payload)])).rows[0].r;
+    await c.query('commit');
+    console.log(`Demo data ready: ${r.coaches} coaches, ${r.students} students (${r.students_created} created, ${r.students_updated} updated), ${r.batches_changed} batch(es) changed.`);
+    console.log('Batch types per level (Group classes / Squad / Individual):');
+    for (let l = 1; l <= 10; l++) console.log(`  Level ${String(l).padStart(2)}: Group ${splits[l].G.join(' + ')} · Squad ${splits[l].S} · Individual ${splits[l].I}`);
+    console.log('Morning slots are switched on (Mon–Sat 6–8 AM) for the Morning students; --remove puts the previous setting back.');
+  } catch (e) {
+    await c.query('rollback');
+    throw e;
+  }
+}
+
+async function remove(c: pg.Client) {
+  const actor = await actorId(c);
+  const blockers = (await c.query(`select public.demo_remove_blockers() b`)).rows[0].b as string[];
+  if (blockers.length) {
+    console.error('Real records depend on demo data, so nothing was removed:');
+    blockers.slice(0, 30).forEach((b) => console.error(`  - ${b}`));
+    process.exit(1);
+  }
+  await c.query('begin');
+  let result: any;
+  try {
+    result = (await c.query(`select public.demo_remove($1) r`, [actor])).rows[0].r;
+    if (!result.ok) throw new Error(result.message);
+    await c.query('commit');
+  } catch (e) {
+    await c.query('rollback');
+    throw e;
+  }
+  // The demo logins (profiles, coach rules and class logs go with them).
+  const ids: string[] = result.coach_ids || [];
+  for (const id of ids) {
+    if (LOCAL_AUTH) await c.query(`delete from auth.users where id = $1`, [id]);
+    else {
+      const { error } = await authAdmin().deleteUser(id);
+      if (error) console.error(`  Could not delete demo login ${id}: ${error.message} — run --remove again.`);
+    }
+  }
+  console.log(`Demo data removed: ${Object.entries(result.counts).map(([k, v]) => `${k}=${v}`).join(', ')}, logins=${ids.length}.`);
+}
+
+async function main() {
+  const c = new pg.Client({ connectionString: dbUrl, ssl: isLocal ? false : { rejectUnauthorized: false } });
+  await c.connect();
+  try {
+    if (REMOVE) await remove(c);
+    else await seed(c);
+  } finally {
+    await c.end();
+  }
+}
+
+main().catch((err) => {
+  console.error('\nseed:demo failed:', err.message || err);
+  process.exit(1);
+});

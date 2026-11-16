@@ -4,6 +4,13 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
 ## Group B — Foundation & engine (Steps 1–3) · in progress
 
+### Step 2 — Demo data ✅ (2026-11-16)
+- Migration `20261123030000_demo_data` (`demo_seed`, `demo_remove_blockers`, `demo_remove`); generator
+  `web/scripts/demo/data.ts` (fixed seed); `npm run seed:demo` / `-- --remove` (`web/scripts/seed-demo.ts`).
+- Checks: DB 84 / 84 ✅ (4 new: composition rules, idempotency, engine sees all 200 with quota 12, removal guard and
+  clean removal) · script run end-to-end on a throw-away database: seed (10 logins, 200 students, 79 batches), seed again
+  (0 changes), `--remove` (everything demo gone, morning back off).
+
 ### Step 1 — Foundation ✅ (2026-11-16)
 - Migrations `20261123000000_academy_config` (batch types I / S / G, level rules on the curriculum levels, hours, morning
   window, tournaments incl. grand tournament, quota 12, engine mode; validate / impact / preview / save with version check,
