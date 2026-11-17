@@ -2,6 +2,100 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Hand-over — Group D (Steps 5–6: absences, holidays, tournaments) · 2026-11-17 · **waiting for the owner**
+
+> **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers and the
+> Group D entries of 2026-11-17) → `docs/OPEN_QUESTIONS.md` (Q42–Q46) → `docs/FEATURE_MAP.md` → `docs/ARCHITECTURE_PLAN.md`
+> (§9 Step 7). Ask the owner about any doubt and start only after the owner's OK.
+
+**Finished**
+- **Absences (features/05 A).** An absence is detected only from official attendance (an approved / partly approved / rejected
+  request, or a direct entry), at commit time; "Absent (waiting for approval)" while pending, "Not submitted" never "Absent";
+  a correction to present closes the case, a reversal reopens it; missing a C class opens a new linked case.
+  Action Center → **Absences · On hold · Holiday compensation** (counts on the switcher, reminder dates due): **Reschedule**
+  (the engine's make-up options — the missed class's coach first, free seats before new classes, every rule — or upcoming
+  tournaments the student could play, or a slot by hand; "also look in next month"), **Hold** (note, remind date, days on
+  hold), **Cancel** (reason required); bulk Hold / Cancel; Undo on every decision.
+- **"C" per student everywhere a schedule shows**: Day Planner (and a "C only" filter), Full schedule, Student / Coach
+  schedule, Student profile, coach Today and the Finish class roster, coach messages, the student calendar ("C · ").
+  The C class replaces the missed one (never an extra class); the quota stays one deduction per class attended.
+  **"Absent" labels** ("Absent — G Level 3 Batch 1, Tue 4 Nov 6:00 PM → C on Fri 7 Nov 6:00 PM", "Not submitted",
+  "Holiday — Pongal") on the Student schedule and the Student profile; coaches only ever get their own classes / students
+  (enforced in the database).
+- **Holidays (features/05 B as amended by the owner on 2026-11-17).** Schedule → Holidays (also Settings → Holidays): one day,
+  a range or several dates; whole academy or some coaches (leave). Preview lists every class it cancels and a suggested make-up
+  per student (a Group / Squad class first tries to move as a whole); nothing changes until **APPLY** is typed. Applying
+  cancels the classes ("Holiday" everywhere), keeps the quota at **12**, and puts every student in **Holiday compensation**,
+  grouped per holiday: Reschedule one, **Reschedule all suggested** (one preview, one Undo), Hold or Cancel; **Undo holiday**
+  brings the classes back and removes the make-ups given for it (refused once one was attended). The dates reach the engine,
+  so nothing is ever planned on them again (also in months built later).
+- **Tournaments (Step 6).** The engine now builds the **Sunday tournaments from January 2027**: each eligible level its own,
+  every Sunday, 1 hour at 9, 10 or 11 AM (the start most students can make and the level's coach can run), run by the level's
+  coach (the assistant if needed), all batch types, inside the 12 classes (regular classes trimmed evenly over the weeks);
+  a student not free then gets regular classes only and an FYI item. Schedule → **Tournaments**: the month's tournaments,
+  **Tournament** on any day (levels may mix, batch types, time, coach) and **Grand tournament** (levels 3–6 and 7–10,
+  7:00–8:30 PM): the engine shows whose class that day **becomes** the tournament and who could be added (giving up their last
+  class of the month, so nobody goes over 12) → Preview → **CONFIRM** → Undo (until someone played). 🏆 with the tournament's
+  name everywhere; a missed tournament is an absence like any class; achievement records can be linked to the tournament class.
+- **One change-set service** for all of it (preview → apply all-or-nothing → Undo), engine endpoints `/api/plans/*` and
+  `/api/exceptions/{apply,revert}-many`. Month-end close has a new step "Decide owed classes".
+- **From Group C:** Action Center card → **One class…** (M5.22: one class at a time, or a class by hand) and More → **New
+  trainer assignment** (M2.22).
+- **Demo:** `npm run seed:demo -- --attendance` (your request) — see Q42 before running it on the live demo.
+- **Live database:** migrations `20261125000000_absences_holidays`, `20261126000000_tournaments`,
+  `20261126010000_records_session` applied. Your decision (Sunday tournaments at 9 / 10 / 11 AM, built from January 2027) is
+  recorded as an Academy Configuration version with an audit row.
+- FEATURE_MAP: ✅ **240** · ⚠️ 49 · ❌ 21 of 310 (was 224 / 45 / 41).
+
+**Checks (all run just now):** lint ✅ · build ✅ · offline security 19 / 19 ✅ (coach refused on all 93 admin routes) · unit
+10 / 10 ✅ · DB **97 / 97** ✅ (8 new: features/05 acceptance, holidays, change sets, tournaments, coach visibility) · scheduler
+pytest **324 / 324** ✅ (6 new: C counted once, holiday owed, apply-many all-or-nothing, Sunday tournaments, closures, academy
+tournaments) · Postgres mode 323 / 324 (the known September-replay artefact). **Not done:** a browser test, and a check of
+the new engine on the live data — the engine's own database password in `scheduler/.env` is out of date, and running it
+with the web's database login was not allowed here. Your browser check below is the first real run.
+
+**Before you test: Render → Manual Deploy** (branch `integration-expansion`). Until then the screens that ask the engine
+(make-up options, holidays, tournaments) answer "not found".
+
+**Please check in the browser**
+1. Schedule → **Holidays** → Add holiday (a December weekday, whole academy) → Preview → Apply (type APPLY) → Action Center →
+   **Holiday compensation** → Reschedule one student → **Reschedule all suggested** → back on Holidays → **Undo**.
+2. **Absences:** run `npm run seed:demo -- --attendance` (or tell me to, Q42) → Action Center → **Absences** → Reschedule a
+   student (options → Preview → Confirm) → see the **C** in the Day Planner, Student schedule and the coach's Today → Undo;
+   try Hold (with a reminder date) and Cancel (with a reason) on two others.
+3. Schedule → **Tournaments** → Tournament on a December weekday (Level 3, coach MOULIKA) → Find players → Preview → Save
+   (type CONFIRM) → 🏆 in the Day Planner → Undo. Then a **Grand tournament** the same way.
+4. Month plans → **January 2027** → Build schedule (Straight) → Day Planner on a Sunday: one tournament per level at 9, 10 or
+   11 AM; Student schedule: 12 classes with about 5 🏆.
+5. Student schedule / Student profile (a demo student): the status column ("Absent — … → C on …", "Not submitted", "Holiday").
+6. Action Center: **One class…** on a missing-classes card; More → **New trainer assignment** (e.g. an assistant coach).
+
+**Not built in Group D (honest list, all in FEATURE_MAP):** "Absent" on the Weekly Class Reports page, the Attendance history,
+the Day Planner's past days and the daily report (N6, C4.06); a tournament column in Attendance & Quota (T4); the "over
+quota" flag on Approvals (N2); a holiday limited to some time slots (Q43); MKCA's emergency-overtime confirmation (M5.22);
+tournament eligibility on the student form (M8.06).
+
+**Questions** (`docs/OPEN_QUESTIONS.md`, defaults in brackets = what is built): Q42 run the demo attendance now? [when you
+say so] · Q43 holidays by time slot? [no] · Q44 tournaments only in a built month? [yes] · Q45 Nov / Dec Sunday classes
+without 🏆? [keep] · Q46 new weekday tournaments from the Tournaments page, Reschedule offers existing ones? [keep]
+
+**Owner items:** Render Manual Deploy; `scheduler/.env` has an old `scheduler_engine` password (only matters for running the
+engine on this computer).
+
+**Next:** Group E (Step 7: Audit page) — **switch to Sonnet 5.5 · high, then send: `Continue with Group E from prompt.md`**.
+
+### Step 6 — Tournaments ✅ (2026-11-17)
+Engine: `app/engine/tournaments.py` (Sunday tournaments in `_run_engine`, even trimming, explicit classification),
+`app/engine/compensation.py` (`tournament_plan`), validator rules for academy tournaments and the real tournament length.
+Web: migration `20261126000000_tournaments` (+ `20261126010000_records_session`), routes `/api/tournaments`,
+`/api/tournaments/plan|preview`, Tournaments page, 🏆 everywhere, records ↔ tournament class.
+
+### Step 5 — Absences & holidays ✅ (2026-11-17)
+Engine: `compensation_for` / holiday cancellations in the effective schedule, `app/engine/closures.py`,
+`app/engine/compensation.py`, `app/routers/clevermate.py` (plans, apply-many, revert-many). Web: migration
+`20261125000000_absences_holidays`, `server/core/changeSets.ts`, routes `absences.ts` / `holidays.ts`, Action Center
+sections, Reschedule dialog, Holidays page, C and "Absent" markers, `seed:demo -- --attendance`, month-end step.
+
 ## Demo assistant coaches · 2026-11-17
 
 Owner request: every demo coach was full (~100 classes a month, the engine's monthly number), so the Action Center had
@@ -53,7 +147,7 @@ expected 423s from the PIN-locked Fees and Contacts.
 tests expect it); the Coaches table's Availability column shows "—" (coach availability lives in Scheduling rules);
 plans are worked out again after every real change (~100 s on Starter; "Find a fix" covers the wait).
 
-## Hand-over — Group C (Step 4: Schedule & Action Center parity) · 2026-11-16 · **waiting for the owner**
+## Hand-over — Group C (Step 4: Schedule & Action Center parity) · 2026-11-16 · approved by the owner — Group D done
 
 > **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers and
 > the Group B / C entries) → `docs/OPEN_QUESTIONS.md` → `docs/FEATURE_MAP.md` → `docs/ARCHITECTURE_PLAN.md` (§9 Steps

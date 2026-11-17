@@ -1,6 +1,9 @@
 # Feature 05 — Absence handling, compensation classes and academy holidays
 
-Owner's decisions, 2026-11-16. Reuse the engine's existing pieces: `option_builder.py` (plans for missing classes),
+Owner's decisions, 2026-11-16, **amended 2026-11-17**: a holiday never reduces the quota (it stays 12) and every affected
+student goes to Action Center → **Holiday compensation** (grouped per holiday), separate from Absences — this replaces B's
+"reduce quota" default and the "Holiday changes" review screen below. **Built in Group D** (see `docs/PROGRESS.md`,
+`docs/DECISIONS.md` 2026-11-17 Group D). Reuse the engine's existing pieces: `option_builder.py` (plans for missing classes),
 `effective_schedule_service.py` (`is_compensation` / `has_compensation` markers), `exception_records`
 (before/after JSON, action types) and the Action Center. Do not build a second scheduling path.
 
@@ -91,10 +94,13 @@ class_sessions + : is_compensation bool, compensates_session_key text, cancel_re
 ```
 Coaches: see C badges and their changed classes; cannot decide absences or holidays. Admin + Super Admin decide.
 
-## Acceptance
-- [ ] Approve a request where 1 of 4 scheduled students is unticked → exactly one open absence case appears in Action Center → Absences.
-- [ ] Reschedule → C class appears in Student Schedule, Day Planner, coach Today, WhatsApp text and .ics; missed class shows "Absent → C".
-- [ ] Quota: absence leaves remaining unchanged; attended C class deducts one; nothing deducts twice.
-- [ ] Hold → case in "On hold"; month-end close lists it.
-- [ ] Holiday on a date with 6 classes → review screen with suggestions; nothing changes until Apply; Undo restores.
-- [ ] Coach cannot call any absence/holiday decision endpoint (403).
+## Acceptance (Group D — DB tests `web/scripts/db/absences.test.ts`, engine tests `scheduler/tests/test_group_d.py`)
+- [x] Approve a request where 1 of 4 scheduled students is unticked → exactly one open absence case appears in Action Center → Absences.
+- [x] Reschedule → C class appears in Student Schedule, Day Planner, coach Today, WhatsApp text and .ics; missed class shows "Absent → C".
+  (WhatsApp coach messages show the slot's C marker; the per-student "(C)" is on rosters, Day Planner and Full schedule.)
+- [x] Quota: absence leaves remaining unchanged; attended C class deducts one; nothing deducts twice.
+- [x] Hold → case in "On hold"; month-end close lists it (step "Decide owed classes").
+- [x] Holiday on a date with 6 classes → review screen with suggestions; nothing changes until Apply; Undo restores.
+- [x] Coach cannot call any absence/holiday decision endpoint (403; offline security suite + DB test).
+
+Not built: the "only some time slots" holiday scope (the owner's 2026-11-17 answer names whole academy or some coaches).

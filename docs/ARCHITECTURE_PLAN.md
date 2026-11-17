@@ -1,6 +1,6 @@
 # Architecture plan — integration & expansion (prompt.md Steps 1–8)
 
-Status: **approved by the owner 2026-11-16; Group B (Steps 1–3) built.** Groups B–F follow this plan; any change is made here
+Status: **approved by the owner 2026-11-16; Groups B (Steps 1–3), C (Step 4) and D (Steps 5–6) built.** Groups B–F follow this plan; any change is made here
 and explained in `DECISIONS.md`.
 
 > **Changes made while building Step 1** (details in `DECISIONS.md`, 2026-11-16 Group B): Squad keeps the engine code `L`
@@ -14,7 +14,16 @@ and explained in `DECISIONS.md`.
 > come with Steps 5–6); Publish = lock (engine `POST /api/schedule/month-status`) + sessions + quotas; builds are queued
 > (`month_build` task, `GET /api/schedule/build/:taskId`); a mid-month joiner gets the classes that fit (Q5); the
 > coach's preferred timing ranks after joining an existing class; demo batch members share their batch's days. Details:
-> `DECISIONS.md` (Group B, Steps 2–3). Inputs: `FEATURE_MAP.md` (what exists, row ids used below),
+> `DECISIONS.md` (Group B, Steps 2–3).
+>
+> **Changes made while building Steps 5–6 (Group D)** — details in `DECISIONS.md` 2026-11-17 Group D: migrations are
+> `20261125000000_absences_holidays` (change sets, holidays, absence cases incl. holiday cases, deferred detection,
+> publish v3, statuses, quota allowance) and `20261126000000_tournaments` (+ `20261126010000_records_session`);
+> `holiday_plans` became change sets; holiday cases live in `absence_cases` (kind `holiday`); "C" is per student
+> (`compensation_for` → `class_session_students.compensation`); engine endpoints are `/api/plans/{compensation,holiday,
+> tournament}` and `/api/exceptions/{apply,revert}-many` (`app/routers/clevermate.py`); holidays reach the engine as
+> `closures`; Sunday tournaments are built in `_run_engine` (`app/engine/tournaments.py`) from `tournaments_auto_from`;
+> Clevermate tournaments are explicit (never "any Sunday class"). Inputs: `FEATURE_MAP.md` (what exists, row ids used below),
 `OPEN_QUESTIONS.md` (Q16–Q28 — the plan uses the proposed defaults until they're answered).
 
 ## 1. Principles

@@ -75,6 +75,24 @@ work that doesn't depend on an answer continues with the default.
     C on Fri 7 Nov 6 PM"]
 38. ✅ ANSWERED (owner: yes) — **Who sees absences?** [admins everywhere; a coach sees absences of their own classes and students]
 
+**Sixth round (open, 2026-11-17, from Group D — see the hand-over in PROGRESS.md; defaults in brackets are what is built):**
+
+42. **Demo attendance on the live demo data.** `npm run seed:demo -- --attendance` submits (as each demo coach) and approves
+    (as you) every past demo class not submitted yet, with about 1 student in 12 absent — so Action Center → Absences has
+    real cases to try. It is only undone by removing all demo data (`--remove`). [I run it when you say so; until then you
+    can run it yourself]
+43. **Holiday "only some time slots"** (features/05 B, e.g. evening only). Your 2026-11-17 answer named whole academy or some
+    coaches. [not built; a coach-leave holiday covers one coach's day]
+44. **Grand / manual tournament in a month that is not built yet.** A tournament changes an existing schedule, so it is
+    refused until the month is built (a later build would not know about it and would add regular classes on top).
+    [build the month on Month plans first, then add the tournament — it converts that day's classes]
+45. **November / December Sunday classes and 🏆.** Clevermate tournaments are now only classes built or created as
+    tournaments, so the regular Sunday classes of November / December (published as regular classes) no longer show 🏆
+    in the engine screens. The engine builds real Sunday tournaments from January 2027 as you decided. [keep]
+46. **Weekday compensation tournament from Reschedule.** The Reschedule dialog offers the upcoming tournaments the student
+    could play (any level for an academy tournament, own level for a Sunday one); a new weekday tournament is created on
+    Schedule → Tournaments (its "add" list takes the student). [keep]
+
 **Fifth round (open, 2026-11-16, from the Group B demo build — see the hand-over in PROGRESS.md):**
 
 39. ✅ ANSWERED (owner: yes) — **Demo capacity.** In December 47 of 200 demo students are short (42 of them Individuals): one coach per level, the

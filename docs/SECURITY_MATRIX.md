@@ -6,6 +6,16 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 
 | Method | Path | Signed out | Coach | Admin | Super Admin | What |
 |---|---|---|---|---|---|---|
+| `GET` | `/api/absences` | — | — | ✓ | ✓ | Absence / holiday cases (Action Center sections), with counts |
+| `POST` | `/api/absences/:id/options` | — | — | ✓ | ✓ | Make-up options for one case (engine: same coach first, free seats, every rule) + tournaments |
+| `POST` | `/api/absences/cancel` | — | — | ✓ | ✓ | Cancel absence cases (no compensation; reason required) |
+| `POST` | `/api/absences/hold` | — | — | ✓ | ✓ | Put absence cases on hold (note, remind date) |
+| `POST` | `/api/absences/reopen` | — | — | ✓ | ✓ | Undo a Hold / Cancel (case back to open) |
+| `POST` | `/api/absences/reschedule/preview` | — | — | ✓ | ✓ | Preview make-up classes for one or many cases (checked by the engine, nothing saved) |
+| `GET` | `/api/academy-config` | — | — | ✓ | ✓ | Academy Configuration (batch types, levels, hours, morning, tournaments, quota) |
+| `PUT` | `/api/academy-config` | — | — | ✓ | ✓ | Save the configuration (version check, impact confirmation, audited) |
+| `POST` | `/api/academy-config/preview` | — | — | ✓ | ✓ | Check a proposed configuration: errors and what it would affect (changes nothing) |
+| `GET` | `/api/academy-config/versions` | — | — | ✓ | ✓ | Configuration history (who changed what, when, why) |
 | `POST` | `/api/account/password` | — | ✓ | ✓ | ✓ | Change own password |
 | `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile |
 | `GET` | `/api/admin/export` | — | — | — | ✓ | Super Admin: download a JSON export (locked data only if unlocked now) |
@@ -24,6 +34,14 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/attendance/requests/:id/review` | — | — | ✓ | ✓ | Staff: approve / reject (per student) one request |
 | `POST` | `/api/attendance/requests/:id/withdraw` | — | ✓ | ✓ | ✓ | Coach: withdraw own pending request |
 | `POST` | `/api/attendance/requests/approve-matching` | — | — | ✓ | ✓ | Staff: approve all requests that match the schedule exactly |
+| `GET` | `/api/change-sets` | — | — | ✓ | ✓ | Change sets (holiday / make-up / tournament history with Undo) |
+| `POST` | `/api/change-sets/:id/apply` | — | — | ✓ | ✓ | Apply a previewed change set (engine all-or-nothing, records, re-publish) |
+| `POST` | `/api/change-sets/:id/discard` | — | — | ✓ | ✓ | Discard a preview |
+| `POST` | `/api/change-sets/:id/undo` | — | — | ✓ | ✓ | Undo an applied change set (refused once a class it created was attended) |
+| `GET` | `/api/class-statuses` | — | ✓ | ✓ | ✓ | "Absent" everywhere: attended / absent / waiting / not submitted / holiday per student per class (coach: own only) |
+| `PUT` | `/api/coach-priority/:level` | — | — | ✓ | ✓ | Who may teach a level, in priority order (first = first choice) |
+| `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role) |
+| `GET` | `/api/coaches/scheduling` | — | — | ✓ | ✓ | Coach scheduling rules (availability, limits, levels and priority) for every coach account |
 | `GET` | `/api/config-status` | ✓ | ✓ | ✓ | ✓ | Which server settings are present (booleans only) |
 | `GET` | `/api/contacts/birthdays` | — | — | 🔒 contacts | 🔒 contacts | Birthdays on a day (Today page) |
 | `POST` | `/api/contacts/photo-upload` | — | — | 🔒 contacts | 🔒 contacts | Signed one-time upload URL for a person photo |
@@ -42,6 +60,10 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/fees/plans` | — | — | 🔒 fees | 🔒 fees | Set a student's monthly fee from a month on (history kept) |
 | `GET` | `/api/fees/summary` | — | — | 🔒 fees | 🔒 fees | Dashboard numbers (year, or one month) |
 | `GET` | `/api/health` | ✓ | ✓ | ✓ | ✓ | Health check |
+| `GET` | `/api/holidays` | — | — | ✓ | ✓ | Declared holidays and coach leave, with their make-up progress |
+| `POST` | `/api/holidays/:id/compensate/preview` | — | — | ✓ | ✓ | Preview the suggested make-up of every open case of a holiday (one change set, one Undo) |
+| `POST` | `/api/holidays/preview` | — | — | ✓ | ✓ | Preview a holiday: classes it cancels and a suggested make-up per student (nothing changes) |
+| `GET` | `/api/live-version` | — | ✓ | ✓ | ✓ | Change counters for live refresh (schedule data, configuration) |
 | `GET` | `/api/locks` | — | — | ✓ | ✓ | Lock status per page for me |
 | `POST` | `/api/locks/:page/forgot` | — | — | ✓ | ✓ | Forgot PIN: e-mail a reset link to the recovery-owner Super Admin only |
 | `POST` | `/api/locks/:page/lock` | — | — | ✓ | ✓ | Lock a page again now |
@@ -49,9 +71,12 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/locks/revoke-all` | — | ✓ | ✓ | ✓ | Sign-out: end all my unlock sessions |
 | `GET` | `/api/month-end` | — | — | ✓ | ✓ | Month-end close: live counts per step + saved progress |
 | `PUT` | `/api/month-end` | — | — | ✓ | ✓ | Tick / untick a month-end step |
+| `GET` | `/api/my/absences` | — | ✓ | ✓ | ✓ | Coach: absences of my own classes and students (read only) |
 | `GET` | `/api/my/sessions` | — | ✓ | ✓ | ✓ | Coach: my published sessions (with roster names) |
 | `GET` | `/api/my/sessions.ics` | — | ✓ | ✓ | ✓ | Coach: my sessions as a calendar file |
 | `GET` | `/api/nav-counts` | — | — | ✓ | ✓ | Sidebar badges: pending approvals, schedule attention |
+| `GET` | `/api/people/lookup` | — | ✓ | ✓ | ✓ | Person picker: names for already-chosen IDs (same non-sensitive fields as search) |
+| `GET` | `/api/people/search` | — | ✓ | ✓ | ✓ | Person picker: students or coaches by name / Clevermate ID (no contacts, fees or records) |
 | `GET` | `/api/records` | — | — | 🔒 records | 🔒 records | Tournament & achievement records (optionally one student) |
 | `POST` | `/api/records` | — | — | 🔒 records | 🔒 records | Create a record |
 | `DELETE` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Delete a record (soft) |
@@ -59,6 +84,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/records/fide-default` | — | — | 🔒 records | 🔒 records | A student's latest FIDE ID |
 | `GET` | `/api/records/settings` | — | — | 🔒 records | 🔒 records | "Enable Required Details" state |
 | `PUT` | `/api/records/settings` | — | — | 🔒 records | 🔒 records | Turn "Enable Required Details" on / off |
+| `POST` | `/api/schedule/build` | — | — | ✓ | ✓ | Build a month with the engine (Straight / Mixed); refused for a published month |
+| `GET` | `/api/schedule/build/:taskId` | — | — | ✓ | ✓ | Progress / result of a queued build |
 | `GET` | `/api/schedule/coach-links` | — | — | ✓ | ✓ | Scheduler coaches and their linked accounts |
 | `PUT` | `/api/schedule/coach-links` | — | — | ✓ | ✓ | Link a scheduler coach to an account |
 | `DELETE` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (DELETE) |
@@ -66,8 +93,12 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PATCH` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (PATCH) |
 | `POST` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (POST) |
 | `PUT` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (PUT) |
-| `POST` | `/api/schedule/publish` | — | — | ✓ | ✓ | Publish a month into class sessions + seed quotas |
+| `GET` | `/api/schedule/months` | — | — | ✓ | ✓ | Month lifecycle: built / published (locked) per month |
+| `POST` | `/api/schedule/publish` | — | — | ✓ | ✓ | Publish a month: lock it (no rebuild; changes through exceptions) + class sessions + quotas |
+| `POST` | `/api/schedule/single/options` | — | — | ✓ | ✓ | One-class options for a student missing classes (engine; nothing saved) |
+| `POST` | `/api/schedule/single/preview` | — | — | ✓ | ✓ | Preview booking one class for a student (checked by the engine, nothing saved) |
 | `GET` | `/api/schedule/status` | — | — | ✓ | ✓ | Is the engine configured / awake |
+| `POST` | `/api/schedule/unlock` | — | — | ✓ | ✓ | Unlock a published month (published sessions stay until the next publish) |
 | `POST` | `/api/schedule/upload` | — | — | ✓ | ✓ | Excel upload to the engine |
 | `PUT` | `/api/security/locks/:page` | — | — | — | ✓ | Turn a page lock on / off |
 | `POST` | `/api/security/locks/:page/pin` | — | — | — | ✓ | Set / change a page PIN (current PIN or login password) |
@@ -76,9 +107,14 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/security/recovery-email` | — | — | — | ✓ | Set the recovery e-mail (owner only) and send a verification link |
 | `POST` | `/api/security/recovery-email/verify` | — | — | — | ✓ | Confirm the recovery e-mail with the link token |
 | `GET` | `/api/sessions` | — | — | ✓ | ✓ | Staff: sessions by date range (optionally one coach) |
+| `POST` | `/api/students` | — | — | ✓ | ✓ | Create a student (name, level, batch type, weekly availability required; Clevermate ID given) |
+| `PATCH` | `/api/students/:id` | — | — | ✓ | ✓ | Edit a student (missing required details must be completed on edit) |
 | `GET` | `/api/students/:id/profile` | — | — | ✓ | ✓ | Student Profile header (no contact / fee / record data) |
 | `GET` | `/api/students/:id/progress` | — | — | ✓ | ✓ | Class history and curriculum progress (level-up readiness) |
 | `GET` | `/api/students/:id/sessions` | — | — | ✓ | ✓ | Staff: one student's sessions |
 | `GET` | `/api/students/:id/sessions.ics` | — | — | ✓ | ✓ | Staff: one student's schedule as a calendar file |
 | `GET` | `/api/supabase/status` | ✓ | ✓ | ✓ | ✓ | Database connection status |
 | `GET` | `/api/today/staff` | — | — | ✓ | ✓ | Command Center: classes now & next, approvals, not submitted, quota alerts |
+| `GET` | `/api/tournaments` | — | — | ✓ | ✓ | Tournaments of a month: the engine's Sunday tournaments and the academy's own (with Undo) |
+| `POST` | `/api/tournaments/plan` | — | — | ✓ | ✓ | Who a tournament on a date converts and who could be added (engine, nothing saved) |
+| `POST` | `/api/tournaments/preview` | — | — | ✓ | ✓ | Preview a tournament (conversion + chosen additions), checked by the engine — nothing saved |
