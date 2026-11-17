@@ -7,18 +7,22 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createTestDb, TestDb } from './harness';
-import { buildDemoData, DEMO_COACHES, demoCoachAvailability } from '../demo/data';
+import { buildDemoData, DEMO_ASSIST_COACHES, DEMO_COACHES, demoCoachAvailability } from '../demo/data';
 
 let t: TestDb;
 let superA: string;
 let realCoach: string;
 const coachIds: Record<number, string> = {};
+const assistIds: Record<number, string> = {};
 
 async function payload() {
   const { students, batches } = buildDemoData();
   const avail = demoCoachAvailability();
   return {
-    coaches: DEMO_COACHES.map((c) => ({ profile_id: coachIds[c.level], level: c.level, engine_key: c.name.toUpperCase(), ...avail })),
+    coaches: [
+      ...DEMO_COACHES.map((c) => ({ profile_id: coachIds[c.level], level: c.level, engine_key: c.name.toUpperCase(), ...avail })),
+      ...DEMO_ASSIST_COACHES.map((c) => ({ profile_id: assistIds[c.level], level: c.level, engine_key: c.name.toUpperCase(), ...avail, assist: true })),
+    ],
     students,
     batches,
     morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] },
@@ -37,6 +41,15 @@ before(async () => {
       [id, c.username, c.name]
     );
     coachIds[c.level] = id;
+  }
+  for (const c of DEMO_ASSIST_COACHES) {
+    const id = randomUUID();
+    await t.db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${c.username}@accounts.clevermate.invalid`]);
+    await t.db.query(
+      `insert into public.profiles (id, username, full_name, role, account_status, must_change_password, is_demo) values ($1, $2, $3, 'coach', 'active', true, true)`,
+      [id, c.username, c.name]
+    );
+    assistIds[c.level] = id;
   }
   await t.service(`insert into public.students (full_name, level, batch_type) values ('Real Student', 3, 'G')`);
 });
@@ -70,12 +83,15 @@ test('seed: coaches one level each, students flagged demo with Clevermate IDs, n
   const r = (await t.service(`select public.demo_seed($1, $2::jsonb) r`, [superA, JSON.stringify(await payload())]))[0].r;
   assert.equal(r.ok, true);
   assert.equal(r.students_created, 200);
-  assert.equal(r.coaches, 10);
-  const prio = await t.service(`select level, count(*)::int n from public.coach_level_priority group by level order by level`);
-  assert.deepEqual(prio.map((p) => p.n), Array(10).fill(1));
+  assert.equal(r.coaches, 20);
+  // each level: its coach first, then its assistant (and nobody else)
   for (const c of DEMO_COACHES) {
-    const levels = await t.service(`select level from public.coach_level_priority where profile_id = $1`, [coachIds[c.level]]);
-    assert.deepEqual(levels.map((l) => l.level), [c.level]);
+    const order = await t.service(`select profile_id from public.coach_level_priority where level = $1 order by rank`, [c.level]);
+    assert.deepEqual(order.map((o) => o.profile_id), [coachIds[c.level], assistIds[c.level]]);
+    for (const id of [coachIds[c.level], assistIds[c.level]]) {
+      const levels = await t.service(`select level from public.coach_level_priority where profile_id = $1`, [id]);
+      assert.deepEqual(levels.map((l) => l.level), [c.level]);
+    }
   }
   const st = await t.service(`select student_code, assigned_coach_id, level, is_demo, availability, time_preference from public.students where is_demo order by student_code`);
   assert.equal(st.length, 200);
@@ -95,6 +111,8 @@ test('seed: coaches one level each, students flagged demo with Clevermate IDs, n
   assert.deepEqual(kirthi.levels_handled, ['Level 1']);
   assert.deepEqual(kirthi.availability.Monday, ['06:00-08:00', '17:00-21:00']);
   assert.deepEqual(kirthi.preferred_availability.Friday, ['17:00-20:00']);
+  const assist = JSON.parse(coaches.find((c) => c.coach_name === 'ARAVIND_ASSIST').data_json);
+  assert.deepEqual(assist.levels_handled, ['Level 4']);
   assert.equal(kirthi.preferred_availability.Saturday, undefined);
   const batches = await t.service(`select count(*)::int n from scheduler.batches`);
   assert.equal(batches[0].n, buildDemoData().batches.length);
@@ -121,7 +139,7 @@ test('remove: refused while a real student depends on a demo coach; then removes
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.counts.students, 200);
   assert.equal(r.counts.morning_restored, true);
-  assert.equal(r.coach_ids.length, 10);
+  assert.equal(r.coach_ids.length, 20); // the 10 coaches and their 10 assistants
   assert.equal((await t.service(`select count(*)::int n from public.students where is_demo`))[0].n, 0);
   assert.equal((await t.service(`select count(*)::int n from public.students`))[0].n, 1);
   assert.equal((await t.service(`select count(*)::int n from scheduler.batches`))[0].n, 0);

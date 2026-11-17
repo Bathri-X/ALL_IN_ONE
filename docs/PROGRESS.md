@@ -2,6 +2,19 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Demo assistant coaches · 2026-11-17
+
+Owner request: every demo coach was full (~100 classes a month, the engine's monthly number), so the Action Center had
+no one to offer. `seed:demo` now also creates 10 assistants, "<Coach>_Assist" (e.g. Aravind_Assist, Level 4 only), as
+second choice for their coach's level with the same hours and limits (migration `20261124040000_demo_assist_coaches.sql`,
+DB test updated). Applied live; their one-time passwords stayed private (reset them on the Coaches page). With them the
+engine found a plan for 37 of December's 47 short students, almost all with the level's assistant. Most recommended
+plans were saved (same engine call as "Save all recommended", month re-published after each batch): November
+48 short students / 172 missing classes → 25 / 58, December 47 / 273 → 28 / 116. Left on purpose for the owner to try:
+D11, E14, C20, G20, B9 (both months). The others left have no plan because of their own free times (e.g. free only on
+Sunday and already booked there), not the coaches. On the old engine on Render one bulk save of 8 students ran out of
+memory; batches of 3–4 worked.
+
 ## Group C follow-up — engine deployed, first real browser test · 2026-11-17
 
 The engine now runs on Render (Singapore, Starter) from branch `integration-expansion`; `web/.env` points at it.

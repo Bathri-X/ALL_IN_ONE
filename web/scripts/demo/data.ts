@@ -4,6 +4,8 @@
  *   - 10 coaches, one level each: KIRTHI 1 · HARISH 2 · MOULIKA 3 · ARAVIND 4 · JOTHI PRAKASH 5 · KEERTHIGA 6 ·
  *     ROASHAN 7 · PAVITHRA 8 · MATHAN 9 · BATHRI 10. General Mon–Sat 5–9 PM + Sun 9 AM–3 PM, morning Mon–Sat 6–8 AM,
  *     preferred Mon–Fri 5–8 PM; daily / monthly limits = the engine defaults.
+ *   - 10 assistants (owner request of 2026-11-17), "<Coach>_Assist": same single level as their coach, as SECOND
+ *     choice (the engine uses them when the main coach is full), same hours and limits; students stay with the main coach.
  *   - 200 students A1…J20 (letter = level), assigned to their level's coach, quota = the academy's 12.
  *     Batch types split randomly per level, keeping Squad = 4 and Group = 7–8 per class (Q34).
  *   - Weekly availability: 2–4 days inside the academy hours; students of one Group / Squad batch share the batch's
@@ -28,6 +30,9 @@ export const DEMO_COACHES = [
   { level: 9, name: 'Mathan', username: 'mathan' },
   { level: 10, name: 'Bathri', username: 'bathri' },
 ] as const;
+
+/** One assistant per level: Aravind → Aravind_Assist (login aravind_assist), second choice for Level 4 only. */
+export const DEMO_ASSIST_COACHES = DEMO_COACHES.map((c) => ({ level: c.level, name: `${c.name}_Assist`, username: `${c.username}_assist` }));
 
 const LETTERS = 'ABCDEFGHIJ';
 

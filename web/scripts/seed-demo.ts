@@ -1,5 +1,6 @@
 /**
- * Demo data for testing (prompt.md "Demo data"): 10 coaches (one level each) and 200 students A1–J20.
+ * Demo data for testing (prompt.md "Demo data"): 10 coaches (one level each), 10 assistants "<Coach>_Assist" (same
+ * level, second choice) and 200 students A1–J20.
  *
  *   npm run seed:demo                 create / refresh (idempotent: a second run changes nothing)
  *   npm run seed:demo -- --remove     delete ONLY demo rows and the demo logins (refuses if real data depends on them)
@@ -19,7 +20,7 @@ import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { usernameToAuthEmail } from '../shared/accounts';
 import { generateTempPassword } from '../server/apiCore';
-import { buildDemoData, DEMO_COACHES, demoCoachAvailability } from './demo/data';
+import { buildDemoData, DEMO_ASSIST_COACHES, DEMO_COACHES, demoCoachAvailability } from './demo/data';
 
 dotenv.config();
 
@@ -64,10 +65,12 @@ async function actorId(c: pg.Client): Promise<string> {
   return r.rows[0].id;
 }
 
-async function ensureCoaches(c: pg.Client): Promise<{ id: string; level: number; engineKey: string }[]> {
-  const out: { id: string; level: number; engineKey: string }[] = [];
+async function ensureCoaches(c: pg.Client): Promise<{ id: string; level: number; engineKey: string; assist: boolean }[]> {
+  const out: { id: string; level: number; engineKey: string; assist: boolean }[] = [];
   const printed: string[] = [];
-  for (const coach of DEMO_COACHES) {
+  // Main coaches first, then the assistants (demo_seed puts each assistant right after the level's main coach).
+  const all = [...DEMO_COACHES.map((x) => ({ ...x, assist: false })), ...DEMO_ASSIST_COACHES.map((x) => ({ ...x, assist: true }))];
+  for (const coach of all) {
     const existing = (await c.query(`select id, is_demo, role from public.profiles where lower(username) = $1`, [coach.username])).rows[0];
     let id: string;
     if (existing) {
@@ -99,9 +102,9 @@ async function ensureCoaches(c: pg.Client): Promise<{ id: string; level: number;
         if (!LOCAL_AUTH) await authAdmin().deleteUser(id);
         fail(`Could not create the profile for ${coach.name}: ${e.message}`);
       }
-      printed.push(`  ${coach.name.toUpperCase().padEnd(15)} login ID: ${coach.username.padEnd(14)} temporary password: ${password}`);
+      printed.push(`  ${coach.name.toUpperCase().padEnd(21)} login ID: ${coach.username.padEnd(20)} temporary password: ${password}`);
     }
-    out.push({ id, level: coach.level, engineKey: coach.name.toUpperCase() });
+    out.push({ id, level: coach.level, engineKey: coach.name.toUpperCase(), assist: coach.assist });
   }
   if (printed.length) {
     console.log('\n══ Demo coach logins — temporary passwords (shown ONCE, not saved; each must be changed at the first sign-in) ══');
@@ -117,7 +120,7 @@ async function seed(c: pg.Client) {
   const { students, batches, splits } = buildDemoData();
   const avail = demoCoachAvailability();
   const payload = {
-    coaches: coaches.map((x) => ({ profile_id: x.id, level: x.level, engine_key: x.engineKey, ...avail })),
+    coaches: coaches.map((x) => ({ profile_id: x.id, level: x.level, engine_key: x.engineKey, ...avail, ...(x.assist ? { assist: true } : {}) })),
     students,
     batches,
     morning: { enabled: true, days: [0, 1, 2, 3, 4, 5] },
@@ -128,7 +131,7 @@ async function seed(c: pg.Client) {
   try {
     const r = (await c.query(`select public.demo_seed($1, $2::jsonb) r`, [actor, JSON.stringify(payload)])).rows[0].r;
     await c.query('commit');
-    console.log(`Demo data ready: ${r.coaches} coaches, ${r.students} students (${r.students_created} created, ${r.students_updated} updated), ${r.batches_changed} batch(es) changed.`);
+    console.log(`Demo data ready: ${r.coaches} coaches (with the assistants), ${r.students} students (${r.students_created} created, ${r.students_updated} updated), ${r.batches_changed} batch(es) changed.`);
     console.log('Batch types per level (Group classes / Squad / Individual):');
     for (let l = 1; l <= 10; l++) console.log(`  Level ${String(l).padStart(2)}: Group ${splits[l].G.join(' + ')} · Squad ${splits[l].S} · Individual ${splits[l].I}`);
     console.log('Morning slots are switched on (Mon–Sat 6–8 AM) for the Morning students; --remove puts the previous setting back.');
