@@ -75,7 +75,7 @@ work that doesn't depend on an answer continues with the default.
     C on Fri 7 Nov 6 PM"]
 38. ✅ ANSWERED (owner: yes) — **Who sees absences?** [admins everywhere; a coach sees absences of their own classes and students]
 
-**Sixth round (open, 2026-11-17, from Group D — see the hand-over in PROGRESS.md; defaults in brackets are what is built):**
+**Sixth round (ANSWERED 2026-11-17: owner accepted all defaults; was open, from Group D — see the hand-over in PROGRESS.md; defaults in brackets are what is built):**
 
 42. **Demo attendance on the live demo data.** `npm run seed:demo -- --attendance` submits (as each demo coach) and approves
     (as you) every past demo class not submitted yet, with about 1 student in 12 absent — so Action Center → Absences has
