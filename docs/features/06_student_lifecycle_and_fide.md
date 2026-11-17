@@ -5,6 +5,17 @@ Step 7a, before the Audit page (Step 7b)**, so that every new action already wri
 built. Open points `OPEN_QUESTIONS.md` Q47–Q54 were **answered 2026-11-17**: Q47 = a separate FIDE ID per format (A2); Q48 = the new
 Clevermate ID format (A1); Q49–Q54 = the defaults in brackets; Q55 = the ID never changes (A1). **Exactly as in MKCA** (owner, 2026-11-17): where an action already exists in MKCA (Convert, Break with resume / cancel / history, Mark as left + Left Students + Reactivate, the student-row button layout), copy MKCA's behaviour, fields, confirmations and layout exactly (`legacy/mkca/frontend/src/components/MasterDataView.jsx`, `StudentStatusPanel.jsx`, the engine's break / convert / leave services), then add the owner's extra rules on top (seat preview, tickets, no auto-resume, IST dates).
 
+> **Built in Group E (2026-11-17).** Where the build differs from the text below (all agreed in the database plan the
+> owner approved, ARCHITECTURE_PLAN §9 "Step 7a — database plan", and recorded in DECISIONS.md): Clevermate Credit is its
+> own staff-only table `student_credits` (coaches can read `students`); the history table is `fide_rating_history`
+> (students and coaches); the engine already keeps a break open until a return is confirmed, so the expected end is sent
+> to the engine as MKCA sends it (nothing "open-ended"); the row order is MKCA's (Convert… · Edit · Change preference
+> time · Break · Student left); Break and Student left use MKCA's own engine mechanism (no change-set exceptions), change
+> sets book the classes that are added or moved. Code: migrations `20261127000000_student_lifecycle`,
+> `20261127010000_reissue_student_ids`; `server/routes/studentLifecycle.ts`; `src/features/students/` (StudentActions,
+> StudentChangesSection, FideHistoryCard, lifecycle.ts); engine `routers/master.py` (extend, batch seats, convert
+> effective date / dry run), `routers/clevermate.py` (student re-plan).
+
 **Extend, don't rebuild** (owner's critical directive). Most of this exists in part. Read the files below first and change
 them. Don't add a second student form, a second break list or a second Action Center.
 
@@ -35,7 +46,7 @@ them. Don't add a second student form, a second break list or a second Action Ce
     schedules are unchanged.
   - Convert or a level change: the ID **never changes** (owner, Q55): it shows the batch type and level at joining, and
     every record, audit row and export keeps its link. No new ID is given.
-- **Clevermate Credit**: a new column `students.clevermate_credit numeric(10,2)`, empty or ≥ 0, typed by hand by Admin /
+- **Clevermate Credit**: a staff-only table `student_credits` (credit `numeric(10,2)`; not a `students` column, because coaches can read `students`), empty or ≥ 0, typed by hand by Admin /
   Super Admin only. It is **never calculated** and never changed by the engine, attendance, quota or fees. Every change
   is audited before → after. Coaches never receive it (it is left out of every coach-visible view and API). [meaning,
   decimals and lock: Q49]
@@ -62,7 +73,7 @@ them. Don't add a second student form, a second break list or a second Action Ce
 
 ## B. FIDE rating history (append-only)
 
-- New table **`student_fide_rating_history`**: id, student_id (FK), format (`rapid | classical | blitz`), fide_id,
+- New table **`fide_rating_history`** (named `student_fide_rating_history` in the first draft): id, student_id (FK), format (`rapid | classical | blitz`), fide_id,
   rating (null = unrated), previous_rating, source (`registration | tournament_record | manual_correction`),
   tournament_record_id (FK, nullable), rated_on (date), note, recorded_by, recorded_at. **Append-only**, like the audit
   tables: no UPDATE / DELETE grants, and a trigger refuses both. Read through a `SECURITY DEFINER` function, staff only. Kept **per format**, for students and coaches (`person_kind` + id).
@@ -86,8 +97,8 @@ them. Don't add a second student form, a second break list or a second Action Ce
 ## C. The four student actions
 
 **Where:** People → Students → **Current** tab. Each row's action cell is **one horizontal row**, in MKCA's layout
-(MKCA: Convert… · Edit · Break · Left; `legacy/mkca/frontend/src/components/MasterDataView.jsx`). The order is
-**Edit · Convert · Change preference time · Break · Student left**. The same four buttons are on the Student profile
+(MKCA: Convert… · Edit · Break · Left; `legacy/mkca/frontend/src/components/MasterDataView.jsx`). The order (owner,
+"exactly as MKCA") is **Convert… · Edit · Change preference time · Break · Student left**. The same four buttons are on the Student profile
 header, and the Breaks & level tab uses the same services. Use tokens and the shared Button / Modal / StrictConfirm.
 On a phone the row stays one line of icon buttons, with labels as `aria-label` / tooltip. Coaches never see them (their
 Students list is view-only).
@@ -135,8 +146,9 @@ transaction (section F). **No row is ever deleted.**
   Existing breaks without an end date stay valid; they get no reminders.
 - On apply (existing engine break): the student becomes **On break**. Their classes inside the break are removed
   (change set), their batch seat is freed, and they leave occupancy, quota alerts and planning.
-- **No auto-resume.** The engine must not plan the student again by itself when the expected end date passes. Send the
-  break to the engine **open-ended** until a resume is confirmed. Keep the expected end date on the Clevermate side, in a
+- **No auto-resume.** The engine must not plan the student again by itself when the expected end date passes. (Built:
+  MKCA's engine already keeps an active break open until a return is confirmed, whatever its end date, so the expected
+  end is sent as MKCA sends it; a test proves next month's build leaves the student out.) Keep the expected end date on the Clevermate side, in a
   small side table keyed by the engine's break id (e.g. `student_break_details`: expected_end, reason, paused_pattern).
   Do not create a second break list.
 - **Paused schedule:** when the break starts, the student's weekly pattern (days, times, coach, batch) is saved with the
@@ -201,26 +213,31 @@ WhatsApp / SMS (Q13). Today's "Schedule attention" card counts the open tickets.
 `ticket.opened / decided / undone`.
 
 ## Acceptance (owner's 7 tests + Clevermate's definition of done)
-- [ ] 1. Register a student with **Rapid only**, with **all three**, and with **none**: the missing ones show
+- [x] 1. Register a student with **Rapid only**, with **all three**, and with **none**: the missing ones show
   "Unrated" (never 0 / null / blank) on the form, list, profile and Records pre-fill.
-- [ ] 2. A FIDE tournament record with a new rating updates the current rating, and the old one is in
+- [x] 2. A FIDE tournament record with a new rating updates the current rating, and the old one is in
   `student_fide_rating_history` (queryable, append-only: UPDATE / DELETE refused). An older-dated record doesn't change the
   current rating. No tournament record is created at registration.
-- [ ] 3. Convert G → I (and S → G): the old batch's occupancy drops by exactly 1 from the effective date, and the student
+- [x] 3. Convert G → I (and S → G): the old batch's occupancy drops by exactly 1 from the effective date, and the student
   is never in two active batches. With no seat → a Conversion pending ticket.
-- [ ] 4. Change preference time → one Preference change ticket. `students.availability`, the engine schedule and
+- [x] 4. Change preference time → one Preference change ticket. `students.availability`, the engine schedule and
   `class_sessions` are unchanged. Saving again opens no second ticket.
-- [ ] 5. A student on break is left out of next month's build (engine test, also after the expected end date while not
+- [x] 5. A student on break is left out of next month's build (engine test, also after the expected end date while not
   resumed).
-- [ ] 6. A "Break ends soon" ticket opens 72 h before the expected end (IST, test with a fixed "today"). "End date
+- [x] 6. A "Break ends soon" ticket opens 72 h before the expected end (IST, test with a fixed "today"). "End date
   reached" never resumes by itself. Resume early → Active + a Resume — reassign ticket.
-- [ ] 7. Student left → the seat is free, the student is gone from future classes and builds, and appears in Past
+- [x] 7. Student left → the seat is free, the student is gone from future classes and builds, and appears in Past
   Students with profile, ID, FIDE history, tournaments and attendance. No row deleted. The list path and the profile
   path give the same result.
-- [ ] A coach gets 403 on every new route (offline security registry). Every action writes its audit row. Empty, loading
+- [x] A coach gets 403 on every new route (offline security registry). Every action writes its audit row. Empty, loading
   and error states; phone layout; `npm run lint`, DB tests and scheduler pytest green; FEATURE_MAP section G updated.
 
 ---
+
+Tests: `web/scripts/db/lifecycle.test.ts` (1, 2, 4, 6, 7, credit, convert bookkeeping, ID re-issue, server-only functions),
+`scheduler/tests/test_group_e.py` (3: effective date, seats, one batch; 5; re-plan; extend; 72 h notice; "from next
+month"), `web/server/lib/lifecycle.test.ts` (Unrated formatter, plan → change-set ops), offline security (coach refused on
+all 113 admin / locked routes). Not yet clicked through in a browser (hand-over in PROGRESS.md).
 
 ## Owner's original request (2026-11-17, word for word)
 

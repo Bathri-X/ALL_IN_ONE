@@ -1,6 +1,6 @@
 # Architecture plan — integration & expansion (prompt.md Steps 1–8; Step 7 = 7a + 7b since 2026-11-17)
 
-Status: **approved by the owner 2026-11-16; Groups B (Steps 1–3), C (Step 4) and D (Steps 5–6) built.** Groups B–F follow this plan; any change is made here
+Status: **approved by the owner 2026-11-16; Groups B (Steps 1–3), C (Step 4), D (Steps 5–6) and E (Steps 7a–7b) built.** Groups B–F follow this plan; any change is made here
 and explained in `DECISIONS.md`. **2026-11-17: Group E now has two steps.** Step 7a is the owner's student lifecycle + FIDE
 history request (`docs/features/06_student_lifecycle_and_fide.md`, prompt.md requirement 15); Step 7b is the Audit page.
 
@@ -535,7 +535,7 @@ copy MKCA exactly (owner 2026-11-17). Then, in this order:
    history view, the FIDE history card — G1, G5, G6, G9, G10, G19.
 6. The owner's 7 acceptance tests (features/06) as DB / pytest / offline security tests, then checks + commit.
 
-#### Step 7a — database plan (written 2026-11-17 after reading the code; **waiting for the owner's OK**)
+#### Step 7a — database plan (written 2026-11-17 after reading the code; **approved by the owner 2026-11-17 and built**)
 
 **What the code showed (it changes parts of the outline above):**
 1. **The engine already never auto-resumes.** An active break blocks the student from its start until the admin confirms
@@ -633,6 +633,11 @@ seat, kept in the break details). Classes are only added or moved through change
 - (f) The history table is `fide_rating_history` (students and coaches), not `student_fide_rating_history`.
 
 ### Step 7b — Audit page (Group E, second) · Step 8 — Integrity & live checks (Group F)
+**Built 2026-11-17:** migration `20261127020000_audit_unified.sql` (`audit_events()` / `audit_event_counts()` read the six
+histories as they are; module from `metadata.module` or the action name), `GET /api/audit/events` (locked modules only for
+a page the server sees unlocked), the router's `request.refused` hook (reason + status, 20 / min / user) and the new
+`/audit?module=` page. The planned `audit_logs.module / page / result` columns were not added (an append-only table is never
+altered or back-filled; the same fields live in `metadata`). DECISIONS.md, Group E entries.
 As in sections 4.2 / 7 / 8: audit by module with before → after and IST (R12, I8), including 7a's new audit types
 (features/06 F); then integrity check, live security suite, approval race test, mobile + accessibility pass, FEATURE_MAP
 all ✅ (U3).

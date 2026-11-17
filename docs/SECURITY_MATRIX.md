@@ -34,6 +34,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/attendance/requests/:id/review` | — | — | ✓ | ✓ | Staff: approve / reject (per student) one request |
 | `POST` | `/api/attendance/requests/:id/withdraw` | — | ✓ | ✓ | ✓ | Coach: withdraw own pending request |
 | `POST` | `/api/attendance/requests/approve-matching` | — | — | ✓ | ✓ | Staff: approve all requests that match the schedule exactly |
+| `GET` | `/api/audit/events` | — | — | ✓ | ✓ | Audit page: every history by module (who, what, where, when, result, before → after); locked modules only after unlock |
 | `GET` | `/api/change-sets` | — | — | ✓ | ✓ | Change sets (holiday / make-up / tournament history with Undo) |
 | `POST` | `/api/change-sets/:id/apply` | — | — | ✓ | ✓ | Apply a previewed change set (engine all-or-nothing, records, re-publish) |
 | `POST` | `/api/change-sets/:id/discard` | — | — | ✓ | ✓ | Discard a preview |
@@ -81,7 +82,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/records` | — | — | 🔒 records | 🔒 records | Create a record |
 | `DELETE` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Delete a record (soft) |
 | `PATCH` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Update a record |
-| `GET` | `/api/records/fide-default` | — | — | 🔒 records | 🔒 records | A student's latest FIDE ID |
+| `GET` | `/api/records/fide-default` | — | — | 🔒 records | 🔒 records | A student's current FIDE ID + rating of each format (the profile's values; latest FIDE ID kept for old screens) |
 | `GET` | `/api/records/settings` | — | — | 🔒 records | 🔒 records | "Enable Required Details" state |
 | `PUT` | `/api/records/settings` | — | — | 🔒 records | 🔒 records | Turn "Enable Required Details" on / off |
 | `POST` | `/api/schedule/build` | — | — | ✓ | ✓ | Build a month with the engine (Straight / Mixed); refused for a published month |
@@ -107,12 +108,31 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/security/recovery-email` | — | — | — | ✓ | Set the recovery e-mail (owner only) and send a verification link |
 | `POST` | `/api/security/recovery-email/verify` | — | — | — | ✓ | Confirm the recovery e-mail with the link token |
 | `GET` | `/api/sessions` | — | — | ✓ | ✓ | Staff: sessions by date range (optionally one coach) |
+| `GET` | `/api/student-tickets` | — | — | ✓ | ✓ | Action Center → Student changes (date tickets synced first; never duplicated) |
+| `POST` | `/api/student-tickets/:id/decide` | — | — | ✓ | ✓ | Decide a ticket (applies its previewed change set first, if any); preference: apply now / next month / reject |
+| `POST` | `/api/student-tickets/:id/plans` | — | — | ✓ | ✓ | The engine plans of a ticket (Same routine / Best fit / Finish soonest) |
+| `POST` | `/api/student-tickets/:id/preview` | — | — | ✓ | ✓ | Preview a chosen plan of a ticket as one change set (nothing changes until it is applied) |
+| `POST` | `/api/student-tickets/:id/undo` | — | — | ✓ | ✓ | Undo a ticket decision (its classes come back; the ticket is open again) |
 | `POST` | `/api/students` | — | — | ✓ | ✓ | Create a student (name, level, batch type, weekly availability required; Clevermate ID given) |
 | `PATCH` | `/api/students/:id` | — | — | ✓ | ✓ | Edit a student (missing required details must be completed on edit) |
+| `POST` | `/api/students/:id/break` | — | — | ✓ | ✓ | Break: start, expected end, reason → On break, seat freed, schedule kept as the paused schedule |
+| `POST` | `/api/students/:id/break/:breakId/cancel` | — | — | ✓ | ✓ | Cancel a break that should not have been applied (kept in the history as cancelled; the seat comes back if free) |
+| `POST` | `/api/students/:id/break/:breakId/extend` | — | — | ✓ | ✓ | Break: a new expected end (audited) |
+| `POST` | `/api/students/:id/break/:breakId/resume` | — | — | ✓ | ✓ | Resume (early or on time): Active at once + a Resume — reassign ticket (paused schedule first) |
+| `POST` | `/api/students/:id/convert/apply` | — | — | ✓ | ✓ | Convert: the old seat is released at once, the new batch assigned, the chosen plan booked (change set); no plan → Conversion pending |
+| `POST` | `/api/students/:id/convert/preview` | — | — | ✓ | ✓ | Convert preview: classes released from the effective date, batches of the new type with a free seat, the engine plans |
+| `GET` | `/api/students/:id/fide-history` | — | — | ✓ | ✓ | FIDE history per format (rating and ID changes); tournament names hidden (Records lock) |
+| `GET` | `/api/students/:id/fide-history/records` | — | — | 🔒 records | 🔒 records | FIDE history with the tournament names (only after the Achievements / Records unlock) |
+| `POST` | `/api/students/:id/leave` | — | — | ✓ | ✓ | Student left: date + reason → Left, out of every future class, batch and build; nothing is deleted |
+| `GET` | `/api/students/:id/lifecycle` | — | — | ✓ | ✓ | One student: lifecycle, engine breaks + paused schedules, pending preference change, credit, open tickets |
+| `POST` | `/api/students/:id/preference` | — | — | ✓ | ✓ | Change preference time: a pending request + one Action Center ticket (the live schedule is not touched) |
 | `GET` | `/api/students/:id/profile` | — | — | ✓ | ✓ | Student Profile header (no contact / fee / record data) |
 | `GET` | `/api/students/:id/progress` | — | — | ✓ | ✓ | Class history and curriculum progress (level-up readiness) |
+| `POST` | `/api/students/:id/reactivate` | — | — | ✓ | ✓ | Reactivate a past student (same record, same ID) + a Resume — reassign ticket |
 | `GET` | `/api/students/:id/sessions` | — | — | ✓ | ✓ | Staff: one student's sessions |
 | `GET` | `/api/students/:id/sessions.ics` | — | — | ✓ | ✓ | Staff: one student's schedule as a calendar file |
+| `GET` | `/api/students/past` | — | — | ✓ | ✓ | Past Students: leaving date, reason, level at leaving, last class, Clevermate ID |
+| `GET` | `/api/students/status` | — | ✓ | ✓ | ✓ | Lifecycle of every student (Active / On break / Left); staff also get break dates and what is pending |
 | `GET` | `/api/supabase/status` | ✓ | ✓ | ✓ | ✓ | Database connection status |
 | `GET` | `/api/today/staff` | — | — | ✓ | ✓ | Command Center: classes now & next, approvals, not submitted, quota alerts |
 | `GET` | `/api/tournaments` | — | — | ✓ | ✓ | Tournaments of a month: the engine's Sunday tournaments and the academy's own (with Undo) |

@@ -2,15 +2,93 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
-## Group E started — Step 7a database plan · 2026-11-17 · **waiting for the owner's OK**
+## Hand-over — Group E (Step 7a: student lifecycle & FIDE history · Step 7b: Audit page) · 2026-11-17 · **waiting for the owner**
 
-The code named by features/06 and MKCA's break / convert / leave code were read. The database plan is in
-`docs/ARCHITECTURE_PLAN.md` §9, "Step 7a — database plan". Nothing is built yet. Findings that change the outline:
-the engine already never auto-resumes a break; **Reactivate / Restore / Remove are broken on Postgres** (the engine
-can't see past students), and the fix is in the engine view; Convert also releases past classes and never touches batch
-seats; Credit needs its own staff-only table because coaches can read `students`; the browser can still write
-`students.status` directly. Defaults (a)–(f) are listed at the end of the plan. **Next:** build Step 7a after the
-owner's OK, then Step 7b.
+> **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (the Group E entries of
+> 2026-11-17) → `docs/FEATURE_MAP.md` → `docs/ARCHITECTURE_PLAN.md` (§9 Step 8). Ask the owner about any doubt and start
+> only after the owner's OK.
+
+**Finished**
+- **Clevermate details** on the Students form: the Clevermate ID (`CM` + batch letter + level + 001, e.g. `CMI1001`;
+  given on save, never changed — not even by Convert or a level change), **Clevermate Credit** (typed by staff only, never
+  calculated, hidden from coaches) and the **time zone** (IST first; every date of the actions is an IST date).
+- **The 200 demo IDs are re-issued once** by a separate migration (old ID kept as a searchable alias; renamed everywhere
+  the engine keeps it; refuses if any published class would change). Dry run on the live database (rolled back): 200
+  students, 10,748 references, published sessions unchanged.
+- **FIDE**: Classical, Rapid and Blitz each with **its own FIDE ID and rating**, for students and coaches; a missing
+  rating shows **"Unrated"** (form, Students list, profile, Records, Past Students, picker). **Rating history** per
+  format, append-only: registration values are the baseline; a newer FIDE tournament record updates the current rating
+  and keeps the old one; an older record only adds history. Profile → Overview → **FIDE** card.
+- **The four actions** in MKCA's row — **Convert… · Edit · Change preference time · Break · Student left** — on every
+  Current Students row and on the Student profile (same services; icons on phones):
+  - **Convert**: effective date, the classes it releases, the old batch seat freed at once, a new batch with a free seat,
+    MKCA's plan tabs → confirm (Undo); without a plan → **Conversion pending**.
+  - **Change preference time**: shows the saved preferences; Save only opens a ticket — the schedule is not touched.
+    Ticket: Apply and re-plan (preview, one Undo) · Apply from next month (placed afresh in that month's build) · Reject.
+  - **Break**: start, expected end, reason → On break, seat freed, weekly schedule kept as the **paused schedule**;
+    Resume (early or on a date), Extend, Cancel, history. **Never resumes by itself.**
+  - **Student left**: date + reason (type LEFT) → Past Students with the leaving date, reason, last class, earlier IDs,
+    FIDE; nothing deleted; **Reactivate** brings them back with a Resume — reassign item.
+- **One status** Active / On break / Left read by the list, profile, picker, the engine (planning, tournaments, rosters)
+  and the Action Center.
+- **Action Center → Student changes**: Preference change · Conversion pending · **Break ends soon** (72 h before the
+  expected end) · **Break end date reached** · Resume — reassign — never duplicated, every decision with Undo. Today's
+  "Schedule attention" card shows how many are waiting.
+- **Bugs fixed on the way** (found in the code): Reactivate could not work (the engine couldn't see past students);
+  the list's Restore left students unplanned; the list's Remove dropped a leaver from earlier classes of the month; the
+  browser could change a student's status directly; the old Audit page called a route that did not exist.
+- **Audit page (Step 7b)**: by module — Today / Dashboard, Schedule, People, Attendance, Fees, Records, Contacts, Action
+  Center, Academy Config, Security — each entry with who, what, where (module · page), when in **IST**, **Success / Refused
+  + reason**, and **before → after**. It includes the engine's recent changes and its deleted-records ledger. Fees, Records
+  and Contacts entries appear only after that page is unlocked (otherwise "N hidden"); Security for Super Admins.
+  Refused changes are now recorded with the reason. Nothing can be edited or deleted.
+- FEATURE_MAP: ✅ **270** · ⚠️ 42 · ❌ 20 of 332 (was 240 / 60 / 32).
+
+**Checks (all run just now):** lint ✅ · build ✅ · offline security 19 / 19 ✅ (coach refused on all 113 admin / locked
+routes) · unit 15 / 15 ✅ · DB **109 / 109** ✅ (12 new: the 7 acceptance tests, credit, convert, ID re-issue, audit) ·
+scheduler pytest **331 / 331** ✅ (7 new) · Postgres mode 330 / 331 (the known September-replay artefact, as in Group D). **Not done:** a browser test.
+**My mistake:** I ran `npm run test:security`, which (with the keys in `.env`) runs the **live** suite: it created and then
+removed 8 temporary `zz_test_` accounts on the live project (no students touched); 7 of its checks failed only because no
+local dev server was running. Nothing else on the live project was changed.
+
+**Before you test — in this order** (the new web code needs the new engine and database together):
+1. **Push the branch** (tell me and I push).
+2. **Render → Manual Deploy** (branch `integration-expansion`): the engine gets Convert's preview, Extend, batch seats and
+   the student re-plan. Deploy it *before* step 3 — the old engine would treat a Convert preview as a real conversion.
+3. **Database:** `cd web && npm run db:migrate` (3 migrations: lifecycle, ID re-issue, audit) — or tell me and I run it.
+   Do it while nobody is editing schedules. Optional first: `npm run db:reissue-ids -- --dry-run` (changes nothing).
+4. **Deploy the web app** (Netlify), then sign in again.
+
+**Please check in the browser**
+1. People → Students → **+ Student**: Clevermate details (ID "given on save", Credit, Time zone IST) and FIDE with only
+   Rapid filled → the list's FIDE column shows "C Unrated · R 1450 · B Unrated"; the new ID looks like `CMG3021`.
+2. A demo student → **Break** with the expected end 2 days from today → "On break" badge, a free seat in People → Batches →
+   Action Center → **Student changes** → "Break ends soon" → **Resume now** → "Resume — reassign" → Plans (Same routine =
+   the paused schedule) → Preview → Confirm → Undo.
+3. Another student → **Change preference time** → their schedule is unchanged → Student changes → Apply from next month
+   (or Reject with a reason).
+4. A Group student → **Convert… → Individual**: the preview lists the classes released and the freed seat → pick a plan
+   (or none → Conversion pending).
+5. **Student left** (type LEFT) → Past Students shows the date, reason, last class and earlier ID → profile → FIDE card and
+   history → **Reactivate**.
+6. **Audit** (sidebar): module tabs, IST times, before → after; Fees / Achievements / Contacts hidden until unlocked; try
+   Student left without a reason → it appears as **Refused** with the reason.
+
+**Questions:** none waiting.
+
+**Next:** Group F (Step 8: integrity & live checks) — **switch to Opus 5.5 · max, then send:
+`Continue with Group F from prompt.md`**.
+
+### Step 7b — Audit page ✅ (2026-11-17)
+Migration `20261127020000_audit_unified.sql` (`audit_events()`, `audit_event_counts()`, `audit_module()`), `server/routes/audit.ts`
+(`GET /api/audit/events`, `logRefusedRequest`), router hook `onRefused`, `src/pages/AuditPage.tsx`; DB test `audit.test.ts`.
+
+### Step 7a — Student lifecycle & FIDE history ✅ (2026-11-17)
+Database plan approved by the owner ("ok"). Migrations `20261127000000_student_lifecycle.sql`, `20261127010000_reissue_student_ids.sql`;
+engine: convert effective date + dry run, break extend, batch seats, `/api/plans/student-replan`, `replan_from`, 3-day notice
+(`tests/test_group_e.py`); server `routes/studentLifecycle.ts`; web `features/students/{StudentActions, StudentChangesSection,
+FideHistoryCard, lifecycle}`, `shared/fide.ts`; Students form / list / profile / Action Center / Today / Coaches / Records updated;
+DB test `lifecycle.test.ts`, unit `server/lib/lifecycle.test.ts`; `npm run db:reissue-ids -- --dry-run`.
 
 ## Group E scope extended — before Group E starts · 2026-11-17 · **Q47–Q55 answered — ready for Group E**
 
@@ -27,8 +105,7 @@ The owner added the **student lifecycle + FIDE history** request. It is prompt.m
 > coaches; the other defaults are accepted; whatever exists in MKCA is copied exactly. Inspect the code features/06 names,
 > write the database plan first, show it to the owner, and start only after the owner's OK.
 
-**Next:** Group E (Step 7a: student lifecycle & FIDE history → Step 7b: Audit page) — **switch to Opus 5.5 · xhigh** (Q54),
-then send: `Continue with Group E from prompt.md`.
+**Next:** ~~Group E~~ → built 2026-11-17, see the Group E hand-over at the top.
 
 ## Hand-over — Group D (Steps 5–6: absences, holidays, tournaments) · 2026-11-17 · **waiting for the owner**
 
