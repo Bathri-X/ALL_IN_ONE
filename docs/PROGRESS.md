@@ -2,6 +2,44 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group C follow-up — engine deployed, first real browser test · 2026-11-17
+
+The engine now runs on Render (Singapore, Starter) from branch `integration-expansion`; `web/.env` points at it.
+A temporary demo admin (`qa_temp`, removed afterwards) let the session test the screens in a real browser (Chrome,
+desktop and phone width). Owner approved: test changes on demo data only, each one undone.
+
+**Bugs found and fixed**
+- Action Center never showed plans on the deployed engine: during every data reload other threads briefly saw MKCA's
+  config, so the background plans were computed with the wrong rules and cached under a key that never matched
+  (every card stayed "computing"). Fixed in the engine (`b5efb03`).
+- Action Center took 70–90 s, past the proxy's 55 s limit, and the page showed "Scheduler is waking up" forever. The
+  engine now reads the data version and the master data once per read-only request (Action Center, Preview, rule
+  check, per-student options); the proxy allows 120 s for these and says "taking too long" instead of "waking up".
+  Measured on this computer: Action Center 193 s → 15 s, Preview 47 s → 14 s (the server next to the database is
+  about 3× faster). **Render must be redeployed (Manual Deploy) to get this** — until then it is ~40 s.
+- Cards had no button while plans were being worked out (≈ 100 s after any change): each card now has
+  "Find a fix for <name> now", which opens that student's three plan tabs in seconds; "No plan fits" shows the reasons;
+  the page keeps checking for finished plans for ~8 minutes; "Recompute plans" (which timed out) became "Refresh".
+- Every Preview was treated as a change by the proxy (audit entry + re-publish of the month). Preview and rule checks
+  are now read-only.
+- Any write to `profiles` / `students` (a new admin login, a note) threw away every student's plans. Migration
+  `20261124020000_engine_version_triggers.sql`: only what the engine reads bumps the engine version (DB test added).
+- Coaches page: Upcoming / This month were 0 for every coach (they counted only logged classes). Migration
+  `20261124030000_coach_stats_sessions.sql` counts the published sessions.
+- Filters stretched across the page (23 places), the best-fix button made the phone page 671 px wide, the old pages'
+  header covered the Back link, and five pages had a second `<main>`. All fixed.
+
+**Tested in the browser and working:** Action Center (Find a fix → tabs → Preview "0 of 12 → 3 of 12" → Save → Undo),
+Day Planner drag and drop (rule check shows coach overlap and daily limit; cancelled), Full schedule, Student schedule
+(calendar locked while short), Coach schedule, Month plans, Coach workload, Messages, Today, Settings, Students form
+(all fields), profile → Breaks & level (break applied, then cancelled), Coaches → Scheduling rules, Batches; phone
+width (390 px) for Action Center, Day Planner and Coaches. No failed requests; the only console messages are the
+expected 423s from the PIN-locked Fees and Contacts.
+
+**Still open (small):** engine texts write coach names in capitals ("COACH MOULIKA", MKCA's style, kept because its
+tests expect it); the Coaches table's Availability column shows "—" (coach availability lives in Scheduling rules);
+plans are worked out again after every real change (~100 s on Starter; "Find a fix" covers the wait).
+
 ## Hand-over — Group C (Step 4: Schedule & Action Center parity) · 2026-11-16 · **waiting for the owner**
 
 > **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers and
