@@ -6,7 +6,8 @@ re-reading the legacy code. Update the Status and Step columns at the end of eve
 
 **Status:** ✅ present (same or better) · ⚠️ partial (something inside is missing or wrong) · ❌ missing.
 **Step:** the build step of `prompt.md` that closes the row (1 Foundation · 2 Demo data · 3 Engine · 4 Schedule & Action
-Center parity · 5 Absences & holidays · 6 Tournaments · 7 Audit page · 8 Integrity & live checks). Q# = question in
+Center parity · 5 Absences & holidays · 6 Tournaments · 7a Student lifecycle & FIDE history · 7b Audit page ("7" in older
+rows = 7b) · 8 Integrity & live checks). Q# = question in
 `OPEN_QUESTIONS.md` that the row waits for.
 
 ## Counts (after Group D, 2026-11-17; Group A start: ✅ 112 · ⚠️ 69 · ❌ 129; after Group B: ✅ 150 · ⚠️ 70 · ❌ 90; after Group C: ✅ 224 · ⚠️ 45 · ❌ 41)
@@ -19,7 +20,8 @@ Center parity · 5 Absences & holidays · 6 Tournaments · 7 Audit page · 8 Int
 | D. prompt.md requirements, hours, tournaments, gender, data rules, demo data, unfinished work | 55 | 41 | 12 | 2 |
 | E. Integration links (Step 0.5) | 23 | 15 | 7 | 1 |
 | F. Owner additions (answers of 2026-11-16) | 11 | 8 | 3 | 0 |
-| **Total** | **310** | **240** | **49** | **21** |
+| G. Student lifecycle & FIDE history (owner request 2026-11-17, features/06) — added before Group E | 22 | 0 | 11 | 11 |
+| **Total** | **332** | **240** | **60** | **32** |
 
 **Owner answers win.** Where `DECISIONS.md` (owner answers of 2026-11-16) differs from `prompt.md` or from an older row
 here, the owner answer applies — e.g. the quota is 12 for every student (not 8 / 12), Sunday tournaments are per level
@@ -394,7 +396,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 
 | # | Requirement | Clevermate today | Status | Step |
 |---|---|---|:-:|:-:|
-| R1 | FIDE: one FIDE ID + optional Classical / Rapid / Blitz on student **and** coach profiles | FIDE ID + Classical / Rapid / Blitz on `students` and `profiles` (not locked, Q24), saved by `student_save`; forms in Step 4 | ⚠️ | 4 |
+| R1 | FIDE: Classical / Rapid / Blitz on student **and** coach profiles, **each with its own FIDE ID and rating** (owner 2026-11-17, replaces "one FIDE ID") | One FIDE ID + Classical / Rapid / Blitz on `students` and `profiles` (not locked, Q24), saved by `student_save` | ⚠️ | 7a (G5) |
 | R1b | Tournament records keep their own FIDE fields (values at that time) | `tournament_records` | ✅ | — |
 | R2 | Back arrow on every page using history; filters / search / dates / tabs / scroll in URL or history state; parent page when opened directly | Back arrow on every page in the app shell (history first, parent page when opened directly), `useUrlState`, scroll per history entry | ✅ | 1 |
 | R3 | One searchable student / coach picker (name, code, level, coach), stores IDs, no free typing; old typed names kept and linked | `PersonPicker` + `/api/people/search|lookup` (IDs only, no free typing); used in Academy Configuration; rolled out to every chooser in Step 4 | ⚠️ | 4 |
@@ -464,7 +466,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | I2 | Tournaments ↔ Finish class, class reports, Day Planner, coach messages, timetables, achievement records linked to the tournament session | ⚠️ | 6 | All but the Weekly Class Reports page |
 | I3 | Absences ↔ approved attendance vs schedule → Action Center → plan builder → C class in every view + Finish class roster → quota counts once; holidays reuse the same plan builder and preview / confirm / undo | ✅ | 5 | Group D |
 | I4 | Contacts adds only private fields; names stay on students / profiles; past students listed; gender | ✅ | 1 | Gender added; names stay on the one students / profiles row |
-| I5 | Records: student by ID; profile FIDE ID / ratings pre-fill; tournament record links to the session | ⚠️ | 1 + 6 | Session link ✅ (Group D); pre-fill still from the locked FIDE ID |
+| I5 | Records: student by ID; profile FIDE ID / ratings pre-fill; tournament record links to the session | ⚠️ | 1 + 6 + 7a (G9) | Session link ✅ (Group D); pre-fill still from the locked FIDE ID |
 | I6 | Fees follow joining / leaving dates; never block scheduling or attendance; Today totals only when unlocked | ✅ | — | |
 | I7 | Page PINs reuse the delete-PIN hashing and attempt limits; deletion PIN unchanged and separate | ✅ | — | |
 | I8 | One Audit page over audit_logs, attendance / fee / security audit, engine activity log, deleted-records ledger; old audit types readable | ⚠️ | 7 | Activity log + ledger missing |
@@ -474,7 +476,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | I12 | **(new)** Month lifecycle: Build → review → Lock → Publish sessions + quotas; a re-run never changes a published class | ✅ | 3 | Build (queued) → review → **Publish & lock** (engine Finalized + `class_sessions` + quotas, `schedule_months`) → a locked month is never rebuilt; Unlock with typed confirmation; all audited |
 | I13 | **(new)** A student created in Students reaches the engine at once (code + scheduling row) | ✅ | 1 | Every current student with a Clevermate ID is in `scheduler.students` (typed columns win) |
 | I14 | **(new)** Coach account ↔ engine coach rules by account id, not name | ✅ | 1 | Engine coaches = coach accounts (`coach_scheduling.engine_key`, linked by profile id); name-only Excel trainers kept |
-| I15 | **(new)** Break / leave / restore → future sessions, quota (MKCA `adjusted_quota`), fee months | ⚠️ | 4 | Remove → Past only |
+| I15 | **(new)** Break / leave / restore → future sessions, quota (MKCA `adjusted_quota`), fee months | ⚠️ | 7a (G18, Q51) | The list's "Remove" sets Past only (the engine still plans the student); the profile's Mark as left is correct |
 | I16 | **(new)** Coach set inactive → their classes flagged for reassignment (MKCA COACH_INACTIVE) | ⚠️ | 4 | `coach_status` and `coach_rules.active` not linked |
 | I17 | **(new)** A Day Planner / Action Center change after publishing updates `class_sessions` (Today, Finish class, coach schedule) | ✅ | 3 | After every successful engine change through the proxy, the touched published months are re-published into `class_sessions` (Changed marker + exception id) |
 | I18 | **(new)** Holidays, tournament conversion and absence reschedules share one preview → confirm → apply → undo service | ✅ | 5 + 6 | server/core/changeSets.ts |
@@ -486,7 +488,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 
 | # | Feature | Status | Step |
 |---|---|:-:|:-:|
-| N1 | **Clevermate ID** for every student (`CM00001`…, in creation order; not for coaches): given automatically when the student is created, never reused or changed, shown next to the name everywhere (lists, pickers, schedules, reports, messages, exports, audit), searchable in the picker | ⚠️ | 1 + 4 |
+| N1 | **Clevermate ID** for every student (format changed 2026-11-17 to `CM` + batch letter + level + 001, e.g. `CMI1001` — G2; was `CM00001`…, in creation order; not for coaches): given automatically when the student is created, never reused or changed, shown next to the name everywhere (lists, pickers, schedules, reports, messages, exports, audit), searchable in the picker | ⚠️ | 1 + 4 |
 | N2 | **Monthly quota = 12 for every student** (academy setting, not edited per student); extra classes go into an existing class or a new slot; approving beyond 12 is accepted and flagged "over quota" | ⚠️ | 5 |
 | N3 | **Morning on request**: a student who asks for a 6 AM (6–8 AM) class gets one when a coach is free that morning | ✅ | 3 |
 | N4 | **Engine mode buttons** in Build schedule: **Straight** (own level only, default) and **Mixed** (exactly MKCA: one level apart only when nothing else fits, with the admin's OK); levels 1–2 never mix in either | ✅ | 3 |
@@ -497,6 +499,35 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | N9 | **Manual tournament** on any date (created by the academy); every student added (e.g. students who were on leave) uses **one class of their 12** once their attendance is approved | ✅ | 6 |
 | N10 | **Weekday compensation tournament** (mixed levels / batch types allowed by the admin) offered by the Reschedule button for a missed class | ✅ | 6 |
 | N11 | **Grand tournament** once a month: levels 3–6 and 7–10, 7:00–8:30 PM, any coach, counts as one of the 12; date set by the admin (usually the month before) like an academy holiday for levels 3–10 only — the engine moves their classes of that day (preview → apply → undo); levels 1–2 keep their classes | ✅ | 6 |
+
+## G. Student lifecycle & FIDE history (owner request 2026-11-17, `docs/features/06_student_lifecycle_and_fide.md`) — Step 7a
+
+Status is what exists **today**, before Group E. Q# = `OPEN_QUESTIONS.md`.
+
+| # | Feature | Today in Clevermate | Status | Step |
+|---|---|---|:-:|:-:|
+| G1 | Add / Edit Student form: **Clevermate details** block (ID, Credit, Time zone) | ID shown only in the dialog subtitle; no block | ⚠️ | 7a |
+| G2 | Clevermate Student ID unique, automatic, never reused, **format `CM` + batch letter + level + 001 (`CMI1001`)**; existing IDs re-issued once, old ID kept as alias | `student_code` CM00001… in creation order (trigger + `next_clevermate_id()`); check for a unique index | ⚠️ | 7a (Q48 ✅, Q55) |
+| G3 | **Clevermate Credit**: number typed by hand only, never calculated, staff only, audited | — | ❌ | 7a (Q49) |
+| G4 | **Time zone** default IST; every date of the feature in IST | `region_timezone` free text, unused | ⚠️ | 7a (Q50) |
+| G5 | FIDE Classical / Rapid / Blitz, each with **its own FIDE ID and rating**, independent, students **and** coaches, any combination or none | One FIDE ID + three ratings | ⚠️ | 7a (Q47 ✅) |
+| G6 | **"Unrated"** shown everywhere for a missing rating (never 0 / null / blank) | Blank / "—" | ❌ | 7a |
+| G7 | **Rating history** per format (rating and ID changes), append-only; registration values = baseline, no invented tournament records | — | ❌ | 7a |
+| G8 | A newer FIDE tournament record updates the current rating, keeps the ID, appends the old rating; older records only add history | Records keep their own FIDE values; the profile is not updated | ❌ | 7a |
+| G9 | One current rating read by profile, Students list, Records pre-fill, Today / dashboards, exports | Records pre-fill from the locked `student_fide_ids` (I5) | ⚠️ | 7a |
+| G10 | **Four actions in one horizontal row** on each Current Students row (Convert · Change preference time · Break · Student left), **exactly as MKCA** (layout and behaviour) + profile header | List row has Edit + Remove only; break / convert / leave live in profile → Breaks & level | ❌ | 7a (Q52) |
+| G11 | **Convert** I ↔ S ↔ G: choose the new batch, preview → confirm, old seat released at once | Engine batch-type conversion with confirm (M8.08); no batch choice, no seat preview | ⚠️ | 7a |
+| G12 | Convert: never two active batches; no fit → **Conversion pending** ticket | — | ❌ | 7a (Q53) |
+| G13 | **Change preference time**: shows saved preferences; Save = pending request + Action Center ticket; live schedule untouched until resolved | Availability is edited directly on the form and reaches the engine | ❌ | 7a |
+| G14 | **Break**: start, expected end (required), reason → On break, seat freed, paused schedule kept | Break with optional end + note (M8.09); no paused-schedule view | ⚠️ | 7a |
+| G15 | Break: **no auto-resume**; not planned (next month's build too) until a resume is confirmed | The engine plans again after the end date | ❌ | 7a |
+| G16 | Break reminders: **72 h before** the expected end + **end date reached** → Action Center | — | ❌ | 7a |
+| G17 | **Resume early** → Active at once + Resume — reassign ticket (paused pattern first) | "Back from break" without a reassign step | ⚠️ | 7a |
+| G18 | **Student left**: date + reason; one service for list and profile; out of every future class, batch, build; seats freed; nothing deleted | Profile Mark as left ✅; list Remove = status only (I15) | ⚠️ | 7a (Q51) |
+| G19 | **Past Students** view with the complete history (profile, ID, FIDE history, tournaments, attendance) | Past tab with basic columns; profile readable | ⚠️ | 7a |
+| G20 | One lifecycle status **Active / On break / Left** read by the engine, Batches, pickers, Tournaments, Finish class, Today | current / past + engine breaks, read separately | ❌ | 7a |
+| G21 | Action Center → **Student changes** (Preference change, Conversion pending, Break ends soon, Break end reached, Resume — reassign), never duplicated | — | ❌ | 7a |
+| G22 | Audit rows for every action (module People / Action Center, before → after) | Engine actions audited as method + path only | ⚠️ | 7a + 7b |
 
 ## Appendix 1 — MKCA API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
 

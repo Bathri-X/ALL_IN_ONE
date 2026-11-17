@@ -2,6 +2,34 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group E started — Step 7a database plan · 2026-11-17 · **waiting for the owner's OK**
+
+The code named by features/06 and MKCA's break / convert / leave code were read. The database plan is in
+`docs/ARCHITECTURE_PLAN.md` §9, "Step 7a — database plan". Nothing is built yet. Findings that change the outline:
+the engine already never auto-resumes a break; **Reactivate / Restore / Remove are broken on Postgres** (the engine
+can't see past students), and the fix is in the engine view; Convert also releases past classes and never touches batch
+seats; Credit needs its own staff-only table because coaches can read `students`; the browser can still write
+`students.status` directly. Defaults (a)–(f) are listed at the end of the plan. **Next:** build Step 7a after the
+owner's OK, then Step 7b.
+
+## Group E scope extended — before Group E starts · 2026-11-17 · **Q47–Q55 answered — ready for Group E**
+
+The owner added the **student lifecycle + FIDE history** request. It is prompt.md requirement 15, spec
+`docs/features/06_student_lifecycle_and_fide.md`, FEATURE_MAP section G. Group E is now **Step 7a** (that request) then
+**Step 7b** (Audit page). Nothing is built yet; only the docs changed (prompt.md, ARCHITECTURE_PLAN §9, FEATURE_MAP G + I5
+/ I15, OPEN_QUESTIONS Q47–Q54, DECISIONS, NAVIGATION).
+
+> **Group E session — read first, in this order:** `prompt.md` (requirement 15, Step 7a / 7b, groups) → this note → the
+> Group D hand-over below → `docs/DECISIONS.md` (the 2026-11-17 planning entries) → `docs/OPEN_QUESTIONS.md` (Q47–Q54) →
+> `docs/features/06_student_lifecycle_and_fide.md` → `docs/FEATURE_MAP.md` section G → `docs/ARCHITECTURE_PLAN.md` §9 Step 7a.
+> Owner answers (2026-11-17): Clevermate ID format `CMI1001` (CM + batch letter + level + 001, kept for life even after Convert / level change — Q55);
+> each FIDE format (Classical / Rapid / Blitz) has its own ID and rating, for students and
+> coaches; the other defaults are accepted; whatever exists in MKCA is copied exactly. Inspect the code features/06 names,
+> write the database plan first, show it to the owner, and start only after the owner's OK.
+
+**Next:** Group E (Step 7a: student lifecycle & FIDE history → Step 7b: Audit page) — **switch to Opus 5.5 · xhigh** (Q54),
+then send: `Continue with Group E from prompt.md`.
+
 ## Hand-over — Group D (Steps 5–6: absences, holidays, tournaments) · 2026-11-17 · **waiting for the owner**
 
 > **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (owner answers and the
@@ -82,7 +110,7 @@ without 🏆? [keep] · Q46 new weekday tournaments from the Tournaments page, R
 **Owner items:** Render Manual Deploy; `scheduler/.env` has an old `scheduler_engine` password (only matters for running the
 engine on this computer).
 
-**Next:** Group E (Step 7: Audit page) — **switch to Sonnet 5.5 · high, then send: `Continue with Group E from prompt.md`**.
+**Next:** ~~Group E (Step 7: Audit page) — switch to Sonnet 5.5 · high~~ → replaced 2026-11-17: see "Group E scope extended" at the top (Step 7a + 7b, Opus 5.5 · xhigh).
 
 ### Step 6 — Tournaments ✅ (2026-11-17)
 Engine: `app/engine/tournaments.py` (Sunday tournaments in `_run_engine`, even trimming, explicit classification),

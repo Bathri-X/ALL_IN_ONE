@@ -75,6 +75,39 @@ work that doesn't depend on an answer continues with the default.
     C on Fri 7 Nov 6 PM"]
 38. ✅ ANSWERED (owner: yes) — **Who sees absences?** [admins everywhere; a coach sees absences of their own classes and students]
 
+**Seventh round (ANSWERED 2026-11-17: Q47 = a separate FIDE ID and rating for each format, for every person; Q48 = new ID format `CMI1001`; Q49–Q54 = defaults accepted; Q55 = the ID never changes; everything that exists in MKCA is copied exactly — see `DECISIONS.md`):**
+
+47. ✅ ANSWERED (owner: each format has its own FIDE ID and rating; IDs and ratings change independently; students and coaches) — **One FIDE ID or one per format?** Requirement 1 (your answer of 2026-11-16) says one FIDE ID + three ratings. The new
+    request says Rapid, Classical and Blitz each have a rating **and** a FIDE ID. FIDE gives a player one ID. [An ID field
+    in each format row with "Same ID for all formats" ticked, so normally one ID is stored for all three. Untick it to type
+    different IDs. Coaches keep one ID.]
+48. ✅ ANSWERED (owner: `CM` + batch first letter + level number + `001`, e.g. `CMI1001`) — **Clevermate Student ID: automatic or typed?** The automatic `CM00001…` (Q35) is already unique and never changes.
+    [Keep it automatic and read-only. No second ID column. "Not conflated with academy IDs" = it is never an old MKCA code.]
+49. **What is "Clevermate Credit"?** (A count of credits? Money? Can it have decimals? Who may see it — coaches? Should it be
+    behind the Fees PIN?) [A plain number ≥ 0 with up to 2 decimals, typed by Admin / Super Admin only, never calculated
+    or changed by anything else, never shown to coaches, not behind a PIN, every change audited]
+50. **Time zone: display only?** [Yes. It is stored with the student (default IST) and shown on the profile. Classes stay in
+    academy time (IST), and every date of breaks, reminders and leaving is an IST date. No converting of class hours for
+    overseas students.]
+51. **Quota in a month with a break or a leaving date.** For holidays the quota stays 12 (your decision). A break or
+    leaving is the student's own choice. [MKCA's adjusted quota: classes inside the break, or after the leaving date, are
+    not owed and not compensated; a full month is still 12]
+52. **Where the four buttons go, and the status names.** "Student Records" in the request = People → Students (Current /
+    Past) and the Student profile, **not** the Achievements page (which features/02 also calls "student records").
+    [The four buttons go on every Current Students row in one line, and on the profile header. The screens say Active / On
+    break / Left; the database keeps its working `current` / `past` values plus the engine's break records, and one
+    status function joins them]
+53. **Convert with no free seat.** You wrote "release the old seat immediately", even when the new placement isn't
+    possible yet. Then the student has no classes until the Action Center ticket is solved. [Yes, as you wrote. The
+    preview warns "no classes from <date> until placed".]
+54. **Model for Group E.** Group E was the Audit page alone (Sonnet 5.5 · high). With Step 7a it now also changes the
+    database, the engine's planning, seats in published months and the Action Center, like Group D. [Opus 5.5 · xhigh
+    for the whole of Group E]
+55. ✅ ANSWERED (owner: keep the original ID for life) — **Does the Clevermate ID change when the batch type or level changes?** The new ID shows both (`CMI1001` = Individual,
+    Level 1). After a Convert to Group or a move to Level 2 it would no longer match. [Keep the ID for life (it shows the
+    batch type and level at joining), so every record, audit row and export keeps its link. The other choice: give a new
+    ID (e.g. `CMG1001`) and keep the old one as a searchable alias.]
+
 **Sixth round (ANSWERED 2026-11-17: owner accepted all defaults; was open, from Group D — see the hand-over in PROGRESS.md; defaults in brackets are what is built):**
 
 42. **Demo attendance on the live demo data.** `npm run seed:demo -- --attendance` submits (as each demo coach) and approves

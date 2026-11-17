@@ -1,7 +1,8 @@
-# Architecture plan — integration & expansion (prompt.md Steps 1–8)
+# Architecture plan — integration & expansion (prompt.md Steps 1–8; Step 7 = 7a + 7b since 2026-11-17)
 
 Status: **approved by the owner 2026-11-16; Groups B (Steps 1–3), C (Step 4) and D (Steps 5–6) built.** Groups B–F follow this plan; any change is made here
-and explained in `DECISIONS.md`.
+and explained in `DECISIONS.md`. **2026-11-17: Group E now has two steps.** Step 7a is the owner's student lifecycle + FIDE
+history request (`docs/features/06_student_lifecycle_and_fide.md`, prompt.md requirement 15); Step 7b is the Audit page.
 
 > **Changes made while building Step 1** (details in `DECISIONS.md`, 2026-11-16 Group B): Squad keeps the engine code `L`
 > internally (S ↔ L at the views); morning / tournament / quota settings are one row `academy_settings`; availability is
@@ -503,14 +504,143 @@ any date, added students use one class of their 12 (N9). 3. Weekday compensation
 4. Grand tournament (N11) on the holiday flow. 5. Tournament markers everywhere + records linked to the session (T1–T4, I2,
 I5). 6. Checks + commit, hand-over (end of Group D).
 
-### Step 7 — Audit page (Group E) · Step 8 — Integrity & live checks (Group F)
-As in sections 4.2 / 7 / 8: audit by module with before → after and IST (R12, I8); then integrity check, live security
-suite, approval race test, mobile + accessibility pass, FEATURE_MAP all ✅ (U3).
+### Step 7a — Student lifecycle & FIDE history (Group E, first) — `docs/features/06_student_lifecycle_and_fide.md`
+Start of the group: read features/06 and FEATURE_MAP section G, then the code it names (`StudentForm.tsx`, `StudentsPage.tsx`,
+`StudentSchedulePanel.tsx`, `student_save()` / students trigger in `20261123010000_people_model.sql`,
+`20261119000000_records.sql`, the engine break / convert / leave / reactivate endpoints and their Postgres tables,
+`server/core/changeSets.ts`, `absence_cases` + Action Center sections). Write the plan for the database changes
+**before** any screen and show it to the owner (rule 9.0.2; Q47–Q54 are answered). Where MKCA already has the action,
+copy MKCA exactly (owner 2026-11-17). Then, in this order:
+1. **Migration `20261127000000_student_lifecycle.sql`** (it sorts after `20261126010000_records_session`; additive and
+   idempotent): the **new Clevermate ID format** `CM` + batch letter + level + 001 (`CMI1001`, Q48) with
+   one locked counter per batch type + level, existing IDs re-issued once everywhere the engine stores them (dry run +
+   unchanged-schedule test, old ID kept in `previous_codes`), `students.clevermate_credit`, `region_timezone` default
+   `Asia/Kolkata`, a unique index on `upper(student_code)` if missing, its own FIDE ID + rating per format on `students` **and** `profiles` (Q47 answered; the old `fide_id` copied once into each rated format), rating checks 1–3500;
+   `student_fide_rating_history` (append-only + baseline rows from today's values, source `registration`);
+   `student_preference_requests`; `student_break_details` (by engine break id: expected end, reason, paused pattern);
+   `student_action_tickets` (open-ticket unique index); the one lifecycle status function / view; `SECURITY DEFINER`
+   functions with `p_actor` + audit in the same transaction; RLS / grants like the other tables; coaches never get credit
+   or history — G1–G9, G20–G22.
+2. **Engine**: on-break and left students are never planned. A break is sent open-ended until a resume is confirmed (no
+   auto-resume), and next month's build leaves them out. Resume tries the paused pattern first. pytest on SQLite and
+   Postgres mode — G15, G20.
+3. **Services + routes** (`auth: staff`): convert (preview → confirm through the change sets, old seat released, one
+   active batch, fallback ticket), change preference (pending request + ticket only), break / extend / resume early /
+   cancel, student left / reactivate. The list and the profile share them; the list's old "Remove" goes through Student
+   left (closes I15). The FIDE ledger hook goes in the records save — G10–G19.
+4. **Action Center → Student changes** (five kinds, idempotent `student_ticket_sync()` on Action Center / Today load,
+   decisions with Undo) + the Today count — G16, G17, G21.
+5. **Screens**: the Clevermate details block + FIDE per format on the Students form, the shared "Unrated" formatter
+   everywhere, one row of four actions on Current Students (MKCA layout) and on the profile header, the Past Students
+   history view, the FIDE history card — G1, G5, G6, G9, G10, G19.
+6. The owner's 7 acceptance tests (features/06) as DB / pytest / offline security tests, then checks + commit.
+
+#### Step 7a — database plan (written 2026-11-17 after reading the code; **waiting for the owner's OK**)
+
+**What the code showed (it changes parts of the outline above):**
+1. **The engine already never auto-resumes.** An active break blocks the student from its start until the admin confirms
+   the return, whatever the end date (`student_status.blocked_range`), and the month build leaves out a student whose
+   break covers the whole month (`trigger_scheduling_run`). So the expected end goes to the engine as MKCA sends it
+   (`end_date`), nothing is sent "open-ended", and G15 needs proving tests, not new engine code.
+2. **Reactivate is broken on Postgres.** `scheduler.students` lists only `current` students, so the engine can't find a
+   past student (404) and the profile's Breaks & level tab hides the button. The list's **Restore** makes a student
+   current in Clevermate while the engine record still says LEFT, so they are never planned. The list's **Remove** hides
+   the student from the engine completely, so a re-publish also drops them from that month's *earlier* class rosters.
+3. **The engine's Convert** takes the student out of every class of the month that no longer fits, past dates included,
+   and never touches the master batches (People → Batches seats).
+4. **Every signed-in user, coaches included, can read `students`.** A Credit column there would reach coaches.
+5. **The browser can still write `students.status` directly** (a column grant). That is how Remove / Restore skip the
+   engine.
+6. `upper(student_code)` is already unique. Student codes are stored as text inside the engine's JSON (month builds,
+   baselines, exceptions, batches, deleted records, activity log, student extras) and inside Clevermate JSON (change
+   sets, absence-case suggestions, tournament groups, build summaries). Class ids and session keys never contain a code,
+   so a one-time rename keeps every published class, roster and attendance link.
+
+**Migration A — `20261127000000_student_lifecycle.sql`** (additive, idempotent, one transaction):
+
+| Object | Change |
+|---|---|
+| `student_id_counters` (new) | `(batch_type I/S/G, level) → last_number`; `next_clevermate_id(batch_type, level)` takes the next number under the row lock (`CMI1001`, `CMG3001`, `CMS10001`; after 999 the number grows). Never reused, never changed after Convert / level change (Q55). A student saved without a batch type gets the ID when the batch type is first saved. |
+| `students` | `previous_codes text[]` (old IDs, searched by the picker) · `fide_classical_id / fide_rapid_id / fide_blitz_id` (3–12 digits) · ratings checked **1–3500** (0 refused; any stored 0 becomes Unrated) · `region_timezone` default `Asia/Kolkata` (blanks filled, must be a real time zone) · `left_on date` (leaving date, IST). `fide_id` stays for old readers, copied once into each rated format, no longer written. |
+| `profiles` (coaches) | the same three FIDE ID + rating pairs, same checks, same one-time copy. |
+| `student_credits` (new, staff only) | `student_id → credit numeric(10,2) ≥ 0`, typed only. A separate table because coaches can read `students` (finding 4). No browser access; read / written only by staff functions. Every change audited before → after. |
+| `fide_rating_history` (new, append-only) | students **and** coaches (`person_kind` + id), per format: `fide_id`, `previous_fide_id`, `rating` (null = Unrated), `previous_rating`, `source` (registration · tournament_record · manual_correction), `tournament_record_id`, `rated_on`, note, who / when. The existing `forbid_audit_change()` guard; no UPDATE / DELETE / TRUNCATE for anyone. Baseline rows from today's values (source registration). **Rule:** the current ID + rating on `students` / `profiles` is always the latest history row by `rated_on`, set in the same transaction, so an older-dated record only adds history. |
+| `student_break_details` (new, insert-only) | by the engine's break id: the **paused schedule** (weekdays, start times, coach, class) and the master batch whose seat was freed. Not a second break list: start, expected end, note and status stay in the engine's break record. |
+| `student_preference_requests` (new) | old + new availability / time preference, reason, status `pending → applied / scheduled (from next month) / rejected`, effective month, decided by / at. One open request per student (unique index); saving again edits it. |
+| `student_action_tickets` (new) | kinds `preference_change · conversion_pending · break_ends_soon · break_end_reached · resume_reassign`, `ref_id` (request / break + end date / conversion), status `open → decided / closed / undone`, decision, note, due date, data (plans), change set, who / when. **Unique `(student_id, kind, ref_id)` while open**; every create is `insert … on conflict do nothing`. |
+| `change_sets.kind` | `+ student_change` (Convert placement, preference re-plan, resume reassign). |
+| `scheduler.students` view + its write trigger | **Fixes finding 2.** Past students are listed as `status: LEFT` with `left_date` / `left_reason`, exactly like MKCA's own database. The engine's `is_student_active()` keeps them out of planning, and its `left_before()` keeps their classes before the leaving date as history. Engine LEFT ↔ `status = 'past'` (+ `left_on`); the trigger no longer forces `current` on every engine write. |
+| Grants | `update (status)` on `students` revoked from browsers (finding 5). Status changes only through the Student left / Reactivate services. New tables: RLS on, no browser grants, `SECURITY DEFINER` functions with `p_actor` that re-check the role, audit in the same transaction (rule 5 / 6). |
+
+Functions in A: `student_lifecycle()` (the one status: **Active** · **On break** = an engine break started and not
+resumed or cancelled · **Left** = past; staff get the dates, coaches the status only) · `people_search` (+ old IDs, +
+status) · `student_save` (+ credit, time zone, FIDE per format with registration / manual-correction history rows) ·
+coach FIDE save (same) · `records_save` (a FIDE record with a format + rating adds a `tournament_record` history row, and
+its ID becomes that format's ID if given) · `fide_history()` (record names only after the Records unlock) ·
+`student_ticket_sync(today)` (idempotent, IST, a fixed `today` for tests: "ends soon" from 3 days before the expected
+end, "end reached" on the date, which closes "ends soon"; tickets of a resumed / cancelled / extended break close) ·
+ticket decide / undo · `students_past_list()` · the service bookkeeping for Convert, Change preference, Break,
+Student left and Reactivate · `attendance_quota_rows`: the leaving month owes only classes before the leaving date,
+later months are "not enrolled" (Q51).
+
+**Migration B — `20261127010000_reissue_student_ids.sql`** (separate file, so it can be dry-run alone):
+- `student_code_reissues` (old → new, kept for good): every `CM00001`-style ID gets a new one, numbered per batch type +
+  level by joining date (then creation, then old ID). Other codes, such as MKCA-style codes from an Excel import, are left alone.
+- `students.student_code` updated with the ID trigger off **inside this transaction only**; one `student.id_reissued`
+  audit row per student (from → to); the old ID is added to `previous_codes`.
+- The same old → new swap, matching the exact old-ID token only, in **every text column of every table in schema
+  `scheduler`** (found from the catalogue, not a hand list) and in the Clevermate JSON columns: `change_sets.input /
+  plan / result`, `absence_cases.suggestion / compensation`, `tournaments.groups`, `schedule_months.build_summary`,
+  `class_sessions.tournament`.
+- **Not changed:** the audit tables. They are append-only history; the old IDs there are found through
+  `previous_codes`.
+- Safety inside the migration: counts per table before and after; a snapshot of every published session (key, date,
+  time, coach, roster) compared after the rename; any difference, or an old ID still found, rolls everything back.
+- `npm run db:reissue-ids -- --dry-run` runs the file and rolls back, printing the counts. Apply it while nobody is
+  editing schedules, then Render → Manual Deploy (needed for the engine changes anyway) so the engine reloads.
+
+**Engine changes** (`scheduler/`, MKCA's own profile unchanged, pytest on SQLite + Postgres mode):
+1. Convert takes an **effective date** (Clevermate profile): only classes from that date are released; past classes stay.
+2. `POST /api/master/students/{id}/break/{break_id}/extend` (new end date, audited in the engine log).
+3. A student with a preference change "from next month" is **placed afresh** in that month's build (marker in the
+   student's engine extras, like a level change).
+4. `POST /api/plans/student-replan`: the student's own future classes counted as freed, with new availability / batch
+   type / routine, giving MKCA's three tabs (Same routine · Best fit · Finish soonest) as remove + add operations for **one
+   change set** (preference re-plan, Convert placement, resume). For a resume, Same routine is the paused schedule
+   (the option builder's `recurring_slots`).
+5. Clevermate profile: the "break ends" notice uses 3 days (MKCA's 2 stay in MKCA's profile); in the Action Center it
+   shows as the two tickets, never as a second card.
+6. Proving tests: acceptance 5 (left out of next month's build, also after the expected end while not resumed); a left
+   student keeps their classes before the leaving date in Postgres mode; reactivate works on Postgres.
+
+**Services** (`/api/students/:id/convert/preview|apply`, `…/preference`, `…/break`, `…/break/:breakId/extend|resume|cancel`,
+`…/leave`, `…/reactivate`, `/api/student-tickets…`, all `auth: 'staff'`): the engine call first, then the Clevermate
+bookkeeping in one transaction, and if that fails the engine change is undone (the change-set rule). **Break** and
+**Student left** keep MKCA's mechanism: the engine leaves the student out of those days, nothing is deleted, and Cancel
+break / Reactivate bring everything back. Break and Convert also take the student out of their master batch (the freed
+seat, kept in the break details). Classes are only added or moved through change sets, with Undo.
+
+**Defaults used unless the owner says otherwise:**
+- (a) Row order = MKCA's **Convert… · Edit · Break · Left**, with the new **Change preference time** after Edit. The
+  order in features/06 put Edit first; "exactly as MKCA" wins.
+- (b) Break frees the master-batch seat (MKCA keeps it; the owner's rule). Resume offers the old batch first while it has
+  a free seat, then the engine's plans.
+- (c) Credit lives in its own staff-only table (finding 4). The form and the profile look the same.
+- (d) Old single FIDE ID: copied into each format that has a rating, or into Classical when none has one. The live
+  database has no FIDE data today.
+- (e) "Apply from next month" takes effect when that month is built or on its 1st, whichever comes first. The current
+  month keeps its classes.
+- (f) The history table is `fide_rating_history` (students and coaches), not `student_fide_rating_history`.
+
+### Step 7b — Audit page (Group E, second) · Step 8 — Integrity & live checks (Group F)
+As in sections 4.2 / 7 / 8: audit by module with before → after and IST (R12, I8), including 7a's new audit types
+(features/06 F); then integrity check, live security suite, approval race test, mobile + accessibility pass, FEATURE_MAP
+all ✅ (U3).
 
 | Group | Steps | Model · effort |
 |---|---|---|
 | B | 1 · 2 · 3 | Opus 5.5 · xhigh |
 | C | 4 | Sonnet 5.5 · high |
 | D | 5 · 6 | Opus 5.5 · xhigh |
-| E | 7 | Sonnet 5.5 · high |
+| E | 7a · 7b | Opus 5.5 · xhigh (was Sonnet 5.5 · high before 7a was added, 2026-11-17 — Q54) |
 | F | 8 | Opus 5.5 · max |

@@ -10,7 +10,7 @@ Principle: **order by how often the job is done, not by data type.** Daily work 
 | 2 | | **Approvals** `badge = pending count` | Attendance requests inbox, direct attendance entry | daily |
 | 3 | | **Schedule** | Day Planner · Week · Month Plans · Action Center `badge` · Coach Workload | daily |
 | 4 | | **Messages** | WhatsApp coach schedule · Daily class report · copy/share | daily |
-| 5 | **People** | **Students** | Current · Past · → Student Profile (360°) | daily |
+| 5 | **People** | **Students** | Current · Past · row actions Convert · Change preference time · Break · Student left (features/06) · → Student Profile (360°) | daily |
 | 6 | | **Coaches** | List · availability · scheduler rules · accounts (create, reset, activate) | weekly |
 | 7 | **Teaching** | **Class Reports** | Weekly class reports, last-class search | weekly |
 | 8 | | **Curriculum** | Level view · Entire view | weekly |
