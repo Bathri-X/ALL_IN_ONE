@@ -54,7 +54,7 @@ tournaments) · Postgres mode 323 / 324 (the known September-replay artefact). *
 the new engine on the live data — the engine's own database password in `scheduler/.env` is out of date, and running it
 with the web's database login was not allowed here. Your browser check below is the first real run.
 
-**Before you test: Render → Manual Deploy** (branch `integration-expansion`). Until then the screens that ask the engine
+**Before you test: push the branch** (the Group D commits are only on this computer — tell me and I push) **, then Render → Manual Deploy** (branch `integration-expansion`). Until then the screens that ask the engine
 (make-up options, holidays, tournaments) answer "not found".
 
 **Please check in the browser**
