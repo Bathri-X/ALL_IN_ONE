@@ -10,6 +10,7 @@ import { resolveActor } from './core/actor';
 import { makeRequirePageAccess } from './core/locks';
 import { dbLockStore } from './routes/locks';
 import { buildRoutes } from './routes';
+import { logRefusedRequest } from './routes/audit';
 
 export type { ApiRequest, ApiResponse } from './core/http';
 export { generateTempPassword } from './routes/accounts';
@@ -21,7 +22,7 @@ function securityLog(event: string, data: Record<string, unknown>) {
 let router: Router | null = null;
 export function getRouter(): Router {
   if (!router) {
-    router = new Router({ resolveActor, requirePageAccess: makeRequirePageAccess(dbLockStore) });
+    router = new Router({ resolveActor, requirePageAccess: makeRequirePageAccess(dbLockStore), onRefused: logRefusedRequest });
     router.add(...buildRoutes());
   }
   return router;

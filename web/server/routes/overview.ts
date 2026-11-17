@@ -33,6 +33,9 @@ export const overviewRoutes: RouteDef[] = [
       const admin = getAdmin();
       const { date: today, minutes: nowMin } = local();
       const month = today.slice(0, 7);
+      // Action Center → Student changes: the date tickets are opened first (idempotent), then counted (features/06 E)
+      await rpc('student_ticket_sync', { p_today: today }).catch(() => undefined);
+      const studentChanges = await admin.from('student_action_tickets').select('id', { count: 'exact', head: true }).eq('status', 'open');
       const [sessions, recent, pending, quota] = await Promise.all([
         loadSessions({ from: today, to: today }),
         loadSessions({ from: addDays(today, -2), to: today }),
@@ -65,6 +68,7 @@ export const overviewRoutes: RouteDef[] = [
         today,
         classes: sessions.map((s) => ({ id: s.id, start_time: s.start_time, end_time: s.end_time, coach_name: s.coach_name, coach_id: s.coach_id, batch_label: s.batch_label || s.level_name, students: s.students.length, status: statusOf(s) })),
         approvals: { count: pending.count || 0, top: pending.data || [] },
+        student_changes: studentChanges.count || 0,
         not_submitted: notSubmitted.map((s) => ({ id: s.id, class_date: s.class_date, start_time: s.start_time, coach_name: s.coach_name, batch_label: s.batch_label || s.level_name, students: s.students.length })),
         quota: { low: low.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), low_count: low.length, zero: zero.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), zero_count: zero.length },
       });
@@ -79,7 +83,7 @@ export const overviewRoutes: RouteDef[] = [
       if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
       const { data: s, error } = await getAdmin()
         .from('students')
-        .select('id, full_name, level, level_unresolved, batch_type, status, student_code, joining_date, left_at, chesscom_username, lichess_username, region_timezone, tournament_pref, notes, assigned_coach_id, coach:profiles!students_assigned_coach_id_fkey(full_name)')
+        .select('id, full_name, name_keep_exact, level, level_unresolved, batch_type, status, student_code, previous_codes, joining_date, left_at, left_on, chesscom_username, lichess_username, region_timezone, tournament_pref, notes, assigned_coach_id, availability, time_preference, fide_classical_id, fide_classical, fide_rapid_id, fide_rapid, fide_blitz_id, fide_blitz, coach:profiles!students_assigned_coach_id_fkey(full_name)')
         .eq('id', ctx.params.id)
         .maybeSingle();
       if (error) throw new HttpError(500, 'Could not load the student.');

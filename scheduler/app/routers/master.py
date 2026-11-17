@@ -590,6 +590,90 @@ def cancel_student_break(student_id: str, break_id: str):
     return {"status": "success", "student_id": student_id, "break": brk}
 
 
+class ExtendBreakRequest(BaseModel):
+    end_date: str
+
+
+@router.post("/api/master/students/{student_id}/break/{break_id}/extend")
+def extend_student_break(student_id: str, break_id: str, req: ExtendBreakRequest):
+    """Clevermate (features/06 C3): a new expected end for a break that is still running (never resumes the student)."""
+    from app.engine.student_status import validate_new_break
+    s = _stored_student_or_404(student_id)
+    brk = next((b for b in s.get("breaks") or [] if b.get("break_id") == break_id), None)
+    if brk is None or brk.get("status") != "active":
+        raise HTTPException(status_code=404, detail="No active break with that id.")
+    start = _parse_day(brk["start_date"], "Start date")
+    end = _parse_day(req.end_date, "End date")
+    if end is None or end < start:
+        raise HTTPException(status_code=400, detail="The new end date must be on or after the break's start date.")
+    others = [b for b in s.get("breaks") or [] if b is not brk]
+    problem = validate_new_break(dict(s, breaks=others), start, end)
+    if problem:
+        raise HTTPException(status_code=400, detail=f"Break not extended. {problem}")
+    before = {"breaks": copy.deepcopy(s.get("breaks") or [])}
+    old_end = brk.get("end_date")
+    brk["end_date"] = end.isoformat()
+    brk.setdefault("extensions", []).append({"from": old_end, "to": end.isoformat(), "on": clock.today().isoformat()})
+    _save_student_status_change(s, "EXTEND_STUDENT_BREAK", before, _months_between(start, end))
+    return {"status": "success", "student_id": student_id, "break": brk}
+
+
+class BatchMembersRequest(BaseModel):
+    add: List[str] = []
+    remove: List[str] = []
+
+
+@router.post("/api/master/batches/{batch_id}/members")
+def batch_members_api(batch_id: str, req: BatchMembersRequest):
+    """
+    Clevermate (features/06 C1 / C3): releases or takes one seat in a master batch without re-sending the whole batch.
+    A student joins only a batch of their own batch type, never over its maximum, and leaves any other batch (one active
+    batch per student).
+    """
+    ensure_active_data()
+    batches = load_master_batches_db()
+    b = next((x for x in batches if x.get("batch_id") == batch_id), None)
+    if b is None:
+        raise HTTPException(status_code=404, detail=f"Batch {batch_id} not found.")
+    students_by_id = {s["student_id"]: s for s in _m.ACTIVE_DATA["students"]}
+    b_type = normalize_batch_type(b.get("batch_type"))
+    drop = set(req.remove or [])
+    ids = [x for x in (b.get("student_ids") or []) if x not in drop]
+    added = []
+    for sid in dict.fromkeys(req.add or []):
+        if sid in ids:
+            continue
+        s = students_by_id.get(sid)
+        if s is None:
+            raise HTTPException(status_code=400, detail=f"Unknown student '{sid}'.")
+        if normalize_batch_type(s.get("batch_type")) != b_type:
+            raise HTTPException(status_code=400, detail=f"{s.get('student_name')} ({sid}) is a {s.get('batch_type')} student and cannot join a {b_type} batch.")
+        ids.append(sid)
+        added.append(sid)
+    cap = int(b.get("capacity_max") or batch_max_capacity(b_type, _m.CURRENT_CONFIG) or 0)
+    if added and cap and len(ids) > cap:
+        raise HTTPException(status_code=400, detail=f"{b.get('batch_name')} is full ({len(ids) - len(added)} of {cap}).")
+    before = {"student_ids": list(b.get("student_ids") or [])}
+    for other in batches:
+        if other is b or not added or not set(added) & set(other.get("student_ids") or []):
+            continue
+        other["student_ids"] = [x for x in other.get("student_ids") or [] if x not in added]
+        other["students"] = [x for x in other.get("students") or [] if x.get("student_id") not in added]
+        other["student_count"] = len(other["student_ids"])
+        save_single_batch_db(other)
+    known = {x.get("student_id"): x for x in b.get("students") or []}
+    b["student_ids"] = ids
+    b["students"] = [known.get(sid) or {"student_id": sid, "student_name": (students_by_id.get(sid) or {}).get("student_name", sid),
+                                        "student_level": (students_by_id.get(sid) or {}).get("student_level")} for sid in ids]
+    b["student_count"] = len(ids)
+    save_single_batch_db(b)
+    log_audit_event_db(user="Admin", action="BATCH_MEMBERS", entity_type="BATCH", entity_id=batch_id, before=before,
+                       after={"student_ids": ids, "added": added, "removed": sorted(drop)}, violated_rules=[],
+                       source_page="Clevermate", month=clock.today().strftime("%Y-%m"))
+    sync_active_schedule_master_data()
+    return {"status": "success", "batch_id": batch_id, "batch_name": b.get("batch_name"), "student_ids": ids, "capacity_max": cap}
+
+
 @router.post("/api/master/students/{student_id}/leave")
 def mark_student_left(student_id: str, req: LeaveRequest):
     """
@@ -676,15 +760,23 @@ def convert_student_batch_api(req: ConvertBatchRequest):
     student_map = {s["student_id"]: s for s in _m.ACTIVE_DATA["students"]}
     eff = get_effective_schedule(req.month)
     all_classes = eff.get("scheduled_classes", [])
+    if req.dry_run:
+        import copy as _copy
+        student_map = _copy.deepcopy(student_map)
+        all_classes = _copy.deepcopy(all_classes)
     res = handle_batch_type_conversion(
         student_id=req.student_id,
         new_batch_type=req.new_batch_type,
         all_classes=all_classes,
         student_master_map=student_map,
-        month=req.month
+        month=req.month,
+        effective_date=(req.effective_date or None),
+        dry_run=req.dry_run
     )
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message"))
+    if req.dry_run:
+        return res
     sync_active_schedule_master_data()
     ScheduleEventBus.emit_change(req.month, student_ids=[req.student_id])
     return res

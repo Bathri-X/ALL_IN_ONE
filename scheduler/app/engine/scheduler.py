@@ -403,6 +403,9 @@ def _run_engine(
                     str(info.get("student_level") or "") != s.student_level
                     or normalize_batch_type(info.get("batch_type")) != normalize_batch_type(s.batch_type)):
                 kinds[s.student_id] = "new"  # level or batch type changed since the locked month: placed afresh
+            elif (kinds.get(s.student_id) == "recurring" and target_dates
+                  and str(getattr(s, "replan_from", None) or "") == month_key(target_dates[0])):
+                kinds[s.student_id] = "new"  # preference change from this month (features/06 C2): placed afresh
 
     # 1. Existing classes: exact replay of protected months, recurring patterns elsewhere
     topups: Dict[str, Dict[str, int]] = {}  # fixed quota: month -> {student: classes still to place}

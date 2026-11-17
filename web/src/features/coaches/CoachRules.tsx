@@ -5,6 +5,7 @@
  * and FIDE (one ID + Classical / Rapid / Blitz). Saved in Clevermate and audited; the engine reads it at once.
  */
 import React, { useEffect, useState } from 'react';
+import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors } from '../../../shared/fide';
 import { Pencil } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, Input, Select, Spinner, Textarea, Toggle } from '../../components/ui';
 import { AvailabilityEditor, AvailabilitySummary } from '../../components/people/AvailabilityEditor';
@@ -31,9 +32,11 @@ interface Coach {
   is_flex: boolean;
   aliases: string[];
   special_comments: string;
-  fide_id: string | null;
+  fide_classical_id: string | null;
   fide_classical: number | null;
+  fide_rapid_id: string | null;
   fide_rapid: number | null;
+  fide_blitz_id: string | null;
   fide_blitz: number | null;
   levels: { level: number; rank: number }[];
 }
@@ -104,9 +107,11 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
     aliases: (coach.aliases || []).join(', '),
     comments: coach.special_comments || '',
     keep: coach.name_keep_exact,
-    fide_id: coach.fide_id || '',
+    fide_classical_id: coach.fide_classical_id || '',
     fide_classical: coach.fide_classical != null ? String(coach.fide_classical) : '',
+    fide_rapid_id: coach.fide_rapid_id || '',
     fide_rapid: coach.fide_rapid != null ? String(coach.fide_rapid) : '',
+    fide_blitz_id: coach.fide_blitz_id || '',
     fide_blitz: coach.fide_blitz != null ? String(coach.fide_blitz) : '',
   });
   const [general, setGeneral] = useState<Availability>(normalizeAvailability(coach.general_availability));
@@ -120,8 +125,14 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setMessage('');
+    const fideErr = fideFieldErrors(f);
+    if (Object.keys(fideErr).length) {
+      setErrors(fideErr);
+      setMessage('Please fix the marked fields.');
+      return;
+    }
+    setBusy(true);
     setErrors({});
     try {
       await apiFetch(`/api/coaches/${coach.profile_id}/scheduling`, {
@@ -139,9 +150,11 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
           aliases: f.aliases.split(',').map((x) => x.trim()).filter(Boolean),
           special_comments: f.comments,
           name_keep_exact: f.keep,
-          fide_id: f.fide_id.trim() || null,
+          fide_classical_id: f.fide_classical_id.trim() || null,
           fide_classical: num(f.fide_classical),
+          fide_rapid_id: f.fide_rapid_id.trim() || null,
           fide_rapid: num(f.fide_rapid),
+          fide_blitz_id: f.fide_blitz_id.trim() || null,
           fide_blitz: num(f.fide_blitz),
         },
       });
@@ -192,14 +205,19 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
           <Field label="Tournament role" htmlFor="cr-role"><Select id="cr-role" value={f.role} onChange={(e) => set('role', e.target.value as Coach['tournament_role'])}>{ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
           <div className="pt-6"><Toggle checked={f.flex} onChange={(v) => set('flex', v)} label="Flex trainer" description="Can cover other levels when needed" /></div>
         </div>
-        <fieldset className="rounded-md border border-border p-3">
-          <legend className="px-1 text-xs font-medium">FIDE (optional)</legend>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Field label="FIDE ID" error={errors.fide_id}><Input inputMode="numeric" value={f.fide_id} onChange={(e) => set('fide_id', e.target.value.replace(/\D/g, ''))} /></Field>
-            {([['fide_classical', 'Classical'], ['fide_rapid', 'Rapid'], ['fide_blitz', 'Blitz']] as const).map(([k, l]) => (
-              <Field key={k} label={l} error={errors[k]}><Input inputMode="numeric" value={f[k]} onChange={(e) => set(k, e.target.value.replace(/\D/g, ''))} /></Field>
-            ))}
-          </div>
+        <fieldset className="rounded-md border border-border p-3 space-y-2">
+          <legend className="px-1 text-xs font-medium">FIDE (optional) — each format has its own FIDE ID and rating</legend>
+          {FIDE_FORMATS.map((fmt) => {
+            const idKey = `fide_${fmt}_id` as const;
+            const rKey = `fide_${fmt}` as const;
+            return (
+              <div key={fmt} className="grid grid-cols-[5.5rem_1fr_1fr] gap-2 items-start">
+                <span className="text-sm font-medium pt-7">{FIDE_LABELS[fmt]}</span>
+                <Field label="FIDE ID" error={errors[idKey]}><Input inputMode="numeric" value={f[idKey]} placeholder="3–12 digits" onChange={(e) => set(idKey, e.target.value.replace(/\D/g, ''))} /></Field>
+                <Field label="Rating" error={errors[rKey]}><Input inputMode="numeric" value={f[rKey]} placeholder="Unrated" onChange={(e) => set(rKey, e.target.value.replace(/\D/g, ''))} /></Field>
+              </div>
+            );
+          })}
         </fieldset>
         <Field label="Special comments" htmlFor="cr-com"><Textarea id="cr-com" rows={2} maxLength={1000} value={f.comments} onChange={(e) => set('comments', e.target.value)} /></Field>
         {message && <Alert tone="danger">{message}</Alert>}

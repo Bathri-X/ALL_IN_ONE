@@ -18,18 +18,24 @@ test('archived classes are never purged (owner Q21)', async () => {
   assert.equal((await t.service(`select count(*)::int n from public.batches where deleted_at is not null`))[0].n, 1);
 });
 
-test('coach scheduling saves FIDE + keep-exact on the profile, validated and audited', async () => {
-  const bad = (await t.service(`select public.coach_scheduling_save($1, $2, '{"fide_id": "12", "fide_blitz": 4000}'::jsonb) r`, [admin, coach]))[0].r;
+test('coach scheduling saves FIDE (own ID + rating per format) + keep-exact on the profile, validated, audited, with history', async () => {
+  const bad = (await t.service(`select public.coach_scheduling_save($1, $2, '{"fide_classical_id": "12", "fide_blitz": 4000, "fide_rapid": 0}'::jsonb) r`, [admin, coach]))[0].r;
   assert.equal(bad.error, 'invalid_input');
-  assert.ok(bad.details.fide_id && bad.details.fide_blitz);
+  assert.ok(bad.details.fide_classical_id && bad.details.fide_blitz && bad.details.fide_rapid, JSON.stringify(bad));
   const ok = (await t.service(`select public.coach_scheduling_save($1, $2, $3::jsonb) r`, [admin, coach, JSON.stringify({
-    fide_id: '123456', fide_classical: 1800, fide_rapid: 1700, name_keep_exact: true, monthly_max: 90 })]))[0].r;
+    fide_classical_id: '123456', fide_classical: 1800, fide_rapid_id: '654321', fide_rapid: 1700, name_keep_exact: true, monthly_max: 90 })]))[0].r;
   assert.equal(ok.ok, true, JSON.stringify(ok));
-  const p = (await t.service(`select fide_id, fide_classical, fide_rapid, fide_blitz, name_keep_exact from public.profiles where id = $1`, [coach]))[0];
-  assert.deepEqual(p, { fide_id: '123456', fide_classical: 1800, fide_rapid: 1700, fide_blitz: null, name_keep_exact: true });
+  const p = (await t.service(`select fide_classical_id, fide_classical, fide_rapid_id, fide_rapid, fide_blitz_id, fide_blitz, name_keep_exact from public.profiles where id = $1`, [coach]))[0];
+  assert.deepEqual(p, { fide_classical_id: '123456', fide_classical: 1800, fide_rapid_id: '654321', fide_rapid: 1700, fide_blitz_id: null, fide_blitz: null, name_keep_exact: true });
   const audit = await t.service(`select metadata from public.audit_logs where action = 'coach.scheduling_updated' order by id desc limit 1`);
-  assert.equal(audit[0].metadata.changes.fide_id.to, '123456');
+  assert.equal(audit[0].metadata.changes.fide_classical_id.to, '123456');
   assert.equal(audit[0].metadata.changes.monthly_max.to, 90);
+  const hist = await t.service(`select format, source, rating from public.fide_rating_history where profile_id = $1 order by format`, [coach]);
+  assert.deepEqual(hist, [{ format: 'classical', source: 'registration', rating: 1800 }, { format: 'rapid', source: 'registration', rating: 1700 }]);
+  // a later change is a correction, the old value stays in the history
+  await t.service(`select public.coach_scheduling_save($1, $2, '{"fide_rapid": 1750}'::jsonb)`, [admin, coach]);
+  const rapid = await t.service(`select source, rating, previous_rating from public.fide_rating_history where profile_id = $1 and format = 'rapid' order by id`, [coach]);
+  assert.deepEqual(rapid.map((r) => [r.source, r.rating, r.previous_rating]), [['registration', 1700, null], ['manual_correction', 1750, 1700]]);
   await assert.rejects(t.service(`select public.coach_scheduling_save($1, $2, '{}'::jsonb)`, [coach, coach]), /Admins only/);
 });
 

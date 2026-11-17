@@ -14,7 +14,7 @@ import { getAdmin, rpc } from './supabase';
 import { schedulerFetch } from './scheduler';
 import { parseClock } from '../lib/sessions';
 
-export type ChangeSetKind = 'absence_reschedule' | 'holiday' | 'holiday_compensation' | 'tournament' | 'grand_tournament' | 'bulk';
+export type ChangeSetKind = 'absence_reschedule' | 'holiday' | 'holiday_compensation' | 'tournament' | 'grand_tournament' | 'bulk' | 'student_change';
 
 export interface EngineOp {
   op: 'add_class' | 'add_student' | 'remove_student' | 'delete_class';

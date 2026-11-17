@@ -177,9 +177,17 @@ export interface Student {
   preferred_coach_id?: string | null;
   batch_id?: string | null;
   fide_id?: string | null;
+  // FIDE (owner Q47): each format has its own ID and rating; a missing rating is shown as "Unrated"
+  fide_classical_id?: string | null;
   fide_classical?: number | null;
+  fide_rapid_id?: string | null;
   fide_rapid?: number | null;
+  fide_blitz_id?: string | null;
   fide_blitz?: number | null;
+  // Clevermate details (Step 7a): time zone (default IST), old IDs (kept as a searchable alias), leaving date
+  region_timezone?: string | null;
+  previous_codes?: string[];
+  left_on?: string | null;
   name_keep_exact?: boolean;
   start_date?: string | null;
   standing_exceptions?: string[];

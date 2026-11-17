@@ -11,13 +11,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Student fields the server accepts (anything else is ignored). Contacts, fees and records have their own pages. */
 const STUDENT_FIELDS = [
   'full_name', 'level', 'batch_type', 'availability', 'time_preference', 'preferred_coach_id', 'assigned_coach_id', 'batch_id',
-  'chesscom_username', 'lichess_username', 'joining_date', 'fide_id', 'fide_classical', 'fide_rapid', 'fide_blitz',
-  'name_keep_exact', 'start_date', 'standing_exceptions', 'linked_student_id', 'notes', 'region_timezone',
+  'chesscom_username', 'lichess_username', 'joining_date',
+  'fide_classical_id', 'fide_classical', 'fide_rapid_id', 'fide_rapid', 'fide_blitz_id', 'fide_blitz',
+  'name_keep_exact', 'start_date', 'standing_exceptions', 'linked_student_id', 'notes', 'region_timezone', 'clevermate_credit',
 ];
 const COACH_FIELDS = [
   'engine_key', 'monthly_min', 'monthly_max', 'daily_caps', 'general_availability', 'preferred_availability',
   'morning_availability', 'tournament_role', 'is_flex', 'aliases', 'special_comments',
-  'fide_id', 'fide_classical', 'fide_rapid', 'fide_blitz', 'name_keep_exact',
+  'fide_classical_id', 'fide_classical', 'fide_rapid_id', 'fide_rapid', 'fide_blitz_id', 'fide_blitz', 'name_keep_exact',
 ];
 
 function pick(body: any, allowed: string[]): Record<string, unknown> {
@@ -119,7 +120,7 @@ export const peopleRoutes: RouteDef[] = [
       if (rules.error || prio.error) throw new HttpError(500, 'Could not load the coach rules.');
       const ids = (rules.data || []).map((r: any) => r.profile_id);
       const people = ids.length
-        ? await admin.from('profiles').select('id, full_name, username, name_keep_exact, fide_id, fide_classical, fide_rapid, fide_blitz, account_status, coach_profiles!coach_profiles_user_id_fkey(coach_status)').in('id', ids)
+        ? await admin.from('profiles').select('id, full_name, username, name_keep_exact, fide_classical_id, fide_classical, fide_rapid_id, fide_rapid, fide_blitz_id, fide_blitz, account_status, coach_profiles!coach_profiles_user_id_fkey(coach_status)').in('id', ids)
         : { data: [] as any[], error: null };
       if (people.error) throw new HttpError(500, 'Could not load the coaches.');
       const byId = new Map((people.data || []).map((p: any) => [p.id, p]));
@@ -131,9 +132,11 @@ export const peopleRoutes: RouteDef[] = [
           full_name: p.full_name,
           username: p.username,
           name_keep_exact: !!p.name_keep_exact,
-          fide_id: p.fide_id ?? null,
+          fide_classical_id: p.fide_classical_id ?? null,
           fide_classical: p.fide_classical ?? null,
+          fide_rapid_id: p.fide_rapid_id ?? null,
           fide_rapid: p.fide_rapid ?? null,
+          fide_blitz_id: p.fide_blitz_id ?? null,
           fide_blitz: p.fide_blitz ?? null,
           active: p.account_status === 'active' && cp?.coach_status === 'active',
           levels: (prio.data || []).filter((x: any) => x.profile_id === r.profile_id).map((x: any) => ({ level: x.level, rank: x.rank })),

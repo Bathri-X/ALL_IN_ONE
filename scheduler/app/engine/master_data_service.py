@@ -423,10 +423,14 @@ def handle_batch_type_conversion(
     new_batch_type: str,
     all_classes: List[Dict[str, Any]],
     student_master_map: Dict[str, Any],
-    month: str = "2026-10"
+    month: str = "2026-10",
+    effective_date: Optional[str] = None,
+    dry_run: bool = False
 ) -> Dict[str, Any]:
     """
     Handles all 6 batch-type conversions: G->L, G->I, L->G, L->I, I->G, I->L.
+    Clevermate (features/06 C1): with effective_date only classes from that date are released (past classes stay as
+    they were); dry_run changes nothing and returns the classes that would be released (the Convert preview).
     Full recalculation:
     - Removes obsolete assignments and releases seats in existing batches
     - Conversion to Individual removes tournament assignments and turns Sunday attendance into regular Individual classes
@@ -441,18 +445,22 @@ def handle_batch_type_conversion(
     s_name = s_obj.get("student_name", student_id)
 
     # 1. Update Student record
-    s_obj["batch_type"] = new_batch_type
-    s_obj["batch"] = f"{new_batch_type} {s_lvl}"
-    save_single_student_db(s_obj)
+    if not dry_run:
+        s_obj["batch_type"] = new_batch_type
+        s_obj["batch"] = f"{new_batch_type} {s_lvl}"
+        save_single_student_db(s_obj)
 
     # 2. Check scheduled classes for this student and release incompatible seats
     removed_classes = []
     kept_classes = []
 
+    removed_details = []
     for cls in all_classes:
         s_ids = list(cls.get("student_ids", []))
         if student_id not in s_ids:
             continue
+        if effective_date and str(cls.get("date") or "") < effective_date:
+            continue  # a class before the effective date is history: never released
 
         is_tourn = cls.get("is_tournament", False)
         removed = False
@@ -471,6 +479,12 @@ def handle_batch_type_conversion(
             removed = True
 
         if removed:
+            removed_details.append({"class_id": cls.get("class_id"), "date": cls.get("date"), "time_slot": cls.get("time_slot"),
+                                    "coach_name": cls.get("coach_name"), "batch_name": cls.get("batch_name"),
+                                    "student_count": len(s_ids), "is_tournament": bool(is_tourn)})
+            if dry_run:
+                removed_classes.append(cls.get("class_id"))
+                continue
             old_ids = list(s_ids)
             s_ids.remove(student_id)
             cls["student_ids"] = s_ids
@@ -506,7 +520,9 @@ def handle_batch_type_conversion(
         "old_batch_type": old_batch_type,
         "new_batch_type": new_batch_type,
         "removed_assignments_count": len(removed_classes),
-        "kept_assignments_count": len(kept_classes)
+        "kept_assignments_count": len(kept_classes),
+        "removed_classes": removed_details,
+        "dry_run": dry_run
     }
 
 # ─────────────────────────────────────────────────────────────────────────────

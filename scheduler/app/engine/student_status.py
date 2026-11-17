@@ -158,12 +158,22 @@ def upcoming_break(student: Dict[str, Any], today: Optional[date] = None) -> Opt
     return min(later, key=lambda b: b["start_date"]) if later else None
 
 
+def break_notice_days() -> int:
+    """MKCA: 2 days. Clevermate (owner, features/06 C3): 72 hours, i.e. 3 days before the expected end."""
+    try:
+        from app.config import active_config
+        return 3 if getattr(active_config(), "profile", "") == "clevermate" else BREAK_NOTICE_DAYS
+    except Exception:
+        return BREAK_NOTICE_DAYS
+
+
 def resume_due(student: Dict[str, Any], today: Optional[date] = None) -> Optional[Dict[str, Any]]:
-    """An active break whose end is at most BREAK_NOTICE_DAYS away (or already past) and still needs the admin's OK."""
+    """An active break whose end is at most break_notice_days() away (or already past) and still needs the admin's OK."""
     today = today or clock.today()
+    notice = break_notice_days()
     for brk in student_breaks(student):
         end = _parse(brk.get("end_date"))
-        if brk.get("status") == "active" and end and today >= end - timedelta(days=BREAK_NOTICE_DAYS):
+        if brk.get("status") == "active" and end and today >= end - timedelta(days=notice):
             return brk
     return None
 

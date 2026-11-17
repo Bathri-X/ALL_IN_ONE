@@ -15,6 +15,10 @@ import { MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
 import { downloadApiFile } from '../lib/download';
 import type { QuotaRow } from '../features/attendance/api';
 import { StudentSchedulePanel } from '../features/students/StudentSchedulePanel';
+import { LifecycleBadge, StudentActions } from '../features/students/StudentActions';
+import { FideHistoryCard } from '../features/students/FideHistoryCard';
+import { StudentLifecycleInfo, lifecycle, niceDate } from '../features/students/lifecycle';
+import { TIME_ZONES } from '../features/students/StudentForm';
 import { FIELD_LABELS } from '../features/contacts/validation';
 
 type Tab = 'overview' | 'schedule' | 'breaks' | 'attendance' | 'progress' | 'achievements' | 'fees' | 'contact';
@@ -22,6 +26,10 @@ interface Profile {
   id: string; full_name: string; level: number; level_unresolved: boolean; batch_type: string | null; status: string; student_code: string | null;
   joining_date: string; left_at: string | null; chesscom_username: string | null; lichess_username: string | null; region_timezone: string | null;
   tournament_pref: string | null; notes: string | null; coach: { full_name: string } | null;
+  name_keep_exact: boolean; availability: Record<string, [string, string][]> | null; time_preference: string | null;
+  previous_codes: string[] | null; left_on: string | null;
+  fide_classical_id: string | null; fide_classical: number | null; fide_rapid_id: string | null; fide_rapid: number | null;
+  fide_blitz_id: string | null; fide_blitz: number | null;
 }
 const BT: Record<string, string> = { G: 'Group', L: 'Squad', S: 'Squad', I: 'Individual' };
 
@@ -34,14 +42,18 @@ export const StudentProfilePage: React.FC = () => {
   const [quota, setQuota] = useState<QuotaRow | null>(null);
   const [month, setMonth] = useState('');
   const [error, setError] = useState('');
-  const load = () =>
-    apiFetch<{ student: Profile; quota: QuotaRow | null; month: string }>(`/api/students/${id}/profile`)
+  const [life, setLife] = useState<StudentLifecycleInfo | null>(null);
+  const [toast, setToast] = useState('');
+  const load = () => {
+    lifecycle.info(id).then(setLife).catch(() => setLife(null));
+    return apiFetch<{ student: Profile; quota: QuotaRow | null; month: string }>(`/api/students/${id}/profile`)
       .then((r) => {
         setP(r.student);
         setQuota(r.quota);
         setMonth(r.month);
       })
       .catch((e) => setError(e.message));
+  };
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -50,13 +62,16 @@ export const StudentProfilePage: React.FC = () => {
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!p) return <Card><Skeleton lines={6} /></Card>;
   const t = tab as Tab;
+  const actionStudent = { id: p.id, full_name: p.full_name, name_keep_exact: p.name_keep_exact, student_code: p.student_code, batch_type: p.batch_type,
+                          level: p.level, status: p.status, availability: p.availability, time_preference: p.time_preference };
   return (
     <>
       <PageHeader title={displayStudentName(p.full_name)} icon={<User className="w-5 h-5" />} description={[p.student_code, p.coach?.full_name ? `Coach ${p.coach.full_name}` : 'No coach assigned'].filter(Boolean).join(' · ')} />
       <Card className="mb-4 flex flex-wrap items-center gap-4">
         <Badge tone="primary">Level {p.level}{p.level_unresolved ? ' (to confirm)' : ''}</Badge>
         {p.batch_type && <Badge>{BT[p.batch_type]}</Badge>}
-        <Badge tone={p.status === 'current' ? 'success' : 'neutral'}>{p.status === 'current' ? 'Current' : 'Past'}</Badge>
+        <Badge tone={p.status === 'current' ? 'success' : 'neutral'}>{p.status === 'current' ? 'Current' : `Past · left ${niceDate(p.left_on)}`}</Badge>
+        <LifecycleBadge status={life?.status || null} fallback={p.status} />
         <div className="flex-1 min-w-56">
           {quota?.quota != null ? (
             <>
@@ -68,6 +83,10 @@ export const StudentProfilePage: React.FC = () => {
           )}
         </div>
       </Card>
+      {toast && <Alert tone="success" className="mb-3">{toast}</Alert>}
+      <div className="mb-4 overflow-x-auto">
+        <StudentActions student={actionStudent} status={life?.status || null} onChanged={(m) => { setToast(m); load(); }} />
+      </div>
       <Tabs<Tab>
         value={t}
         onChange={(x) => navigate(`/students/${id}/${x}`)}
@@ -82,9 +101,9 @@ export const StudentProfilePage: React.FC = () => {
           { id: 'contact', label: 'Contact 🔒' },
         ]}
       />
-      {t === 'overview' && <Overview p={p} />}
+      {t === 'overview' && <div className="space-y-4"><Overview p={p} /><FideHistoryCard studentId={id} current={p} /></div>}
       {t === 'schedule' && <ScheduleTab id={id} />}
-      {t === 'breaks' && <StudentSchedulePanel studentId={id} studentCode={p.student_code} status={p.status} onChanged={load} />}
+      {t === 'breaks' && <StudentSchedulePanel student={actionStudent} onChanged={load} />}
       {t === 'attendance' && <StudentAttendancePanel studentId={id} month={month || monthOf(todayISO())} initialQuota={quota?.quota ?? null} onChanged={load} />}
       {t === 'progress' && <ProgressTab id={id} />}
       {t === 'achievements' && <LockGate page="records" inline><RecordsPanel studentId={id} studentName={p.full_name} /></LockGate>}
@@ -99,11 +118,11 @@ const Overview: React.FC<{ p: Profile }> = ({ p }) => (
     <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
       {[
         ['Joined', new Date(`${p.joining_date}T12:00:00`).toLocaleDateString()],
-        ['Left', p.left_at ? new Date(p.left_at).toLocaleDateString() : '—'],
-        ['Student code', p.student_code || '—'],
+        ['Left', p.left_on ? niceDate(p.left_on) : p.left_at ? new Date(p.left_at).toLocaleDateString() : '—'],
+        ['Clevermate ID', [p.student_code || '—', (p.previous_codes || []).length ? `(earlier ${(p.previous_codes || []).join(', ')})` : ''].filter(Boolean).join(' ')],
         ['chess.com', p.chesscom_username || '—'],
         ['lichess', p.lichess_username || '—'],
-        ['Time zone', p.region_timezone || '—'],
+        ['Time zone', TIME_ZONES.find(([z]) => z === (p.region_timezone || 'Asia/Kolkata'))?.[1] || p.region_timezone || 'IST (India, UTC+5:30)'],
         ['Tournaments', p.tournament_pref || '—'],
         ['Notes', p.notes || '—'],
       ].map(([k, v]) => (

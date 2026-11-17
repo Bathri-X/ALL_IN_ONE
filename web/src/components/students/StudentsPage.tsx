@@ -1,23 +1,20 @@
 import { Link } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Search, UserPlus, RefreshCw, Edit3, Archive, RotateCcw, ExternalLink, Users, GraduationCap, Save } from 'lucide-react';
+import { Search, UserPlus, RefreshCw, ExternalLink } from 'lucide-react';
 import { ACADEMY_LEVELS, CoachDirectoryEntry, Student, StudentStatus, UserProfile, isStaffRole } from '../../types';
 import {
-  USERNAME_PATTERN,
-  addStudent,
   chesscomGamesUrl,
   chesscomUrl,
-  extractUsername,
   lichessGamesUrl,
   lichessUrl,
   listCoachDirectory,
   listStudents,
-  setStudentStatus,
-  updateStudent,
 } from '../../lib/students';
-import { getTodayString, parseISODate } from '../../lib/dateUtils';
-import { ModalShell } from '../admin/AccountModals';
+import { parseISODate } from '../../lib/dateUtils';
 import { StudentForm } from '../../features/students/StudentForm';
+import { LifecycleBadge, StudentActions } from '../../features/students/StudentActions';
+import { PastStudent, StudentStatus as LifeStatus, lifecycle } from '../../features/students/lifecycle';
+import { FIDE_FORMATS, FIDE_LABELS, formatFideRating } from '../../../shared/fide';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { batchTypeName } from '../../../shared/academyConfig';
 import { fetchLevelNames } from '../../lib/curriculum';
@@ -33,6 +30,16 @@ const fmtDate = (iso: string | null) =>
   iso
     ? (iso.length === 10 ? parseISODate(iso) : new Date(iso)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
     : '—';
+
+/** FIDE per format, "Unrated" when a format has no rating (features/06 A2). */
+const FideCell: React.FC<{ s: Student }> = ({ s }) => (
+  <span className="inline-flex flex-col text-[11px] leading-tight whitespace-nowrap">
+    {FIDE_FORMATS.map((f) => {
+      const r = formatFideRating((s as any)[`fide_${f}`]);
+      return <span key={f} className={r === 'Unrated' ? 'text-slate-400' : 'text-slate-800'}>{FIDE_LABELS[f].slice(0, 1)} {r}</span>;
+    })}
+  </span>
+);
 
 const levelBadge = (level: number) => {
   const tone = level <= 3 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : level <= 6 ? 'bg-blue-50 text-blue-700 border-blue-200' : level <= 8 ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-amber-50 text-amber-800 border-amber-200';
@@ -85,9 +92,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   // Default order: Level 1 → Level 10, and A–Z by name within each level.
   const [sort, setSort] = useState<'name' | 'joined' | 'level'>('level');
   const [editing, setEditing] = useState<Student | 'new' | null>(null);
-  const [confirm, setConfirm] = useState<{ student: Student; to: StudentStatus } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [confirmError, setConfirmError] = useState('');
+  // One lifecycle status (Active / On break / Left) and the Past Students history (features/06 C4, D)
+  const [statuses, setStatuses] = useState<Map<string, LifeStatus>>(new Map());
+  const [past, setPast] = useState<Map<string, PastStudent>>(new Map());
 
   const toastTimer = useRef<number | undefined>(undefined);
   const flash = useCallback((msg: string) => {
@@ -101,16 +108,22 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
     setLoading(true);
     setError('');
     try {
-      const [s, c, names] = await Promise.all([listStudents(), listCoachDirectory(), fetchLevelNames()]);
+      const [s, c, names, st, pastRows] = await Promise.all([
+        listStudents(), listCoachDirectory(), fetchLevelNames(),
+        lifecycle.statuses().catch(() => [] as LifeStatus[]),
+        canEdit ? lifecycle.past().catch(() => [] as PastStudent[]) : Promise.resolve([] as PastStudent[]),
+      ]);
       setStudents(s);
       setCoaches(c);
       setLevelNames(names);
+      setStatuses(new Map(st.map((x) => [x.student_id, x])));
+      setPast(new Map(pastRows.map((x) => [x.id, x])));
     } catch (err: any) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canEdit]);
 
   useEffect(() => {
     load();
@@ -137,7 +150,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
       if (!['all', 'mine', 'none'].includes(coachFilter) && s.assigned_coach_id !== coachFilter) return false;
       if (!q) return true;
       const coach = s.assigned_coach_id ? coachById.get(s.assigned_coach_id) : undefined;
-      return [s.full_name, s.student_code, s.chesscom_username, s.lichess_username, coach?.full_name, coach?.username, `level ${s.level}`]
+      return [s.full_name, s.student_code, ...(s.previous_codes || []), s.chesscom_username, s.lichess_username, coach?.full_name, coach?.username, `level ${s.level}`]
         .some((v) => v && v.toLowerCase().includes(q));
     });
     return rows.sort((a, b) =>
@@ -150,54 +163,23 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   }, [students, tab, query, levelFilter, coachFilter, typeFilter, missingOnly, sort, coachById, profile.id]);
   const missingCount = useMemo(() => students.filter((s) => s.status === tab && missingDetails(s).length > 0).length, [students, tab]);
 
-  // Show a saved record straight away, then refresh everything in the background.
-  const applySaved = (saved: Student) => {
-    setStudents((prev) => (prev.some((x) => x.id === saved.id) ? prev.map((x) => (x.id === saved.id ? saved : x)) : [...prev, saved]));
+  const changed = (msg: string) => {
+    flash(msg);
     load();
   };
 
-  const doStatusChange = async () => {
-    if (!confirm) return;
-    setBusy(true);
-    setConfirmError('');
-    try {
-      const saved = await setStudentStatus(confirm.student.id, confirm.to);
-      flash(
-        confirm.to === 'past'
-          ? `${confirm.student.full_name} moved to Past Students.`
-          : `${confirm.student.full_name} restored to Current Students.`
-      );
-      setConfirm(null);
-      applySaved(saved);
-    } catch (err: any) {
-      setConfirmError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const actions = (s: Student) =>
+  // MKCA's row: Convert… · Edit · (Change preference time) · Break · Left — or Edit · Reactivate for a past student
+  const actions = (s: Student, compact = false) =>
     canEdit && (
-      <div className="flex gap-1.5 justify-end">
-        {s.status === 'current' ? (
-          <>
-            <button onClick={() => setEditing(s)} data-student-edit={s.id} className="p-1.5 rounded border border-slate-200 hover:bg-slate-100 text-slate-600" title="Edit">
-              <Edit3 className="w-3.5 h-3.5" />
-            </button>
-            <button onClick={() => { setConfirmError(''); setConfirm({ student: s, to: 'past' }); }} data-student-remove={s.id} className="p-1.5 rounded border border-red-200 hover:bg-red-50 text-red-600" title="Remove (move to Past Students)">
-              <Archive className="w-3.5 h-3.5" />
-            </button>
-          </>
-        ) : (
-          <>
-            <button onClick={() => setEditing(s)} data-student-edit={s.id} className="p-1.5 rounded border border-slate-200 hover:bg-slate-100 text-slate-600" title="Edit">
-              <Edit3 className="w-3.5 h-3.5" />
-            </button>
-            <button onClick={() => { setConfirmError(''); setConfirm({ student: s, to: 'current' }); }} data-student-restore={s.id} className="px-2 py-1 rounded border border-emerald-200 hover:bg-emerald-50 text-emerald-700 text-[11px] font-bold inline-flex items-center gap-1" title="Restore to Current Students">
-              <RotateCcw className="w-3.5 h-3.5" /> Restore
-            </button>
-          </>
-        )}
+      <div className="flex justify-end" data-student-actions={s.id}>
+        <StudentActions
+          compact={compact}
+          student={{ id: s.id, full_name: s.full_name, name_keep_exact: s.name_keep_exact, student_code: s.student_code || null, batch_type: s.batch_type || null,
+                     level: s.level, status: s.status, availability: s.availability || null, time_preference: s.time_preference || 'none' }}
+          status={statuses.get(s.id) || null}
+          onEdit={() => setEditing(s)}
+          onChanged={changed}
+        />
       </div>
     );
 
@@ -292,17 +274,19 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                 <th className="text-left px-3 py-2">Batch</th>
                 <th className="text-left px-3 py-2">chess.com ID</th>
                 <th className="text-left px-3 py-2">lichess ID</th>
+                <th className="text-left px-3 py-2">FIDE</th>
                 <th className="text-left px-3 py-2">Level</th>
                 <th className="text-left px-3 py-2">Joined</th>
                 <th className="text-left px-3 py-2">Assigned coach</th>
                 {tab === 'past' && <th className="text-left px-3 py-2">Left on</th>}
+                {tab === 'past' && canEdit && <th className="text-left px-3 py-2">Reason · last class</th>}
                 {canEdit && <th className="px-3 py-2" />}
               </tr>
             </thead>
             <tbody>
               {visible.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={12} className="px-3 py-8 text-center text-slate-500">
                     {loading ? 'Loading…' : query || levelFilter !== 'all' || coachFilter !== 'all' ? 'No students match your search.' : tab === 'current' ? 'No current students yet.' : 'No past students.'}
                   </td>
                 </tr>
@@ -313,17 +297,26 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                       {canEdit ? <Link to={`/students/${s.id}`} className="hover:underline">{displayStudentName(s.full_name, s.name_keep_exact)}</Link> : displayStudentName(s.full_name, s.name_keep_exact)}
                       {s.student_code && <span className="ml-1.5 font-mono text-[10px] text-slate-500">{s.student_code}</span>}
                       {missingDetails(s).length > 0 && <span className="ml-1.5 text-[10px] rounded bg-amber-50 border border-amber-200 text-amber-800 px-1" title={`Missing: ${missingDetails(s).join(', ')}`}>missing details</span>}
+                      {(s.previous_codes || []).length > 0 && <div className="text-[10px] text-slate-400 font-mono">was {(s.previous_codes || []).join(', ')}</div>}
+                      <div className="mt-0.5"><LifecycleBadge status={statuses.get(s.id)} fallback={s.status} /></div>
                     </td>
                     <td className="px-3 py-2">{s.batch_type ? batchTypeName(null, s.batch_type) : <span className="text-slate-400">—</span>}</td>
                     <td className="px-3 py-2"><ChessId site="chesscom" username={s.chesscom_username} /></td>
                     <td className="px-3 py-2"><ChessId site="lichess" username={s.lichess_username} /></td>
+                    <td className="px-3 py-2"><FideCell s={s} /></td>
                     <td className="px-3 py-2">
                       {levelBadge(s.level)}
                       {levelNames[s.level] && <div className="mt-0.5 text-[10px] text-slate-500 whitespace-nowrap">{levelNames[s.level]}</div>}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{fmtDate(s.joining_date)}</td>
                     <td className="px-3 py-2">{coachName(s.assigned_coach_id) ? displayCoachName(coachName(s.assigned_coach_id)) : <span className="text-slate-400">Not assigned</span>}</td>
-                    {tab === 'past' && <td className="px-3 py-2 whitespace-nowrap">{fmtDate(s.left_at)}</td>}
+                    {tab === 'past' && <td className="px-3 py-2 whitespace-nowrap">{fmtDate(past.get(s.id)?.left_on || s.left_on || s.left_at)}</td>}
+                    {tab === 'past' && canEdit && (
+                      <td className="px-3 py-2 text-[11px]">
+                        <div>{past.get(s.id)?.left_reason || <span className="text-slate-400">—</span>}</div>
+                        <div className="text-slate-500">{past.get(s.id)?.last_class ? `Last class ${fmtDate(past.get(s.id)!.last_class)} · ${past.get(s.id)!.attended} attended` : 'No attended class'}</div>
+                      </td>
+                    )}
                     {canEdit && <td className="px-3 py-2">{actions(s)}</td>}
                   </tr>
                 ))
@@ -346,8 +339,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                     <div className="font-bold text-sm text-slate-900">{displayStudentName(s.full_name, s.name_keep_exact)} {s.student_code && <span className="font-mono text-[10px] text-slate-500">{s.student_code}</span>}</div>
                     <div className="text-slate-500 mt-0.5">
                       Joined {fmtDate(s.joining_date)}
-                      {s.status === 'past' && ` · Left ${fmtDate(s.left_at)}`}
+                      {s.status === 'past' && ` · Left ${fmtDate(past.get(s.id)?.left_on || s.left_on || s.left_at)}`}
+                      {s.status === 'past' && past.get(s.id)?.left_reason && ` · ${past.get(s.id)!.left_reason}`}
                     </div>
+                    <div className="mt-1"><LifecycleBadge status={statuses.get(s.id)} fallback={s.status} /></div>
                   </div>
                   <div className="text-right shrink-0">
                     {levelBadge(s.level)}
@@ -358,8 +353,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                   <span className="text-slate-500">chess.com</span><ChessId site="chesscom" username={s.chesscom_username} />
                   <span className="text-slate-500">lichess</span><ChessId site="lichess" username={s.lichess_username} />
                   <span className="text-slate-500">Coach</span><span>{coachName(s.assigned_coach_id) || <span className="text-slate-400">Not assigned</span>}</span>
+                  <span className="text-slate-500">FIDE</span><FideCell s={s} />
                 </div>
-                {actions(s)}
+                <div className="overflow-x-auto">{actions(s, true)}</div>
               </div>
             ))
           )}
@@ -378,38 +374,6 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         />
       )}
 
-      {confirm && (
-        <ModalShell
-          title={confirm.to === 'past' ? 'Remove student' : 'Restore student'}
-          icon={confirm.to === 'past' ? <Archive className="w-5 h-5 text-red-600" /> : <RotateCcw className="w-5 h-5 text-emerald-600" />}
-          onClose={() => setConfirm(null)}
-        >
-          <div className="pt-4 space-y-3 text-sm">
-            {confirm.to === 'past' ? (
-              <p>
-                Move <b>{confirm.student.full_name}</b> to <b>Past Students</b>? They will disappear from the current list. All their
-                details are kept, and you can restore them at any time.
-              </p>
-            ) : (
-              <p>
-                Restore <b>{confirm.student.full_name}</b> to <b>Current Students</b>?
-              </p>
-            )}
-            {confirmError && <div className="rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{confirmError}</div>}
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setConfirm(null)} className="px-3 py-2 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Cancel</button>
-              <button
-                id="student-confirm-btn"
-                disabled={busy}
-                onClick={doStatusChange}
-                className={`px-3 py-2 rounded text-white text-xs font-bold disabled:opacity-60 ${confirm.to === 'past' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
-              >
-                {busy ? 'Saving…' : confirm.to === 'past' ? 'Move to Past Students' : 'Restore'}
-              </button>
-            </div>
-          </div>
-        </ModalShell>
-      )}
     </div>
   );
 };

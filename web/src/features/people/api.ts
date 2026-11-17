@@ -14,6 +14,8 @@ export interface PersonOption {
   coach_name: string | null;
   coach_keep_exact: boolean | null;
   status: string;
+  /** Students: Active / On break / Left (features/06 D). */
+  lifecycle?: 'active' | 'on_break' | 'left' | null;
 }
 
 export interface PeopleSearch {
@@ -51,10 +53,15 @@ export interface StudentFields {
   chesscom_username?: string | null;
   lichess_username?: string | null;
   joining_date?: string;
-  fide_id?: string | null;
+  fide_classical_id?: string | null;
   fide_classical?: number | null;
+  fide_rapid_id?: string | null;
   fide_rapid?: number | null;
+  fide_blitz_id?: string | null;
   fide_blitz?: number | null;
+  region_timezone?: string | null;
+  /** Clevermate Credit: typed by staff only, never calculated (sent as text, e.g. "12.50"; "" = none). */
+  clevermate_credit?: string | null;
   name_keep_exact?: boolean;
   start_date?: string | null;
   standing_exceptions?: string[];

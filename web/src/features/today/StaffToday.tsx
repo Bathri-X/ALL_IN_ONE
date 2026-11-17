@@ -16,6 +16,8 @@ interface TodayData {
   approvals: { count: number; top: { id: string; class_date: string; start_time: string; batch_label: string | null; coach: { full_name: string } | null }[] };
   not_submitted: { id: string; class_date: string; start_time: string; coach_name: string | null; batch_label: string | null; students: number }[];
   quota: { low: { student_id: string; full_name: string; remaining: number }[]; low_count: number; zero: { student_id: string; full_name: string; remaining: number }[]; zero_count: number };
+  /** Open Action Center → Student changes tickets (features/06 E). */
+  student_changes?: number;
 }
 type Locked<T> = { state: 'loading' } | { state: 'locked' } | { state: 'off' } | { state: 'error' } | { state: 'ok'; data: T };
 
@@ -151,6 +153,12 @@ export const StaffToday: React.FC = () => {
             <CardHeader icon={<Gauge className="w-4 h-4" />} title="Schedule attention" action={<Badge tone={attention ? 'warning' : 'success'}>{attention ?? '—'}</Badge>} />
             {attention === 0 ? <Done text="No schedule issues" /> : (
               <Link to="/schedule/attention"><Button size="sm">Open Action Center</Button></Link>
+            )}
+            {(d.student_changes ?? 0) > 0 && (
+              <div className="mt-2 flex items-center justify-between gap-2 text-sm">
+                <span><Badge tone="warning">{d.student_changes}</Badge> student change{d.student_changes === 1 ? '' : 's'} to decide (breaks ending, preferences, returns)</span>
+                <Link to="/schedule/attention?section=students"><Button size="sm">Student changes</Button></Link>
+              </div>
             )}
           </Card>
 

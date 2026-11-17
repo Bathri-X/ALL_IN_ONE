@@ -799,6 +799,8 @@ class ConvertBatchRequest(BaseModel):
     student_id: str
     new_batch_type: str
     month: Optional[str] = "2026-10"
+    effective_date: Optional[str] = None   # Clevermate: release classes from this date only
+    dry_run: bool = False                  # Clevermate's Convert preview: nothing is saved
 
 
 class ChangeLevelRequest(BaseModel):

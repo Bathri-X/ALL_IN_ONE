@@ -2,7 +2,7 @@ import { getSupabase } from './supabase';
 import type { CoachDirectoryEntry, Student, StudentStatus } from '../types';
 
 const STUDENT_COLUMNS =
-  'id, full_name, chesscom_username, lichess_username, joining_date, level, assigned_coach_id, status, left_at, left_by, created_by, created_at, updated_by, updated_at, student_code, batch_type, availability, time_preference, preferred_coach_id, batch_id, fide_id, fide_classical, fide_rapid, fide_blitz, name_keep_exact, start_date, standing_exceptions, linked_student_id, level_unresolved';
+  'id, full_name, chesscom_username, lichess_username, joining_date, level, assigned_coach_id, status, left_at, left_by, created_by, created_at, updated_by, updated_at, student_code, batch_type, availability, time_preference, preferred_coach_id, batch_id, fide_classical_id, fide_classical, fide_rapid_id, fide_rapid, fide_blitz_id, fide_blitz, region_timezone, previous_codes, left_on, name_keep_exact, start_date, standing_exceptions, linked_student_id, level_unresolved';
 
 export const USERNAME_PATTERN = /^[A-Za-z0-9_-]{2,30}$/;
 
@@ -92,8 +92,5 @@ export async function updateStudent(id: string, fields: Partial<StudentFields>):
 }
 
 /** Admin / Super Admin: move to Past Students ('past') or restore ('current'). Never erases. */
-export async function setStudentStatus(id: string, status: StudentStatus): Promise<Student> {
-  const { data, error } = await getSupabase()!.from('students').update({ status }).eq('id', id).select(STUDENT_COLUMNS).single();
-  if (error) throw friendlyError(error);
-  return data as Student;
-}
+// Status changes (Student left / Reactivate) go through the server's lifecycle services only (features/06 C4):
+// the browser can no longer write students.status (the old "Remove" skipped the engine).

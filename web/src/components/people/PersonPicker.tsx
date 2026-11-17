@@ -50,7 +50,9 @@ export const PersonName: React.FC<{ kind: 'student' | 'coach'; name: string | nu
 
 function describe(p: PersonOption): string {
   if (p.kind === 'coach') return [p.code, p.status !== 'active' ? 'inactive' : ''].filter(Boolean).join(' · ');
-  return [p.code, p.level ? `Level ${p.level}` : '', p.coach_name ? displayCoachName(p.coach_name, !!p.coach_keep_exact) : '', p.status === 'past' ? 'past' : '']
+  // One lifecycle (features/06 D): a student on break or who left is marked, so nobody books them by mistake
+  const life = p.lifecycle === 'on_break' ? 'ON BREAK' : p.lifecycle === 'left' || p.status === 'past' ? 'LEFT' : '';
+  return [p.code, p.level ? `Level ${p.level}` : '', p.coach_name ? displayCoachName(p.coach_name, !!p.coach_keep_exact) : '', life]
     .filter(Boolean)
     .join(' · ');
 }

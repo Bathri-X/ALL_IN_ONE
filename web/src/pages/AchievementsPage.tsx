@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatFideRating } from '../../shared/fide';
 import { useSearchParams } from 'react-router-dom';
 import { Award, ExternalLink, Medal, Plus, Trash2, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, SearchInput, Select, Skeleton, Table, Tabs, Textarea, Toggle } from '../components/ui';
@@ -95,7 +96,7 @@ export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }
     { key: 'cat', header: 'Category', sortValue: (r) => r.category, render: (r) => (r.category ? <Badge tone={r.category === 'fide' ? 'primary' : 'neutral'}>{CAT[r.category]}{r.fide_format ? ` · ${FMT[r.fide_format]}` : ''}</Badge> : '—') },
     { key: 'pos', header: 'Position', align: 'right', sortValue: (r) => r.position ?? 99999, render: (r) => (r.position ? <span className="font-semibold">{ordinal(r.position)}</span> : '—') },
     { key: 'awards', header: 'Awards', hideOnMobile: true, render: (r) => <span className="flex gap-1">{r.awards.map((a) => <Badge key={a} tone="warning">{AWARD[a]}</Badge>)}</span> },
-    { key: 'rating', header: 'FIDE rating', align: 'right', hideOnMobile: true, sortValue: (r) => r.fide_rating, render: (r) => r.fide_rating ?? '—' },
+    { key: 'rating', header: 'FIDE rating', align: 'right', hideOnMobile: true, sortValue: (r) => r.fide_rating, render: (r) => (r.category === 'fide' ? formatFideRating(r.fide_rating) : '—') },
     { key: 'date', header: 'Date', sortValue: (r) => r.tournament_date, render: (r) => (r.tournament_date ? new Date(`${r.tournament_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—') },
     { key: 'link', header: '', hideOnMobile: true, render: (r) => (r.evidence_url ? <a href={r.evidence_url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-primary-700" aria-label="Evidence"><ExternalLink className="w-4 h-4" /></a> : null) },
   ];
@@ -239,13 +240,24 @@ const RecordForm: React.FC<{
     if (!fixedStudent)
       getSupabase()!.from('students').select('id, full_name').order('full_name').then(({ data }) => setStudents((data || []) as any));
   }, [fixedStudent]);
-  // Offer the student's last FIDE ID on a new FIDE record.
+  // A new FIDE record of a format starts from that format's current ID and rating on the profile (features/06 A2, I5);
+  // without a format, the student's latest FIDE ID (older behaviour).
+  const [current, setCurrent] = useState<string>('');
   useEffect(() => {
-    if (f.category !== 'fide' || f.fide_id || !f.student_id || initial.id) return;
-    apiFetch<{ fide_id: string | null }>(`/api/records/fide-default?student=${f.student_id}`)
-      .then((r) => r.fide_id && setF((x) => (x.fide_id ? x : { ...x, fide_id: r.fide_id })))
+    setCurrent('');
+    if (f.category !== 'fide' || !f.student_id || initial.id) return;
+    apiFetch<{ fide_id: string | null; formats: Record<string, { fide_id: string | null; rating: number | null }> | null }>(`/api/records/fide-default?student=${f.student_id}`)
+      .then((r) => {
+        const cur = f.fide_format ? r.formats?.[f.fide_format] : null;
+        if (cur) setCurrent(`Current ${f.fide_format} rating: ${formatFideRating(cur.rating)}`);
+        setF((x) => ({
+          ...x,
+          fide_id: x.fide_id || cur?.fide_id || r.fide_id || '',
+          fide_rating: x.fide_rating !== '' && x.fide_rating != null ? x.fide_rating : cur?.rating ?? '',
+        }));
+      })
       .catch(() => undefined);
-  }, [f.category, f.student_id, f.fide_id, initial.id]);
+  }, [f.category, f.student_id, f.fide_format, initial.id]);
 
   const set = (k: string, v: any) => {
     setF((x) => ({ ...x, [k]: v }));
@@ -348,8 +360,8 @@ const RecordForm: React.FC<{
             <Field label="FIDE ID" htmlFor="rf-fid" error={errors.fide_id}>
               <Input id="rf-fid" inputMode="numeric" value={f.fide_id} onChange={(e) => set('fide_id', e.target.value.replace(/\D/g, ''))} placeholder="Optional" />
             </Field>
-            <Field label="FIDE rating" htmlFor="rf-rating" error={errors.fide_rating}>
-              <Input id="rf-rating" type="number" min={0} max={3500} value={f.fide_rating} onChange={(e) => set('fide_rating', e.target.value)} placeholder="Optional" />
+            <Field label="FIDE rating" htmlFor="rf-rating" error={errors.fide_rating} hint={current || 'Empty = Unrated. A newer record updates the profile’s current rating.'}>
+              <Input id="rf-rating" type="number" min={1} max={3500} value={f.fide_rating} onChange={(e) => set('fide_rating', e.target.value)} placeholder="Optional" />
             </Field>
           </div>
         )}

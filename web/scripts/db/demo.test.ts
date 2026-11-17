@@ -95,7 +95,7 @@ test('seed: coaches one level each, students flagged demo with Clevermate IDs, n
   }
   const st = await t.service(`select student_code, assigned_coach_id, level, is_demo, availability, time_preference from public.students where is_demo order by student_code`);
   assert.equal(st.length, 200);
-  assert.ok(st.every((s) => /^CM\d{5}$/.test(s.student_code) && s.assigned_coach_id === coachIds[s.level]));
+  assert.ok(st.every((s) => /^CM[ISG]\d{4,5}$/.test(s.student_code) && s.assigned_coach_id === coachIds[s.level]), 'new-format IDs (Q48)');
   // availability is inside the hours (Morning students: inside the morning window, now switched on)
   const bad = await t.service(`select s.full_name, public.availability_errors(s.availability, s.time_preference = 'morning') e from public.students s where s.is_demo and public.availability_errors(s.availability, s.time_preference = 'morning') <> '{}'::jsonb`);
   assert.deepEqual(bad, []);

@@ -85,8 +85,15 @@ export const recordRoutes: RouteDef[] = [
     path: '/api/records/fide-default',
     auth: 'staff',
     page: 'records',
-    summary: "A student's latest FIDE ID",
-    handler: async (ctx) => ok({ fide_id: await rpc('records_default_fide', { p_actor: ctx.actor.id, p_student: uuid(ctx.query.get('student'), 'student') }) }),
+    summary: "A student's current FIDE ID + rating of each format (the profile's values; latest FIDE ID kept for old screens)",
+    handler: async (ctx) => {
+      const student = uuid(ctx.query.get('student'), 'student');
+      const [fideId, formats] = await Promise.all([
+        rpc('records_default_fide', { p_actor: ctx.actor.id, p_student: student }),
+        rpc('records_fide_prefill', { p_actor: ctx.actor.id, p_student: student }),
+      ]);
+      return ok({ fide_id: fideId, formats });
+    },
   },
   {
     method: 'GET',

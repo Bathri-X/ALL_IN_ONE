@@ -16,7 +16,7 @@ before(async () => {
   coachA = await t.createAccount({ role: 'coach' });
   coachB = await t.createAccount({ role: 'coach' });
   s1 = (await t.service(`insert into public.students (full_name, student_code, level, batch_type) values ('Student One', 'cm001', 3, 'G') returning id`))[0].id;
-  s2 = (await t.service(`insert into public.students (full_name, level) values ('Student Two', 2) returning id`))[0].id;
+  s2 = (await t.service(`insert into public.students (full_name, level, batch_type) values ('Student Two', 2, 'G') returning id`))[0].id;
 });
 after(async () => t.close());
 
@@ -73,10 +73,14 @@ test('scheduler views write into the one student list; delete = move to Past', a
   assert.deepEqual(one[0], { full_name: 'Student One Renamed', level: 4, batch_type: 'S' });
   const nw = await t.service(`select status, level_unresolved from public.students where student_code = 'CM050'`);
   assert.deepEqual(nw[0], { status: 'past', level_unresolved: true });
-  // Every current student with a Clevermate ID reaches the engine (Student Two got CM00001 on insert).
-  const view = await t.service(`select student_id, student_level, batch_type from scheduler.students order by student_id`);
-  assert.equal(view.length, 2);
-  assert.deepEqual(view.find((r) => r.student_id === 'CM001'), { student_id: 'CM001', student_level: 'Level 4', batch_type: 'L' });
+  // Every student with a Clevermate ID reaches the engine (Student Two got CMG2001 on insert); a past student is listed as
+  // LEFT so the engine keeps their earlier classes and can reactivate them (Step 7a).
+  const view = await t.service(`select student_id, student_level, batch_type, data_json from scheduler.students order by student_id`);
+  assert.deepEqual(view.map((r) => r.student_id), ['CM001', 'CM050', 'CMG2001']);
+  const { data_json: _d, ...one1 } = view.find((r) => r.student_id === 'CM001');
+  assert.deepEqual(one1, { student_id: 'CM001', student_level: 'Level 4', batch_type: 'L' });
+  assert.equal(JSON.parse(view.find((r) => r.student_id === 'CM050').data_json).status, 'LEFT');
+  assert.equal(JSON.parse(view.find((r) => r.student_id === 'CMG2001').data_json).status, 'ACTIVE');
 });
 
 test('scheduler_engine cannot read anything outside its schema', async () => {

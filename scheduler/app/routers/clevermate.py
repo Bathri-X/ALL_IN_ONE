@@ -103,6 +103,87 @@ def tournament_plan_api(req: TournamentPlanRequest):
                            req.groups, req.add_without_class, req.label)
 
 
+class StudentReplanRequest(BaseModel):
+    student_id: str
+    month: str
+    from_date: Optional[str] = None        # the student's own classes from this date are freed (default: today)
+    release_own: bool = True               # preference re-plan / Convert: their upcoming classes are given up first
+    needed: Optional[int] = None           # classes to place (default: as many as were freed, or what the month still owes)
+    overrides: Dict[str, Any] = {}         # availability / *_pref / time_preference / is_morning_available / batch_type
+    routine: List[Dict[str, Any]] = []     # [{day, start, coach}]: the paused schedule, tried first ("Same routine")
+
+
+_PREF_KEYS = ("mon_pref", "tue_pref", "wed_pref", "thu_pref", "fri_pref", "sat_pref", "sun_pref")
+
+
+@router.post("/api/plans/student-replan")
+@read_only_request
+def student_replan_api(req: StudentReplanRequest):
+    """
+    Clevermate (features/06 C1 / C2 / C3): MKCA's three plan tabs (Same routine · Best fit · Finish soonest) for one student
+    as if their upcoming classes were free and with their new preferences, batch type or paused routine. Nothing is saved:
+    the result carries the classes to give up (`removals`), and web/server books a chosen plan as ONE change set.
+    """
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    s_obj = m.student_for_planning(req.student_id)
+    if not s_obj:
+        raise HTTPException(status_code=404, detail=f"Student {req.student_id} not found (or not active).")
+    today = clock.today().isoformat()
+    frm = max(str(req.from_date or today)[:10], today)
+    if frm[:7] > req.month:
+        raise HTTPException(status_code=400, detail="The start date is after that month.")
+    eff = m.get_effective_schedule(req.month)
+    sid = req.student_id
+    own = [c for c in eff.get("scheduled_classes", [])
+           if sid in (c.get("student_ids") or []) and str(c.get("date") or "") >= frm and not c.get("is_tournament")]
+    removals, pending = [], []
+    if req.release_own:
+        for c in sorted(own, key=lambda x: (x.get("date"), x.get("time_slot"))):
+            coach = resolve_coach_canonical_name(c.get("coach_name", ""))
+            start = normalize_start_time(c.get("time_slot") or "")
+            rec = _base_rec(req.month, c["date"], start, coach, "remove_student", [sid], {}, {"subtype": "manual", "reason": "re-plan"}, "Admin")
+            rec["class_id"] = c.get("class_id")
+            rec["before"] = {"class_id": c.get("class_id"), "student_ids": list(c.get("student_ids") or []), "date": c.get("date"),
+                             "time_slot": c.get("time_slot"), "coach_name": c.get("coach_name")}
+            rec["after"] = {"student_ids": [x for x in c.get("student_ids") or [] if x != sid]}
+            pending.append(rec)
+            removals.append({"class_id": c.get("class_id"), "date": c.get("date"), "time_slot": c.get("time_slot"),
+                             "coach": coach, "batch_name": c.get("batch_name"), "student_count": len(c.get("student_ids") or [])})
+    eff2 = m.get_effective_schedule(req.month, pending_exceptions=pending) if pending else eff
+    student = dict(s_obj)
+    student["start_date"] = max(str(student.get("start_date") or "")[:10], frm)   # new classes from the date only
+    ov = dict(req.overrides or {})
+    if ov.get("batch_type"):
+        student["batch_type"] = normalize_batch_type({"S": "L"}.get(str(ov["batch_type"]).upper(), ov["batch_type"]))
+        student["batch"] = f"{student['batch_type']} {student.get('student_level')}"
+        student["batch_mate_ids"] = []
+    for k in ("availability", "time_preference", "is_morning_available") + _PREF_KEYS:
+        if k in ov:
+            student[k] = ov[k]
+    if req.routine:
+        student["recurring_slots"] = {str(r.get("day")): [normalize_start_time(str(r.get("start") or "")) or str(r.get("start") or ""),
+                                                          resolve_coach_canonical_name(str(r.get("coach") or ""))]
+                                      for r in req.routine if r.get("day") and r.get("start")}
+        if req.routine[0].get("coach"):
+            student["preferred_coach"] = resolve_coach_canonical_name(str(req.routine[0]["coach"]))
+    if req.needed is not None:
+        needed = max(0, int(req.needed))
+    elif req.release_own:
+        needed = len(removals)
+    else:
+        sched = next((x for x in eff2.get("student_schedules", []) if x.get("student_id") == sid), {}) or {}
+        needed = max(0, int(sched.get("required_classes") or 0) - int(sched.get("scheduled_classes") or 0))
+    from app.engine.option_builder import build_option_sets
+    plans = build_option_sets(student, needed, eff2.get("scheduled_classes", []), req.month, m.ENGINE_SETTINGS,
+                              m.waiting_students_for(eff2, sid))
+    return {"student_id": sid, "month": req.month, "from_date": frm, "needed": needed, "removals": removals,
+            "option_sets": plans.get("option_sets", []), "recommended_set_id": plans.get("recommended_set_id"),
+            "reasons": plans.get("reasons", []), "levers": plans.get("levers", []),
+            "rejections_text": plans.get("rejections_text", []), "weekly_share": plans.get("weekly_share"),
+            "weeks_left": plans.get("weeks_left")}
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Apply many / revert many
 # ─────────────────────────────────────────────────────────────────────────────

@@ -208,6 +208,8 @@ export const scheduleRoutes: RouteDef[] = [
       if (row?.state === 'locked') {
         throw new HttpError(409, `${month} is published, so it is locked and was not rebuilt. Nothing was changed. Unlock it on Month plans first if you really want to rebuild it.`, 'locked');
       }
+      // Preference changes "from next month" take effect with this month's build (features/06 C2): placed afresh
+      await rpc('student_preferences_due', { p_month: month });
       const [y, m] = month.split('-').map(Number);
       const q = await schedulerFetch('/api/engine/tasks/enqueue', {
         method: 'POST', actor: ctx.actor,

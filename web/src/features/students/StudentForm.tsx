@@ -1,8 +1,10 @@
 /**
- * Student form (prompt requirement 6): name, level, batch type and weekly availability are required; time preference,
- * preferred coach, chess.com, lichess and FIDE (one ID + Classical / Rapid / Blitz) are optional. DOB, photo and gender are
- * Contact Details (behind the Contacts lock). The monthly quota is the academy's. Old records missing required details
- * open here with those fields marked; they are completed on this save. The Clevermate ID is given automatically.
+ * Student form (prompt requirement 6 + 15): name, level, batch type and weekly availability are required; time preference,
+ * preferred coach, chess.com, lichess and FIDE are optional. Clevermate details (features/06 A1): the Clevermate ID (given
+ * automatically, CM + batch letter + level + number, never changed), Clevermate Credit (typed by staff, never calculated)
+ * and the time zone (IST by default). FIDE (A2): Classical, Rapid and Blitz each have their own FIDE ID and rating; an
+ * empty rating is "Unrated". DOB, photo and gender are Contact Details (behind the Contacts lock). The monthly quota is the
+ * academy's. Old records missing required details open here with those fields marked; they are completed on this save.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Drawer, Field, Input, Select, Textarea, Toggle } from '../../components/ui';
@@ -15,6 +17,16 @@ import type { Student } from '../../types';
 import { Availability, normalizeAvailability } from '../../../shared/academyConfig';
 import { useAcademyConfig } from '../academy/api';
 import { createStudent, saveStudent, StudentFields } from '../people/api';
+import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors, formatFideRating } from '../../../shared/fide';
+import { lifecycle } from './lifecycle';
+
+/** Time zones for the Clevermate details (IST first; every date of the student actions is an IST date). */
+export const TIME_ZONES: [string, string][] = [
+  ['Asia/Kolkata', 'IST (India, UTC+5:30)'], ['Asia/Dubai', 'Gulf (Dubai, UTC+4)'], ['Asia/Qatar', 'Arabia (Qatar, UTC+3)'],
+  ['Asia/Singapore', 'Singapore (UTC+8)'], ['Asia/Kuala_Lumpur', 'Malaysia (UTC+8)'], ['Asia/Colombo', 'Sri Lanka (UTC+5:30)'],
+  ['Europe/London', 'UK (London)'], ['Europe/Berlin', 'Central Europe (Berlin)'], ['America/New_York', 'US Eastern (New York)'],
+  ['America/Chicago', 'US Central (Chicago)'], ['America/Los_Angeles', 'US Pacific (Los Angeles)'], ['Australia/Sydney', 'Australia (Sydney)'],
+];
 
 const TIME_PREFS = [
   { id: 'none', label: 'No preference' },
@@ -37,10 +49,14 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     assigned_coach_id: editing?.assigned_coach_id || null,
     chesscom: editing?.chesscom_username || '',
     lichess: editing?.lichess_username || '',
-    fide_id: editing?.fide_id || '',
+    fide_classical_id: editing?.fide_classical_id || '',
     fide_classical: editing?.fide_classical != null ? String(editing.fide_classical) : '',
+    fide_rapid_id: editing?.fide_rapid_id || '',
     fide_rapid: editing?.fide_rapid != null ? String(editing.fide_rapid) : '',
+    fide_blitz_id: editing?.fide_blitz_id || '',
     fide_blitz: editing?.fide_blitz != null ? String(editing.fide_blitz) : '',
+    region_timezone: editing?.region_timezone || 'Asia/Kolkata',
+    credit: '',
     joining_date: editing?.joining_date || getTodayString(),
     start_date: editing?.start_date || '',
     standing: (editing?.standing_exceptions || []).join('\n'),
@@ -51,6 +67,16 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [creditLoaded, setCreditLoaded] = useState(!editing);
+  const [creditOriginal, setCreditOriginal] = useState('');
+  useEffect(() => {
+    if (!editing) return;
+    lifecycle.info(editing.id).then((i) => {
+      const c = i.credit == null ? '' : String(Number(i.credit));
+      setCreditOriginal(c);
+      setF((x) => ({ ...x, credit: c }));
+    }).catch(() => undefined).finally(() => setCreditLoaded(true));
+  }, [editing]);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => {
     setF((x) => ({ ...x, [k]: v }));
     setErrors((e) => {
@@ -85,11 +111,8 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     if (!availability || !Object.values(availability).some((w: [string, string][]) => w.length > 0)) local.availability = 'Set at least one day with a time window.';
     if (chesscom && !USERNAME_PATTERN.test(chesscom)) local.chesscom_username = 'Letters, numbers, "_" and "-" (2–30).';
     if (lichess && !USERNAME_PATTERN.test(lichess)) local.lichess_username = 'Letters, numbers, "_" and "-" (2–30).';
-    if (f.fide_id && !/^\d{3,12}$/.test(f.fide_id)) local.fide_id = 'A FIDE ID is 3–12 digits.';
-    for (const k of ['fide_classical', 'fide_rapid', 'fide_blitz'] as const) {
-      const v = num(f[k]);
-      if (v !== null && (!Number.isInteger(v) || v < 0 || v > 3500)) local[k] = '0–3500.';
-    }
+    Object.assign(local, fideFieldErrors(f));
+    if (f.credit.trim() && !/^\d{1,8}(\.\d{1,2})?$/.test(f.credit.trim())) local.clevermate_credit = 'A number of 0 or more, with up to 2 decimals.';
     if (Object.keys(local).length) {
       setErrors(local);
       setMessage('Please fix the marked fields.');
@@ -109,10 +132,14 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       lichess_username: lichess || null,
       joining_date: f.joining_date,
       start_date: f.start_date || null,
-      fide_id: f.fide_id.trim() || null,
+      fide_classical_id: f.fide_classical_id.trim() || null,
       fide_classical: num(f.fide_classical),
+      fide_rapid_id: f.fide_rapid_id.trim() || null,
       fide_rapid: num(f.fide_rapid),
+      fide_blitz_id: f.fide_blitz_id.trim() || null,
       fide_blitz: num(f.fide_blitz),
+      region_timezone: f.region_timezone || 'Asia/Kolkata',
+      ...(creditLoaded && f.credit.trim() !== creditOriginal ? { clevermate_credit: f.credit.trim() } : {}),
       standing_exceptions: f.standing.split('\n').map((x) => x.trim()).filter(Boolean),
       linked_student_id: f.linked,
     };
@@ -139,7 +166,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       onClose={onClose}
       size="lg"
       title={editing ? `Edit student · ${editing.full_name}` : 'Add student'}
-      description={editing?.student_code ? `Clevermate ID ${editing.student_code}` : 'The Clevermate ID is given automatically (CM00001, CM00002 …).'}
+      description={editing?.student_code ? `Clevermate ID ${editing.student_code}` : 'The Clevermate ID is given automatically when you save.'}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -148,6 +175,22 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
       }
     >
       <form id="student-form" onSubmit={submit} className="space-y-4" noValidate>
+        <fieldset className="rounded-md border border-border p-3 space-y-2">
+          <legend className="px-1 text-xs font-medium">Clevermate details</legend>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <Field label="Clevermate Student ID" hint={editing?.student_code ? (editing.previous_codes?.length ? `Earlier ID: ${editing.previous_codes.join(', ')}` : 'Never changes') : 'CM + batch letter + level + number, e.g. CMI1001'}>
+              <Input value={editing?.student_code || 'Given automatically on save'} readOnly aria-label="Clevermate Student ID" />
+            </Field>
+            <Field label="Clevermate Credit" htmlFor="sf-credit" error={errors.clevermate_credit} hint="Typed by staff only; never calculated">
+              <Input id="sf-credit" inputMode="decimal" value={f.credit} disabled={!creditLoaded} placeholder="e.g. 2.5" onChange={(e) => set('credit', e.target.value.replace(/[^\d.]/g, ''))} />
+            </Field>
+            <Field label="Time zone" htmlFor="sf-tz" error={errors.region_timezone} hint="Classes stay in academy time (IST)">
+              <Select id="sf-tz" value={f.region_timezone} onChange={(e) => set('region_timezone', e.target.value)}>
+                {(TIME_ZONES.some(([z]) => z === f.region_timezone) ? TIME_ZONES : [[f.region_timezone, f.region_timezone] as [string, string], ...TIME_ZONES]).map(([z, l]) => <option key={z} value={z}>{l}</option>)}
+              </Select>
+            </Field>
+          </div>
+        </fieldset>
         <Field label="Student name" htmlFor="sf-name" required error={errors.full_name}>
           <Input id="sf-name" value={f.full_name} maxLength={120} placeholder="Enter student name" autoFocus onChange={(e) => set('full_name', e.target.value)} invalid={!!errors.full_name} />
         </Field>
@@ -195,13 +238,22 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
           </Field>
         </div>
         <fieldset className="rounded-md border border-border p-3 space-y-2">
-          <legend className="px-1 text-xs font-medium">FIDE (optional)</legend>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Field label="FIDE ID" htmlFor="sf-fide" error={errors.fide_id}><Input id="sf-fide" inputMode="numeric" value={f.fide_id} onChange={(e) => set('fide_id', e.target.value.replace(/\D/g, ''))} /></Field>
-            {([['fide_classical', 'Classical'], ['fide_rapid', 'Rapid'], ['fide_blitz', 'Blitz']] as const).map(([k, label]) => (
-              <Field key={k} label={label} htmlFor={`sf-${k}`} error={errors[k]}><Input id={`sf-${k}`} inputMode="numeric" value={f[k]} onChange={(e) => set(k, e.target.value.replace(/\D/g, ''))} placeholder="Rating" /></Field>
-            ))}
-          </div>
+          <legend className="px-1 text-xs font-medium">FIDE (optional) — each format has its own FIDE ID and rating</legend>
+          {FIDE_FORMATS.map((fmt) => {
+            const idKey = `fide_${fmt}_id` as const;
+            const rKey = `fide_${fmt}` as const;
+            return (
+              <div key={fmt} className="grid grid-cols-[5.5rem_1fr_1fr] gap-2 items-start">
+                <span className="text-sm font-medium pt-7">{FIDE_LABELS[fmt]}</span>
+                <Field label="FIDE ID" htmlFor={`sf-${idKey}`} error={errors[idKey]}>
+                  <Input id={`sf-${idKey}`} inputMode="numeric" value={f[idKey]} placeholder="3–12 digits" onChange={(e) => set(idKey, e.target.value.replace(/\D/g, ''))} />
+                </Field>
+                <Field label="Rating" htmlFor={`sf-${rKey}`} error={errors[rKey]} hint={formatFideRating(f[rKey]) === 'Unrated' ? 'Unrated' : undefined}>
+                  <Input id={`sf-${rKey}`} inputMode="numeric" value={f[rKey]} placeholder="Unrated" onChange={(e) => set(rKey, e.target.value.replace(/\D/g, ''))} />
+                </Field>
+              </div>
+            );
+          })}
         </fieldset>
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Joining date" htmlFor="sf-join"><Input id="sf-join" type="date" min="2000-01-01" value={f.joining_date} onChange={(e) => set('joining_date', e.target.value)} /></Field>

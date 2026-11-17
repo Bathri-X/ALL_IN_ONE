@@ -22,19 +22,24 @@ import { AbsenceSection, AbsenceSections } from '../absences/AbsenceSections';
 import { SingleClassDialog } from './actionCenter/SingleClassDialog';
 import { changeSets } from '../absences/api';
 import { absences as absencesApi, CaseCounts } from '../absences/api';
+import { StudentChangesSection } from '../students/StudentChangesSection';
+import { lifecycle } from '../students/lifecycle';
 
-const SECTIONS: { id: 'schedule' | AbsenceSection; label: string; count?: keyof CaseCounts }[] = [
+type SectionId = 'schedule' | AbsenceSection | 'students';
+const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' }[] = [
   { id: 'schedule', label: 'Schedule issues' },
   { id: 'absences', label: 'Absences', count: 'absences' },
   { id: 'on_hold', label: 'On hold', count: 'on_hold' },
   { id: 'holiday', label: 'Holiday compensation', count: 'holiday' },
+  // Step 7a (features/06 E): preference changes, conversions waiting, breaks ending, returns
+  { id: 'students', label: 'Student changes', count: 'students' },
 ];
 
-/** Section switcher: the engine's schedule issues, or one of the features/05 sections. */
-const SectionBar: React.FC<{ value: string; onChange: (v: string) => void; counts: CaseCounts | null }> = ({ value, onChange, counts }) => (
+/** Section switcher: the engine's schedule issues, or one of the features/05 / features/06 sections. */
+const SectionBar: React.FC<{ value: string; onChange: (v: string) => void; counts: (CaseCounts & { students?: number }) | null }> = ({ value, onChange, counts }) => (
   <div role="tablist" aria-label="Action Center sections" className="flex flex-wrap gap-2 mb-3">
     {SECTIONS.map((s) => {
-      const n = s.count && counts ? counts[s.count] : 0;
+      const n = s.count && counts ? (counts as any)[s.count] || 0 : 0;
       return (
         <button key={s.id} role="tab" aria-selected={value === s.id} onClick={() => onChange(s.id)}
           className={cx('rounded-full border px-3 py-1.5 text-sm cursor-pointer inline-flex items-center gap-1.5', value === s.id ? 'border-primary bg-primary-50 text-fg font-medium' : 'border-border bg-surface text-fg-muted')}>
@@ -68,9 +73,12 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   const [coach, setCoach] = useUrlState('coach');
   const [more, setMore] = useUrlState('more');
   const [caseCounts, setCaseCounts] = useState<CaseCounts | null>(null);
+  const [studentCount, setStudentCount] = useState(0);
   useEffect(() => {
     absencesApi.list(['open', 'on_hold']).then((r) => setCaseCounts(r.counts)).catch(() => undefined);
+    lifecycle.tickets().then((r) => setStudentCount(r.counts.total || 0)).catch(() => undefined);
   }, [month]);
+  const allCounts = caseCounts ? { ...caseCounts, students: studentCount } : ({ absences: 0, on_hold: 0, holiday: 0, remind_due: 0, students: studentCount } as CaseCounts & { students: number });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState<Record<string, number>>({});
   const [fyiOpen, setFyiOpen] = useState(false);
@@ -223,11 +231,19 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const sec = (section || 'schedule') as 'schedule' | AbsenceSection;
+  const sec = (section || 'schedule') as SectionId;
+  if (sec === 'students') {
+    return (
+      <>
+        <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
+        <StudentChangesSection onCount={setStudentCount} />
+      </>
+    );
+  }
   if (sec !== 'schedule') {
     return (
       <>
-        <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={caseCounts} />
+        <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
         <AbsenceSections section={sec} onCounts={setCaseCounts} />
       </>
     );
@@ -247,7 +263,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
 
   return (
     <>
-      <SectionBar value="schedule" onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={caseCounts} />
+      <SectionBar value="schedule" onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
       <FilterBar>
         <MonthPicker value={month} onChange={onMonth} />
         <div className="relative">
@@ -269,7 +285,8 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
 
       <EngineView state={state} reload={reload}>
         {(d: any) => {
-          const items: AcItem[] = d.items || [];
+          // The engine's own "break ends" card is shown as the Student changes tickets instead (one notice, owner 2026-11-17)
+          const items: AcItem[] = (d.items || []).filter((i: AcItem) => i.category !== 'BREAK_RESUME_DUE');
           const chips = {
             level: [...new Set(items.map((i) => i.level).filter(Boolean))].sort(),
             type: [...new Set(items.map((i) => i.batch_type).filter(Boolean))].sort(),

@@ -122,16 +122,27 @@ test('academy configuration: impact — over-size classes need confirmation, a l
   assert.equal((await save(admin, back, c3.version)).ok, true);
 });
 
-test('Clevermate ID: CM + 5 digits in order of creation, never changed, never reused', async () => {
-  const a = (await t.service(`insert into public.students (full_name, level) values ('Id One', 1) returning student_code`))[0].student_code;
-  const b = (await t.service(`insert into public.students (full_name, level) values ('Id Two', 1) returning student_code`))[0].student_code;
-  assert.match(a, /^CM\d{5}$/);
-  assert.equal(Number(b.slice(2)), Number(a.slice(2)) + 1);
-  await assert.rejects(t.service(`update public.students set student_code = 'CM99999' where student_code = $1`, [a]), /can't be changed/);
-  // an explicit code is kept (e.g. an Excel import); the sequence skips codes already in use
-  await t.service(`insert into public.students (full_name, level, student_code) values ('Taken', 1, 'CM' || lpad((${Number(b.slice(2)) + 1})::text, 5, '0'))`);
-  const c = (await t.service(`insert into public.students (full_name, level) values ('Id Three', 1) returning student_code`))[0].student_code;
-  assert.equal(Number(c.slice(2)), Number(b.slice(2)) + 2);
+test('Clevermate ID: CM + batch letter + level + number per batch type + level, never changed, never reused (Q48)', async () => {
+  const ins = async (name: string, level: number, bt: string | null, code: string | null = null) =>
+    (await t.service(`insert into public.students (full_name, level, batch_type, student_code) values ($1, $2, $3, $4) returning id, student_code`, [name, level, bt, code]))[0];
+  const a = (await ins('Id One', 1, 'I')).student_code;
+  const b = (await ins('Id Two', 1, 'I')).student_code;
+  assert.equal(a, 'CMI1001');
+  assert.equal(b, 'CMI1002');
+  assert.match((await ins('Group Seven', 7, 'G')).student_code, /^CMG7\d{3}$/);
+  assert.equal((await ins('Squad Ten', 10, 'S')).student_code, 'CMS10001');
+  await assert.rejects(t.service(`update public.students set student_code = 'CMI1999' where student_code = $1`, [a]), /can't be changed/);
+  // an explicit code is kept (e.g. an Excel import); the counter skips codes already in use
+  await ins('Taken', 1, 'I', 'CMI1003');
+  assert.equal((await ins('Id Three', 1, 'I')).student_code, 'CMI1004');
+  // no batch type yet → no ID; it is given when the batch type is first saved
+  const nb = await ins('No Type', 2, null);
+  assert.equal(nb.student_code, null);
+  const later = await t.service(`update public.students set batch_type = 'G' where id = $1 returning student_code`, [nb.id]);
+  assert.equal(later[0].student_code, 'CMG2001');
+  // a conversion never changes the ID (Q55)
+  await t.service(`update public.students set batch_type = 'G' where student_code = $1`, [a]);
+  assert.equal((await t.service(`select student_code from public.students where full_name = 'Id One'`))[0].student_code, 'CMI1001');
 });
 
 test('student_save: required set, availability inside the hours, morning only when allowed, L → S', async () => {
@@ -153,16 +164,18 @@ test('student_save: required set, availability inside the hours, morning only wh
   assert.equal(morning.ok, true, JSON.stringify(morning));
 
   const ok = (await t.service(`select public.student_save($1, null, $2::jsonb) r`, [admin, JSON.stringify({
-    full_name: 'Squad Kid', level: 4, batch_type: 'L', availability: evening, fide_id: '123456', fide_rapid: 1500,
+    full_name: 'Squad Kid', level: 4, batch_type: 'L', availability: evening, fide_rapid_id: '123456', fide_rapid: 1500,
     preferred_coach_id: coachA, standing_exceptions: ['Saturday 06:00 AM', ''] })]))[0].r;
   assert.equal(ok.ok, true, JSON.stringify(ok));
-  const row = (await t.service(`select batch_type, fide_rapid, standing_exceptions, created_by from public.students where id = $1`, [ok.id]))[0];
+  const row = (await t.service(`select batch_type, fide_rapid, fide_rapid_id, fide_classical, standing_exceptions, created_by from public.students where id = $1`, [ok.id]))[0];
   assert.equal(row.batch_type, 'S');
   assert.equal(row.fide_rapid, 1500);
+  assert.equal(row.fide_rapid_id, '123456');
+  assert.equal(row.fide_classical, null);
   assert.deepEqual(row.standing_exceptions, ['Saturday 06:00 AM']);
   assert.equal(row.created_by, admin);
-  const badFide = (await t.service(`select public.student_save($1, $2, '{"fide_blitz": 4000, "fide_id": "12"}'::jsonb) r`, [admin, ok.id]))[0].r;
-  assert.ok(badFide.details.fide_blitz && badFide.details.fide_id);
+  const badFide = (await t.service(`select public.student_save($1, $2, '{"fide_blitz": 4000, "fide_blitz_id": "12", "fide_classical": 0}'::jsonb) r`, [admin, ok.id]))[0].r;
+  assert.ok(badFide.details.fide_blitz && badFide.details.fide_blitz_id && /Unrated/.test(badFide.details.fide_classical), JSON.stringify(badFide));
   const audit = await t.service(`select metadata from public.audit_logs where action = 'student.added' and target_id = $1`, [ok.id]);
   assert.equal(audit.length, 1);
   assert.equal(audit[0].metadata.student_code, ok.student_code);
@@ -261,7 +274,8 @@ test('people search: name / Clevermate ID, coaches allowed, no sensitive columns
   const byCode = await t.service(`select * from public.people_search($1, $2)`, [coachA, code.toLowerCase()]);
   assert.equal(byCode[0].full_name, 'Squad Kid');
   assert.deepEqual(Object.keys(byCode[0]).sort(),
-    ['batch_type', 'code', 'coach_id', 'coach_keep_exact', 'coach_name', 'full_name', 'id', 'kind', 'level', 'name_keep_exact', 'status'].sort());
+    ['batch_type', 'code', 'coach_id', 'coach_keep_exact', 'coach_name', 'full_name', 'id', 'kind', 'level', 'lifecycle', 'name_keep_exact', 'status'].sort());
+  assert.equal(byCode[0].lifecycle, 'active');
   const coaches = await t.service(`select full_name from public.people_search($1, 'har', 'coach')`, [admin]);
   assert.deepEqual(coaches.map((c) => c.full_name), ['Harish']);
   const lvl1 = await t.service(`select full_name from public.people_search($1, '', 'coach', 1::smallint)`, [admin]);

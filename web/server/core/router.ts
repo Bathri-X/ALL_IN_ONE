@@ -45,6 +45,8 @@ export interface RouteDef {
 export interface Guards {
   resolveActor: (authorization?: string | null) => Promise<Actor>;
   requirePageAccess: (ctx: RouteContext, page: LockKey) => Promise<void>;
+  /** Audit page (R12b): a refused change (403 / 409 / 422 / 423 on a non-GET route) is logged with its reason. */
+  onRefused?: (route: RouteDef, ctx: RouteContext, err: HttpError) => Promise<void>;
 }
 
 interface Compiled extends RouteDef {
@@ -135,6 +137,9 @@ export class Router {
       return withCookies(res, ctx.setCookies);
     } catch (err: any) {
       if (err instanceof HttpError) {
+        if (this.guards.onRefused && ctx.actor && r.method !== 'GET' && [403, 409, 422, 423].includes(err.status)) {
+          await this.guards.onRefused(r, ctx, err).catch(() => undefined);
+        }
         return withCookies(
           { status: err.status, body: { success: false, error: err.message, ...(err.code ? { code: err.code } : {}), ...(err.details ? { details: err.details } : {}) } },
           ctx.setCookies

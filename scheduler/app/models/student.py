@@ -44,6 +44,8 @@ class StudentModel(BaseModel):
     # Set by the absolute-schedule import when level / batch type were not given; cleared when the admin sets them
     level_unresolved: bool = Field(False, description="Level not known yet")
     batch_type_unresolved: bool = Field(False, description="Batch type (G/L/I) not known yet")
+    # Clevermate (features/06 C2): a preference change "from next month" — that month's build places the student afresh
+    replan_from: Optional[str] = Field(None, description="Month (YYYY-MM) from which the student is placed afresh")
 
     def get_tournament_eligibility(self) -> str:
         """Derived read-only tournament eligibility description, from config.tournament_rules."""
