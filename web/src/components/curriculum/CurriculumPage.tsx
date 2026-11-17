@@ -443,7 +443,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
         </nav>
       </div>
 
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
         {toast && <div id="curriculum-toast" className="rounded-lg bg-white border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 shadow-2xs">{toast}</div>}
         {error && <div id="curriculum-error" className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700">{error}</div>}
         {!cur && loading && <div className="text-xs text-slate-500">Loading the curriculum…</div>}
@@ -556,7 +556,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
             </div>
           </>
         )}
-      </main>
+      </div>
 
       {/* Name editor (add topic / edit topic / rename level) */}
       {editor && (

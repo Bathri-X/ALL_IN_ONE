@@ -238,7 +238,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         </nav>
       </div>
 
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
         {toast && <div id="students-toast" className="rounded-lg bg-white border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 shadow-2xs">{toast}</div>}
         {error && <div id="students-error" className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700">{error}</div>}
 
@@ -364,7 +364,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             ))
           )}
         </div>
-      </main>
+      </div>
 
       {editing && (
         <StudentForm

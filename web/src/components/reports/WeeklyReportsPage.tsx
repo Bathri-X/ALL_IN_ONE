@@ -438,7 +438,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
         </div>
       </div>
 
-      <main className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
+      <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
         {toast && <div id="reports-toast" className="rounded-lg bg-white border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 shadow-2xs">{toast}</div>}
         {(error || actionError) && (
           <div id="reports-error" className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700">{error || actionError}</div>
@@ -595,7 +595,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
         </div>
 
         <div id="week-days" className="space-y-2">{days.map(renderDay)}</div>
-      </main>
+      </div>
 
       {/* Admin / Super Admin: edit a class */}
       <BatchModal

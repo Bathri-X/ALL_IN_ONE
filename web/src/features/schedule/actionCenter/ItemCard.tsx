@@ -58,9 +58,9 @@ export const ItemCard: React.FC<{
         </div>
       )}
       {label && (
-        <Button variant="primary" className="w-full !h-auto min-h-10 py-2 justify-start text-left whitespace-normal" disabled={busy} onClick={onFix}
+        <Button variant="primary" className="w-full max-w-full !h-auto min-h-10 py-2 justify-start text-left whitespace-normal" disabled={busy} onClick={onFix}
           icon={<Check className="w-4 h-4" />}>
-          <span className="flex-1">{label}</span>
+          <span className="flex-1 min-w-0 break-words whitespace-normal">{label}</span>
           <ArrowRight className="w-4 h-4" />
         </Button>
       )}

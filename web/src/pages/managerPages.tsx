@@ -19,7 +19,7 @@ export const WorkspaceRoute: React.FC = () => {
   const profile = useProfile();
   const [statusOpen, setStatusOpen] = useState(false);
   return (
-    <div className="-mx-4 sm:-mx-6 -my-5">
+    <div className="-mx-4 sm:-mx-6 -mb-5">
       <Workspace
         key={profile.id}
         profile={profile}
@@ -36,7 +36,7 @@ export const WorkspaceRoute: React.FC = () => {
 export const StudentsRoute: React.FC = () => {
   const profile = useProfile();
   return (
-    <div className="-mx-4 sm:-mx-6 -my-5">
+    <div className="-mx-4 sm:-mx-6 -mb-5">
       <StudentsPage key={profile.id} profile={profile} />
     </div>
   );
@@ -45,7 +45,7 @@ export const StudentsRoute: React.FC = () => {
 export const CurriculumRoute: React.FC = () => {
   const profile = useProfile();
   return (
-    <div className="-mx-4 sm:-mx-6 -my-5">
+    <div className="-mx-4 sm:-mx-6 -mb-5">
       <CurriculumPage key={profile.id} profile={profile} />
     </div>
   );
@@ -54,7 +54,7 @@ export const CurriculumRoute: React.FC = () => {
 export const ClassReportsRoute: React.FC = () => {
   const profile = useProfile();
   return (
-    <div className="-mx-4 sm:-mx-6 -my-5">
+    <div className="-mx-4 sm:-mx-6 -mb-5">
       <WeeklyReportsPage key={profile.id} profile={profile} />
     </div>
   );
@@ -65,7 +65,7 @@ export const CoachesRoute: React.FC = () => {
   const { settings, reloadSettings, reloadProfile } = useAuth();
   const profile = useProfile();
   return (
-    <div className="-mx-4 sm:-mx-6 -my-5">
+    <div className="-mx-4 sm:-mx-6 -mb-5">
       <AdminDashboard
         profile={profile}
         settings={settings}

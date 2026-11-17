@@ -374,7 +374,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         </nav>
       </div>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-4">
+      <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-4">
         {toast && <div id="admin-toast" className="rounded-lg bg-white border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 shadow-2xs">{toast}</div>}
         {error && <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700">{error}</div>}
 
@@ -443,7 +443,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         {tab === 'audit' && <AuditLogView people={people} />}
 
         {tab === 'settings' && isSuper && <SettingsView settings={settings} onSaved={() => { onSettingsChanged(); flash('Settings saved.'); }} />}
-      </main>
+      </div>
 
       <UserFormModal
         isOpen={formOpen}
