@@ -55,8 +55,8 @@ local dev server was running. Nothing else on the live project was changed.
 1. **Push the branch** (tell me and I push).
 2. **Render → Manual Deploy** (branch `integration-expansion`): the engine gets Convert's preview, Extend, batch seats and
    the student re-plan. Deploy it *before* step 3 — the old engine would treat a Convert preview as a real conversion.
-3. **Database:** `cd web && npm run db:migrate` (3 migrations: lifecycle, ID re-issue, audit) — or tell me and I run it.
-   Do it while nobody is editing schedules. Optional first: `npm run db:reissue-ids -- --dry-run` (changes nothing).
+3. ~~**Database:** `npm run db:migrate`~~ — **done 2026-11-17** (owner asked): the 3 migrations are applied; 200 students
+   have new IDs, no old ID is left on students or in the engine's month builds, 200 `student.id_reissued` audit rows.
 4. **Deploy the web app** (Netlify), then sign in again.
 
 **Please check in the browser**
