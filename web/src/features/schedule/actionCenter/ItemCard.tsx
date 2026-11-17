@@ -33,7 +33,9 @@ export const ItemCard: React.FC<{
   onLever: (lever: any) => void;
   onPreviewPlan: (o: PlanOption) => void;
   onAcceptPlan: (o: PlanOption) => void;
-}> = ({ item, month, focused, expanded, busy, onToggleOptions, onFix, onPreview, onSnooze, onResolve, onWeek, onLever, onPreviewPlan, onAcceptPlan }) => {
+  /** MKCA M5.22: book one class at a time (a seat or a new class), or create one by hand. */
+  onOneClass?: () => void;
+}> = ({ item, month, focused, expanded, busy, onToggleOptions, onFix, onPreview, onSnooze, onResolve, onWeek, onLever, onPreviewPlan, onAcceptPlan, onOneClass }) => {
   const g = GROUP_TONE[item.group] || GROUP_TONE.fyi;
   const canWeek = Boolean(item.student_id || (item.kind !== 'missing' && item.coach));
   const label = item.best_fix?.label;
@@ -98,6 +100,7 @@ export const ItemCard: React.FC<{
           </Button>
         )}
         {item.best_fix?.type === 'plan' && <Button size="sm" icon={<Eye className="w-3.5 h-3.5" />} disabled={busy} onClick={onPreview}>Preview</Button>}
+        {item.kind === 'missing' && onOneClass && <Button size="sm" disabled={busy} onClick={onOneClass}>One class…</Button>}
         {canWeek && <Button size="sm" icon={<UserRound className="w-3.5 h-3.5" />} onClick={onWeek}>{item.student_id ? 'Their week' : 'Coach week'}</Button>}
         {item.can_resolve && <Button size="sm" variant="ghost" icon={<CheckCircle2 className="w-3.5 h-3.5" />} disabled={busy} onClick={onResolve}>Done</Button>}
         <Button size="sm" variant="ghost" icon={<BellOff className="w-3.5 h-3.5" />} disabled={busy} onClick={onSnooze}>Remind me next month</Button>

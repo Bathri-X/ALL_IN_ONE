@@ -11,8 +11,9 @@ import { SecuritySettings } from '../features/settings/SecuritySettings';
 import { ImportSettings } from '../features/settings/ImportSettings';
 import { EngineSettings } from '../features/settings/EngineSettings';
 import { AcademyConfigSettings } from '../features/settings/AcademyConfigSettings';
+import { HolidaysPanel } from '../features/absences/HolidaysPanel';
 
-type Tab = 'academy' | 'academy-config' | 'validation' | 'security' | 'deletion' | 'import' | 'engine';
+type Tab = 'academy' | 'academy-config' | 'holidays' | 'validation' | 'security' | 'deletion' | 'import' | 'engine';
 
 /** Settings (NAVIGATION.md #14). Security and Deletion are Super Admin only (the API enforces it too). */
 export const SettingsPage: React.FC = () => {
@@ -32,6 +33,7 @@ export const SettingsPage: React.FC = () => {
         tabs={[
           { id: 'academy', label: 'Academy' },
           { id: 'academy-config', label: 'Academy Configuration' },
+          { id: 'holidays', label: 'Holidays' },
           { id: 'validation', label: 'Validation' },
           { id: 'security', label: 'Page locks & PINs', hidden: !isSuperAdmin },
           { id: 'deletion', label: 'Deletion & archive', hidden: !isSuperAdmin },
@@ -41,6 +43,7 @@ export const SettingsPage: React.FC = () => {
       />
       {t === 'academy' && <AcademySettings />}
       {t === 'academy-config' && <AcademyConfigSettings />}
+      {t === 'holidays' && <HolidaysPanel />}
       {t === 'validation' && <ValidationSettings />}
       {t === 'security' && <SecuritySettings />}
       {t === 'deletion' && <SettingsView settings={settings} onSaved={reloadSettings} />}

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, CalendarPlus, CheckCircle2, Clock } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, Skeleton } from '../../components/ui';
 import { useProfile } from '../../app/AuthContext';
-import { ClassSession, clock, sessionsApi } from '../sessions/api';
+import { ClassSession, clock, rosterName, sessionsApi } from '../sessions/api';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../attendance/api';
 import { FinishClassForm } from '../attendance/FinishClassForm';
 import { addDays, todayISO } from '../schedule/shared';
@@ -55,8 +55,8 @@ export const CoachToday: React.FC = () => {
       <li key={s.id} className="py-3 flex flex-wrap items-center gap-3">
         <span className="w-20 font-semibold text-fg">{clock(s.start_time)}</span>
         <span className="flex-1 min-w-0">
-          <span className="block text-sm text-fg">{s.batch_label || s.level_name}</span>
-          <span className="block text-xs text-fg-muted truncate">{s.students.map((x) => x.full_name).join(', ') || 'No students listed'}</span>
+          <span className="block text-sm text-fg">{s.kind === 'tournament' ? '🏆 ' : ''}{s.tournament?.label || s.batch_label || s.level_name}</span>
+          <span className="block text-xs text-fg-muted truncate">{s.students.map(rosterName).join(', ') || 'No students listed'}</span>
         </span>
         {req ? <Badge tone={STATUS_TONE[req.status]}>{STATUS_LABEL[req.status]}</Badge> : ended(s) ? <Badge tone="warning">Not submitted</Badge> : <Badge>Upcoming</Badge>}
         {(!req || req.status === 'pending') && (

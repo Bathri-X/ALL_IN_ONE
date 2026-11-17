@@ -255,7 +255,9 @@ class _PlanContext:
                 self.derived[key] = get_derived_coach_availability(key)
 
         t_ok, t_day, _ = tournament_eligibility(self.level, self.btype, self.cfg)
-        self.sunday_tournament_student = t_ok and t_day == "Sunday"
+        # MKCA keeps Sunday free for the tournament. Clevermate: the Sunday tournament is a class of its own (the
+        # student then already has a class that Sunday), so a regular Sunday class is fine on any other Sunday.
+        self.sunday_tournament_student = t_ok and t_day == "Sunday" and getattr(self.cfg, "profile", "") != "clevermate"
         self._starts_cache = {}
         self.existing_coach = self._existing_coach(all_classes)
 

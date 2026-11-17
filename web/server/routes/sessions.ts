@@ -26,7 +26,11 @@ export interface SessionRow {
   level_name: string | null;
   kind: string;
   status: string;
-  students: { id: string; full_name: string; level: number; student_code: string | null }[];
+  /** Group D: holiday-cancelled sessions, tournaments, and "C" per student (the class they make up). */
+  cancel_reason?: string | null;
+  is_compensation?: boolean;
+  tournament?: Record<string, unknown> | null;
+  students: { id: string; full_name: string; level: number; student_code: string | null; compensation?: Record<string, unknown> | null }[];
 }
 
 function range(ctx: RouteContext): { from: string; to: string } {
@@ -49,7 +53,7 @@ export async function loadSessions(opts: { from: string; to: string; coachId?: s
   const admin = getAdmin();
   let q = admin
     .from('class_sessions')
-    .select('id, session_key, class_date, start_time, end_time, coach_id, coach_name, batch_label, batch_type, level, level_name, kind, status, class_session_students(students(id, full_name, level, student_code))')
+    .select('id, session_key, class_date, start_time, end_time, coach_id, coach_name, batch_label, batch_type, level, level_name, kind, status, cancel_reason, is_compensation, tournament, class_session_students(compensation, students(id, full_name, level, student_code))')
     .gte('class_date', opts.from)
     .lte('class_date', opts.to)
     .order('class_date')
@@ -71,11 +75,11 @@ export async function loadSessions(opts: { from: string; to: string; coachId?: s
   return (data || []).map((s: any) => ({
     ...s,
     class_session_students: undefined,
-    students: (s.class_session_students || []).map((x: any) => x.students).filter(Boolean),
+    students: (s.class_session_students || []).filter((x: any) => x.students).map((x: any) => ({ ...x.students, compensation: x.compensation || null })),
   }));
 }
 
-const icsFor = (title: string, rows: SessionRow[]) =>
+const icsFor = (title: string, rows: SessionRow[], studentId?: string) =>
   buildIcs(
     title,
     rows.map((s) => ({
@@ -83,7 +87,8 @@ const icsFor = (title: string, rows: SessionRow[]) =>
       date: s.class_date,
       start: s.start_time,
       end: s.end_time,
-      summary: `${s.kind === 'tournament' ? 'Tournament' : 'Chess class'} · ${s.level_name || (s.level ? `Level ${s.level}` : '')}${s.coach_name ? ` · ${s.coach_name}` : ''}`,
+      // features/05: a compensation class is prefixed "C · "
+      summary: `${(studentId ? s.students.some((x) => x.id === studentId && x.compensation) : s.is_compensation) ? 'C · ' : ''}${s.kind === 'tournament' ? 'Tournament' : 'Chess class'} · ${s.level_name || (s.level ? `Level ${s.level}` : '')}${s.coach_name ? ` · ${s.coach_name}` : ''}`,
       description: s.batch_label || undefined,
     }))
   );
@@ -137,7 +142,7 @@ export const sessionRoutes: RouteDef[] = [
       if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
       const r = range(ctx);
       const rows = await loadSessions({ ...r, studentId: ctx.params.id });
-      return { status: 200, body: {}, raw: { contentType: 'text/calendar; charset=utf-8', data: icsFor('Chess classes', rows), filename: `classes-${r.from.slice(0, 7)}.ics` } };
+      return { status: 200, body: {}, raw: { contentType: 'text/calendar; charset=utf-8', data: icsFor('Chess classes', rows, ctx.params.id), filename: `classes-${r.from.slice(0, 7)}.ics` } };
     },
   },
 ];

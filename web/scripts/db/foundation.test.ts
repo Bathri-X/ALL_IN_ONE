@@ -40,7 +40,13 @@ test('academy configuration: the owner defaults', async () => {
   assert.equal(lv[1], 'true/none');
   assert.equal(lv[2], 'true/none');
   for (let n = 3; n <= 10; n++) assert.equal(lv[n], 'false/sunday');
-  assert.equal((await t.service(`select count(*)::int n from public.academy_config_versions`))[0].n, 1);
+  // Owner, 2026-11-17: Sunday tournaments start at 9, 10 or 11 AM; the engine builds them from January 2027 â€”
+  // recorded as its own configuration version (history starts with the defaults of 2026-11-16)
+  assert.deepEqual(c.tournaments.sunday_slots, ['09:00', '10:00', '11:00']);
+  assert.equal(c.tournaments.auto_from, '2027-01');
+  const v = await t.service(`select version, reason from public.academy_config_versions order by version`);
+  assert.equal(v.length, 2);
+  assert.match(v[1].reason, /Owner decision 2026-11-17/);
 });
 
 test('academy configuration: staff only, stale versions refused, invalid values listed', async () => {
@@ -72,8 +78,8 @@ test('academy configuration: a saved change is versioned, audited with before â†
   assert.equal(a[0].metadata.module, 'academy_config');
   assert.equal(a[0].metadata.reason, 'Morning slots for the demo');
   const v = await t.service(`select version, reason from public.academy_config_versions order by version`);
-  assert.deepEqual(v.map((x) => Number(x.version)), [1, 2]);
-  assert.equal(v[1].reason, 'Morning slots for the demo');
+  assert.deepEqual(v.map((x) => Number(x.version)), [1, 2, 3]);
+  assert.equal(v[2].reason, 'Morning slots for the demo');
   await assert.rejects(t.service(`delete from public.academy_config_versions`), /append-only/);
   const eng = await t.service(`select config from scheduler.clevermate_config`);
   const ec = JSON.parse(eng[0].config);

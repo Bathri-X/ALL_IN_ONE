@@ -615,6 +615,12 @@ class SystemConfig(BaseModel):
     # Display names of the batch type codes and the under-size wording ("Squad short by 1")
     batch_type_labels: Dict[str, str] = Field(default_factory=lambda: {"G": "Group", "L": "Limited", "I": "Individual"})
     short_by_wording: bool = False
+    # Clevermate (Group D): declared holidays / coach leave the engine never plans on
+    # ([{"date": "YYYY-MM-DD", "scope": "academy" | "coaches", "coaches": [KEY], "holiday_id", "name"}]), and the
+    # engine-built Sunday tournaments ("automatic" mode, from the month tournaments_auto_from on; None = never).
+    closures: List[Dict[str, Any]] = Field(default_factory=list)
+    tournament_mode: str = "automatic"
+    tournaments_auto_from: Optional[str] = None
 
     student_levels: List[str] = [
         "Basic 1",

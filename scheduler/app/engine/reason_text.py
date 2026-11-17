@@ -27,6 +27,7 @@ REJECTION_TEXT: Dict[str, str] = {
     "coach_window_or_cap": "Coach is not working then / full that day",
     "DATE_NOT_AVAILABLE": "Date has passed, is before the start date, or is on a break",
     "no_dates_left": "No class days left this month",
+    "holiday": "A declared holiday or the coach's leave that day",
     "seat_free_that_day": "A batch has a free seat that day, so no new class is opened",
 }
 

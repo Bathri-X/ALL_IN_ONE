@@ -6,7 +6,7 @@ import { apiFetch } from '../lib/api';
 import { useAuth } from '../app/AuthContext';
 import { addMonths, MonthPicker, monthLabel, monthOf, todayISO } from '../features/schedule/shared';
 
-interface Data { month: string; steps: Record<string, { done: boolean; at: string }>; counts: { pending: number; not_submitted: number; sessions: number; under_quota: number; over_quota: number; no_quota: number } }
+interface Data { month: string; steps: Record<string, { done: boolean; at: string }>; counts: { pending: number; not_submitted: number; sessions: number; under_quota: number; over_quota: number; no_quota: number; on_hold?: number; open_absences?: number } }
 
 /** Month-end close (NAVIGATION.md): guided checklist; each step links to the page that does it; progress saved. */
 export const MonthEndPage: React.FC = () => {
@@ -25,6 +25,7 @@ export const MonthEndPage: React.FC = () => {
     ? [
         { key: 'approvals', title: 'Clear pending approvals', detail: `${d.counts.pending} request(s) of ${monthLabel(month)} still pending`, ok: d.counts.pending === 0, to: '/approvals' },
         { key: 'not_submitted', title: 'Review classes nobody submitted', detail: `${d.counts.not_submitted} of ${d.counts.sessions} scheduled classes have no attendance`, ok: d.counts.not_submitted === 0, to: '/approvals?tab=direct' },
+        { key: 'absences', title: 'Decide owed classes (absences and holds)', detail: `${d.counts.open_absences ?? 0} open absence(s) and ${d.counts.on_hold ?? 0} on hold in ${monthLabel(month)} — reschedule, keep holding into next month, or cancel`, ok: !(d.counts.open_absences || d.counts.on_hold), to: '/schedule/attention?section=on_hold' },
         { key: 'quotas', title: 'Quota reconciliation', detail: `${d.counts.under_quota} under quota · ${d.counts.over_quota} over quota · ${d.counts.no_quota} without a quota`, ok: false, to: `/attendance` },
         ...(settings?.fees_module_enabled === false ? [] : [{ key: 'fees', title: 'Fees summary', detail: `Check collected and pending for ${monthLabel(month)}`, ok: false, to: '/fees' }]),
         { key: 'schedule', title: `Finalize ${monthLabel(next)}'s schedule`, detail: 'Activate / protect next month in Month Plans', ok: false, to: `/schedule/months?month=${next}` },

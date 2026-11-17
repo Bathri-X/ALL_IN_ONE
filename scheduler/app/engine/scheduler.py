@@ -222,6 +222,8 @@ def _is_tournament_class(cls, config: SystemConfig) -> bool:
     """A Sunday tournament slot, or the Friday tournament slot when a member plays the Friday tournament."""
     from app.config import tournament_eligibility
     from app.engine.time_utils import normalize_start_time
+    if getattr(config, "profile", "") == "clevermate":
+        return bool(getattr(cls, "tournament", None))  # Clevermate: only classes built as tournaments
     rules = config.tournament_rules
     start = normalize_start_time(cls.time_slot)
     if cls.day == "Sunday":
@@ -275,6 +277,7 @@ def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_m
     than the quota. Extra dates are dropped from the end of the month; a shortfall is returned (student -> classes
     still to place) so the placer adds them around the pattern. Classes left with nobody are removed.
     """
+    from app.engine.tournaments import trim_evenly
     missing: Dict[str, int] = {}
     for sid in recurring_ids:
         s = student_map.get(sid)
@@ -282,8 +285,14 @@ def _fit_recurring_to_quota(projected: list, recurring_ids: List[str], student_m
             continue
         mine = sorted([c for c in projected if sid in c.member_ids()], key=lambda c: (c.date, c.start_min))
         quota = int(s.required_classes or 0)
-        for cls in mine[quota:]:
-            cls.remove_member(sid)
+        played = sum(1 for c in mine if getattr(c, "tournament", None))
+        if played:
+            # Clevermate Sunday tournaments are inside the quota: keep them, spread the regular classes left evenly
+            trim_evenly(projected, sid, quota - played)
+            mine = [c for c in mine if sid in c.member_ids()]
+        else:
+            for cls in mine[quota:]:
+                cls.remove_member(sid)
         if len(mine) < quota:
             missing[sid] = quota - len(mine)
     projected[:] = [c for c in projected if c.members]
@@ -400,13 +409,30 @@ def _run_engine(
     segments = []
     existing = []
     recurring_ids = [sid for sid, k in kinds.items() if k == "recurring"]
+    tournament_counts: Dict[str, Dict[str, int]] = {}  # month -> {student: Sunday tournaments built}
+    tournament_notes: Dict[str, str] = {}
     for month, m_dates in _month_segments(target_dates):
         protected = get_protected_month_source(month, source)
+        if protected is None and clevermate:
+            # Declared holidays: no class is generated on a day the academy is closed
+            from app.engine.closures import academy_closed
+            m_dates = [d for d in m_dates if not academy_closed(d.strftime("%Y-%m-%d"), config)]
         segments.append((month, m_dates, protected is not None))
         if protected is not None:
             existing.extend(replay_protected_classes(protected, m_dates, student_map))
         else:
             projected = project_recurring_classes(patterns, recurring_ids, m_dates, student_map, info_map)
+            if clevermate:
+                from app.engine.closures import coach_closed
+                from app.engine.tournaments import build_sunday_tournaments, replace_regular_on_tournament_days, tournaments_auto_for
+                # A coach's leave day: their repeated classes that day are not generated (the students are topped up)
+                projected[:] = [c for c in projected if not coach_closed(c.date, c.coach_key, config)]
+                if tournaments_auto_for(month, config):
+                    t_classes, t_counts, t_notes = build_sunday_tournaments(students, coaches, m_dates, config, projected)
+                    replace_regular_on_tournament_days(projected, t_classes)
+                    projected.extend(t_classes)
+                    tournament_counts[month] = t_counts
+                    tournament_notes.update(t_notes)
             _split_oversized_tournaments(projected, coaches, config)
             _split_oversized_regular(projected, coaches, config, patterns,
                                      derive_all_coach_availability(source.get("classes", []), config))
@@ -450,6 +476,11 @@ def _run_engine(
         m_quotas = {sid: len(recurring_dates(patterns[sid].keys(), m_dates)) for sid in quotas}
         m_place = list(to_place)
         m_allowed = dict(allowed)
+        # New students already playing this month's Sunday tournaments: the placer adds only the rest of the quota
+        for sid, played in (tournament_counts.get(month_key(m_dates[0])) or {}).items() if m_dates else []:
+            s_obj = student_map.get(sid)
+            if s_obj is not None and kinds.get(sid) == "new" and sid not in m_quotas:
+                m_quotas[sid] = max(0, int(s_obj.required_classes or 0) - played)
         for sid, missing in (topups.get(month_key(m_dates[0])) or {}).items() if m_dates else []:
             # Fixed quota: the repeated pattern gave fewer classes than the quota; place the rest (same coach first)
             s_obj = student_map[sid]
@@ -637,6 +668,19 @@ def collect_engine_issues(
         issues.append({"id": issue_id, "category": category, "severity": severity, "text": text,
                        "student_id": student_id, "coach": coach, "date": date})
 
+    from app.engine.tournaments import eligible_for_sunday, student_sunday_starts, tournaments_auto_for
+    first_month = month_key(target_dates[0]) if target_dates else None
+    auto_tournaments = tournaments_auto_for(first_month, config)
+    if auto_tournaments:
+        # Owner (N8): an eligible student who can't come on Sunday gets regular classes only; the admin may add them to
+        # a weekday tournament by hand
+        starts = ", ".join(config.tournament_rules.sunday_slots)
+        for s in sorted(students, key=lambda x: x.student_id):
+            if eligible_for_sunday(s, config) and not student_sunday_starts(s, config):
+                add(f"ENG_TOURNAMENT_NO_SUNDAY_{s.student_id}_{first_month}", "TOURNAMENT_NO_SUNDAY", "info",
+                    f"{s.student_name} ({s.student_id}): not free on Sunday at {starts}, so no Sunday tournament in {first_month} "
+                    f"— regular classes only. Add them to a weekday tournament on the Tournaments page if you want.", s.student_id)
+
     for s in sorted(students, key=lambda x: x.student_id):
         sid, kind = s.student_id, kinds[s.student_id]
         if kind == "unresolved":
@@ -659,7 +703,9 @@ def collect_engine_issues(
                 add(f"ENG_QUOTA_{sid}", "QUOTA_NOT_GIVEN", "action",
                     f"{s.student_name} ({sid}): new student with no monthly class count; nothing can be placed.", sid)
             eligible, t_day, _ = tournament_eligibility(s.student_level, s.batch_type, config)
-            if eligible:
+            if eligible and auto_tournaments:
+                pass  # the engine builds the Sunday tournaments itself (Clevermate, automatic mode)
+            elif eligible:
                 group = tournament_group_for_level(s.student_level, config)
                 where = f"Sunday tournament group {group}" if t_day == "Sunday" else f"Friday {config.tournament_rules.friday_slot} tournament"
                 add(f"ENG_TOURNAMENT_{sid}", "TOURNAMENT_REQUIREMENT", "action",

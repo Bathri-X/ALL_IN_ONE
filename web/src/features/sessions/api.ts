@@ -5,6 +5,8 @@ export interface SessionStudent {
   full_name: string;
   level: number;
   student_code: string | null;
+  /** features/05: this student makes up a missed / holiday class here ("C"). */
+  compensation?: { case_id?: string; kind?: string; missed_label?: string; missed_date?: string } | null;
 }
 export interface ClassSession {
   id: string;
@@ -20,8 +22,15 @@ export interface ClassSession {
   level_name: string | null;
   kind: string;
   status: string;
+  cancel_reason?: string | null;
+  is_compensation?: boolean;
+  tournament?: { kind?: string; label?: string } | null;
   students: SessionStudent[];
 }
+
+/** "Arjun (C)" — the C marker every roster shows (features/05). */
+export const rosterName = (s: SessionStudent) => `${s.full_name}${s.compensation ? ' (C)' : ''}`;
+export const compensationTitle = (s: SessionStudent) => (s.compensation ? `Compensation for ${s.compensation.missed_label || s.compensation.missed_date || 'a missed class'}` : undefined);
 
 export const sessionsApi = {
   mine: (q: { month?: string; from?: string; to?: string }) => apiFetch<{ sessions: ClassSession[] }>(`/api/my/sessions?${new URLSearchParams(q as any)}`),

@@ -10,8 +10,10 @@ import { CoachWorkload } from '../features/schedule/CoachWorkload';
 import { FullSchedule } from '../features/schedule/FullSchedule';
 import { CoachSchedule, StudentSchedule } from '../features/schedule/PersonSchedule';
 import { monthOf, todayISO } from '../features/schedule/shared';
+import { HolidaysPanel } from '../features/absences/HolidaysPanel';
+import { TournamentsPanel } from '../features/absences/TournamentsPanel';
 
-type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'workload';
+type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'workload' | 'tournaments' | 'holidays';
 
 /** Schedule (NAVIGATION.md #3): Day Planner · Week · Month Plans · Action Center · Coach Workload. */
 export const SchedulePage: React.FC = () => {
@@ -46,6 +48,8 @@ export const SchedulePage: React.FC = () => {
           { id: 'months', label: 'Month Plans' },
           { id: 'attention', label: 'Action Center' },
           { id: 'workload', label: 'Coach Workload' },
+          { id: 'tournaments', label: 'Tournaments' },
+          { id: 'holidays', label: 'Holidays' },
         ]}
       />
       {tab === 'day' && <DayPlanner date={date} onDate={setDate} />}
@@ -56,6 +60,8 @@ export const SchedulePage: React.FC = () => {
       {tab === 'months' && <MonthPlans month={month} onMonth={setMonth} />}
       {tab === 'attention' && <ActionCenter month={month} onMonth={setMonth} />}
       {tab === 'workload' && <CoachWorkload month={month} onMonth={setMonth} />}
+      {tab === 'tournaments' && <TournamentsPanel month={month} onMonth={setMonth} />}
+      {tab === 'holidays' && <HolidaysPanel />}
     </>
   );
 };

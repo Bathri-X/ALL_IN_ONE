@@ -18,9 +18,9 @@
     "test:unit": "tsx --test server/**/*.test.ts",
     "migrate:legacy": "tsx ../scripts/migrate-legacy/import.ts",
     "db:test-server": "tsx scripts/db/serve.ts",
-    "test:db": "tsx --test scripts/db/*.test.ts",
+    "test:db": "tsx --test --test-concurrency=3 scripts/db/*.test.ts",
     "docs:security-matrix": "tsx scripts/security-matrix.ts",
-    "test:offline": "tsx scripts/security-offline.ts && tsx --test server/lib/*.test.ts && tsx --test scripts/db/*.test.ts"
+    "test:offline": "tsx scripts/security-offline.ts && tsx --test server/lib/*.test.ts && tsx --test --test-concurrency=3 scripts/db/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.115.0",

@@ -7,6 +7,10 @@
  *   npm run seed:demo -- --schedule   after seeding: build this month and next with the engine (Straight), publish
  *                                     both (lock + class sessions + quotas) and report who was placed — needs
  *                                     SCHEDULER_URL / SCHEDULER_TOKEN and the Supabase keys, like the web server
+ *   npm run seed:demo -- --attendance after seeding: each demo coach submits and an admin approves the attendance of every
+ *                                     past demo class not submitted yet, with about 1 student in 12 absent (fixed, the
+ *                                     same students every run) — so the Action Center → Absences has real cases to try.
+ *                                     Demo classes only; --remove deletes it all again.
  *   options: --db <postgres url> (default SUPABASE_DB_URL) · --auth=local-test (local throw-away database only:
  *            logins are inserted directly instead of through the Supabase Admin API)
  *
@@ -32,6 +36,14 @@ const arg = (name: string) => {
 };
 const REMOVE = args.includes('--remove');
 const SCHEDULE = args.includes('--schedule');
+const ATTENDANCE = args.includes('--attendance');
+/** About 1 student in ABSENT_EVERY is absent from a demo class (deterministic, FNV-1a hash of class + student). */
+const ABSENT_EVERY = 12;
+const fnv = (text: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h;
+};
 const LOCAL_AUTH = arg('auth') === 'local-test';
 const dbUrl = (arg('db') || process.env.SUPABASE_DB_URL || '').trim();
 
@@ -197,6 +209,47 @@ async function buildAndPublish(c: pg.Client) {
   }
 }
 
+/** Demo attendance (owner, 2026-11-17): coach submits, an admin approves; absences are then detected as for real classes. */
+async function demoAttendance(c: pg.Client) {
+  const admin = await actorId(c);
+  const rows = (await c.query(
+    `select cs.id, cs.session_key, cs.coach_id, cs.class_date, array_agg(css.student_id::text order by css.student_id) as students
+     from public.class_sessions cs
+     join public.profiles p on p.id = cs.coach_id and p.is_demo
+     join public.class_session_students css on css.session_id = cs.id
+     join public.students st on st.id = css.student_id and st.is_demo and st.status = 'current'
+     where cs.status = 'scheduled'
+       and cs.class_date < (now() at time zone 'Asia/Kolkata')::date
+       and cs.class_date >= (now() at time zone 'Asia/Kolkata')::date - 60
+       and not exists (select 1 from public.attendance_requests rq where rq.session_key = cs.session_key and rq.status <> 'withdrawn')
+     group by cs.id order by cs.class_date, cs.start_time`
+  )).rows as { id: string; session_key: string; coach_id: string; class_date: string; students: string[] }[];
+  let classes = 0, present = 0, absent = 0;
+  const failed: string[] = [];
+  for (const r of rows) {
+    const away = r.students.filter((sid) => fnv(`${r.session_key}|${sid}`) % ABSENT_EVERY === 0);
+    let here = r.students.filter((sid) => !away.includes(sid));
+    if (!here.length) here = [away.shift()!];   // a class has at least one student present
+    const sub = (await c.query(`select public.attendance_submit($1, $2, null, $3::uuid[], null) r`, [r.coach_id, r.id, here])).rows[0].r;
+    if (!sub.ok) {
+      failed.push(`${r.class_date} ${r.session_key}: ${sub.message}`);
+      continue;
+    }
+    const rev = (await c.query(`select public.attendance_review($1, $2, $3::uuid[], '[]'::jsonb, 'Demo attendance') r`, [admin, sub.request_id, here])).rows[0].r;
+    if (!rev.ok) {
+      failed.push(`${r.class_date} ${r.session_key}: ${rev.message}`);
+      continue;
+    }
+    classes++;
+    present += here.length;
+    absent += r.students.length - here.length;
+  }
+  const open = (await c.query(`select count(*)::int n from public.absence_cases ac join public.students st on st.id = ac.student_id and st.is_demo where ac.status = 'open'`)).rows[0].n;
+  console.log(`Demo attendance: ${classes} past classes submitted and approved (${present} present, ${absent} absent). ` +
+    `Open absence cases now: ${open} (Action Center → Absences).`);
+  if (failed.length) console.log(`  Not submitted (${failed.length}): ${failed.slice(0, 5).join(' | ')}${failed.length > 5 ? ' …' : ''}`);
+}
+
 async function remove(c: pg.Client) {
   const actor = await actorId(c);
   const blockers = (await c.query(`select public.demo_remove_blockers() b`)).rows[0].b as string[];
@@ -235,6 +288,7 @@ async function main() {
     else {
       await seed(c);
       if (SCHEDULE) await buildAndPublish(c);
+      if (ATTENDANCE) await demoAttendance(c);
     }
   } finally {
     await c.end();

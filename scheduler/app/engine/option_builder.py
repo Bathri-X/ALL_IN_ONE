@@ -124,10 +124,14 @@ def gather_units(ctx: _PlanContext, settings: Dict[str, Any], rejections: Dict[s
     while a seat is free' rule and the 'one level apart only as a fallback' rule.
     attempts collects refused new-class tries by code: (coach, date, weekday, start), used for the levers.
     """
+    from app.engine.closures import coach_closed
     existing = _collect_existing_options(ctx.student, ctx, settings, rejections)
     new = []
     for coach in ctx.eligible_coaches():
         for d_str, day in ctx.dates:
+            if coach_closed(d_str, coach, ctx.cfg):
+                rejections["holiday"] += 1  # a declared holiday or the coach's leave that day
+                continue
             for start in ctx.day_starts(day):
                 if ctx.started(d_str, start):
                     continue

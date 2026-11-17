@@ -3,7 +3,7 @@
  * For your info — with the best fix per card, the three kinds of plan, preview before apply, "Accept anyway" as an
  * approved exception, accept all recommended with one Undo, filters and keys (J / K / Enter / U and "/"), a student's
  * or coach's week, and More (coach free time, deleted & restored, approved exceptions, smart batches, merge ideas).
- * The Absences / On hold / Holiday changes sections arrive with Step 5.
+ * Group D (features/05): the sections Absences · On hold · Holiday compensation (absences/AbsenceSections.tsx).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -18,8 +18,36 @@ import { ItemCard, AcItem } from './actionCenter/ItemCard';
 import { BulkPreview, ExceptionKind, FixPreview } from './actionCenter/FixPreview';
 import { WeekDrawer, WeekTarget } from './actionCenter/WeekDrawer';
 import { MORE_TITLES, MoreId, MoreSection } from './actionCenter/MoreSections';
+import { AbsenceSection, AbsenceSections } from '../absences/AbsenceSections';
+import { SingleClassDialog } from './actionCenter/SingleClassDialog';
+import { changeSets } from '../absences/api';
+import { absences as absencesApi, CaseCounts } from '../absences/api';
 
-type Toast = { id: string; text: string; tone: 'success' | 'danger'; doneId?: string; exceptionIds?: string[]; undone?: boolean };
+const SECTIONS: { id: 'schedule' | AbsenceSection; label: string; count?: keyof CaseCounts }[] = [
+  { id: 'schedule', label: 'Schedule issues' },
+  { id: 'absences', label: 'Absences', count: 'absences' },
+  { id: 'on_hold', label: 'On hold', count: 'on_hold' },
+  { id: 'holiday', label: 'Holiday compensation', count: 'holiday' },
+];
+
+/** Section switcher: the engine's schedule issues, or one of the features/05 sections. */
+const SectionBar: React.FC<{ value: string; onChange: (v: string) => void; counts: CaseCounts | null }> = ({ value, onChange, counts }) => (
+  <div role="tablist" aria-label="Action Center sections" className="flex flex-wrap gap-2 mb-3">
+    {SECTIONS.map((s) => {
+      const n = s.count && counts ? counts[s.count] : 0;
+      return (
+        <button key={s.id} role="tab" aria-selected={value === s.id} onClick={() => onChange(s.id)}
+          className={cx('rounded-full border px-3 py-1.5 text-sm cursor-pointer inline-flex items-center gap-1.5', value === s.id ? 'border-primary bg-primary-50 text-fg font-medium' : 'border-border bg-surface text-fg-muted')}>
+          {s.label}
+          {n ? <span className={cx('text-xs px-1.5 rounded-full tabular-nums', s.id === 'on_hold' ? 'bg-surface-muted text-fg-muted' : 'bg-danger-100 text-danger-800')}>{n}</span> : null}
+          {s.id === 'on_hold' && counts?.remind_due ? <span className="text-xs text-danger-700" title="Reminder date reached">• {counts.remind_due} due</span> : null}
+        </button>
+      );
+    })}
+  </div>
+);
+
+type Toast = { id: string; text: string; tone: 'success' | 'danger'; doneId?: string; exceptionIds?: string[]; undoSet?: string; undone?: boolean };
 type Preview = { item: AcItem; option: PlanOption | null; data: FixPreviewResult | null; loading: boolean; error: string | null };
 const GROUPS = [
   { id: 'fix_now', label: 'Fix now' },
@@ -30,13 +58,19 @@ const PAGE = 30;
 
 export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
   const navigate = useNavigate();
-  const { state, reload } = useEngine(() => engine.actionCenter(month), [month]);
+  const [section, setSection] = useUrlState('section');
+  // The engine's list is only fetched when it is shown (it takes a while on a full month)
+  const { state, reload } = useEngine(() => (section ? Promise.resolve({ items: [], counts: {} }) : engine.actionCenter(month)), [month, section]);
   const [q, setQ] = useUrlState('q');
   const [card, setCard] = useUrlState('card');
   const [level, setLevel] = useUrlState('level');
   const [btype, setBtype] = useUrlState('type');
   const [coach, setCoach] = useUrlState('coach');
   const [more, setMore] = useUrlState('more');
+  const [caseCounts, setCaseCounts] = useState<CaseCounts | null>(null);
+  useEffect(() => {
+    absencesApi.list(['open', 'on_hold']).then((r) => setCaseCounts(r.counts)).catch(() => undefined);
+  }, [month]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState<Record<string, number>>({});
   const [fyiOpen, setFyiOpen] = useState(false);
@@ -46,6 +80,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   const [bulk, setBulk] = useState<AcItem[] | null>(null);
   const [confirm, setConfirm] = useState<AcItem | null>(null);
   const [week, setWeek] = useState<WeekTarget | null>(null);
+  const [single, setSingle] = useState<{ code: string; name: string; month: string } | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [moreMenu, setMoreMenu] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -74,6 +109,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
     async (t: Toast) => {
       try {
         if (t.doneId) await engine.undo(month, t.doneId);
+        else if (t.undoSet) await changeSets.undo(t.undoSet, 'Undo from the Action Center');
         else if (t.exceptionIds?.length) await engine.undoExceptions(month, t.exceptionIds);
         setToasts((ts) => ts.map((x) => (x.id === t.id ? { ...x, undone: true } : x)));
         toast({ tone: 'success', text: 'Undone.' });
@@ -179,13 +215,23 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
       else if (e.key === 'k') setFocus((f) => Math.max(f - 1, 0));
       else if (e.key === 'Enter' && listRef.current[focus]?.best_fix) runFix(listRef.current[focus]);
       else if (e.key === 'u') {
-        const last = [...toasts].reverse().find((t) => (t.doneId || t.exceptionIds?.length) && !t.undone);
+        const last = [...toasts].reverse().find((t) => (t.doneId || t.undoSet || t.exceptionIds?.length) && !t.undone);
         if (last) undo(last);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  const sec = (section || 'schedule') as 'schedule' | AbsenceSection;
+  if (sec !== 'schedule') {
+    return (
+      <>
+        <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={caseCounts} />
+        <AbsenceSections section={sec} onCounts={setCaseCounts} />
+      </>
+    );
+  }
 
   if (more && (more in MORE_TITLES)) {
     return (
@@ -201,6 +247,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
 
   return (
     <>
+      <SectionBar value="schedule" onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={caseCounts} />
       <FilterBar>
         <MonthPicker value={month} onChange={onMonth} />
         <div className="relative">
@@ -300,6 +347,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                                 onWeek={() => setWeek(it.student_id ? { type: 'student', id: it.student_id, name: it.student_name } : { type: 'coach', id: it.coach, name: it.coach })}
                                 onLever={(l) => lever(l, it)}
                                 onPreviewPlan={(o) => openPreview(it, o)} onAcceptPlan={(o) => openPreview(it, o)}
+                                onOneClass={it.student_id ? () => setSingle({ code: it.student_id, name: it.student_name, month }) : undefined}
                               />
                             </li>
                           ))}
@@ -352,13 +400,19 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
         onClose={() => setConfirm(null)} onConfirm={confirmed}
       />
       <WeekDrawer target={week} month={month} onClose={() => setWeek(null)} />
+      <SingleClassDialog target={single} onClose={() => setSingle(null)}
+        onDone={(text, id) => {
+          setSingle(null);
+          setToasts((ts) => [...ts.slice(-2), { id: `${Date.now()}`, tone: 'success', text, undoSet: id } as any]);
+          reload();
+        }} />
 
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 space-y-2 w-[min(32rem,92vw)]" aria-live="polite">
         {toasts.map((t) => (
           <Alert key={t.id} tone={t.tone} className="flex items-center justify-between gap-3 shadow-lg">
             <span>{t.text}</span>
             <span className="flex gap-1 shrink-0">
-              {(t.doneId || t.exceptionIds?.length) && !t.undone && <Button size="sm" icon={<Undo2 className="w-3.5 h-3.5" />} onClick={() => undo(t)}>Undo</Button>}
+              {(t.doneId || t.undoSet || t.exceptionIds?.length) && !t.undone && <Button size="sm" icon={<Undo2 className="w-3.5 h-3.5" />} onClick={() => undo(t)}>Undo</Button>}
               <Button size="icon" variant="ghost" aria-label="Dismiss" onClick={() => setToasts((ts) => ts.filter((x) => x.id !== t.id))}><X className="w-4 h-4" /></Button>
             </span>
           </Alert>

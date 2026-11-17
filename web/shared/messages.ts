@@ -11,6 +11,9 @@ export interface MessageClass {
   is_tournament?: boolean;
   exception_metadata?: { subtype?: string } | null;
   is_compensation?: boolean;
+  /** features/05: students making up a class here (C). */
+  compensation_for?: Record<string, unknown> | null;
+  tournament?: { label?: string } | null;
 }
 
 export interface DayMessage {
@@ -29,8 +32,9 @@ const start = (slot: string) => slot.split(/[–-]/)[0].trim();
 
 export function markerOf(c: MessageClass): string[] {
   const out: string[] = [];
-  if (c.is_tournament) out.push('🏆');
-  if (c.exception_metadata?.subtype === 'compensation' || c.is_compensation) out.push('C');
+  if (c.is_tournament || c.tournament) out.push('🏆');
+  // C = a real compensation class (features/05); MKCA's is_compensation marks every exception, so it means "Changed"
+  if (c.exception_metadata?.subtype === 'compensation' || Object.keys(c.compensation_for || {}).length) out.push('C');
   else if (c.exception_metadata) out.push('Changed');
   return out;
 }

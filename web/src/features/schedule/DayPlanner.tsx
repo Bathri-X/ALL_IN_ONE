@@ -12,7 +12,7 @@ import { engine, EffectiveSchedule, EngineClass } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { batchLabel, ClassChips, DatePicker, dayLabel, monthOf, slotMinutes } from './shared';
 import { ClassEditor, EditorState } from './ClassEditor';
-import { ClassMarkers, isChanged } from './ClassMarkers';
+import { ClassMarkers, isChanged, isCompensation, StudentC } from './ClassMarkers';
 import { ChangeDialog } from './ChangeDialog';
 import { addStudentProposal, moveProposal, Proposal, removeStudentProposal } from './changes';
 import { useLiveVersion } from '../../lib/useLiveVersion';
@@ -35,6 +35,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
   const [coachFilter, setCoachFilter] = useUrlState('coach');
   const [q, setQ] = useUrlState('q');
   const [changedOnly, setChangedOnly] = useUrlState('changed');
+  const [cOnly, setCOnly] = useUrlState('c');
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
@@ -98,6 +99,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
           if (c.date !== date) return false;
           if (coachFilter && c.coach_name !== coachFilter) return false;
           if (changedOnly && !isChanged(c)) return false;
+          if (cOnly && !isCompensation(c)) return false;
           if (!needle) return true;
           return `${c.time_slot} ${c.coach_name} ${c.student_level} ${c.batch_name || ''} ${c.student_names.join(' ')} ${c.student_ids.join(' ')}`.toLowerCase().includes(needle);
         });
@@ -127,6 +129,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                 {coaches.map((c) => <option key={c} value={c}>{displayCoachName(c)}</option>)}
               </Select>
               <label className="inline-flex items-center gap-1.5 text-sm"><input type="checkbox" checked={Boolean(changedOnly)} onChange={(e) => setChangedOnly(e.target.checked ? '1' : '')} /> Changed only</label>
+              <label className="inline-flex items-center gap-1.5 text-sm"><input type="checkbox" checked={Boolean(cOnly)} onChange={(e) => setCOnly(e.target.checked ? '1' : '')} /> C only</label>
               <span className="text-sm text-fg-muted">Showing {classes.length} of {dayClasses.length} classes</span>
               <div className="ml-auto flex gap-2">
                 {missing.length > 0 && <Button size="sm" icon={<Users className="w-4 h-4" />} onClick={() => setShowMissing((v) => !v)}>Need a class ({missing.length})</Button>}
@@ -209,6 +212,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                                 <li key={id} draggable onDragStart={(e) => (e.stopPropagation(), (dragging = { kind: 'student', cls: c, id, name: c.student_names[i] || id }))} onDragEnd={() => setOver(null)}
                                   className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5 cursor-grab">
                                   {displayStudentName(c.student_names[i] || id)}
+                                  <StudentC c={c} id={id} />
                                   <button className="p-0.5 rounded-full hover:bg-danger-100 text-fg-muted hover:text-danger-700 cursor-pointer" aria-label={`Remove ${c.student_names[i] || id}`}
                                     onClick={() => setPending({
                                       title: 'Remove student', reason: 'Student removed from the class in the Day Planner',

@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict
+from typing import Any, List, Optional, Dict
 from pydantic import BaseModel, Field
 
 class ScheduledClass(BaseModel):
@@ -14,6 +14,8 @@ class ScheduledClass(BaseModel):
     student_names: List[str]
     warnings: List[str] = Field(default_factory=list)
     is_manual_override: bool = False
+    # Clevermate: set on a tournament the engine built (Sunday tournaments): {kind, label, levels, duration_minutes}
+    tournament: Optional[Dict[str, Any]] = None
 
 class UnscheduledRecord(BaseModel):
     student_id: str

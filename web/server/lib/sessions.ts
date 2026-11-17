@@ -14,6 +14,11 @@ export interface EngineClass {
   student_ids?: string[];
   /** Set by the engine when an exception (MKCA ⓒ) changed this class. */
   exception_metadata?: { exception_id?: string; subtype?: string } | null;
+  /** Clevermate: a class built or created AS a tournament (Sunday tournaments, academy tournaments). */
+  is_tournament?: boolean;
+  tournament?: { kind?: string; label?: string; levels?: string[]; duration_minutes?: number; id?: string } | null;
+  /** Clevermate: "C" per student — {engine student id: {case_id, kind, missed_date, missed_time, missed_label}}. */
+  compensation_for?: Record<string, Record<string, unknown>> | null;
 }
 
 export interface SessionInput {
@@ -32,6 +37,9 @@ export interface SessionInput {
   change_marker: 'changed' | null;
   exception_id: string | null;
   student_ids: string[];
+  /** Clevermate student id → compensation info for the students this class makes up a missed class for. */
+  compensation_for: Record<string, Record<string, unknown>>;
+  tournament: Record<string, unknown> | null;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -52,15 +60,15 @@ export function parseClock(text: string): string | null {
   return null;
 }
 
-/** Start and end of a slot. Classes without an explicit end last 60 minutes (engine rule). */
-export function parseTimeSlot(slot: string): { start: string; end: string } | null {
+/** Start and end of a slot. Classes without an explicit end last 60 minutes (engine rule) unless given. */
+export function parseTimeSlot(slot: string, minutes = 60): { start: string; end: string } | null {
   const parts = slot.split(/\s*[–—-]\s*/).filter(Boolean);
   const start = parts[0] ? parseClock(parts[0]) : null;
   if (!start) return null;
   let end = parts[1] ? parseClock(parts[1]) : null;
   if (!end) {
     const [h, m] = start.split(':').map(Number);
-    const total = Math.min(h * 60 + m + 60, 23 * 60 + 59);
+    const total = Math.min(h * 60 + m + minutes, 23 * 60 + 59);
     end = `${pad(Math.floor(total / 60))}:${pad(total % 60)}:00`;
   }
   return { start, end };
@@ -83,7 +91,7 @@ export function mapEngineClasses(
     if (!c.class_id || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) continue;
     if (seen.has(c.class_id)) continue;
     seen.add(c.class_id);
-    const t = parseTimeSlot(c.time_slot || '');
+    const t = parseTimeSlot(c.time_slot || '', Number(c.tournament?.duration_minutes) || 60);
     if (!t) {
       badTimes.push(`${c.class_id}: "${c.time_slot}"`);
       continue;
@@ -98,6 +106,12 @@ export function mapEngineClasses(
       else unmatchedStudents.add(String(raw));
     }
     const levelName = c.student_level || null;
+    const compensation: Record<string, Record<string, unknown>> = {};
+    for (const [code, info] of Object.entries(c.compensation_for || {})) {
+      const id = maps.studentIdByCode.get(String(code).trim().toUpperCase());
+      if (id && ids.includes(id)) compensation[id] = info || {};
+    }
+    const isTournament = Boolean(c.tournament) || Boolean(c.is_tournament);
     sessions.push({
       session_key: c.class_id,
       date: c.date,
@@ -111,10 +125,13 @@ export function mapEngineClasses(
       batch_type: c.batch_type === 'L' ? 'S' : c.batch_type && ['G', 'S', 'I'].includes(c.batch_type) ? c.batch_type : null,
       level: levelName ? maps.levelByName.get(levelName.toLowerCase()) ?? null : null,
       level_name: levelName,
-      kind: /tournament/i.test(c.batch_name || '') ? 'tournament' : 'regular',
+      // M2.08: the engine says what is a tournament (no more guessing from the batch name)
+      kind: isTournament ? 'tournament' : 'regular',
       change_marker: c.exception_metadata ? 'changed' : null,
       exception_id: c.exception_metadata?.exception_id ? String(c.exception_metadata.exception_id).slice(0, 120) : null,
       student_ids: [...new Set(ids)],
+      compensation_for: compensation,
+      tournament: c.tournament ? { ...c.tournament } : isTournament ? { kind: 'engine', label: c.batch_name || 'Tournament' } : null,
     });
   }
   return { sessions, unmatchedStudents: [...unmatchedStudents], unmatchedCoaches: [...unmatchedCoaches], badTimes };

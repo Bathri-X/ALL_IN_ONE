@@ -36,6 +36,10 @@ export interface EngineClass {
   is_tournament?: boolean;
   is_compensation?: boolean;
   has_compensation?: boolean;
+  /** Group D: "C" per student — the class this student makes up (features/05). */
+  compensation_for?: Record<string, { case_id?: string; kind?: string; missed_date?: string; missed_time?: string; missed_label?: string }> | null;
+  /** Group D: a class built or created as a tournament. */
+  tournament?: { kind?: string; label?: string; levels?: string[]; duration_minutes?: number } | null;
   /** Set when an exception (MKCA ⓒ) changed this class: who, when, why, what broke, and how to revert. */
   exception_metadata?: {
     exception_id: string;

@@ -4,7 +4,7 @@
  * Any change anywhere shows here at once (live refresh). The student's calendar (.ics) is locked until 100 % of their
  * monthly classes are scheduled (with the explanation); staff can still "Download anyway" for a partial calendar.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, Lock } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Modal, ProgressBar } from '../../components/ui';
 import { PersonPicker, PersonName } from '../../components/people/PersonPicker';
@@ -17,6 +17,34 @@ import { useUrlState } from '../../lib/navigation';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { displayCoachName } from '../../../shared/names';
 import { useCoaches } from './lookups';
+import { absences, ClassStatus } from '../absences/api';
+
+const STATUS_TONE: Record<string, 'success' | 'danger' | 'warning' | 'neutral' | 'primary'> = {
+  attended: 'success', absent: 'danger', absent_compensated: 'warning', absent_pending: 'warning', pending: 'primary',
+  not_submitted: 'neutral', holiday: 'warning', cancelled: 'neutral',
+};
+/** features/05 + Q36–Q38: the official status of one class for one student ("Absent — … → C on …"). */
+export const StatusBadge: React.FC<{ s?: ClassStatus | null }> = ({ s }) =>
+  s && s.status !== 'scheduled' ? <Badge tone={STATUS_TONE[s.status] || 'neutral'} title={s.label}>{s.label}</Badge> : null;
+
+function lastDay(month: string) {
+  const [y, m] = month.split('-').map(Number);
+  return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+}
+
+/** Statuses of one student's classes in a month, by session key (= engine class id). */
+export function useClassStatuses(studentId: string | null | undefined, month: string) {
+  const [rows, setRows] = useState<ClassStatus[]>([]);
+  useEffect(() => {
+    if (!studentId) return setRows([]);
+    let alive = true;
+    absences.statuses(`${month}-01`, lastDay(month), { student: studentId }).then((r) => alive && setRows(r.statuses)).catch(() => alive && setRows([]));
+    return () => {
+      alive = false;
+    };
+  }, [studentId, month]);
+  return rows;
+}
 
 const sessionRows = (classes: EngineClass[]) =>
   classes.slice().sort((a, b) => a.date.localeCompare(b.date) || slotMinutes(a.time_slot) - slotMinutes(b.time_slot));
@@ -27,6 +55,8 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
   const [lock, setLock] = useState(false);
   const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
   useLiveVersion(reload);
+  const statuses = useClassStatuses(person?.id, month);
+  const statusOf = new Map(statuses.map((x) => [x.session_key, x]));
   return (
     <>
       <FilterBar>
@@ -43,8 +73,12 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
           const scheduleId: string | undefined = active?.schedule_id || active?.schedule?.schedule_id;
           if (!rec) return <Alert tone="warning">{code} has no schedule in {monthLabel(month)} (not in this month's plan).</Alert>;
           const sessions = sessionRows(rec.classes || []);
-          const done = rec.scheduled_classes_count ?? sessions.length;
+          // features/05: a C class replaces the missed one; a class a holiday cancelled is owed (Holiday compensation)
+          const comp = Number(rec.compensation_classes || 0);
+          const owed = Number(rec.holiday_cancelled || 0);
+          const done = (rec.scheduled_classes_count ?? sessions.length) - comp + owed;
           const need = rec.required_classes || 0;
+          const holidayRows = statuses.filter((x) => x.status === 'holiday');
           const full = need > 0 && done >= need;
           return (
             <Card className="space-y-3">
@@ -63,10 +97,17 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
                 </div>
               </div>
               <div>
-                <div className="flex justify-between text-sm mb-1"><span>{done} of {need} classes scheduled</span><span className="text-fg-muted">{Math.max(need - done, 0)} remaining</span></div>
+                <div className="flex justify-between text-sm mb-1">
+                  <span>{done} of {need} classes scheduled{comp ? <> · <Badge tone="success">{comp} C</Badge></> : null}{rec.tournament_classes ? <> · 🏆 {rec.tournament_classes}</> : null}</span>
+                  <span className="text-fg-muted">{Math.max(need - done, 0)} remaining</span>
+                </div>
+                {owed > 0 && <p className="text-xs text-warning-800">{owed} class{owed === 1 ? '' : 'es'} cancelled by a holiday — owed, see Action Center → Holiday compensation.</p>}
                 <ProgressBar value={done} max={Math.max(need, 1)} tone={full ? 'success' : 'warning'} label="Scheduled classes" />
               </div>
-              <SessionTable sessions={sessions} coachCol onReverted={reload} />
+              <SessionTable sessions={sessions} coachCol onReverted={reload} statusOf={statusOf} studentCode={rec.student_id} />
+              {holidayRows.length > 0 && (
+                <div className="text-sm"><span className="font-medium">Cancelled by a holiday:</span> {holidayRows.map((h) => `${h.class_date.slice(5)} ${h.start_time.slice(0, 5)} (${h.holiday_name || 'holiday'})`).join(', ')}</div>
+              )}
               <Modal open={lock} onClose={() => setLock(false)} title="Student calendar is locked" footer={
                 <>
                   <Button variant="secondary" onClick={() => setLock(false)}>Close</Button>
@@ -130,7 +171,7 @@ export const CoachSchedule: React.FC<{ month: string; onMonth: (m: string) => vo
   );
 };
 
-const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onReverted: () => void }> = ({ sessions, coachCol, onReverted }) =>
+const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onReverted: () => void; statusOf?: Map<string, ClassStatus>; studentCode?: string }> = ({ sessions, coachCol, onReverted, statusOf, studentCode }) =>
   sessions.length === 0 ? (
     <p className="text-sm text-fg-muted">No classes this month.</p>
   ) : (
@@ -146,7 +187,12 @@ const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onRe
               <td className="pr-3 whitespace-nowrap">{c.time_slot}</td>
               {coachCol ? <td className="pr-3 font-medium">{displayCoachName(c.coach_name)}</td> : <td className="pr-3 tabular-nums">{c.student_ids.length}</td>}
               <td className="pr-3">{c.batch_name || c.student_level} · {batchLabel(c.batch_type)}</td>
-              <td><ClassMarkers c={c} onReverted={onReverted} />{!c.exception_metadata && !c.is_tournament && <span className="text-xs text-fg-muted">Planned</span>}</td>
+              <td className="space-x-1">
+                <ClassMarkers c={c} onReverted={onReverted} />
+                {studentCode && c.compensation_for?.[studentCode] ? <span className="text-xs text-success-800">{c.compensation_for[studentCode].missed_label ? `C for ${c.compensation_for[studentCode].missed_label}` : 'C'}</span> : null}
+                <StatusBadge s={statusOf?.get(c.class_id)} />
+                {!c.exception_metadata && !c.is_tournament && !c.tournament && !statusOf?.get(c.class_id) && <span className="text-xs text-fg-muted">Planned</span>}
+              </td>
             </tr>
           ))}
         </tbody>

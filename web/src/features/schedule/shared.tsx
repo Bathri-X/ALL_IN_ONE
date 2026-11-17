@@ -77,7 +77,7 @@ export const ClassChips: React.FC<{ c: EngineClass }> = ({ c }) => (
   <div className="flex flex-wrap gap-1">
     <Badge tone="primary">{c.student_level}</Badge>
     <Badge>{BATCH_LABEL[c.batch_type] || c.batch_type}</Badge>
-    {(c.is_tournament || /tournament/i.test(c.batch_name || '')) && <Badge tone="warning">🏆 Tournament</Badge>}
+    {(c.is_tournament || c.tournament) && <Badge tone="warning">🏆 {c.tournament?.label || 'Tournament'}</Badge>}
     {c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : null}
   </div>
 );

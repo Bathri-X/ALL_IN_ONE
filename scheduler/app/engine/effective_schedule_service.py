@@ -241,6 +241,18 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
         key = f"{c_copy.get('date')}||{c_st}||{c_co}"
         effective_classes_map[key] = c_copy
 
+    # Clevermate (Group D): classes a declared holiday cancelled (per student: owed, handled in Holiday compensation)
+    holiday_cancelled: Dict[str, int] = defaultdict(int)
+    cancelled_classes: List[Dict[str, Any]] = []
+
+    def _merge_compensation(cls: Dict[str, Any], after: Dict[str, Any]):
+        """'C' is per student: {student_id: {case_id, kind, missed_date, missed_time, missed_label}}."""
+        comp = after.get("compensation_for") if isinstance(after, dict) else None
+        if comp:
+            merged = dict(cls.get("compensation_for") or {})
+            merged.update({str(k): dict(v or {}) for k, v in comp.items()})
+            cls["compensation_for"] = merged
+
     # Apply Exceptions
     for exc in active_exceptions:
         action = exc.get("action_type")
@@ -282,8 +294,24 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
         if action == "delete":
             # Suppress this class occurrence on this date
             del_keys = [k for k, c in list(effective_classes_map.items()) if _matches(k, c)]
+            holiday = (exc.get("after") or {}).get("holiday")
+            other_reason = (exc.get("after") or {}).get("cancel_reason")
             for dk in del_keys:
-                del effective_classes_map[dk]
+                gone = effective_classes_map.pop(dk)
+                if holiday:
+                    for sid in gone.get("student_ids", []):
+                        if sid not in (gone.get("compensation_for") or {}):
+                            holiday_cancelled[sid] += 1
+                if holiday or other_reason:
+                    cancelled_classes.append({
+                        "class_id": gone.get("class_id"), "date": gone.get("date"), "time_slot": gone.get("time_slot"),
+                        "coach_name": gone.get("coach_name"), "batch_name": gone.get("batch_name"),
+                        "student_level": gone.get("student_level"), "batch_type": gone.get("batch_type"),
+                        "student_ids": list(gone.get("student_ids", [])), "reason": "holiday" if holiday else other_reason,
+                        "holiday_id": holiday.get("id") if isinstance(holiday, dict) else None,
+                        "holiday_name": holiday.get("name") if isinstance(holiday, dict) else str(holiday),
+                        "exception_id": exc["id"], "tournament": gone.get("tournament"),
+                    })
 
         elif action in ["edit", "move", "reschedule"]:
             b_date = exc.get("before", {}).get("date")
@@ -336,6 +364,9 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
             if "student_ids" in after_fields:
                 target_cls["student_ids"] = after_fields["student_ids"]
                 target_cls["student_names"] = [student_name_map.get(sid, sid) for sid in after_fields["student_ids"]]
+            if after_fields.get("tournament"):
+                target_cls["tournament"] = dict(after_fields["tournament"])
+            _merge_compensation(target_cls, after_fields)
 
             target_cls["is_compensation"] = True
             target_cls["has_compensation"] = True
@@ -371,6 +402,12 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
                 "is_manual_override": is_comp,
                 "exception_metadata": exc_meta
             }
+            if after_fields.get("tournament"):
+                new_cls["tournament"] = dict(after_fields["tournament"])
+                new_cls["batch_name"] = after_fields["tournament"].get("label") or "Tournament"
+            if after_fields.get("batch_name"):
+                new_cls["batch_name"] = after_fields["batch_name"]
+            _merge_compensation(new_cls, after_fields)
             effective_classes_map[full_key] = new_cls
 
         elif action in ["add_student", "remove_student"]:
@@ -389,6 +426,10 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
                         s_ids.remove(sid)
                 target_cls["student_ids"] = s_ids
                 target_cls["student_names"] = [student_name_map.get(sid, sid) for sid in s_ids]
+                if action == "add_student":
+                    _merge_compensation(target_cls, exc.get("after") or {})
+                elif target_cls.get("compensation_for"):
+                    target_cls["compensation_for"] = {k: v for k, v in target_cls["compensation_for"].items() if k in s_ids}
                 is_comp = (exc.get("subtype") != "normal_assignment")
                 if is_comp:
                     target_cls["is_compensation"] = True
@@ -473,11 +514,22 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
     # COMPUTE OUTPUTS & METRICS
     # --------------------------------------------------------------------------
     
-    # Count scheduled classes per student
+    # Count scheduled classes per student. Clevermate (features/05): a compensation class ("C") replaces the class the
+    # student missed, so it never counts a second time; a class a declared holiday cancelled is owed to the student
+    # and handled in Action Center → Holiday compensation, so it is not "missing" either.
     student_scheduled_counts = defaultdict(int)
+    compensation_counts = defaultdict(int)
     for c in effective_classes:
+        comp = c.get("compensation_for") or {}
+        if comp:
+            c["compensation_for"] = {k: v for k, v in comp.items() if k in (c.get("student_ids") or [])}
         for sid in c.get("student_ids", []):
-            student_scheduled_counts[sid] += 1
+            if sid in (c.get("compensation_for") or {}):
+                compensation_counts[sid] += 1
+            else:
+                student_scheduled_counts[sid] += 1
+    for sid, n in holiday_cancelled.items():
+        student_scheduled_counts[sid] += n
 
     # Output 3: Attention Report (Part A1 & A3)
     attention_records = []
@@ -917,6 +969,10 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
             "required_classes": s.get("required_classes", 12),
             "scheduled_classes_count": len(s_cls),
             "scheduled_classes": len(s_cls),
+            # Clevermate: C classes (they replace a missed / holiday class) and classes a holiday cancelled
+            "compensation_classes": compensation_counts.get(sid, 0),
+            "holiday_cancelled": holiday_cancelled.get(sid, 0),
+            "tournament_classes": sum(1 for c in s_cls if c.get("is_tournament")),
             "classes": s_cls
         })
 
@@ -929,7 +985,8 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
     # Students whose scheduled classes reach this month's requirement (0 for a student on break all month):
     # the one "quotas met" figure every page shows
     quotas_met = sum(1 for s in base_students if student_scheduled_counts.get(s["student_id"], 0) >= (s.get("required_classes") or 0))
-    compensation_count = sum(1 for c in effective_classes if c.get("is_compensation"))
+    compensation_count = (sum(1 for c in effective_classes if c.get("compensation_for")) if getattr(cfg, "profile", "") == "clevermate"
+                          else sum(1 for c in effective_classes if c.get("is_compensation")))
 
     batches_data = master_data.get("batches", [])
     total_batches = len(batches_data) if batches_data else len(set(c.get("batch_name", "") for c in effective_classes))
@@ -961,6 +1018,8 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
         "compensation_count": compensation_count,
         "coach_slots": coach_slots,
         "scheduled_classes": effective_classes,
+        # Clevermate (Group D): classes a declared holiday cancelled (the published sessions are marked "holiday")
+        "cancelled_classes": cancelled_classes,
         "attention_records": attention_records,
         "quotas_met": quotas_met,
         "coach_summaries": coach_summaries,

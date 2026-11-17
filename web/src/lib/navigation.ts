@@ -16,10 +16,10 @@ interface RouteInfo {
 
 const SCHEDULE_TABS: Record<string, string> = {
   day: 'Day Planner', week: 'Week', months: 'Month plans', attention: 'Action Center', workload: 'Coach workload',
-  full: 'Full schedule', students: 'Student schedule', coaches: 'Coach schedule', tournaments: 'Tournaments',
+  full: 'Full schedule', students: 'Student schedule', coaches: 'Coach schedule', tournaments: 'Tournaments', holidays: 'Holidays',
 };
 const SETTINGS_TABS: Record<string, string> = {
-  academy: 'Academy', 'academy-config': 'Academy Configuration', validation: 'Validation', security: 'Page locks & PINs',
+  academy: 'Academy', 'academy-config': 'Academy Configuration', holidays: 'Holidays', validation: 'Validation', security: 'Page locks & PINs',
   deletion: 'Deletion & archive', import: 'Master data import', engine: 'Engine rules',
 };
 

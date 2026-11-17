@@ -169,6 +169,15 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
     non_teaching = list(tournament_only) + ([coordinator] if coordinator and coordinator not in teaching else [])
 
     sch = cm.get("scheduling") or {}
+    # Holidays and coach leave (Group D): dates the engine never plans a class on (whole academy or some coaches)
+    closures = []
+    for x in cm.get("closures") or []:
+        if not x or not x.get("date"):
+            continue
+        closures.append({"date": str(x["date"])[:10], "scope": "coaches" if x.get("scope") == "coaches" else "academy",
+                         "coaches": [str(k).strip().upper() for k in (x.get("coaches") or []) if str(k).strip()],
+                         "holiday_id": x.get("holiday_id"), "name": x.get("name") or "Holiday"})
+    auto_from = str(cm.get("tournaments_auto_from") or t.get("auto_from") or "")[:7] or None
     cfg = SystemConfig(
         profile="clevermate",
         config_schema_version=CONFIG_SCHEMA_VERSION,
@@ -201,6 +210,9 @@ def build_clevermate_config(cm: Dict[str, Any], coaches: List[Dict[str, Any]], b
         coach_schedule_limits=limits,
         absolute_schedule_derived_coaches=[],
         tournament_rules=tournament_rules,
+        closures=closures,
+        tournament_mode="manual" if t.get("mode") == "manual" else "automatic",
+        tournaments_auto_from=auto_from,
         rules_registry=_registry(base),
     )
     cfg.sync_to_rules_registry()

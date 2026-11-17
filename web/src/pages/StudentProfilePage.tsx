@@ -10,6 +10,7 @@ import { StudentAttendancePanel } from './AttendancePage';
 import { RecordsPanel } from './AchievementsPage';
 import { FeeHistoryPanel } from './FeesPage';
 import { ClassSession, clock, sessionsApi } from '../features/sessions/api';
+import { StatusBadge, useClassStatuses } from '../features/schedule/PersonSchedule';
 import { MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
 import { downloadApiFile } from '../lib/download';
 import type { QuotaRow } from '../features/attendance/api';
@@ -117,10 +118,14 @@ const ScheduleTab: React.FC<{ id: string }> = ({ id }) => {
   const [month, setMonth] = useState(monthOf(todayISO()));
   const [rows, setRows] = useState<ClassSession[] | null>(null);
   const [error, setError] = useState('');
+  const statuses = useClassStatuses(id, month);
+  const statusOf = new Map(statuses.map((x) => [x.session_key, x]));
   useEffect(() => {
     setRows(null);
     sessionsApi.forStudent(id, month).then((r) => setRows(r.sessions)).catch((e) => { setError(e.message); setRows([]); });
   }, [id, month]);
+  // Holiday-cancelled classes are not in the published list; the statuses carry them ("Holiday — <name>")
+  const holidayRows = statuses.filter((x) => x.status === 'holiday');
   return (
     <Card>
       <div className="flex flex-wrap justify-between gap-2 mb-3">
@@ -130,8 +135,22 @@ const ScheduleTab: React.FC<{ id: string }> = ({ id }) => {
       {error && <Alert tone="danger">{error}</Alert>}
       {rows === null ? <Skeleton lines={4} /> : rows.length === 0 ? <EmptyState compact title="No published classes this month" /> : (
         <ul className="divide-y divide-border text-sm">
-          {rows.map((s) => <li key={s.id} className="py-2 flex justify-between gap-2"><span>{new Date(`${s.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {clock(s.start_time)}</span><span className="text-fg-muted">{s.coach_name} · {s.batch_label || s.level_name}</span></li>)}
+          {rows.map((s) => {
+            const me = s.students.find((x) => x.id === id);
+            return (
+              <li key={s.id} className="py-2 flex flex-wrap justify-between gap-2">
+                <span>{new Date(`${s.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {clock(s.start_time)}
+                  {s.kind === 'tournament' && <span className="ml-1" title={s.tournament?.label || 'Tournament'}>🏆</span>}
+                  {me?.compensation && <Badge tone="success" className="ml-1" title={`Compensation for ${me.compensation.missed_label || 'a missed class'}`}>C</Badge>}
+                </span>
+                <span className="flex items-center gap-2"><span className="text-fg-muted">{s.coach_name} · {s.batch_label || s.level_name}</span><StatusBadge s={statusOf.get(s.session_key)} /></span>
+              </li>
+            );
+          })}
         </ul>
+      )}
+      {holidayRows.length > 0 && (
+        <p className="text-sm mt-2"><span className="font-medium">Cancelled by a holiday:</span> {holidayRows.map((h) => `${h.class_date.slice(5)} ${clock(h.start_time)} (${h.holiday_name || 'holiday'})`).join(', ')} — owed, see Action Center → Holiday compensation.</p>
       )}
     </Card>
   );

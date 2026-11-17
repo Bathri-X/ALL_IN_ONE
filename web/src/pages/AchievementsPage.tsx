@@ -216,7 +216,19 @@ const RecordForm: React.FC<{
     evidence_url: initial.evidence_url || '',
     tournament_date: initial.tournament_date || '',
     notes: initial.notes || '',
+    session_id: (initial as any).session_id || '',
   });
+  // Group D (I5): the tournament class this record came from, picked among the student's tournaments that month
+  const [tourneys, setTourneys] = useState<{ id: string; label: string }[]>([]);
+  useEffect(() => {
+    if (!f.student_id) return setTourneys([]);
+    const month = String(f.tournament_date || new Date().toISOString()).slice(0, 7);
+    apiFetch<{ sessions: any[] }>(`/api/students/${f.student_id}/sessions?month=${month}`)
+      .then((r) => setTourneys(r.sessions.filter((x) => x.kind === 'tournament').map((x) => ({
+        id: x.id, label: `${new Date(`${x.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${x.tournament?.label || x.batch_label || 'Tournament'}`,
+      }))))
+      .catch(() => setTourneys([]));
+  }, [f.student_id, f.tournament_date]);
   const [students, setStudents] = useState<{ id: string; full_name: string }[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
@@ -318,6 +330,13 @@ const RecordForm: React.FC<{
             <Input id="rf-date" type="date" value={f.tournament_date} onChange={(e) => set('tournament_date', e.target.value)} />
           </Field>
         </div>
+        <Field label="Academy tournament (optional)" htmlFor="rf-session" hint="Link the record to the tournament class it came from (the student's tournaments in the record's month)">
+          <Select id="rf-session" value={f.session_id} onChange={(e) => set('session_id', e.target.value)}>
+            <option value="">— Not an academy tournament —</option>
+            {(initial as any).session_id && !tourneys.some((x) => x.id === (initial as any).session_id) && <option value={(initial as any).session_id}>{(initial as any).session_label || 'Linked tournament'}</option>}
+            {tourneys.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+          </Select>
+        </Field>
         {f.category === 'fide' && (
           <div className="grid grid-cols-3 gap-3 rounded-md border border-border p-3">
             <Field label="Format" htmlFor="rf-fmt" required={req('fide_format')} error={errors.fide_format}>

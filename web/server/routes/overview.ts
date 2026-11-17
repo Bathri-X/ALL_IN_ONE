@@ -131,7 +131,11 @@ export const overviewRoutes: RouteDef[] = [
       const under = quota.filter((q) => q.quota !== null && q.completed < q.quota).length;
       const over = quota.filter((q) => q.over_quota).length;
       const noQuota = quota.filter((q) => q.quota === null && q.status === 'current').length;
-      return ok({ month, steps: prog?.steps || {}, counts: { pending: pendingCount || 0, not_submitted: notSubmitted, sessions: sessions.length, under_quota: under, over_quota: over, no_quota: noQuota } });
+      // features/05: the month's absences still waiting for a decision (open / on hold) — hold into next month, reschedule or cancel
+      const { data: owed } = await admin.from('absence_cases').select('status').eq('month', month).in('status', ['open', 'on_hold']);
+      const onHold = (owed || []).filter((x: any) => x.status === 'on_hold').length;
+      const openCases = (owed || []).length - onHold;
+      return ok({ month, steps: prog?.steps || {}, counts: { pending: pendingCount || 0, not_submitted: notSubmitted, sessions: sessions.length, under_quota: under, over_quota: over, no_quota: noQuota, on_hold: onHold, open_absences: openCases } });
     },
   },
   {

@@ -24,6 +24,9 @@ const CLEVERMATE_OWNED: { re: RegExp; methods: string[]; where: string }[] = [
   { re: /^config$/, methods: ['POST', 'PUT'], where: 'Settings → Academy Configuration' },
   { re: /^master\/students$/, methods: ['POST'], where: 'Students' },
   { re: /^master\/coaches(\/[^/]+)?$/, methods: ['POST', 'DELETE'], where: 'Coaches' },
+  // Group D: several changes at once only through Clevermate's change sets (they keep absences, holidays and
+  // tournaments in step with the schedule and give one Undo)
+  { re: /^exceptions\/(apply|revert)-many$/, methods: ['POST'], where: 'Action Center, Holidays or Tournaments' },
 ];
 
 /** The month(s) an engine change touches (date / month in the body or query, the class moved from). */
@@ -55,7 +58,7 @@ export async function resyncPublishedMonths(months: string[]): Promise<void> {
 }
 
 /** Engine POSTs that only check or preview (nothing is saved). */
-const READ_ONLY_POSTS = [/^action-center\/preview$/, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/];
+const READ_ONLY_POSTS = [/^action-center\/preview$/, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/, /^plans\//];
 
 async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   const rest = ctx.params.splat || '';
@@ -72,7 +75,7 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
     body: method === 'GET' || method === 'DELETE' ? undefined : ctx.body,
     actor: ctx.actor,
     // Action Center lists and plan searches read the whole month; give them longer than a normal call.
-    timeoutMs: /^(action-center|engine\/suggestions)/.test(rest) ? 120_000 : undefined,
+    timeoutMs: /^(action-center|engine\/suggestions|plans\/)/.test(rest) ? 120_000 : undefined,
   });
   // Checks and previews are POSTs that change nothing: no audit entry, no re-publish (that made every Preview slow
   // and re-published the month for nothing).
@@ -131,6 +134,11 @@ export async function publishMonth(month: string, actorId: string | null) {
     levelByName: new Map((levelRows.data || []).map((l: any) => [String(l.name).toLowerCase(), l.level])),
   });
   const res = await rpc<{ sessions: number; cancelled: number }>('publish_class_sessions', { p_month: month, p_sessions: mapped.sessions });
+  // Classes a declared holiday cancelled keep their "holiday" tag (features/05): the engine lists them
+  const cancelled = ((r.json?.cancelled_classes || []) as any[])
+    .filter((c) => c?.class_id)
+    .map((c) => ({ session_key: String(c.class_id), reason: c.reason || 'holiday', holiday_id: c.holiday_id || null }));
+  if (cancelled.length) await rpc('sessions_mark_cancelled', { p_items: cancelled });
   // Monthly quotas follow the engine's required classes for THIS month (manual overrides are kept).
   const idByCode = new Map((studentRows.data || []).map((s: any) => [String(s.student_code).toUpperCase(), s.id]));
   const quotaRows = ((r.json?.student_schedules || []) as any[])

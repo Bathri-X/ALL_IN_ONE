@@ -381,6 +381,13 @@ def classify_tournament(
     """
     cfg = config or get_active_config()
     rules = cfg.tournament_rules
+    # Clevermate: a tournament is a class the engine or the academy created AS a tournament (Sunday tournaments from
+    # the month they start, manual / grand / weekday ones). A regular Sunday class stays a regular class.
+    t_info = cls_dict.get("tournament")
+    if t_info:
+        return True, str((t_info or {}).get("label") or "Tournament")
+    if getattr(cfg, "profile", "") == "clevermate":
+        return False, ""
     day_name = _class_day_name(cls_dict)
     if day_name not in ["Sunday", "Friday"]:
         return False, ""
@@ -460,6 +467,11 @@ def validate_all_rules_for_occurrence(
     is_new_class = not any(
         oc.get("class_id") == cls_dict.get("class_id") for oc in all_classes_in_month
     ) if cls_dict.get("class_id") else True
+    # Clevermate tournaments: "sunday" (engine-built, every Sunday rule applies) or created by the academy on a day,
+    # time and set of levels / batch types it chose ("manual", "grand", "conversion", "compensation")
+    t_info = cls_dict.get("tournament") or {}
+    academy_tournament = bool(t_info) and t_info.get("kind") != "sunday"
+    duration = int(t_info.get("duration_minutes") or cfg.class_duration_minutes) if t_info else cfg.class_duration_minutes
 
     # 1. Operating Hours Check (config: ends by 9:00 PM, Sunday 3:00 PM; approved Saturday 9 PM record only)
     if start_min is not None:
@@ -472,7 +484,9 @@ def validate_all_rules_for_occurrence(
                 "severity": "hard"
             })
 
-        if is_tournament:
+        if is_tournament and academy_tournament:
+            pass  # the academy chose the day and time of this tournament
+        elif is_tournament:
             # Tournaments use their own slots (Sunday 10:00 AM, 11:00 AM, 1:30 PM; Friday 5:30 PM)
             rules = cfg.tournament_rules
             t_slots = rules.sunday_slots if day_name == "Sunday" else [rules.friday_slot]
@@ -585,7 +599,8 @@ def validate_all_rules_for_occurrence(
     # Group (G) students in G only, Limited (L) in L only, Individual (I) in I only.
     distinct_btypes = []
     class_btype = normalize_batch_type(batch_type)
-    for sid in student_ids:
+    # A Clevermate tournament brings the level's Individual, Squad and Group students together on purpose
+    for sid in ([] if t_info else student_ids):
         s_obj = student_master_map.get(sid, {})
         s_btype = normalize_batch_type(s_obj.get("batch_type", batch_type))
         if s_btype and s_btype not in distinct_btypes:
@@ -621,7 +636,10 @@ def validate_all_rules_for_occurrence(
             })
     known_levels = [l for l in student_levels if level_number(l, cfg) is not None]
 
-    if is_tournament:
+    if is_tournament and academy_tournament:
+        # The academy picked the levels and batch types (owner: weekday tournaments may mix them, case by case)
+        pass
+    elif is_tournament:
         # Tournament eligibility for each student
         for sid, lvl in zip(student_ids, student_levels):
             s_obj = student_master_map.get(sid, {})
@@ -749,7 +767,9 @@ def validate_all_rules_for_occurrence(
                 other_coach = resolve_coach_canonical_name(other_cls.get("coach_name", ""))
                 if other_coach.lower() == coach_name.lower():
                     other_min = parse_time_to_minutes(other_cls.get("time_slot", ""))
-                    if other_min is not None and check_intervals_overlap(start_min, other_min, cfg.class_duration_minutes):
+                    # A longer class (the 90-minute grand tournament) blocks the coach for its whole length
+                    other_dur = int((other_cls.get("tournament") or {}).get("duration_minutes") or cfg.class_duration_minutes)
+                    if other_min is not None and max(start_min, other_min) < min(start_min + duration, other_min + other_dur):
                         violations.append({
                             "rule_name": "Coach Schedule Overlap",
                             "reason": f"Coach {coach_name} is already assigned to another overlapping class at {other_cls.get('time_slot')} on {c_date}.",

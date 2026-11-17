@@ -23,7 +23,7 @@ test('mapEngineClasses links coaches and students, reports what it could not mat
     [
       { class_id: 'C1', date: '2026-11-03', time_slot: '07:00 PM', coach_name: 'COACHX', batch_name: 'Beginner 1 - COACHX', student_level: 'Beginner 1', batch_type: 'G', student_ids: ['MKS00001', 'mks00002', 'MKS09999'] },
       { class_id: 'C1', date: '2026-11-03', time_slot: '07:00 PM', coach_name: 'COACHX', student_ids: [] },
-      { class_id: 'C2', date: '2026-11-08', time_slot: '10:00 AM', coach_name: 'Unknown', batch_name: 'Sunday Tournament', student_ids: [] },
+      { class_id: 'C2', date: '2026-11-08', time_slot: '10:00 AM', coach_name: 'Unknown', batch_name: 'Sunday Tournament', is_tournament: true, student_ids: [] },
       { class_id: 'C3', date: '2026-11-08', time_slot: '??', coach_name: 'COACHX', student_ids: [] },
     ],
     {
@@ -56,4 +56,22 @@ test('mapEngineClasses: engine class type "L" is published as Squad (S); a class
   assert.equal(r.sessions[1].change_marker, 'changed');
   assert.equal(r.sessions[1].exception_id, 'EXC_9');
   assert.equal(r.sessions[1].level, 3);
+});
+
+test('mapEngineClasses: C per student (engine codes → Clevermate ids), tournaments from the engine flag with their own length', () => {
+  const r = mapEngineClasses(
+    [
+      { class_id: 'K1', date: '2027-01-05', time_slot: '06:00 PM', coach_name: 'MOULIKA', student_level: 'Level 3', batch_type: 'G',
+        student_ids: ['CM00001', 'CM00002'], compensation_for: { CM00002: { case_id: 'case-1', kind: 'absence' }, CM09999: { case_id: 'x' } } },
+      { class_id: 'K2', date: '2027-01-08', time_slot: '07:00 PM', coach_name: 'MOULIKA', batch_name: 'Level 3 + Level 4 Grand Tournament', student_ids: ['CM00001'],
+        tournament: { kind: 'grand', label: 'Grand', duration_minutes: 90 } },
+      { class_id: 'K3', date: '2027-01-09', time_slot: '05:00 PM', coach_name: 'MOULIKA', batch_name: 'Tournament practice', student_ids: [] },
+    ],
+    { coachIdByName: new Map([['moulika', 'p3']]), studentIdByCode: new Map([['CM00001', 's1'], ['CM00002', 's2']]), levelByName: new Map() }
+  );
+  assert.deepEqual(r.sessions[0].compensation_for, { s2: { case_id: 'case-1', kind: 'absence' } }, 'only students in the class, by Clevermate id');
+  assert.equal(r.sessions[0].kind, 'regular');
+  assert.equal(r.sessions[1].kind, 'tournament');
+  assert.equal(r.sessions[1].end_time, '20:30:00', 'the 90-minute grand tournament');
+  assert.equal(r.sessions[2].kind, 'regular', 'a name containing "Tournament" no longer makes a tournament');
 });

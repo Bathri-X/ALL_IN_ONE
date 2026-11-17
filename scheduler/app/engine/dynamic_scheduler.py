@@ -193,6 +193,9 @@ class NewStudentPlacer:
         level, b_type = student.student_level, normalize_batch_type(student.batch_type)
         starts = self._allowed_starts(student, day)
         pref = student.get_day_preference(day)
+        # Clevermate: a coach on declared leave that date takes no class (academy holidays never reach the placer)
+        from app.engine.closures import coach_closed
+        coach_filter = [c for c in coach_filter if not coach_closed(d_str, c, self.config)]
         allowed_coaches = set(coach_filter)
         excluded_tournament = tournament_excluded_coaches(self.config)
         options: List[PlacementOption] = []

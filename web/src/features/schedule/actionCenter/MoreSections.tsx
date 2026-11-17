@@ -1,6 +1,7 @@
 /**
- * Action Center → More (MKCA M5.18–M5.23): Coach free time · Deleted & restored · Approved exceptions · Smart batch
- * opportunities · Merge small batches. Read-mostly screens over the engine's own data; Restore and Revert are the only writes.
+ * Action Center → More (MKCA M5.18–M5.23, M2.22): Coach free time · Deleted & restored · Approved exceptions · Smart batch
+ * opportunities · Merge small batches · New trainer assignment. Read-mostly screens over the engine's own data; Restore,
+ * Revert and the trainer assignment (the engine's own plans, one Undo) are the only writes.
  */
 import React, { useState } from 'react';
 import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx } from '../../../components/ui';
@@ -8,9 +9,11 @@ import { engine } from '../engineApi';
 import { EngineView, useEngine } from '../useEngine';
 import { displayCoachName } from '../../../../shared/names';
 import { batchLabel } from '../shared';
+import { useCoaches } from '../lookups';
 
-export type MoreId = 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge';
+export type MoreId = 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge' | 'trainer';
 export const MORE_TITLES: Record<MoreId, string> = {
+  trainer: 'New trainer assignment',
   coach_free: 'Coach free time',
   deleted: 'Deleted & restored',
   exceptions: 'Approved exceptions',
@@ -26,6 +29,7 @@ export const MoreSection: React.FC<{ id: MoreId; month: string; onChanged: () =>
     {id === 'exceptions' && <Exceptions month={month} onChanged={onChanged} />}
     {id === 'smart' && <Smart month={month} />}
     {id === 'merge' && <Merge month={month} />}
+    {id === 'trainer' && <TrainerAssignment month={month} onChanged={onChanged} />}
   </Card>
 );
 
@@ -219,5 +223,105 @@ const Merge: React.FC<{ month: string }> = ({ month }) => {
         );
       }}
     </EngineView>
+  );
+};
+
+/**
+ * MKCA M2.22 — New trainer assignment: pick a trainer → the engine's plan with ONLY that trainer for each student of
+ * their levels who is missing classes ("Every week with <trainer>") → assign the ones you tick in one go (one Undo).
+ * A removed coach's upcoming classes are offered to another coach on their own card in Fix now ("Give the class to …").
+ */
+const TrainerAssignment: React.FC<{ month: string; onChanged: () => void }> = ({ month, onChanged }) => {
+  const coaches = useCoaches();
+  const [coach, setCoach] = useState('');
+  const [rows, setRows] = useState<{ item: any; option: any }[] | null>(null);
+  const [none, setNone] = useState<string[]>([]);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [progress, setProgress] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string; doneId?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const find = async () => {
+    setBusy(true);
+    setMsg(null);
+    setRows(null);
+    try {
+      const ac: any = await engine.actionCenter(month);
+      const levels = new Set((coaches.find((c) => c.engine_key.toUpperCase() === coach)?.levels || []).map((l) => `Level ${l.level}`));
+      const missing = (ac.items || []).filter((it: any) => it.kind === 'missing' && it.student_id && (!levels.size || levels.has(it.level))).slice(0, 40);
+      const found: { item: any; option: any }[] = [];
+      const skipped: string[] = [];
+      for (const [i, it] of missing.entries()) {
+        setProgress(`Checking ${i + 1} of ${missing.length}: ${it.student_name}`);
+        try {
+          const plans = await engine.plans(it.student_id, it.needed, month);
+          const mine = (plans.option_sets || []).filter((o) => (o.items || []).length && (o.items || []).every((x: any) => String(x.coach_id).toUpperCase() === coach));
+          mine.sort((a, b) => (b.classes_covered || 0) - (a.classes_covered || 0));
+          if (mine[0]) found.push({ item: it, option: mine[0] });
+          else skipped.push(it.student_name);
+        } catch {
+          skipped.push(it.student_name);
+        }
+      }
+      setRows(found);
+      setNone(skipped);
+      setSel(new Set(found.filter((f) => !f.option.needs_ok).map((f) => f.item.id)));
+    } catch (e: any) {
+      setMsg({ tone: 'danger', text: e.message });
+    } finally {
+      setProgress(null);
+      setBusy(false);
+    }
+  };
+  const assign = async () => {
+    if (!rows) return;
+    setBusy(true);
+    try {
+      const picked = rows.filter((r) => sel.has(r.item.id));
+      const res: any = await engine.acceptFixesBulk(month, picked.map((r) => ({ month, student_id: r.item.student_id, items: r.option.items, item_id: r.item.id, title: `${r.item.student_name} with ${coach}` })));
+      setMsg({ tone: res?.applied_count ? 'success' : 'danger', text: `Assigned ${res?.applied_count || 0} student(s) to ${displayCoachName(coach)}.${res?.failed?.length ? ` ${res.failed.length} no longer fit.` : ''}`, doneId: res?.done_id });
+      setRows(null);
+      onChanged();
+    } catch (e: any) {
+      setMsg({ tone: 'danger', text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-fg-muted">For a new or freed-up trainer: the students of their levels who are still missing classes, each with the engine's plan using only this trainer.</p>
+      <div className="flex flex-wrap gap-2 items-center">
+        <Select aria-label="Trainer" className="w-auto" value={coach} onChange={(e) => (setCoach(e.target.value), setRows(null))}>
+          <option value="">Pick a trainer</option>
+          {coaches.map((c) => <option key={c.engine_key} value={c.engine_key.toUpperCase()}>{displayCoachName(c.full_name)} ({c.engine_key})</option>)}
+        </Select>
+        <Button disabled={!coach || busy} loading={busy && !rows} onClick={find}>Find students for this trainer</Button>
+      </div>
+      {progress && <p className="text-xs text-fg-muted">{progress}</p>}
+      {msg && (
+        <Alert tone={msg.tone} className="flex items-center justify-between gap-2">
+          <span>{msg.text}</span>
+          {msg.doneId && <Button size="sm" onClick={async () => (await engine.undo(month, msg.doneId!), setMsg({ tone: 'success', text: 'Undone.' }), onChanged())}>Undo</Button>}
+        </Alert>
+      )}
+      {rows && (rows.length === 0 ? <EmptyState title={`No missing student fits ${displayCoachName(coach)}`} message={none.length ? `Checked: ${none.slice(0, 8).join(', ')}${none.length > 8 ? '…' : ''}` : undefined} /> : (
+        <>
+          <ul className="divide-y divide-border text-sm">
+            {rows.map((r) => (
+              <li key={r.item.id} className="py-2 flex items-start gap-2">
+                <input type="checkbox" className="mt-1" checked={sel.has(r.item.id)} onChange={() => setSel((s) => { const x = new Set(s); x.has(r.item.id) ? x.delete(r.item.id) : x.add(r.item.id); return x; })} />
+                <span className="flex-1">
+                  <span className="font-medium">{r.item.student_name}</span> <span className="text-fg-muted">· {r.item.level} · missing {r.item.needed}</span>
+                  <span className="block text-xs text-fg-muted">{r.option.pattern_text || r.option.title} — covers {r.option.classes_covered} of {r.item.needed}{r.option.needs_ok ? ' · needs your OK' : ''}</span>
+                </span>
+                {!r.option.is_complete && <Badge tone="warning">Partial</Badge>}
+              </li>
+            ))}
+          </ul>
+          <Button variant="success" disabled={!sel.size || busy} loading={busy} onClick={assign}>Assign {sel.size} to {displayCoachName(coach)}</Button>
+        </>
+      ))}
+    </div>
   );
 };

@@ -118,6 +118,8 @@ class EngineClass:
         self.is_manual_override = is_manual_override
         # Students placed into this class by this run (new placements / explicit reschedules)
         self.placed_ids: List[str] = []
+        # Clevermate: a tournament the engine built ({kind, label, levels, duration_minutes}); never joined as a class
+        self.tournament: Optional[Dict[str, Any]] = None
 
     @property
     def size(self) -> int:
@@ -140,6 +142,8 @@ class EngineClass:
         """
         s_type = normalize_batch_type(batch_type)
         types = self.distinct_batch_types()
+        if self.tournament:
+            return None, "A tournament, not a regular class"
         if not self.members:
             return None, "Class has no students to join"
         if len(types) != 1 or not types[0]:
@@ -216,5 +220,6 @@ class EngineClass:
             student_ids=[m.student_id for m in shown],
             student_names=[m.student_name for m in shown],
             warnings=warnings,
-            is_manual_override=self.is_manual_override
+            is_manual_override=self.is_manual_override,
+            tournament=dict(self.tournament) if self.tournament else None
         )

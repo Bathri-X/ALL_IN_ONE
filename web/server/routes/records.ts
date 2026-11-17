@@ -28,6 +28,13 @@ function pick(body: any): Record<string, unknown> {
   return out;
 }
 
+/** Group D (I5): a record may name the tournament class it came from (optional; null / '' unlinks). */
+async function linkSession(actorId: string, recordId: string | undefined, body: any) {
+  if (!recordId || !body || !('session_id' in body)) return;
+  const sid = body.session_id ? uuid(body.session_id, 'tournament class') : null;
+  await rpc('records_link_session', { p_actor: actorId, p_record: recordId, p_session: sid });
+}
+
 export const recordRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -46,7 +53,11 @@ export const recordRoutes: RouteDef[] = [
     auth: 'staff',
     page: 'records',
     summary: 'Create a record',
-    handler: async (ctx) => ok({ success: true, ...(await rpc('records_save', { p_actor: ctx.actor.id, p_id: null, p_fields: pick(ctx.body) })) }, 201),
+    handler: async (ctx) => {
+      const res = await rpc<any>('records_save', { p_actor: ctx.actor.id, p_id: null, p_fields: pick(ctx.body) });
+      await linkSession(ctx.actor.id, res?.id, ctx.body);
+      return ok({ success: true, ...res }, 201);
+    },
   },
   {
     method: 'PATCH',
@@ -54,7 +65,12 @@ export const recordRoutes: RouteDef[] = [
     auth: 'staff',
     page: 'records',
     summary: 'Update a record',
-    handler: async (ctx) => ok({ success: true, ...(await rpc('records_save', { p_actor: ctx.actor.id, p_id: uuid(ctx.params.id, 'record'), p_fields: pick(ctx.body) })) }),
+    handler: async (ctx) => {
+      const id = uuid(ctx.params.id, 'record');
+      const res = await rpc<any>('records_save', { p_actor: ctx.actor.id, p_id: id, p_fields: pick(ctx.body) });
+      await linkSession(ctx.actor.id, id, ctx.body);
+      return ok({ success: true, ...res });
+    },
   },
   {
     method: 'DELETE',

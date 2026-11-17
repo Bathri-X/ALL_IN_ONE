@@ -1699,6 +1699,9 @@ for _mod in _ROUTER_MODULES:
 from app.action_center import router as action_center_router, register_background_plans  # noqa: E402
 app.include_router(action_center_router)
 register_background_plans()
+# Clevermate (Group D): make-up / holiday / tournament plans and atomic apply-many / revert-many
+from app.routers.clevermate import router as clevermate_router  # noqa: E402
+app.include_router(clevermate_router)
 
 # ----------------------------------------------------
 # Unified Production Deployment: Serve Built React App

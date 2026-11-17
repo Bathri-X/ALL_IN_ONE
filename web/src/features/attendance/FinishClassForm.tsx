@@ -13,6 +13,8 @@ interface StudentLite {
   id: string;
   full_name: string;
   level: number;
+  /** features/05: making up a missed class in this one ("C"). */
+  compensation?: { missed_label?: string } | null;
 }
 
 /**
@@ -21,7 +23,7 @@ interface StudentLite {
  * everyone ticked; untick absentees, add a make-up / guest student. Without a session = "Log a class".
  */
 export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: () => void; onDone: (msg: string) => void }> = ({ session, onClose, onDone }) => {
-  const roster: StudentLite[] = useMemo(() => (session?.students || []).map((s) => ({ id: s.id, full_name: s.full_name, level: s.level })), [session]);
+  const roster: StudentLite[] = useMemo(() => (session?.students || []).map((s) => ({ id: s.id, full_name: s.full_name, level: s.level, compensation: s.compensation || null })), [session]);
   const [extra, setExtra] = useState<StudentLite[]>([]);
   const [present, setPresent] = useState<Set<string>>(new Set(roster.map((s) => s.id)));
   const [allStudents, setAllStudents] = useState<StudentLite[]>([]);
@@ -135,6 +137,9 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
                 <label className="flex items-center gap-3 rounded-md border border-border px-3 py-2 cursor-pointer hover:bg-surface-muted">
                   <input type="checkbox" className="w-4 h-4 accent-[var(--cm-primary)]" checked={present.has(s.id)} onChange={() => toggle(s.id)} />
                   <span className="flex-1 text-sm text-fg">{s.full_name}</span>
+                  {s.compensation && (
+                    <span title={`Compensation for ${s.compensation.missed_label || 'a missed class'}`} className="text-xs font-bold rounded-full bg-success-100 text-success-800 px-1.5">C</span>
+                  )}
                   <span className="text-xs text-fg-muted">Level {s.level}</span>
                   {extra.some((x) => x.id === s.id) && <span className="text-xs text-primary-700">added</span>}
                 </label>
