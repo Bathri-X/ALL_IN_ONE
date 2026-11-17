@@ -32,3 +32,22 @@ test('coach scheduling saves FIDE + keep-exact on the profile, validated and aud
   assert.equal(audit[0].metadata.changes.monthly_max.to, 90);
   await assert.rejects(t.service(`select public.coach_scheduling_save($1, $2, '{}'::jsonb)`, [coach, coach]), /Admins only/);
 });
+
+test('engine plans survive writes the engine does not read (version bumps only for engine data)', async () => {
+  const v = async () => Number((await t.service(`select version from scheduler.data_version where id = 1`))[0].version);
+  let before = await v();
+  await t.createAccount({ role: 'admin', username: 'office2', fullName: 'Office Two' });
+  assert.equal(await v(), before, 'a new admin login must not reset the engine');
+  await t.service(`update public.profiles set phone = '000' where id = $1`, [coach]);
+  assert.equal(await v(), before, 'a coach phone number is not engine data');
+  await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [coach]);
+  assert.ok((await v()) > before, 'deactivating a coach must reset the engine');
+  await t.service(`update public.profiles set account_status = 'active' where id = $1`, [coach]);
+
+  const sid = (await t.service(`insert into public.students (full_name, level, status) values ('Test Kid', 1, 'current') returning id`))[0].id;
+  before = await v();
+  await t.service(`update public.students set notes = 'likes endgames' where id = $1`, [sid]);
+  assert.equal(await v(), before, 'a note is not engine data');
+  await t.service(`update public.students set level = 2 where id = $1`, [sid]);
+  assert.ok((await v()) > before, 'a level change must reset the engine');
+});

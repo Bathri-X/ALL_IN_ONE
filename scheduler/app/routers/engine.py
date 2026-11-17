@@ -5,6 +5,8 @@ Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG
 because main replaces those objects.
 """
 from fastapi import APIRouter
+
+from app.storage.database import read_only_request
 from app import main as _m
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
@@ -13,6 +15,7 @@ globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__") an
 router = APIRouter()
 
 @router.get("/api/engine/suggestions")
+@read_only_request
 def get_engine_suggestions_api(
     student_id: str,
     needed_classes: int = 1,

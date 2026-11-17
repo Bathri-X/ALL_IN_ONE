@@ -54,6 +54,9 @@ export async function resyncPublishedMonths(months: string[]): Promise<void> {
   }
 }
 
+/** Engine POSTs that only check or preview (nothing is saved). */
+const READ_ONLY_POSTS = [/^action-center\/preview$/, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/];
+
 async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   const rest = ctx.params.splat || '';
   if (BLOCKED.some((r) => r.test(rest))) throw new HttpError(404, 'Not found.');
@@ -71,7 +74,9 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
     // Action Center lists and plan searches read the whole month; give them longer than a normal call.
     timeoutMs: /^(action-center|engine\/suggestions)/.test(rest) ? 120_000 : undefined,
   });
-  if (method !== 'GET' && r.status < 400) {
+  // Checks and previews are POSTs that change nothing: no audit entry, no re-publish (that made every Preview slow
+  // and re-published the month for nothing).
+  if (method !== 'GET' && r.status < 400 && !READ_ONLY_POSTS.some((re) => re.test(rest))) {
     await audit(ctx.actor.id, 'scheduler.change', 'schedule', null, { method, path: `/${rest}`.slice(0, 200), status: r.status, source: 'scheduler', module: 'schedule' });
     await resyncPublishedMonths(touchedMonths(ctx));
   }

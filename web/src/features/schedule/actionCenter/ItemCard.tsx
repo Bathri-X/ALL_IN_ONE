@@ -49,11 +49,13 @@ export const ItemCard: React.FC<{
       </div>
       {item.why && <p className="text-xs text-fg-muted">{item.why}</p>}
       {item.dates?.length > 0 && <p className="text-xs text-fg-muted">Dates: {item.dates.join(', ')}</p>}
-      {item.status === 'computing' && (
-        <>
-          <Skeleton />
-          <p className="text-xs text-fg-muted">Finding the best fix…</p>
-        </>
+      {item.status === 'computing' && !expanded && (
+        <div className="rounded-md border border-dashed border-border p-2 space-y-1.5">
+          <p className="text-xs text-fg-muted">The best fix is still being worked out for the whole month (about 2 minutes after a change). You don't have to wait:</p>
+          <Button variant="primary" className="w-full justify-start" icon={<Lightbulb className="w-4 h-4" />} onClick={onToggleOptions}>
+            Find a fix for {item.student_name || 'this student'} now
+          </Button>
+        </div>
       )}
       {label && (
         <Button variant="primary" className="w-full !h-auto min-h-10 py-2 justify-start text-left whitespace-normal" disabled={busy} onClick={onFix}
@@ -90,7 +92,7 @@ export const ItemCard: React.FC<{
       {item.detail && item.kind !== 'missing' && <p className="text-xs text-fg-muted">{item.detail}</p>}
 
       <div className="flex flex-wrap gap-1 pt-0.5">
-        {item.kind === 'missing' && item.status === 'ready' && Object.values(item.plan_counts || {}).some((n: any) => n > 0) && (
+        {item.kind === 'missing' && (item.status === 'computing' ? expanded : Object.values(item.plan_counts || {}).some((n: any) => n > 0)) && (
           <Button size="sm" aria-expanded={expanded} onClick={onToggleOptions} icon={<ChevronDown className={cx('w-3.5 h-3.5 transition-transform', expanded && 'rotate-180')} />}>
             {expanded ? 'Hide options' : 'See other options'}
           </Button>

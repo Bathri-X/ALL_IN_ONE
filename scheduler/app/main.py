@@ -953,7 +953,7 @@ def accept_suggestion(req: AcceptSuggestionRequest, dry_run: bool = False) -> Di
     Checks and saves an accepted plan (one exception record per class). dry_run runs every check and returns the
     records that would be saved ({"records": [...]}) without saving anything (the Action Center's Preview).
     """
-    ensure_active_data()
+    ensure_active_data(max_age_s=5.0)
     s_obj = next((s for s in ACTIVE_DATA["students"] if s["student_id"] == req.student_id), None)
     if not s_obj:
         raise HTTPException(status_code=404, detail="Student not found.")
@@ -1550,7 +1550,7 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
         )
         return {(v["rule_name"], v["reason"]): v for v in found if v["severity"] == "hard"}
 
-    ensure_active_data()
+    ensure_active_data(max_age_s=5.0)  # once per checked class: reload only when the data changed
     master_students = {s["student_id"]: s for s in ACTIVE_DATA.get("students", [])}
 
     # Students on break take no class on break days (the effective schedule would silently drop them)

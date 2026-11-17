@@ -30,8 +30,7 @@ const PAGE = 30;
 
 export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
   const navigate = useNavigate();
-  const [compute, setCompute] = useState(false);
-  const { state, reload } = useEngine(() => engine.actionCenter(month, compute), [month, compute]);
+  const { state, reload } = useEngine(() => engine.actionCenter(month), [month]);
   const [q, setQ] = useUrlState('q');
   const [card, setCard] = useUrlState('card');
   const [level, setLevel] = useUrlState('level');
@@ -53,13 +52,13 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   const pollCount = useRef(0);
 
   useLiveVersion(reload);
-  // While plans are still being worked out, check again every few seconds (up to ~1 minute)
+  // While plans are still being worked out (about 2 minutes for a month), check again every 10 s, up to ~8 minutes
   useEffect(() => {
-    if (state.status !== 'ready' || !(state.data as any)?.plans?.pending || pollCount.current > 20) return;
+    if (state.status !== 'ready' || !(state.data as any)?.plans?.pending || pollCount.current > 48) return;
     const t = window.setTimeout(() => {
       pollCount.current += 1;
       reload();
-    }, 3000);
+    }, 10_000);
     return () => window.clearTimeout(t);
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -208,7 +207,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
           <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-fg-subtle" />
           <Input ref={searchRef} aria-label="Search" placeholder="Search student, coach or date  ( / )" className="pl-8 w-64" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <Button size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => (compute ? reload() : setCompute(true))}>Recompute plans</Button>
+        <Button size="sm" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => ((pollCount.current = 0), reload())}>Refresh</Button>
         <div className="relative ml-auto">
           <Button size="sm" icon={<MoreHorizontal className="w-4 h-4" />} aria-expanded={moreMenu} onClick={() => setMoreMenu((v) => !v)}>More <ChevronDown className="w-3 h-3" /></Button>
           {moreMenu && (

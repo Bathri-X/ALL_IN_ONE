@@ -5,6 +5,8 @@ Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG
 because main replaces those objects.
 """
 from fastapi import APIRouter
+
+from app.storage.database import read_only_request
 from app import main as _m
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
@@ -904,6 +906,7 @@ def get_effective_schedule_by_path_api(month: str):
 
 
 @router.post("/api/schedule/exception/validate")
+@read_only_request
 def validate_exception_api(req: ValidateExceptionRequest):
     """
     Validates a proposed schedule change against all Part B & Part C rules before applying.

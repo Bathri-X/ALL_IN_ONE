@@ -86,11 +86,69 @@ def using_postgres() -> bool:
     return bool(os.environ.get("SCHEDULER_DB_URL", "").strip())
 
 
+import threading as _threading
+from contextlib import contextmanager as _contextmanager
+
+_VERSION_SNAPSHOT = _threading.local()
+
+
+@_contextmanager
+def version_snapshot():
+    """
+    Inside a read-only request: read the data version once and reuse it (the Action Center asks for it once per
+    student, each a database round trip). Per thread, so the background plan warmer is not affected.
+    """
+    outer = getattr(_VERSION_SNAPSHOT, "active", False)
+    if not outer:
+        _VERSION_SNAPSHOT.active, _VERSION_SNAPSHOT.value, _VERSION_SNAPSHOT.memo = True, None, {}
+    try:
+        yield
+    finally:
+        if not outer:
+            _VERSION_SNAPSHOT.active, _VERSION_SNAPSHOT.value, _VERSION_SNAPSHOT.memo = False, None, {}
+
+
+def read_only_request(fn):
+    """Decorator for an endpoint that saves nothing: runs it inside version_snapshot() (same thread)."""
+    import functools as _functools
+
+    @_functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with version_snapshot():
+            return fn(*args, **kwargs)
+    return wrapper
+
+
+def _snapshot_memo(fn):
+    """Inside a read-only version_snapshot(), a loader runs once per arguments; every caller gets its own copy."""
+    import copy as _copy
+    import functools as _functools
+
+    @_functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not getattr(_VERSION_SNAPSHOT, "active", False) or not using_postgres():
+            return fn(*args, **kwargs)
+        key = (fn.__name__, args, tuple(sorted(kwargs.items())))
+        memo = _VERSION_SNAPSHOT.memo
+        if key not in memo:
+            memo[key] = fn(*args, **kwargs)
+        return _copy.deepcopy(memo[key])
+    return wrapper
+
+
 def data_version_token(db_path: Optional[str] = None) -> Optional[tuple]:
     """
     Changes whenever stored data changes; used to key in-memory caches.
     SQLite: the file's mtime + size. Postgres: scheduler.data_version (bumped by triggers on every write).
     """
+    if getattr(_VERSION_SNAPSHOT, "active", False) and using_postgres():
+        if _VERSION_SNAPSHOT.value is None:
+            _VERSION_SNAPSHOT.value = _read_data_version_token(db_path)
+        return _VERSION_SNAPSHOT.value
+    return _read_data_version_token(db_path)
+
+
+def _read_data_version_token(db_path: Optional[str] = None) -> Optional[tuple]:
     if using_postgres():
         conn = get_connection()
         try:
@@ -1943,4 +2001,7 @@ def set_metadata_json_db(key: str, value: Any, db_path: Optional[str] = None) ->
 get_db_connection = get_connection
 
 
-
+# Read-only requests (Preview, Action Center) load these once per request; see version_snapshot().
+load_master_data_db = _snapshot_memo(load_master_data_db)
+load_master_batches_db = _snapshot_memo(load_master_batches_db)
+get_active_baseline_db = _snapshot_memo(get_active_baseline_db)

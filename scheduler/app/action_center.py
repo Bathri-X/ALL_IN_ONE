@@ -336,8 +336,15 @@ def _merge_items(eff: Dict[str, Any], month: str) -> List[Dict[str, Any]]:
 def action_center_api(month: Optional[str] = Query(default=None), compute: bool = Query(default=False)):
     """
     Everything that needs the admin this month in one list (Fix now, Your decision, FYI), with counts, a 0-100
-    health score and today's done list. compute=1 computes missing plans now instead of in the background.
+    health score and today's done list. compute=1 computes missing plans inside the request (tests and scripts;
+    the web page never asks for it: for a whole month that takes longer than the web proxy waits).
     """
+    from app.storage.database import version_snapshot
+    with version_snapshot():
+        return _action_center(month, compute)
+
+
+def _action_center(month: Optional[str], compute: bool = False):
     m = _m()
     month = m._validate_issue_month(month)
     m.ensure_active_data()
@@ -507,6 +514,12 @@ def accept_bulk_api(req: BulkAcceptRequest):
 @router.post("/api/action-center/preview")
 def preview_api(req: AcceptRequest):
     """Exactly what a plan would change, checked by the same rules as Accept; nothing is saved."""
+    from app.storage.database import version_snapshot
+    with version_snapshot():  # read-only: one data-version read for the whole check
+        return _preview(req)
+
+
+def _preview(req: AcceptRequest):
     m = _m()
     eff = m.get_effective_schedule(req.month)
     by_id = {c.get("class_id"): c for c in eff.get("scheduled_classes", [])}

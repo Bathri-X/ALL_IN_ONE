@@ -50,8 +50,20 @@ export const OptionSets: React.FC<{
   }, [studentId, needed, month]);
 
   if (error) return <Alert tone="danger">{error}</Alert>;
-  if (!plans) return <Skeleton lines={3} />;
+  if (!plans) return (
+    <div className="space-y-1">
+      <p className="text-xs text-fg-muted">Working out this student's plans (usually a few seconds)…</p>
+      <Skeleton lines={3} />
+    </div>
+  );
   const sets = plans.option_sets || [];
+  if (sets.length === 0) return (
+    <div className="space-y-1 text-sm">
+      <p className="font-medium">No plan fits this month.</p>
+      {plans.reasons?.length ? <ul className="list-disc pl-5 text-xs text-fg-muted space-y-0.5">{plans.reasons.map((r) => <li key={r}>{r}</li>)}</ul> : null}
+      <p className="text-xs text-fg-muted">Use "Their week" to see free seats and times, or change the student's days, level or batch type on their profile.</p>
+    </div>
+  );
   const shown = sets.filter((o) => o.set_kind === tab);
   return (
     <div className="space-y-2">
