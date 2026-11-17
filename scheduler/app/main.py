@@ -427,7 +427,11 @@ def _ensure_active_data_load():
         try:
             cfg = SystemConfig(**saved_cfg)
             cfg.sync_from_rules_registry()
-            set_current_config(cfg)
+            # Only the very first load shows the saved MKCA config before the Clevermate profile is built. Later
+            # reloads keep the active config until the final one is ready: other threads (the plan warmer, other
+            # requests) must never see a half-loaded config (wrong rules, and plan-cache keys that never match).
+            if not _ACTIVE_DATA_LOADED_AT:
+                set_current_config(cfg)
             base_cfg = cfg
         except Exception as e:
             print(f"[STARTUP] Could not parse saved DB config: {e}", flush=True)
@@ -459,7 +463,8 @@ def _ensure_active_data_load():
 def _apply_clevermate_profile(base_cfg: Optional[SystemConfig]):
     """Clevermate's academy (when the database provides its configuration) replaces MKCA's constants."""
     from app.clevermate_config import apply_clevermate_profile
-    apply_clevermate_profile(ACTIVE_DATA.get("coaches", []), base_cfg, set_current_config)
+    if apply_clevermate_profile(ACTIVE_DATA.get("coaches", []), base_cfg, set_current_config) is None and base_cfg is not None:
+        set_current_config(base_cfg)  # no Clevermate configuration: MKCA's saved config stays active
 
 def sync_active_schedule_master_data():
     """
