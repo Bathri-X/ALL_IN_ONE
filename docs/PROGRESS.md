@@ -2,6 +2,15 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## After Group G — owner requests · 2026-11-18
+
+- Role changes apply everywhere and live: someone is a coach only while their coaching is on (own label / menu, Coaches,
+  Scheduling rules, priority matrix, Students, coach dropdowns, engine); every open screen follows within ~20 s, no reload.
+- Coaches → Current / Past coaches; **Delete** for any account that has left (Coach, Admin, Super Admin), Super Admin only.
+- Owner login ID is now **FENRIC** (same password). The empty coach account "Fenric" was deleted on the owner's answer.
+- Migrations applied to the live project: `20261128010000` … `20261128040000`. Checks: offline security 40 / 40, unit 19 / 19,
+  DB 133 / 133, build, live security suite 315 / 315. Netlify: deploy `main` and hard-refresh once.
+
 ## Hand-over — Group G (Step 9: roles, attendance approvers & Settings lock) · 2026-11-18 · **waiting for the owner**
 
 > **Next session — read first:** `prompt.md` (requirement 16) → this hand-over → `docs/DECISIONS.md` (Group G entries of

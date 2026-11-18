@@ -522,13 +522,16 @@ async function resetPassword(actor: Actor, id: string, body: any): Promise<ApiRe
   return ok({ success: true, ...(generated ? { temporary_password: password } : {}) });
 }
 
-/** Delete a past coach completely (Super Admin; typed username; refused while counted attendance exists). */
-async function deleteCoach(actor: Actor, id: string, body: any): Promise<ApiResponse> {
+/**
+ * Delete an inactive / left account completely — Coach, Admin or Super Admin (Super Admin only; typed login ID; never the
+ * owner or yourself; refused while attendance of its classes is counted in student quotas). public.account_delete.
+ */
+async function deleteAccount(actor: Actor, id: string, body: any): Promise<ApiResponse> {
   const target = await loadTarget(id);
   if (String(body?.confirm || '').trim().toLowerCase() !== target.username.toLowerCase()) {
-    throw new HttpError(400, "Type the coach's Coach ID to confirm.");
+    throw new HttpError(400, 'Type the login ID to confirm.');
   }
-  const r = await rpc<{ classes: number; class_logs: number; requests: number }>('coach_delete', { p_actor: actor.id, p_coach: id });
+  const r = await rpc<{ classes: number; class_logs: number; requests: number }>('account_delete', { p_actor: actor.id, p_target: id });
   // The profile is gone: now remove the login itself
   const { error } = await getAdmin().auth.admin.deleteUser(id);
   if (error) console.error('[accounts] coach deleted but the login could not be removed:', error.message);
@@ -602,7 +605,7 @@ export const accountRoutes: RouteDef[] = [
   { method: 'POST', path: '/api/admin/users', auth: 'staff', page: 'settings', summary: 'Create account (one of the five role combinations; an Admin never creates a Super Admin one)', handler: (c) => createUser(c.actor, c.body) },
   { method: 'PATCH', path: '/api/admin/users/:id', auth: 'staff', page: 'settings', summary: 'Update account / change role combination (Super Admin) / activate · deactivate; never the owner account', handler: (c) => updateUser(c.actor, c.params.id, c.body) },
   { method: 'POST', path: '/api/admin/users/:id/reset-password', auth: 'staff', page: 'settings', summary: 'Reset password (never the owner account; Admins never a Super Admin)', handler: (c) => resetPassword(c.actor, c.params.id, c.body) },
-  { method: 'POST', path: '/api/admin/users/:id/delete', auth: 'super_admin', page: 'settings', summary: 'Super Admin: delete a past (inactive) Coach account completely; refused while counted attendance exists; typed Coach ID', handler: (c) => deleteCoach(c.actor, c.params.id, c.body) },
+  { method: 'POST', path: '/api/admin/users/:id/delete', auth: 'super_admin', page: 'settings', summary: 'Super Admin: delete an inactive / left account (Coach, Admin, Super Admin) completely; never the owner; refused while counted attendance exists; typed login ID', handler: (c) => deleteAccount(c.actor, c.params.id, c.body) },
   { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role', handler: (c) => upsertCoach(c.actor, c.params.id, c.body) },
   { method: 'PATCH', path: '/api/account/profile', auth: 'user', summary: 'Update own profile', handler: (c) => updateOwnProfile(c.actor, c.body) },
   { method: 'POST', path: '/api/account/password', auth: 'user', summary: 'Change own password', handler: (c) => changeOwnPassword(c.actor, c.body) },

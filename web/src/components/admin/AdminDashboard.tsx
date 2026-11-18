@@ -250,6 +250,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
                         {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
+                        {isSuper && p.account_status === 'inactive' && !isOwnerAcct(p) && p.id !== profile.id && (
+                          <button onClick={() => { setDeleteErr(''); setDeleting(p); }} title="Delete this account completely" data-delete-account={p.username} className="p-1 rounded text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                        )}
                         {p.id !== profile.id && (
                           <button
                             onClick={() => toggleStatus(p)}
@@ -328,7 +331,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit account" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
                         {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
-                        {coachView === 'past' && isSuper && p.role === 'coach' && !isOwnerAcct(p) && (
+                        {coachView === 'past' && isSuper && !isOwnerAcct(p) && p.id !== profile.id && (p.role === 'coach' || p.account_status === 'inactive') && (
                           <button onClick={() => { setDeleteErr(''); setDeleting(p); }} title="Delete this coach completely" className="p-1 rounded text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
                         )}
                         <button
@@ -539,10 +542,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
       <StrictConfirm
         open={Boolean(deleting)}
         danger
-        title={`Delete ${deleting?.full_name || 'coach'} completely?`}
-        message={<>This removes the coach's login, class logs and syllabus from the project. Past classes stay in the schedule with the coach's name; students lose this assigned coach. It cannot be undone. A coach whose attendance was counted in student quotas cannot be deleted — keep them as a past coach.</>}
+        title={`Delete ${deleting?.full_name || 'this account'} completely?`}
+        message={<>This removes the login, class logs and syllabus of <b>{deleting?.username}</b> from the project. Past classes stay in the schedule with the name; students lose this assigned coach; the Audit log keeps every entry. It cannot be undone. An account whose classes' attendance was counted in student quotas cannot be deleted — keep it inactive.</>}
         word={deleting?.username}
-        confirmLabel="Delete coach"
+        confirmLabel="Delete account"
         busy={deleteBusy}
         onClose={() => setDeleting(null)}
         onConfirm={async () => {

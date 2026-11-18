@@ -36,9 +36,11 @@ before(async () => {
   coach = await t.createAccount({ role: 'coach' });
   await t.service(`update public.profiles set created_at = now() - interval '2 days' where id = $1`, [early]);
   await t.service(`update public.profiles set created_at = now() - interval '1 day' where id = $1`, [owner]);
-  // The migration runs again (it must be safe to re-run) and back-fills the owner, as on a project where bootstrap
+  // Group G's migrations (and every later one) run again (they must be safe to re-run) and back-fill the owner, as on a project where bootstrap
   // never recorded one.
-  await t.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, MIGRATION), 'utf8'));
+  for (const f of fs.readdirSync(MIGRATIONS_DIR).filter((x) => x.endsWith('.sql') && x >= MIGRATION).sort()) {
+    await t.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8'));
+  }
 });
 after(async () => t.close());
 
@@ -209,7 +211,7 @@ test('delete a past coach: Super Admin only, inactive only, never counted attend
   const s = (await t.service(`insert into public.students (full_name, level, assigned_coach_id) values ('Kept Student', 3, $1) returning id`, [c]))[0].id;
   await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [c]);
   assert.match((await del(super2, owner)).message, /owner|Only Coach/, 'never the owner');
-  assert.match((await del(super2, adminCoach)).message, /Only Coach accounts/, 'never an Admin');
+  assert.match((await del(super2, adminCoach)).message, /inactive first/, 'an active Admin + Coach is made inactive first');
   assert.match((await del(super2, super2)).message, /own account/);
   // counted attendance keeps the coach
   const today = (await t.service(`select public.att_today()::text d`))[0].d;
@@ -277,4 +279,35 @@ test('every account change moves the accounts counter that open screens poll (li
   const keys = Object.keys((await t.service(`select public.live_version() j`))[0].j).sort();
   assert.deepEqual(keys, ['accounts_version', 'config_version', 'schedule_version']);
   await assert.rejects(t.as(x, `select * from public.live_counters`), /permission denied/);
+});
+
+test('delete any inactive account (Admin, Super Admin too); never active ones, the owner or yourself', async () => {
+  const del = (actor: string, id: string) => rpc('account_delete', [actor, id]);
+  const a = await t.createAccount({ role: 'admin', username: 'left_admin' });
+  const sa = await t.createAccount({ role: 'super_admin', username: 'left_super' });
+  assert.match((await del(super2, a)).message, /inactive first/);
+  await t.service(`update public.profiles set account_status = 'inactive' where id = any($1)`, [[a, sa]]);
+  await assert.rejects(del(a, sa), /Only a Super Admin/, 'an inactive account cannot act');
+  await assert.rejects(rpc('account_delete', [admin2, sa]), /Only a Super Admin/, 'an Admin never deletes');
+  assert.equal((await del(super2, a)).ok, true, 'an inactive Admin');
+  assert.equal((await del(super2, sa)).ok, true, 'an inactive Super Admin');
+  assert.equal((await t.service(`select count(*)::int n from public.profiles where id = any($1)`, [[a, sa]]))[0].n, 0);
+  const rows = await t.service(`select metadata from public.audit_logs where action = 'account.deleted' order by id`);
+  assert.deepEqual(rows.map((r) => [r.metadata.username, r.metadata.account_type]), [['left_admin', 'admin'], ['left_super', 'super_admin']]);
+  assert.match((await del(super2, super2)).message, /own account/);
+  assert.match((await del(super2, owner)).message, /owner/);
+});
+
+test("only the owner changes the owner's login ID, to a free one; every other path stays refused", async () => {
+  const change = (actor: string, name: string) => rpc('owner_change_login', [actor, name]);
+  await assert.rejects(change(super2, 'TAKEOVER'), /Only the owner/);
+  const taken = (await t.service(`select username from public.profiles where id = $1`, [admin2]))[0].username;
+  assert.equal((await change(owner, taken.toUpperCase())).error, 'conflict', 'a login ID already used (any capitals)');
+  assert.equal((await change(owner, 'no spaces')).error, 'invalid_input');
+  const r = await change(owner, 'OWNERNEW');
+  assert.deepEqual([r.ok, r.to], [true, 'OWNERNEW']);
+  assert.equal((await t.service(`select username from public.profiles where id = $1`, [owner]))[0].username, 'OWNERNEW');
+  await assert.rejects(t.service(`update public.profiles set username = 'sneaky' where id = $1`, [owner]), /permanent/, 'no other path');
+  const a = await t.service(`select metadata from public.audit_logs where action = 'account.login_id_changed'`);
+  assert.deepEqual(a[0].metadata.changes.login_id, { from: 'owner01', to: 'OWNERNEW' });
 });
