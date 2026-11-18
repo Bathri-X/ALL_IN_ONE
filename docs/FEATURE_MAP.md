@@ -25,8 +25,7 @@ rows = 7b) · 8 Integrity & live checks · F = closed in Group F). Q# = question
 | **Total** | **343** | **343** | **0** | **0** |
 
 Every row is ✅ (2026-11-18). U3 closed after Group G: the two-connection race test (`npm run test:race`, real PostgreSQL)
-and the browser mobile / accessibility pass. The only live checks still waiting are the 4 that need the deletion PIN,
-which the owner sets (Settings → Deletion & archive). Step **F** = closed in Group F (2026-11-18). Rows closed by an owner decision say so in their text
+and the browser mobile / accessibility pass. With the deletion PIN set, the live security suite passes completely (307 / 307). Step **F** = closed in Group F (2026-11-18). Rows closed by an owner decision say so in their text
 (M5.22 emergency overtime, M8.02 per-student quota above 12). `npm run check:integrity` re-counts this table.
 
 **Owner answers win.** Where `DECISIONS.md` (owner answers of 2026-11-16) differs from `prompt.md` or from an older row

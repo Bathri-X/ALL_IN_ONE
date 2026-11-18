@@ -69,8 +69,10 @@ alone; the suite ran against a fresh server on port 3011. **U3 finished afterwar
 
 **Questions:** none waiting (Q64 answered: kept).
 
-**Next:** nothing pending on my side. Yours: deploy the web app, then set the deletion PIN and run
-`npm run test:security:pin` once for the last 4 live checks.
+- **Deletion PIN set on the live project** (owner's choice, stored as a bcrypt hash only) → **live security suite 307
+  passed, 0 failed, 0 skipped** (2026-11-18). Every live check now runs.
+
+**Next:** deploy the web app (Netlify).
 
 ## Hand-over — Group F (Step 8: integrity & live checks) · 2026-11-18 · **waiting for the owner**
 
