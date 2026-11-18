@@ -10,7 +10,8 @@ export const Toggle: React.FC<{
   disabled?: boolean;
   id?: string;
 }> = ({ checked, onChange, label, description, disabled, id }) => (
-  <label className={cx('flex items-start gap-3', disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer')}>
+  // Disabled: only the switch is dimmed — its label and description stay readable (WCAG AA contrast)
+  <label className={cx('flex items-start gap-3', disabled ? 'cursor-not-allowed' : 'cursor-pointer')}>
     <button
       id={id}
       type="button"
@@ -19,7 +20,7 @@ export const Toggle: React.FC<{
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cx(
-        'relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors cursor-pointer disabled:cursor-not-allowed',
+        'relative mt-0.5 inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
         checked ? 'bg-primary border-primary' : 'bg-neutral-300 border-neutral-300'
       )}
     >

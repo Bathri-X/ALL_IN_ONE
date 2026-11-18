@@ -154,7 +154,7 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
       {info.recent.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
           <div className="text-xs font-medium text-fg-muted mb-1">Recent access</div>
-          <ul className="text-xs space-y-0.5 max-h-40 overflow-y-auto">
+          <ul className="text-xs space-y-0.5 max-h-40 overflow-y-auto" tabIndex={0} aria-label={`Recent access to ${label}`}>
             {info.recent.map((a, i) => (
               <li key={i} className="flex justify-between gap-2">
                 <span className={/fail|rate|refused/.test(a.action) ? 'text-danger-700' : 'text-fg'}>{ACTION_TEXT[a.action] || a.action}{a.by ? ` · ${a.by}` : ''}</span>
