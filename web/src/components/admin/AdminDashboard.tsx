@@ -4,7 +4,7 @@ import {
   Eye, Edit3, KeyRound, Power, Trash2, RefreshCw, ScrollText, Settings, Archive, LayoutDashboard, GraduationCap, ShieldCheck,
 } from 'lucide-react';
 import { displayCoachName } from '../../../shared/names';
-import { COMBO_LABELS, comboOf } from '../../../shared/roles';
+import { COMBO_HINTS, COMBO_LABELS, comboOf, ROLE_COMBOS } from '../../../shared/roles';
 import { LockedScreen, StrictConfirm } from '../ui';
 import { getSupabase } from '../../lib/supabase';
 import { apiFetch } from '../../lib/api';
@@ -118,7 +118,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const perUser = useMemo(() => new Map((stats?.per_user || []).map((u) => [u.user_id, u])), [stats]);
   const coachById = useMemo(() => new Map(coachProfiles.map((c) => [c.user_id, c])), [coachProfiles]);
   // One person = one account. Anyone with a coach profile is listed as a coach, whatever their admin level.
-  const coaches = people.filter((p) => coachById.has(p.id));
+  // The coach list = Coach, Admin + Coach and Super Admin + Coach accounts only. A plain Admin / Super Admin (coaching paused
+  // or never added) is not a coach and is not listed here; they are in the Admins tab.
+  const coachingOn = (p: UserProfile) => coachById.get(p.id)?.coach_status === 'active';
+  const coaches = people.filter((p) => p.role === 'coach' || coachingOn(p));
   const staff = people.filter((p) => p.role !== 'coach');
   const coachActive = (p: UserProfile) => coachById.get(p.id)?.coach_status === 'active' && p.account_status === 'active';
 
@@ -161,7 +164,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const ownerId = settings?.recovery_owner_id || null;
   const isOwnerAcct = (p: UserProfile) => Boolean(ownerId && p.id === ownerId);
   const canManage = (p: UserProfile) => (p.role !== 'super_admin' || isSuper) && (!isOwnerAcct(p) || p.id === profile.id);
-  const comboLabel = (p: UserProfile) => COMBO_LABELS[comboOf(p.role, coachById.get(p.id)?.coach_status === 'active')];
+  const comboOfP = (p: UserProfile) => comboOf(p.role, coachById.get(p.id)?.coach_status === 'active');
+  const comboLabel = (p: UserProfile) => (
+    <span title={COMBO_HINTS[comboOfP(p)]} className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-semibold text-slate-700">
+      {COMBO_LABELS[comboOfP(p)]}
+    </span>
+  );
   const badges = (p: UserProfile) => (
     <>
       {isOwnerAcct(p) && <span className="ml-1 text-[10px] font-semibold text-violet-700" title="The academy owner's account (first Super Admin): permanent">• owner</span>}
@@ -188,7 +196,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
           <tr>
             <th className="text-left px-3 py-2">Name</th>
             <th className="text-left px-3 py-2">{kind === 'coach' ? 'Coach ID' : 'Username'}</th>
-            {kind === 'staff' && <th className="text-left px-3 py-2">Role</th>}
+            {kind === 'staff' && <th className="text-left px-3 py-2">Account type</th>}
             <th className="text-left px-3 py-2">Status</th>
             <th className="text-right px-3 py-2">Classes</th>
             <th className="text-right px-3 py-2">This month</th>
@@ -232,7 +240,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                     </button>
                     {canManage(p) && (
                       <>
-                        {kind === 'staff' && !coachById.has(p.id) && (
+                        {kind === 'staff' && !coachingOn(p) && (
                           <button onClick={() => setCoachEditing(p)} title="Add Coach role" className="p-1 rounded text-emerald-700 hover:bg-emerald-50"><GraduationCap className="w-3.5 h-3.5" /></button>
                         )}
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
@@ -266,7 +274,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
           <tr>
             <th className="text-left px-3 py-2">Name</th>
             <th className="text-left px-3 py-2">Coach ID</th>
-            <th className="text-left px-3 py-2">Roles</th>
+            <th className="text-left px-3 py-2">Account type</th>
             <th className="text-left px-3 py-2">Coach status</th>
             <th className="text-left px-3 py-2">Specialisation</th>
             <th className="text-left px-3 py-2">Experience</th>
@@ -338,6 +346,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     </div>
   );
 
+  const roleLegend = (
+    <details className="bg-white border border-slate-200 rounded-lg p-3 text-xs" open>
+      <summary className="cursor-pointer font-bold text-slate-700">What each account type can do</summary>
+      <ul className="mt-2 grid md:grid-cols-2 gap-x-6 gap-y-1.5">
+        {ROLE_COMBOS.map((c) => (
+          <li key={c}><b className="text-slate-900">{COMBO_LABELS[c]}</b> — <span className="text-slate-600">{COMBO_HINTS[c]}</span></li>
+        ))}
+      </ul>
+      <p className="mt-2 text-slate-500">The Coaches list shows only Coach, Admin + Coach and Super Admin + Coach accounts. Admin and Super Admin accounts without "+ Coach" are in the Admins list. Only a Super Admin changes account types.</p>
+    </details>
+  );
+
   const renderSearchBar = (createLabel: string, onCreate: () => void) => (
     <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-lg p-3">
       <div className="relative flex-1 min-w-[200px]">
@@ -381,7 +401,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-fg font-bold text-lg">{title}</h1>
-            <p className="text-xs text-fg-muted">{description || `Signed in as ${profile.full_name} · ${rolesLabel(profile.role, coachById.has(profile.id))}`}</p>
+            <p className="text-xs text-fg-muted">{description || `Signed in as ${profile.full_name} · ${COMBO_LABELS[comboOf(profile.role, coachingOn(profile))]}`}</p>
           </div>
           <button onClick={load} className="px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-muted text-fg text-xs font-semibold inline-flex items-center gap-1.5">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
@@ -457,6 +477,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
               ))}
             </div>
             {coachView === 'past' && <p className="text-[11px] text-slate-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
+            {roleLegend}
             {renderSearchBar('Create Coach', () => openCreate('coach'))}
             {renderCoachesTable(filterPeople(coaches.filter((p) => coachActive(p) === (coachView === 'current')), () => ''))}
             <p className="text-[11px] text-slate-500">
@@ -467,6 +488,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
 
         {tab === 'admins' && (
           <>
+            {roleLegend}
             {renderSearchBar('Create Admin', () => openCreate('admin'))}
             {renderPeopleTable(filterPeople(staff), 'staff')}
             {!isSuper && (
@@ -498,6 +520,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         editing={editing}
         defaultRole={formRole}
         actorRole={profile.role}
+        editCoach={editing ? coachingOn(editing) : false}
         allowedRoles={
           // Existing accounts keep their role here; Super Admins change it with "Change role".
           editing
@@ -574,7 +597,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         <ModalShell title={`${viewing.full_name} — ${viewing.username}`} icon={<Eye className="w-4 h-4 text-blue-600" />} onClose={() => setViewing(null)} wide>
           <div className="mt-4 grid md:grid-cols-5 gap-4 text-xs">
             <div className="md:col-span-2 space-y-2 p-3 rounded-md bg-slate-50 border border-slate-200">
-              <div><span className="text-slate-500">Roles:</span> <b>{rolesLabel(viewing.role, coachById.has(viewing.id))}</b></div>
+              <div><span className="text-slate-500">Roles:</span> <b>{COMBO_LABELS[comboOf(viewing.role, coachingOn(viewing))]}</b></div>
               <div><span className="text-slate-500">Login status:</span> <StatusPill status={viewing.account_status} /></div>
               {coachById.has(viewing.id) && (
                 <>

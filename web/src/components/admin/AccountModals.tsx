@@ -71,9 +71,11 @@ interface UserFormModalProps {
   defaultRole: AppRole;
   /** Who is creating: a Super Admin may create all five account types, an Admin only Coach / Admin / Admin + Coach. */
   actorRole: AppRole;
+  /** Editing an account that also coaches (shown as "+ Coach"). */
+  editCoach?: boolean;
 }
 
-export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSaved, editing, allowedRoles, defaultRole, actorRole }) => {
+export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSaved, editing, allowedRoles, defaultRole, actorRole, editCoach }) => {
   const combos = creatableCombos(actorRole);
   const firstCombo = (): RoleCombo => {
     const want = comboOf(defaultRole, defaultRole === 'coach');
@@ -233,12 +235,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
           <div className="grid sm:grid-cols-2 gap-3">
             {editing ? (
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Role</label>
-                <select id="user-form-role" value={form.role} onChange={set('role')} className={input} disabled={allowedRoles.length < 2}>
-                  {allowedRoles.map((r) => (
-                    <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                  ))}
-                </select>
+                <label className="block font-semibold text-slate-600 mb-1">Account type</label>
+                <div id="user-form-role" className="rounded-md bg-slate-100 border border-slate-200 px-3 py-2 text-sm text-slate-700">{ROLE_LABELS[form.role]}{editCoach ? ' + Coach' : ''}</div>
+                <p className="mt-1 text-[11px] text-slate-500">Changed with the shield icon (Change role) in the list — Super Admins only.</p>
               </div>
             ) : (
               <div>
