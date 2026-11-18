@@ -230,6 +230,9 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
   }
   const roleChange = (body?.role !== undefined && body.role !== target.role) || wantCoach !== undefined;
   const statusChange = body?.account_status !== undefined && body.account_status !== target.account_status;
+  // Own account: the same refusals (400) as before Group G, checked first
+  if (target.id === actor.id && roleChange) throw new HttpError(400, 'You cannot change your own role.');
+  if (target.id === actor.id && body?.account_status === 'inactive') throw new HttpError(400, 'You cannot deactivate your own account.');
   await assertCanManage(actor, target, roleChange ? 'set_role' : statusChange ? 'set_status' : 'update', ROLES.includes(body?.role) ? body.role : null);
   if (roleChange && statusChange) await assertAllowed(actor, id, 'set_status');
 

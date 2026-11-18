@@ -75,9 +75,9 @@ work that doesn't depend on an answer continues with the default.
     C on Fri 7 Nov 6 PM"]
 38. ✅ ANSWERED (owner: yes) — **Who sees absences?** [admins everywhere; a coach sees absences of their own classes and students]
 
-**Ninth round (open, raised in Group G 2026-11-18 — the default is built and reversible):**
+**Ninth round (ANSWERED 2026-11-18):**
 
-64. ⏳ OPEN — **Coaches' own syllabus documents.** Q56 says coaches create, edit and delete nothing except their attendance
+64. ✅ ANSWERED (owner: coaches edit their own space like Chess Manager — kept) — **Coaches' own syllabus documents.** Q56 says coaches create, edit and delete nothing except their attendance
     requests and class logs. Chess Manager also lets a coach keep their **own syllabus** (lesson-plan documents in My
     Workspace, linked to their class logs). [Default built: kept — it is the coach's own teaching material, only their own
     rows, and removing it would lose a Chess Manager feature. Say "remove it" and one migration takes the write rights away.]

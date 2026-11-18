@@ -21,11 +21,11 @@ rows = 7b) · 8 Integrity & live checks · F = closed in Group F). Q# = question
 | E. Integration links (Step 0.5) | 23 | 23 | 0 | 0 |
 | F. Owner additions (answers of 2026-11-16) | 11 | 11 | 0 | 0 |
 | G. Student lifecycle & FIDE history (features/06) | 22 | 22 | 0 | 0 |
-| H. Roles, approvers & Settings lock (requirement 16, built in Group G 2026-11-18) | 11 | 10 | 1 | 0 |
-| **Total** | **343** | **341** | **2** | **0** |
+| H. Roles, approvers & Settings lock (requirement 16, built in Group G 2026-11-18) | 11 | 11 | 0 | 0 |
+| **Total** | **343** | **342** | **1** | **0** |
 
-The two ⚠️: U3 (the two-connection approval race test and the browser mobile / accessibility pass, not run in Group F) and
-H11 (the live security run of Group G's rules waits for the migration on the live project). Step **F** = closed in Group F (2026-11-18). Rows closed by an owner decision say so in their text
+The one ⚠️ is U3: the two-connection approval race test and the browser mobile / accessibility pass were not run
+(PROGRESS hand-over). Step **F** = closed in Group F (2026-11-18). Rows closed by an owner decision say so in their text
 (M5.22 emergency overtime, M8.02 per-student quota above 12). `npm run check:integrity` re-counts this table.
 
 **Owner answers win.** Where `DECISIONS.md` (owner answers of 2026-11-16) differs from `prompt.md` or from an older row
@@ -552,7 +552,7 @@ unit `roles.test.ts`.
 | H8 | Only approvers can review / approve-matching / direct-enter / reverse all attendance; approvers may approve their own requests; Approvals page + badge for approvers only | `auth: 'approver'` + `require_approver()` on the five functions; own requests allowed; Approvals, badge, Today's card for approvers; My Requests for the others | ✅ | 9 (Q59) |
 | H9 | Settings as a fourth page lock (own PIN, unlock session, re-lock, forgot PIN, audit) in Settings → Security | `page_locks.settings` with the existing lock functions; fourth card in Settings → Security | ✅ | 9 (Q60, Q63) |
 | H10 | Lock ON → the whole Settings page and every settings API need the PIN (423, no data); free movement inside Settings while unlocked | `LockGate page="settings"` around every tab (incl. new Users tab); `page: 'settings'` / `pageIf` on 18 routes + engine settings paths; browser Settings functions moved behind the server | ✅ | 9 |
-| H11 | Offline + live security tests for every role × route and the Settings lock | Offline ✅ (40) and DB ✅; live suite section 28 written but **not run** (the migration is not on the live project yet) | ⚠️ | 9 |
+| H11 | Offline + live security tests for every role × route and the Settings lock | Offline 40 / 40, DB 128 / 128, live suite 294 passed (section 28: 24 / 24) after the migration was applied to the live project 2026-11-18; the 4 live failures are the deletion PIN that was never set | ✅ | 9 |
 
 ## Appendix 1 — MKCA API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
 

@@ -27,19 +27,23 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
   including creating / changing accounts on People → Coaches (the PIN is asked for there). Forgot PIN works as for the
   other locks. New tab **Settings → Users** (the same account lists as People → Coaches).
 - One database migration `20261128000000_roles_approvers_settings_lock.sql`; the engine is unchanged.
-- FEATURE_MAP: ✅ **341** · ⚠️ 2 · ❌ 0 of 343 (section H: 10 ✅, 1 ⚠️ = the live security run).
+- FEATURE_MAP: ✅ **342** · ⚠️ 1 · ❌ 0 of 343 (section H all ✅; the ⚠️ is still U3).
+- **Owner, after the group:** Q64 answered (coaches keep editing their own space, as in Chess Manager); the migration was
+  **applied to the live project** and the branch **pushed** (2026-11-18).
 
-**Checks (all run just now):** lint ✅ · build ✅ · offline security **40 / 40** ✅ (21 new checks) · unit **19 / 19** ✅ ·
+**Checks (all run 2026-11-18):** lint ✅ · build ✅ · offline security **40 / 40** ✅ (21 new checks) · unit **19 / 19** ✅ ·
 DB **128 / 128** ✅ (12 new in `roles.test.ts`; lock, attendance, core, absences and profile tests updated) · scheduler
-pytest **331 / 331** ✅. **Not run:** the live security suite (its new section 28 is ready) and a browser check — both need
-the migration on the live project, and I was not permitted to connect to the live database in this session. Nothing on
-the live project was changed.
+pytest **331 / 331** ✅ · **live security suite 294 passed** (Group G section 28: **24 / 24**), 4 failed = the deletion
+PIN has never been set on the live project (as in Group F), 9 skipped (need that PIN). The live run found one changed
+status code (own role / self-deactivation answered 403 instead of 400) — fixed. Its 12 test accounts and 5 test
+students were removed. A process already listening on port 3000 (probably your dev server, possibly older code) was left
+alone; the suite ran against a fresh server on port 3011. **Not done:** U3 (the two-connection race test and the browser
+mobile / accessibility pass).
 
-**Before you test — in this order**
-1. **Apply the migration**: `cd web && npm run db:migrate` (tell me and I run it). The new web code needs it first —
-   without it every sign-in fails.
-2. **Push the branch** (tell me and I push) → **deploy the web app** (Netlify). No Render deploy: the engine is unchanged.
-3. Sign in again. Then I can run the live security suite (the Settings lock must be OFF while it runs).
+**Before you test**
+1. **Deploy the web app** (Netlify) from the pushed branch. No Render deploy: the engine is unchanged.
+2. Restart your local dev server if one is running (it may still run the old code), then sign in again.
+3. Settings → Deletion & archive: set the deletion PIN (the last 4 live checks need it).
 
 **Please check in the browser**
 1. People → Coaches → Admins → create an account: "Account type" shows the five. Signed in as an Admin: only Coach,
@@ -52,10 +56,9 @@ the live project was changed.
 5. With Settings locked: People → Coaches → create an account → the Settings PIN is asked for first.
 6. Settings → Users: the account lists, with account types and approver marks.
 
-**Questions:** Q64 — coaches' own syllabus documents (My Workspace): kept by default; say if they should go.
+**Questions:** none waiting (Q64 answered: kept).
 
-**Next:** all groups are done. Tell me to apply the migration and run the live security suite (and, if you want, the U3
-race test and the browser mobile / accessibility pass).
+**Next:** all groups are done. Optional: the U3 race test and the browser mobile / accessibility pass.
 
 ## Hand-over — Group F (Step 8: integrity & live checks) · 2026-11-18 · **waiting for the owner**
 
