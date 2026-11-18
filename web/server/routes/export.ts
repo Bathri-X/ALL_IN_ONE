@@ -21,6 +21,7 @@ const LOCKED: Record<LockKey, string[]> = {
   contacts: ['student_contacts', 'staff_contacts'],
   records: ['tournament_records', 'student_fide_ids'],
   fees: ['fee_plans', 'fee_payments', 'fee_audit'],
+  settings: [],
 };
 
 async function dump(table: string): Promise<unknown[]> {
@@ -39,6 +40,7 @@ export const exportRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/admin/export',
     auth: 'super_admin',
+    page: 'settings',
     summary: 'Super Admin: download a JSON export (locked data only if unlocked now)',
     handler: async (ctx) => {
       const included: string[] = [];

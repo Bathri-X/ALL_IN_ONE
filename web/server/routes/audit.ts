@@ -35,7 +35,7 @@ async function openPages(ctx: RouteContext): Promise<LockKey[]> {
 }
 
 /** Lock key → audit module (Achievements is the "records" page). */
-const LOCK_MODULE: Record<LockKey, string> = { fees: 'fees', records: 'records', contacts: 'contacts' };
+const LOCK_MODULE: Record<LockKey, string> = { fees: 'fees', records: 'records', contacts: 'contacts', settings: 'academy_config' };
 
 /** IST calendar date → the UTC instant it starts. */
 const istStart = (d: string) => new Date(`${d}T00:00:00+05:30`).toISOString();
@@ -45,7 +45,7 @@ const istEnd = (d: string) => new Date(new Date(`${d}T00:00:00+05:30`).getTime()
 export function moduleOfPath(path: string): string {
   const p = path.replace(/^\/api\//, '');
   if (/^(student-tickets|absences|change-sets)/.test(p)) return 'action_center';
-  if (/^(students|people|coaches|coach-priority|accounts)/.test(p)) return 'people';
+  if (/^(students|people|coaches|coach-priority|accounts|admin\/users)/.test(p)) return 'people';
   if (/^(schedule|holidays|tournaments|sessions|month-end)/.test(p)) return 'schedule';
   if (/^attendance/.test(p)) return 'attendance';
   if (/^fees/.test(p)) return 'fees';

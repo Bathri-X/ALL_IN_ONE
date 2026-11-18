@@ -5,6 +5,7 @@ import { Check, CheckCheck, CheckSquare, Keyboard, X } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Skeleton, Tabs, Textarea, cx } from '../components/ui';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../features/attendance/api';
 import { DirectEntry } from '../features/attendance/DirectEntry';
+import { ChooseApprovers } from '../features/attendance/ChooseApprovers';
 import { clock } from '../features/sessions/api';
 import { addDays, todayISO } from '../features/schedule/shared';
 
@@ -16,7 +17,12 @@ export const ApprovalsPage: React.FC = () => {
   const tab = (params.get('tab') as Tab) || 'inbox';
   return (
     <>
-      <PageHeader title="Approvals" icon={<CheckSquare className="w-5 h-5" />} description="Attendance requests from coaches. Only approved attendance counts against a student's monthly quota." />
+      <PageHeader
+        title="Approvals"
+        icon={<CheckSquare className="w-5 h-5" />}
+        description="Attendance requests from everyone who teaches. Only approved attendance counts against a student's monthly quota. Only the chosen approvers see this page."
+        actions={<ChooseApprovers />}
+      />
       <Tabs<Tab>
         value={tab}
         onChange={(t) => setParams({ tab: t })}

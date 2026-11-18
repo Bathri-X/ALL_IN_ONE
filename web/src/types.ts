@@ -70,6 +70,8 @@ export interface UserProfile {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  /** Group G: an Admin a Super Admin chose as an attendance approver (Super Admins always approve). */
+  can_approve_attendance?: boolean;
 }
 
 /** The COACH role: a coach profile linked 1:1 to an account (any admin level can have one). */
@@ -113,6 +115,8 @@ export interface AppSettings {
   records_required_enabled?: boolean;
   fees_module_enabled?: boolean;
   academy_name?: string;
+  /** The first Super Admin = the academy owner's account (permanent) and the PIN-recovery owner. */
+  recovery_owner_id?: string | null;
 }
 
 export interface AuditLogEntry {

@@ -2,6 +2,61 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Hand-over — Group G (Step 9: roles, attendance approvers & Settings lock) · 2026-11-18 · **waiting for the owner**
+
+> **Next session — read first:** `prompt.md` (requirement 16) → this hand-over → `docs/DECISIONS.md` (Group G entries of
+> 2026-11-18) → `docs/FEATURE_MAP.md` section H → `docs/ARCHITECTURE_PLAN.md` §9 Step 9.
+
+**Finished** (prompt.md requirement 16; your answers Q56–Q63)
+- **Exactly five account types**: Coach · Admin · Admin + Coach · Super Admin · Super Admin + Coach. The account form asks
+  for the "Account type"; a Super Admin may pick any of the five, an Admin only Coach / Admin / Admin + Coach. Change role
+  (Super Admin) uses the same five. Existing accounts are unchanged. "+ Coach" = the account teaches (My Workspace, own
+  classes, Finish class, class log, reports).
+- **The owner account (the first Super Admin) is permanent**: nobody else can edit, deactivate, change the role of or reset
+  the password of it — the server and the database both refuse. The owner changes their own password with Change password.
+  It is marked "• owner" in the account lists.
+- **Coaches write nothing else**: the only things a coach account can change are its own attendance requests (Finish
+  class, withdraw), its class logs, its profile and password. A test fails if a new route ever lets a coach write.
+- **Attendance approvers**: Approvals → **Choose approvers** (Super Admins only): Super Admins always approve; switch on 2–3
+  Admins (at most 3). Only approvers can approve, reject, approve-matching, enter directly, reverse or correct — and an
+  approver may approve their own request. Approvals and its badge show only to approvers; other teaching staff get
+  **My Requests**. Every change is in the Audit log; an approver who is demoted or deactivated is switched off automatically.
+- **Settings PIN lock** (the fourth lock): Settings → Page locks & PINs has a Settings card (own PIN, different from the
+  other three). When it is ON, the whole Settings page — every tab — asks for the PIN, also for Super Admins; with it you
+  move freely through Settings until the session ends or you press Lock now. Every settings API answers 423 without it,
+  including creating / changing accounts on People → Coaches (the PIN is asked for there). Forgot PIN works as for the
+  other locks. New tab **Settings → Users** (the same account lists as People → Coaches).
+- One database migration `20261128000000_roles_approvers_settings_lock.sql`; the engine is unchanged.
+- FEATURE_MAP: ✅ **341** · ⚠️ 2 · ❌ 0 of 343 (section H: 10 ✅, 1 ⚠️ = the live security run).
+
+**Checks (all run just now):** lint ✅ · build ✅ · offline security **40 / 40** ✅ (21 new checks) · unit **19 / 19** ✅ ·
+DB **128 / 128** ✅ (12 new in `roles.test.ts`; lock, attendance, core, absences and profile tests updated) · scheduler
+pytest **331 / 331** ✅. **Not run:** the live security suite (its new section 28 is ready) and a browser check — both need
+the migration on the live project, and I was not permitted to connect to the live database in this session. Nothing on
+the live project was changed.
+
+**Before you test — in this order**
+1. **Apply the migration**: `cd web && npm run db:migrate` (tell me and I run it). The new web code needs it first —
+   without it every sign-in fails.
+2. **Push the branch** (tell me and I push) → **deploy the web app** (Netlify). No Render deploy: the engine is unchanged.
+3. Sign in again. Then I can run the live security suite (the Settings lock must be OFF while it runs).
+
+**Please check in the browser**
+1. People → Coaches → Admins → create an account: "Account type" shows the five. Signed in as an Admin: only Coach,
+   Admin, Admin + Coach. Your own account shows "• owner"; another Super Admin sees no edit buttons on it.
+2. Approvals → **Choose approvers**: switch on two Admins (a fourth can't be switched on). Sign in as an Admin who is not
+   chosen: no Approvals in the sidebar, and "My Requests" if they teach.
+3. As a chosen Admin + Coach: Finish class for your own class → it appears in Approvals → approve it.
+4. Settings → Page locks & PINs: set the Settings PIN → turn the lock on → Settings asks for the PIN at once → unlock →
+   move between tabs → Lock now.
+5. With Settings locked: People → Coaches → create an account → the Settings PIN is asked for first.
+6. Settings → Users: the account lists, with account types and approver marks.
+
+**Questions:** Q64 — coaches' own syllabus documents (My Workspace): kept by default; say if they should go.
+
+**Next:** all groups are done. Tell me to apply the migration and run the live security suite (and, if you want, the U3
+race test and the browser mobile / accessibility pass).
+
 ## Hand-over — Group F (Step 8: integrity & live checks) · 2026-11-18 · **waiting for the owner**
 
 > **Next session — read first:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (Group F entries of 2026-11-18) →

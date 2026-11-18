@@ -32,6 +32,10 @@ export async function apiFetch<T = any>(path: string, init: { method?: string; b
     /* non-JSON */
   }
   if (!res.ok || payload?.success === false) {
+    // A page lock answered 423 (session ended, or locked elsewhere): tell the open lock gates of that page
+    if (res.status === 423 && typeof window !== 'undefined' && payload?.details?.page) {
+      window.dispatchEvent(new CustomEvent('cm:page-locked', { detail: payload.details.page }));
+    }
     throw new ApiError(res.ok ? 400 : res.status, payload?.error || `Request failed (${res.status}).`, payload?.code, payload?.details);
   }
   return payload as T;

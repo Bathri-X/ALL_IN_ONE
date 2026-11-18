@@ -19,8 +19,9 @@ import { holidayRoutes } from './holidays';
 import { tournamentRoutes } from './tournaments';
 import { studentLifecycleRoutes } from './studentLifecycle';
 import { auditRoutes } from './audit';
+import { settingsRoutes } from './settings';
 
 /** Every API route of Clevermate. Order does not matter (paths are exact patterns). */
 export function buildRoutes(): RouteDef[] {
-  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes, ...lockRoutes, ...securityRoutes, ...contactRoutes, ...recordRoutes, ...feeRoutes, ...overviewRoutes, ...exportRoutes, ...academyConfigRoutes, ...peopleRoutes, ...absenceRoutes, ...holidayRoutes, ...tournamentRoutes, ...studentLifecycleRoutes, ...auditRoutes];
+  return [...systemRoutes, ...accountRoutes, ...scheduleRoutes, ...sessionRoutes, ...attendanceRoutes, ...navRoutes, ...lockRoutes, ...securityRoutes, ...contactRoutes, ...recordRoutes, ...feeRoutes, ...overviewRoutes, ...exportRoutes, ...academyConfigRoutes, ...peopleRoutes, ...absenceRoutes, ...holidayRoutes, ...tournamentRoutes, ...studentLifecycleRoutes, ...auditRoutes, ...settingsRoutes];
 }

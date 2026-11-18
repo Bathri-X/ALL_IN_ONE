@@ -1,5 +1,6 @@
 /**
- * Page locks (features/04 B). Three independent locks: contacts, records (Achievements), fees.
+ * Page locks (features/04 B). Four independent locks: contacts, records (Achievements), fees and — since Group G
+ * (requirement 16) — settings: the whole Settings page and every settings API.
  *
  * Unlock = a server session: the browser holds an opaque random token in an httpOnly, SameSite=Strict
  * cookie per page; the database stores only its SHA-256 hash in page_unlock_sessions with an idle
@@ -11,9 +12,9 @@ import { HttpError, serializeCookie } from './http';
 import type { RouteContext } from './router';
 import { isStaff } from './actor';
 
-export type LockKey = 'contacts' | 'records' | 'fees';
-export const LOCK_KEYS: LockKey[] = ['contacts', 'records', 'fees'];
-export const LOCK_LABELS: Record<LockKey, string> = { contacts: 'Contacts', records: 'Achievements', fees: 'Fees' };
+export type LockKey = 'contacts' | 'records' | 'fees' | 'settings';
+export const LOCK_KEYS: LockKey[] = ['contacts', 'records', 'fees', 'settings'];
+export const LOCK_LABELS: Record<LockKey, string> = { contacts: 'Contacts', records: 'Achievements', fees: 'Fees', settings: 'Settings' };
 export const UNLOCK_MAX_SECONDS = 8 * 60 * 60;
 
 export const isLockKey = (v: unknown): v is LockKey => typeof v === 'string' && (LOCK_KEYS as string[]).includes(v);

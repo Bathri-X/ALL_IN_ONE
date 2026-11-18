@@ -161,6 +161,7 @@ export const peopleRoutes: RouteDef[] = [
     method: 'PUT',
     path: '/api/coach-priority/:level',
     auth: 'staff',
+    page: 'settings',
     summary: 'Who may teach a level, in priority order (first = first choice)',
     handler: async (ctx) => {
       const level = Number(ctx.params.level);

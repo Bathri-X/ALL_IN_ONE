@@ -75,6 +75,29 @@ work that doesn't depend on an answer continues with the default.
     C on Fri 7 Nov 6 PM"]
 38. ✅ ANSWERED (owner: yes) — **Who sees absences?** [admins everywhere; a coach sees absences of their own classes and students]
 
+**Ninth round (open, raised in Group G 2026-11-18 — the default is built and reversible):**
+
+64. ⏳ OPEN — **Coaches' own syllabus documents.** Q56 says coaches create, edit and delete nothing except their attendance
+    requests and class logs. Chess Manager also lets a coach keep their **own syllabus** (lesson-plan documents in My
+    Workspace, linked to their class logs). [Default built: kept — it is the coach's own teaching material, only their own
+    rows, and removing it would lose a Chess Manager feature. Say "remove it" and one migration takes the write rights away.]
+
+**Eighth round (ANSWERED 2026-11-18 — roles, attendance approvers, Settings lock, prompt.md requirement 16):**
+
+56. ✅ ANSWERED (owner: yes) — Coaches create, edit, delete nothing except their own attendance requests and class logs.
+    Anyone who takes a class raises a request, also an Admin + Coach or Super Admin + Coach.
+57. ✅ ANSWERED (owner: yes) — Same rule for editing accounts. **The first Super Admin (the owner's) is permanent:** no one,
+    not even another Super Admin, can remove or change it.
+58. ✅ ANSWERED (owner, see 56) — Approvers are chosen on the **Approvals page** from the Admins and Super Admins; only they
+    approve all attendance.
+59. ✅ ANSWERED (owner) — An approver **may** approve their own request.
+60. ✅ ANSWERED (owner: yes) — Settings is a fourth lock with its own PIN covering the whole Settings page.
+61. ✅ ANSWERED (owner) — Leave existing accounts as they are (the others are coaches).
+62. ✅ ANSWERED (owner: a Super Admin appoints 2 to 3 approvers from the existing Admins; Super Admins can always approve) — **Who may change the approver list?** [Super Admins only. The first Super Admin is always an approver and can't be
+    switched off, so the list is never empty.]
+63. ✅ ANSWERED (owner: default) — **Who may unlock Settings?** [Anyone the Super Admin gives the Settings PIN to, Admins included, like the other locks.
+    Only Super Admins turn the lock on / off and set the PIN.]
+
 **Seventh round (ANSWERED 2026-11-17: Q47 = a separate FIDE ID and rating for each format, for every person; Q48 = new ID format `CMI1001`; Q49–Q54 = defaults accepted; Q55 = the ID never changes; everything that exists in MKCA is copied exactly — see `DECISIONS.md`):**
 
 47. ✅ ANSWERED (owner: each format has its own FIDE ID and rating; IDs and ratings change independently; students and coaches) — **One FIDE ID or one per format?** Requirement 1 (your answer of 2026-11-16) says one FIDE ID + three ratings. The new

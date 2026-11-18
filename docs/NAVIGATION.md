@@ -7,7 +7,7 @@ Principle: **order by how often the job is done, not by data type.** Daily work 
 | # | Group | Page | Contains (tabs) | Used |
 |---|---|---|---|---|
 | 1 | **Daily** | **Today** (landing page) | Command Center (see below) | many times a day |
-| 2 | | **Approvals** `badge = pending count` | Attendance requests inbox, direct attendance entry | daily |
+| 2 | | **Approvals** `badge = pending count` | Attendance requests inbox, direct attendance entry, Choose approvers. **Approvers only** (Super Admins + the Admins a Super Admin chose); other teaching staff get **My Requests** here instead | daily |
 | 3 | | **Schedule** | Day Planner · Week · Month Plans · Action Center `badge` · Coach Workload | daily |
 | 4 | | **Messages** | WhatsApp coach schedule · Daily class report · copy/share | daily |
 | 5 | **People** | **Students** | Current · Past · row actions Convert · Change preference time · Break · Student left (features/06) · → Student Profile (360°) | daily |
@@ -19,7 +19,7 @@ Principle: **order by how often the job is done, not by data type.** Daily work 
 | 11 | | **Achievements** 🔒 | Tournament & achievement records | after tournaments |
 | 12 | | **Contacts** 🔒 | Students · Coaches | occasional lookups |
 | 13 | **System** | **Audit Log** | General · Attendance · Fees · Security | rare |
-| 14 | | **Settings** | Academy · Validation toggles · Page locks & PINs (Super Admin only) · Master data import · Engine rules | rare |
+| 14 | | **Settings** 🔒 | Academy · Academy Configuration · Users · Holidays · Validation toggles · Page locks & PINs (Super Admin only) · Deletion & archive · Master data import · Engine rules — the whole page behind the Settings PIN when that lock is ON | rare |
 
 Collapsed by default on small screens; the Records and System groups are collapsible. 🔒 = shows a lock icon when that page lock is ON.
 

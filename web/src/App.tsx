@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-route
 import { Loader2 } from 'lucide-react';
 import { AuthProvider, useAuth } from './app/AuthContext';
 import { AppShell } from './app/AppShell';
-import { NotFoundPage, RequireCoachRole, RequireStaff, RequireSuperAdmin } from './app/guards';
+import { NotFoundPage, RequireApprover, RequireCoachRole, RequireStaff, RequireSuperAdmin } from './app/guards';
 import { isSupabaseConfigured } from './lib/supabase';
 import { LoginScreen, ChangePasswordScreen, MessageScreen } from './components/LoginScreen';
 import { ClassReportsRoute, CoachesRoute, CurriculumRoute, StudentsRoute, WorkspaceRoute } from './pages/managerPages';
@@ -102,7 +102,7 @@ const AppRoutes: React.FC = () => (
       <Route path="/class-reports" element={<ClassReportsRoute />} />
 
       {/* Staff only — these routes do not exist for coaches (the API refuses them too). */}
-      <Route path="/approvals" element={<RequireStaff><ApprovalsPage /></RequireStaff>} />
+      <Route path="/approvals" element={<RequireApprover><ApprovalsPage /></RequireApprover>} />
       <Route path="/schedule" element={<RequireStaff><SchedulePage /></RequireStaff>} />
       <Route path="/schedule/:tab" element={<RequireStaff><SchedulePage /></RequireStaff>} />
       <Route path="/messages" element={<RequireStaff><MessagesPage /></RequireStaff>} />

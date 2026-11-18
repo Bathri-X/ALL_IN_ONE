@@ -27,14 +27,29 @@ export function check(name: string, condition: boolean, detail = '') {
 }
 
 const ACTORS: Record<string, Actor> = {
-  coach: { id: '00000000-0000-4000-8000-000000000001', role: 'coach', username: 'coach1', fullName: 'Coach One', email: 'c@x.invalid', isCoach: true },
-  admin: { id: '00000000-0000-4000-8000-000000000002', role: 'admin', username: 'admin1', fullName: 'Admin One', email: 'a@x.invalid', isCoach: false },
-  super: { id: '00000000-0000-4000-8000-000000000003', role: 'super_admin', username: 'super1', fullName: 'Super One', email: 's@x.invalid', isCoach: false },
+  coach: { id: '00000000-0000-4000-8000-000000000001', role: 'coach', username: 'coach1', fullName: 'Coach One', email: 'c@x.invalid', isCoach: true, canApprove: false },
+  admin: { id: '00000000-0000-4000-8000-000000000002', role: 'admin', username: 'admin1', fullName: 'Admin One', email: 'a@x.invalid', isCoach: false, canApprove: false },
+  super: { id: '00000000-0000-4000-8000-000000000003', role: 'super_admin', username: 'super1', fullName: 'Super One', email: 's@x.invalid', isCoach: false, canApprove: true },
+  // Group G: an Admin + Coach a Super Admin chose as an attendance approver
+  approver: { id: '00000000-0000-4000-8000-000000000004', role: 'admin', username: 'admin2', fullName: 'Admin Two', email: 'b@x.invalid', isCoach: true, canApprove: true },
 };
+
+/**
+ * The only writes a coach-only account may make (Q56): its own attendance requests (Finish class, withdraw), its own
+ * class log ↔ students, its own profile and password, and ending its own unlock sessions at sign-out.
+ */
+const COACH_OWN_WORK = new Set([
+  'POST /api/attendance/finish',
+  'POST /api/attendance/requests/:id/withdraw',
+  'PUT /api/class-logs/:id/students',
+  'PATCH /api/account/profile',
+  'POST /api/account/password',
+  'POST /api/locks/revoke-all',
+]);
 
 /** In-memory lock store: lock ON for every page; one valid session token per (user, page). */
 function memoryLocks() {
-  const enabled: Record<LockKey, boolean> = { contacts: true, records: true, fees: true };
+  const enabled: Record<LockKey, boolean> = { contacts: true, records: true, fees: true, settings: true };
   const sessions = new Map<string, string>(); // `${user}:${page}` -> tokenHash
   return {
     enabled,
@@ -90,11 +105,42 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     contacts: /^\/api\/contacts(\/|$)/,
     records: /^\/api\/records(\/|$)/,
     fees: /^\/api\/fees(\/|$)/,
+    settings: /^\/api\/settings(\/|$)/,
   };
   for (const page of LOCK_KEYS) {
     const rs = all.filter((r) => sensitivePrefixes[page].test(r.path));
-    check(`Every /api/${page === 'records' ? 'records' : page} route declares page lock "${page}"`, rs.every((r) => r.page === page && r.auth !== 'public' && r.auth !== 'user'), rs.filter((r) => r.page !== page).map((r) => `${r.method} ${r.path}`).join(', '));
+    check(`Every /api/${page === 'records' ? 'records' : page} route declares page lock "${page}"`, rs.length > 0 && rs.every((r) => r.page === page && r.auth !== 'public' && r.auth !== 'user'), rs.filter((r) => r.page !== page).map((r) => `${r.method} ${r.path}`).join(', '));
   }
+
+  // Group G (requirement 16): every Settings API needs the Settings PIN when that lock is ON — Users (accounts), Security
+  // (except the two e-mailed links), Academy Configuration changes and history, Engine rules (trainer priority), export.
+  const SETTINGS_APIS: [string, RegExp][] = [
+    ['*', /^\/api\/admin\//],
+    ['*', /^\/api\/security\/(overview|locks\/|recovery-email$)/],
+    ['POST', /^\/api\/academy-config\/preview$/],
+    ['PUT', /^\/api\/academy-config$/],
+    ['GET', /^\/api\/academy-config\/versions$/],
+    ['PUT', /^\/api\/coach-priority\//],
+  ];
+  const settingsApis = all.filter((r) => SETTINGS_APIS.some(([m, re]) => (m === '*' || m === r.method) && re.test(r.path)));
+  check(`Every Settings API declares page lock "settings" (${settingsApis.length} routes)`, settingsApis.length >= 12 && settingsApis.every((r) => r.page === 'settings'), settingsApis.filter((r) => r.page !== 'settings').map((r) => `${r.method} ${r.path}`).join(', '));
+  const emailed = all.filter((r) => /^\/api\/security\/(recover|recovery-email\/verify)$/.test(r.path));
+  check('The e-mailed recovery links work while Settings is locked (a forgotten Settings PIN can be reset)', emailed.length === 2 && emailed.every((r) => !r.page && r.auth === 'super_admin'));
+  const proxy = all.filter((r) => r.path === '/api/schedule/engine/*');
+  check('The engine proxy guards its Settings paths with the Settings lock', proxy.length === 5 && proxy.every((r) => r.pageIf?.page === 'settings'));
+
+  // Q56: a coach-only account writes nothing except its own work — a new write route open to coaches fails here.
+  const coachWrites = all.filter((r) => r.method !== 'GET' && (r.auth === 'user' || r.auth === 'public'));
+  check(`Coaches can reach only their own-work writes (${COACH_OWN_WORK.size})`, coachWrites.every((r) => COACH_OWN_WORK.has(`${r.method} ${r.path}`)) && coachWrites.length === COACH_OWN_WORK.size,
+    coachWrites.filter((r) => !COACH_OWN_WORK.has(`${r.method} ${r.path}`)).map((r) => `${r.method} ${r.path}`).join(', '));
+
+  // Q58–Q59: approving, rejecting, approve-matching, direct entry, reversal and correction are for approvers only
+  const APPROVER_ONLY = [/^\/api\/attendance\/requests\/:id\/review$/, /^\/api\/attendance\/requests\/approve-matching$/, /^\/api\/attendance\/direct$/,
+    /^\/api\/attendance\/records\/:id\/(reverse|correct)$/];
+  const approverRoutes = all.filter((r) => APPROVER_ONLY.some((re) => re.test(r.path)));
+  check('Attendance review routes are declared approver-only', approverRoutes.length === 5 && approverRoutes.every((r) => r.auth === 'approver'), approverRoutes.filter((r) => r.auth !== 'approver').map((r) => r.path).join(', '));
+  const chooser = all.find((r) => r.method === 'PUT' && r.path === '/api/attendance/approvers');
+  check('Only a Super Admin chooses the approvers', chooser?.auth === 'super_admin');
   const lockAdmin = all.filter((r) => /^\/api\/security\//.test(r.path));
   check('Every /api/security route is Super Admin only', lockAdmin.every((r) => r.auth === 'super_admin'), lockAdmin.filter((r) => r.auth !== 'super_admin').map((r) => r.path).join(', '));
   // [method or '*', path pattern] that must never be reachable by a coach.
@@ -105,14 +151,14 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['*', /^\/api\/students\/[^/]+\//],
     ['*', /^\/api\/attendance\/requests\/[^/]+\/review$/],
     ['*', /^\/api\/attendance\/requests\/approve-matching$/],
-    ['*', /^\/api\/attendance\/(direct|records\/|history)/],
+    ['*', /^\/api\/attendance\/(direct|records\/|history|approvers)/],
     ['PUT', /^\/api\/attendance\/quota$/],
     ['*', /^\/api\/(audit|nav-counts|month-end|today\/staff)/],
     ['PUT', /^\/api\/settings\//],
     ['POST', /^\/api\/settings\//],
   ];
   const staffRoutes = all.filter((r) => STAFF_ONLY.some(([m, re]) => (m === '*' || m === r.method) && re.test(r.path)));
-  check('Admin-only modules are declared staff (or stricter)', staffRoutes.every((r) => r.auth === 'staff' || r.auth === 'super_admin'), staffRoutes.filter((r) => r.auth === 'user' || r.auth === 'public').map((r) => `${r.method} ${r.path}`).join(', '));
+  check('Admin-only modules are declared staff (or stricter)', staffRoutes.every((r) => r.auth === 'staff' || r.auth === 'approver' || r.auth === 'super_admin'), staffRoutes.filter((r) => r.auth === 'user' || r.auth === 'public').map((r) => `${r.method} ${r.path}`).join(', '));
 
   console.log('\n── Offline: guards (handlers replaced by spies) ──');
   const locks = memoryLocks();
@@ -128,8 +174,8 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   }
   check('Signed-out requests are refused (401) on every protected route', anonLeaks === 0, `${anonLeaks} routes answered without sign-in`);
 
-  // 2. Coach → 403 on staff / super_admin / page routes.
-  const coachBlocked = all.filter((r) => r.auth === 'staff' || r.auth === 'super_admin' || r.page);
+  // 2. Coach → 403 on staff / approver / super_admin / page routes.
+  const coachBlocked = all.filter((r) => r.auth === 'staff' || r.auth === 'approver' || r.auth === 'super_admin' || r.page);
   let coachLeaks: string[] = [];
   for (const r of coachBlocked) {
     const res = await call(r.method, sampleUrl(r.path, r.page), 'coach');
@@ -146,18 +192,54 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   }
   check(`Admin is refused (403) on all ${superOnly.length} Super-Admin routes (locks, PINs, recovery)`, adminLeaks.length === 0, adminLeaks.join('; '));
 
-  // 4. Locked pages: no unlock → 423 with no data, for admin AND super admin.
+  // 4. Locked pages: no unlock → 423 with no data, for admin AND super admin (a Super-Admin-only route stays 403 for an Admin).
   for (const page of LOCK_KEYS) {
     const rs = all.filter((r) => r.page === page);
     let leaks = 0;
     for (const who of ['admin', 'super']) {
       for (const r of rs) {
         const res = await call(r.method, sampleUrl(r.path, page), who);
-        if (res.status !== 423 || JSON.stringify(res.body).includes('DATA')) leaks++;
+        const expected = who === 'admin' && r.auth === 'super_admin' ? 403 : 423;
+        if (res.status !== expected || JSON.stringify(res.body).includes('DATA')) leaks++;
       }
     }
     check(`${page}: lock ON + no unlock → 423 with no data on all ${rs.length} routes (Admin and Super Admin)`, leaks === 0 && rs.length > 0, `${leaks} leaks, ${rs.length} routes`);
   }
+
+  // 4b. Group G: Settings paths of the engine proxy and the master-data upload are locked; the schedule itself is not.
+  for (const [method, path, body, expected, label] of [
+    ['POST', '/api/schedule/engine/engine/settings', {}, 423, 'Engine rules save'],
+    ['GET', '/api/schedule/engine/engine/settings', {}, 423, 'Engine rules read'],
+    ['POST', '/api/schedule/engine/master/clear-all', {}, 423, 'Clear all (Super Admin, Settings PIN too)'],
+    ['POST', '/api/schedule/upload', { target: 'master' }, 423, 'Master data Excel upload'],
+  ] as const) {
+    const res = await router.handle({ method, path, authorization: `Bearer ${label.startsWith('Clear') ? 'super' : 'admin'}`, cookie: null, body });
+    check(`Settings lock ON → ${label} answers ${expected} with no data`, res.status === expected && !JSON.stringify(res.body).includes('DATA'), `got ${res.status}`);
+  }
+  const sched = await call('GET', '/api/schedule/engine/schedule/latest/active', 'admin');
+  check('Settings lock ON → the schedule itself (engine proxy) still works without the PIN', sched.status === 200);
+  const plan = await router.handle({ method: 'POST', path: '/api/schedule/upload', authorization: 'Bearer admin', cookie: null, body: { target: 'baseline' } });
+  check('Settings lock ON → a month plan upload still works without the PIN', plan.status === 200);
+
+  // 4c. Approvers (Q58–Q62): a plain Admin is refused, a chosen Admin and every Super Admin pass, a coach never.
+  const review = all.find((r) => r.path === '/api/attendance/requests/:id/review')!;
+  const r1 = await call('POST', sampleUrl(review.path), 'admin');
+  check('An Admin who is not a chosen approver cannot review attendance (403, no data)', r1.status === 403 && !JSON.stringify(r1.body).includes('DATA'));
+  const r2 = await call('POST', sampleUrl(review.path), 'approver');
+  check('A chosen approver (Admin + Coach) reviews attendance', r2.status === 200);
+  const r3 = await call('POST', sampleUrl(review.path), 'super');
+  check('A Super Admin always reviews attendance', r3.status === 200);
+  const r4 = await call('PUT', '/api/attendance/approvers', 'approver');
+  check('An approver Admin cannot change the approver list (Super Admins only, Q62)', r4.status === 403);
+
+  // 4d. Settings unlock opens Settings only, and only for its own user.
+  locks.grant(ACTORS.admin.id, 'settings', 'tok-settings-admin');
+  const okSettings = await call('PUT', '/api/academy-config', 'admin', `${cookieName('settings')}=tok-settings-admin`);
+  check('Valid Settings unlock session (an Admin given the PIN, Q63) → Settings API answers', okSettings.status === 200);
+  const crossFees = await call('GET', '/api/fees/grid', 'admin', `${cookieName('fees')}=tok-settings-admin; ${cookieName('settings')}=tok-settings-admin`);
+  check('The Settings unlock does NOT open Fees', crossFees.status === 423);
+  const superNoPin = await call('PUT', '/api/academy-config', 'super', `${cookieName('settings')}=tok-settings-admin`);
+  check("Super Admins need the Settings PIN too (another user's session does not count)", superNoPin.status === 423);
 
   // 5. Correct session opens only its own page and only for its own user.
   locks.grant(ACTORS.admin.id, 'fees', 'tok-fees-admin');
@@ -186,8 +268,9 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     check('Lock OFF → Coach is still refused (403)', coach.status === 403);
   }
 
-  // Exactly the 2 requests above that were meant to succeed reached a handler; nothing refused did.
-  check('No refused request ever reached a handler', calls.length === 2, `${calls.length} handler calls`);
+  // Exactly the requests above that were meant to succeed reached a handler (2 page-lock, 2 schedule, 2 approver,
+  // 1 Settings); nothing refused did.
+  check('No refused request ever reached a handler', calls.length === 7, `${calls.length} handler calls`);
   return { failures, passes };
 }
 

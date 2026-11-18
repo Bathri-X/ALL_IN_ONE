@@ -29,6 +29,8 @@ before(async () => {
   coach = await t.createAccount({ role: 'coach' });
   coach2 = await t.createAccount({ role: 'coach' });
   adminCoach = await t.createAccount({ role: 'admin', coach: true });
+  // Group G: the reviewing Admins are chosen approvers (a Super Admin always approves)
+  assert.equal((await rpc('attendance_set_approvers', [superA, `{${admin},${admin2}}`])).ok, true);
   const mk = async (name: string) =>
     (await t.service(`insert into public.students (full_name, level, assigned_coach_id) values ($1, 3, $2) returning id`, [name, coach]))[0].id;
   s1 = await mk('Student One');
@@ -115,10 +117,20 @@ test('every student must be decided', async () => {
   assert.equal((await rpc('attendance_review', [admin, r.request_id, '{}', '[]', null])).error, 'invalid_input');
 });
 
-test('an Admin cannot approve their own request; a Super Admin can', async () => {
+test('only approvers review (a plain Admin is refused everywhere); an approver may approve their own request (Q59)', async () => {
   const req = (await t.service(`select id from public.attendance_requests where session_key = 'S-C'`))[0].id;
-  assert.equal((await rpc('attendance_review', [adminCoach, req, `{${s3}}`, '[]', null])).error, 'not_authorized');
-  assert.equal((await rpc('attendance_review', [superA, req, `{${s3}}`, '[]', null])).ok, true);
+  const refused = /Only the chosen attendance approvers/;
+  await assert.rejects(rpc('attendance_review', [adminCoach, req, `{${s3}}`, '[]', null]), refused, 'Admin + Coach, not chosen');
+  const plain = await t.createAccount({ role: 'admin' });
+  await assert.rejects(rpc('attendance_approve_matching', [plain, `{${req}}`]), refused);
+  await assert.rejects(rpc('attendance_direct', [plain, `{${s1}}`, sessA, null, null]), refused);
+  await assert.rejects(rpc('attendance_reverse', [plain, '00000000-0000-4000-8000-000000000099', 'a reason']), refused);
+  await assert.rejects(rpc('attendance_correct', [plain, '00000000-0000-4000-8000-000000000099', null, sessA, null, 'a reason']), refused);
+  assert.equal((await t.service(`select status from public.attendance_requests where id = $1`, [req]))[0].status, 'pending', 'nothing changed');
+  // A Super Admin chooses the Admin + Coach as an approver → they approve their own request
+  assert.equal((await rpc('attendance_set_approvers', [superA, `{${admin},${admin2},${adminCoach}}`])).ok, true);
+  assert.equal((await rpc('attendance_review', [adminCoach, req, `{${s3}}`, '[]', null])).ok, true, 'approver approves own request');
+  assert.equal((await rpc('attendance_set_approvers', [superA, `{${admin},${admin2}}`])).ok, true);
 });
 
 test('reverse → remaining +1; record kept as reversed; audit has prev/new + reason', async () => {

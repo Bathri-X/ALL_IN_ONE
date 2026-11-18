@@ -18,6 +18,16 @@ export const RequireSuperAdmin: React.FC<{ children: React.ReactNode }> = ({ chi
   return isSuperAdmin ? <>{children}</> : <NotFoundPage />;
 };
 
+/** Approvals: attendance approvers only (Group G). Everyone else follows their own requests in My Requests. */
+export const RequireApprover: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isStaff, canApprove } = useAuth();
+  return isStaff && canApprove ? (
+    <>{children}</>
+  ) : (
+    <NotFoundPage message="Approvals are for the attendance approvers a Super Admin chose. Your own requests are in My Requests." />
+  );
+};
+
 export const RequireCoachRole: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isCoach, isStaff } = useAuth();
   return isCoach || !isStaff ? <>{children}</> : <NotFoundPage message="My Workspace is for accounts with the Coach role. Ask a Super Admin to add it." />;

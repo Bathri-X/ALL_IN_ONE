@@ -1,6 +1,8 @@
 /**
  * Super Admin only: lock toggles, PINs, recovery e-mail and PIN reset (docs/features/04 B).
- * Every route here is auth 'super_admin'; the database re-checks the role too.
+ * Every route here is auth 'super_admin'; the database re-checks the role too. Settings → Security is part of Settings, so
+ * these routes also need the Settings PIN when that lock is ON (Group G) — except the two links that arrive by e-mail
+ * (verify the recovery address, reset a forgotten PIN), which must work even when the Settings PIN is the one forgotten.
  */
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
@@ -29,6 +31,7 @@ export const securityRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/security/overview',
     auth: 'super_admin',
+    page: 'settings',
     summary: 'Locks, PIN status, recent access, recovery set-up',
     handler: async (ctx) => ok({ overview: await rpc('security_overview', { p_actor: ctx.actor.id }) }),
   },
@@ -36,6 +39,7 @@ export const securityRoutes: RouteDef[] = [
     method: 'PUT',
     path: '/api/security/locks/:page',
     auth: 'super_admin',
+    page: 'settings',
     summary: 'Turn a page lock on / off',
     handler: async (ctx) => {
       if (typeof ctx.body?.enabled !== 'boolean') throw new HttpError(400, 'enabled must be true or false.');
@@ -47,6 +51,7 @@ export const securityRoutes: RouteDef[] = [
     method: 'POST',
     path: '/api/security/locks/:page/pin',
     auth: 'super_admin',
+    page: 'settings',
     summary: 'Set / change a page PIN (current PIN or login password)',
     handler: async (ctx) => {
       const page = pageParam(ctx);
@@ -68,6 +73,7 @@ export const securityRoutes: RouteDef[] = [
     method: 'POST',
     path: '/api/security/recovery-email',
     auth: 'super_admin',
+    page: 'settings',
     summary: 'Set the recovery e-mail (owner only) and send a verification link',
     handler: async (ctx) => {
       const email = typeof ctx.body?.email === 'string' ? ctx.body.email.trim() : '';

@@ -21,10 +21,11 @@ rows = 7b) · 8 Integrity & live checks · F = closed in Group F). Q# = question
 | E. Integration links (Step 0.5) | 23 | 23 | 0 | 0 |
 | F. Owner additions (answers of 2026-11-16) | 11 | 11 | 0 | 0 |
 | G. Student lifecycle & FIDE history (features/06) | 22 | 22 | 0 | 0 |
-| **Total** | **332** | **331** | **1** | **0** |
+| H. Roles, approvers & Settings lock (requirement 16, built in Group G 2026-11-18) | 11 | 10 | 1 | 0 |
+| **Total** | **343** | **341** | **2** | **0** |
 
-The one ⚠️ is U3: the two-connection approval race test and the browser mobile / accessibility pass were not run in Group F
-(PROGRESS hand-over). Step **F** = closed in Group F (2026-11-18). Rows closed by an owner decision say so in their text
+The two ⚠️: U3 (the two-connection approval race test and the browser mobile / accessibility pass, not run in Group F) and
+H11 (the live security run of Group G's rules waits for the migration on the live project). Step **F** = closed in Group F (2026-11-18). Rows closed by an owner decision say so in their text
 (M5.22 emergency overtime, M8.02 per-student quota above 12). `npm run check:integrity` re-counts this table.
 
 **Owner answers win.** Where `DECISIONS.md` (owner answers of 2026-11-16) differs from `prompt.md` or from an older row
@@ -532,6 +533,26 @@ Built in Group E (2026-11-17). Covered by DB tests (`lifecycle.test.ts`), engine
 | G20 | One lifecycle status **Active / On break / Left** read by the engine, Batches, pickers, Tournaments, Finish class, Today | `student_lifecycle_rows()` (Active / On break / Left) → list badges, profile, picker, `/api/students/status`; engine view (LEFT), planning, tournaments, rosters via the engine | ✅ | 7a |
 | G21 | Action Center → **Student changes** (Preference change, Conversion pending, Break ends soon, Break end reached, Resume — reassign), never duplicated | Action Center → Student changes: five kinds, open-ticket unique index, decide / Undo, audited | ✅ | 7a |
 | G22 | Audit rows for every action (module People / Action Center, before → after) | Every action audited before → after (`student.*`, `ticket.*`, `fide.rating_recorded`), shown on the Audit page | ✅ | 7a |
+
+## H. Roles, attendance approvers & Settings lock (owner request 2026-11-18, prompt.md requirement 16) — Step 9 / Group G
+
+Built in Group G (2026-11-18), migration `20261128000000_roles_approvers_settings_lock.sql`. Before Group G: ✅ 2 · ⚠️ 3 ·
+❌ 6. Q# = `OPEN_QUESTIONS.md`. Proof: offline security 40 / 40, DB `roles.test.ts` (12) + updated lock / attendance tests,
+unit `roles.test.ts`.
+
+| # | Feature | In Clevermate | Status | Step |
+|---|---|---|:-:|:-:|
+| H1 | Exactly five role combinations (Super Admin, Admin, Coach, Super Admin + Coach, Admin + Coach); existing accounts untouched (Q61) | `shared/roles.ts` + `account_combo()`; the account form's "Account type" and Change role offer only the five; existing accounts unchanged | ✅ | 9 |
+| H2 | Super Admin / Admin with + Coach do everything a coach does | My Workspace, own sessions, Finish class (`is_active_coach`), class log, reports for any account with an active coach profile; "+ Coach" = an active coach profile | ✅ | 9 |
+| H3 | Only a Super Admin creates any account; an Admin creates only Admin / Coach / Admin + Coach | Server (`creatableCombos`) + database (`account_action_check`) | ✅ | 9 |
+| H4 | Edit / reset / deactivate follow the same rule; **the first Super Admin is permanent** (nobody, not even another Super Admin, removes, deactivates, downgrades or resets it) | `account_action_check` before every account write; owner = `app_settings.recovery_owner_id`; database triggers refuse deleting it or changing its role / status / login ID and replacing the owner id | ✅ | 9 (Q57) |
+| H5 | Coaches create, edit and delete nothing except their own attendance requests, class logs, password / profile (server 403) | Registry rule: the only coach-reachable writes are Finish class, withdraw, class-log students, own profile / password, sign-out; DB test of browser writes. Own syllabus documents kept (Q64) | ✅ | 9 (Q56) |
+| H6 | Every teaching account (Coach, SA + Coach, Admin + Coach) can submit attendance requests | `finish_class` / `attendance_submit` for every active coach profile | ✅ | 9 |
+| H7 | "Choose approvers" on the Approvals page (Super Admins only): appoint 2–3 approvers (max 3) from the Admin / Admin + Coach accounts; Super Admins always approve; audited | Approvals → Choose approvers; `attendance_set_approvers` (Super Admin, Admins only, max 3, fewer than 2 warned), audit before → after; flag cleared when the account stops being an active Admin | ✅ | 9 (Q58, Q62) |
+| H8 | Only approvers can review / approve-matching / direct-enter / reverse all attendance; approvers may approve their own requests; Approvals page + badge for approvers only | `auth: 'approver'` + `require_approver()` on the five functions; own requests allowed; Approvals, badge, Today's card for approvers; My Requests for the others | ✅ | 9 (Q59) |
+| H9 | Settings as a fourth page lock (own PIN, unlock session, re-lock, forgot PIN, audit) in Settings → Security | `page_locks.settings` with the existing lock functions; fourth card in Settings → Security | ✅ | 9 (Q60, Q63) |
+| H10 | Lock ON → the whole Settings page and every settings API need the PIN (423, no data); free movement inside Settings while unlocked | `LockGate page="settings"` around every tab (incl. new Users tab); `page: 'settings'` / `pageIf` on 18 routes + engine settings paths; browser Settings functions moved behind the server | ✅ | 9 |
+| H11 | Offline + live security tests for every role × route and the Settings lock | Offline ✅ (40) and DB ✅; live suite section 28 written but **not run** (the migration is not on the live project yet) | ⚠️ | 9 |
 
 ## Appendix 1 — MKCA API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
 

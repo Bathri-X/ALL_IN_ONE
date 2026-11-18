@@ -3,8 +3,8 @@ import {
   MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-/** Page lock keys (features/04 B). */
-export type LockKey = 'contacts' | 'records' | 'fees';
+/** Page lock keys (features/04 B; Settings added in Group G). */
+export type LockKey = 'contacts' | 'records' | 'fees' | 'settings';
 export type BadgeKey = 'approvals' | 'attention';
 
 export interface NavItem {
@@ -18,12 +18,17 @@ export interface NavItem {
   /** Only shown to staff accounts that also have the Coach role. */
   coachOnly?: boolean;
   superAdminOnly?: boolean;
+  /** Group G: only for attendance approvers (Super Admins + the Admins a Super Admin chose). */
+  approverOnly?: boolean;
+  /** Group G: only for accounts that are NOT approvers (they follow their own requests instead). */
+  notApprover?: boolean;
 }
 
 /** Admin / Super Admin sidebar — ordered by how often the job is done (NAVIGATION.md). */
 export const STAFF_NAV: NavItem[] = [
   { path: '/today', label: 'Today', icon: Home, group: 'Daily' },
-  { path: '/approvals', label: 'Approvals', icon: CheckSquare, group: 'Daily', badge: 'approvals' },
+  { path: '/approvals', label: 'Approvals', icon: CheckSquare, group: 'Daily', badge: 'approvals', approverOnly: true },
+  { path: '/more/requests', label: 'My Requests', icon: CheckSquare, group: 'Daily', coachOnly: true, notApprover: true },
   { path: '/schedule', label: 'Schedule', icon: CalendarDays, group: 'Daily', badge: 'attention' },
   { path: '/messages', label: 'Messages', icon: MessageSquare, group: 'Daily' },
   { path: '/workspace', label: 'My Workspace', icon: NotebookPen, group: 'Daily', coachOnly: true },
@@ -37,7 +42,7 @@ export const STAFF_NAV: NavItem[] = [
   { path: '/achievements', label: 'Achievements', icon: Trophy, group: 'Records', lock: 'records' },
   { path: '/contacts', label: 'Contacts', icon: Contact, group: 'Records', lock: 'contacts' },
   { path: '/audit', label: 'Audit Log', icon: ScrollText, group: 'System' },
-  { path: '/settings', label: 'Settings', icon: Settings, group: 'System' },
+  { path: '/settings', label: 'Settings', icon: Settings, group: 'System', lock: 'settings' },
 ];
 
 /** Coach navigation — bottom bar on phones, sidebar on desktop. */

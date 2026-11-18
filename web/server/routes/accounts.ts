@@ -1,12 +1,20 @@
 /**
  * Accounts: create / update / reset / coach role / own profile / own password.
- * Moved from the coach-workspace app's apiCore.ts; behaviour unchanged, now registered with guards.
+ * Moved from the coach-workspace app's apiCore.ts, now registered with guards.
+ *
+ * Group G (prompt.md requirement 16, Q57): exactly five role combinations (shared/roles.ts). A Super Admin creates any of
+ * them; an Admin only Admin, Coach and Admin + Coach, never manages a Super Admin account and never gives the Super Admin
+ * role; role changes are for Super Admins. The first Super Admin (the owner, app_settings.recovery_owner_id) is
+ * permanent: nobody else changes that account, and its role, status and password (by reset) never change. Every account
+ * write asks public.account_action_check() first (the database rule) — and the database also refuses owner changes on
+ * its own (trigger). Account management is "Users" of Settings: behind the Settings PIN when that lock is ON.
  */
 import { randomInt } from 'node:crypto';
 import { USERNAME_PATTERN, usernameToAuthEmail, validatePassword } from '../../shared/accounts';
 import { ApiResponse, HttpError, ok } from '../core/http';
 import { Actor, Role, ROLES } from '../core/actor';
-import { env, getAdmin, serverClient, supabaseUrl } from '../core/supabase';
+import { COMBO_LABELS, comboOf, creatableCombos, isRoleCombo, RoleCombo, splitCombo } from '../../shared/roles';
+import { env, getAdmin, rpc, serverClient, supabaseUrl } from '../core/supabase';
 import { audit } from '../core/audit';
 import { syncContactFromAccount } from '../core/contactSync';
 import type { RouteDef } from '../core/router';
@@ -58,11 +66,26 @@ async function loadTarget(id: string) {
   return data as { id: string; username: string; full_name: string; role: Role; account_status: string };
 }
 
-function assertCanManage(actor: Actor, target: { role: Role }) {
+type AccountAction = 'create' | 'update' | 'set_role' | 'set_status' | 'reset_password' | 'coach_role';
+
+/** The database's account rule (public.account_action_check): null = allowed, otherwise the reason → 403. */
+async function assertAllowed(actor: Actor, targetId: string | null, action: AccountAction, newRole: Role | null = null) {
+  const reason = await rpc<string | null>('account_action_check', { p_actor: actor.id, p_target: targetId, p_action: action, p_new_role: newRole });
+  if (reason) throw new HttpError(403, reason, 'forbidden');
+}
+
+async function assertCanManage(actor: Actor, target: { id: string; role: Role }, action: AccountAction, newRole: Role | null = null) {
   requireStaff(actor);
   if (target.role === 'super_admin' && actor.role !== 'super_admin') {
     throw new HttpError(403, 'Only a Super Admin can manage Super Admin accounts.');
   }
+  await assertAllowed(actor, target.id, action, newRole);
+}
+
+/** Is this account's coaching active? (decides "+ Coach" in the five combinations) */
+async function coachActive(id: string): Promise<boolean> {
+  const { data } = await getAdmin().from('coach_profiles').select('coach_status').eq('user_id', id).maybeSingle();
+  return data?.coach_status === 'active';
 }
 
 // ───────────────────────────── Handlers (moved unchanged from the coach-workspace app) ─────────────────────────────
@@ -72,16 +95,22 @@ async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
 
   const username = typeof body?.username === 'string' ? body.username.trim() : '';
   const fullName = typeof body?.full_name === 'string' ? body.full_name.trim() : '';
-  const role: Role = ROLES.includes(body?.role) ? body.role : 'coach';
+  // One of the five combinations: `combo`, or (older screens) `role` + `is_coach`
+  if (body?.combo !== undefined && !isRoleCombo(body.combo)) throw new HttpError(400, 'Choose one of the five account types.');
+  const combo: RoleCombo = isRoleCombo(body?.combo)
+    ? body.combo
+    : comboOf(ROLES.includes(body?.role) ? body.role : 'coach', body?.is_coach === true);
+  const { role, isCoach } = splitCombo(combo);
+  if (!creatableCombos(actor.role).includes(combo)) {
+    throw new HttpError(403, `Only a Super Admin can create a ${COMBO_LABELS[combo]} account.`);
+  }
   const status = body?.account_status === 'inactive' ? 'inactive' : 'active';
 
   if (!USERNAME_PATTERN.test(username)) {
     throw new HttpError(400, 'Coach ID / username must be 3–32 characters: letters, numbers, dot, dash or underscore.');
   }
   if (!fullName || fullName.length > 120) throw new HttpError(400, 'Name is required (max 120 characters).');
-  if (role === 'super_admin' && actor.role !== 'super_admin') {
-    throw new HttpError(403, 'Only a Super Admin can create Super Admin accounts.');
-  }
+  await assertAllowed(actor, null, 'create', role);
 
   let password: string = typeof body?.password === 'string' ? body.password : '';
   let generated = false;
@@ -147,15 +176,16 @@ async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
 
   await audit(actor.id, 'account.create', 'profile', created.user.id, {
     username,
+    name: fullName,
     role,
+    combo,
     account_status: status,
   });
   // C1.08: a phone / e-mail given when the account is created is also the person's Contacts record
   if (phone || contactEmail) await syncContactFromAccount(created.user.id, actor.id, { phone, email: contactEmail });
 
   // COACH role: always for coach accounts (the database trigger creates the profile), and
-  // optionally for Admin / Super Admin accounts ("is_coach").
-  const isCoach = role === 'coach' || body?.is_coach === true;
+  // for the "+ Coach" combinations.
   if (isCoach) {
     const coachFields = readCoachFields(body);
     const { error: coachErr } = await admin.from('coach_profiles').upsert(
@@ -176,7 +206,7 @@ async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
   return ok(
     {
       success: true,
-      user: { id: created.user.id, username, full_name: fullName, role, account_status: status },
+      user: { id: created.user.id, username, full_name: fullName, role, combo, account_status: status },
       // Only echoed back when the server generated it, so the admin can hand it over once.
       ...(generated ? { temporary_password: password } : {}),
     },
@@ -186,7 +216,22 @@ async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
 
 async function updateUser(actor: Actor, id: string, body: any): Promise<ApiResponse> {
   const target = await loadTarget(id);
-  assertCanManage(actor, target);
+  // Change role (Super Admin): one of the five combinations = admin level + the coach role
+  let wantCoach: boolean | undefined;
+  let fromCombo: RoleCombo | undefined;
+  if (body?.combo !== undefined) {
+    if (!isRoleCombo(body.combo)) throw new HttpError(400, 'Choose one of the five account types.');
+    const s = splitCombo(body.combo);
+    fromCombo = comboOf(target.role, await coachActive(id));
+    if (body.combo !== fromCombo) {
+      body = { ...body, role: s.role };
+      wantCoach = s.isCoach;
+    }
+  }
+  const roleChange = (body?.role !== undefined && body.role !== target.role) || wantCoach !== undefined;
+  const statusChange = body?.account_status !== undefined && body.account_status !== target.account_status;
+  await assertCanManage(actor, target, roleChange ? 'set_role' : statusChange ? 'set_status' : 'update', ROLES.includes(body?.role) ? body.role : null);
+  if (roleChange && statusChange) await assertAllowed(actor, id, 'set_status');
 
   const patch: Record<string, unknown> = {};
   if (body?.full_name !== undefined) {
@@ -215,6 +260,8 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
       patch.role = body.role;
     }
   }
+  if (wantCoach !== undefined && actor.role !== 'super_admin') throw new HttpError(403, 'Only a Super Admin can change roles.');
+  if (wantCoach !== undefined && target.id === actor.id) throw new HttpError(400, 'You cannot change your own role.');
 
   let statusChanged = false;
   if (body?.account_status !== undefined) {
@@ -228,12 +275,13 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
     patch.account_status = body.account_status;
   }
 
-  if (Object.keys(patch).length === 0) throw new HttpError(400, 'Nothing to update.');
+  if (Object.keys(patch).length === 0 && wantCoach === undefined) throw new HttpError(400, 'Nothing to update.');
 
   const admin = getAdmin();
-  const { error } = await admin.from('profiles').update(patch).eq('id', id);
+  const { error } = Object.keys(patch).length ? await admin.from('profiles').update(patch).eq('id', id) : { error: null };
   if (error) {
-    // The last-super-admin guard has a deliberate user-facing message; anything else stays generic.
+    // The last-super-admin and owner guards have deliberate user-facing messages; anything else stays generic.
+    if (/owner/i.test(error.message)) throw new HttpError(403, error.message, 'forbidden');
     if (/last active Super Admin/i.test(error.message)) throw new HttpError(400, error.message);
     console.error('[accounts] profile update failed:', error.code, error.message);
     throw new HttpError(400, 'Could not update the account.');
@@ -249,6 +297,29 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
 
   if (patch.phone !== undefined || patch.contact_email !== undefined) {
     await syncContactFromAccount(id, actor.id, { phone: patch.phone, email: patch.contact_email });
+  }
+
+  // "+ Coach" on / off: the coach profile is created or re-activated, or its coaching paused (history kept, never deleted)
+  if (wantCoach !== undefined) {
+    const finalRole = (patch.role as Role) || target.role;
+    const existing = await loadCoachProfile(id);
+    if (wantCoach || finalRole === 'coach') {
+      if (!existing) {
+        const { error: cErr } = await admin.from('coach_profiles').insert({ user_id: id, coach_status: 'active', created_by: actor.id });
+        if (cErr && !/duplicate|unique/i.test(cErr.message)) throw new HttpError(400, 'Could not add the Coach role.');
+      } else if (existing.coach_status !== 'active') {
+        await admin.from('coach_profiles').update({ coach_status: 'active' }).eq('user_id', id);
+      }
+    } else if (existing?.coach_status === 'active') {
+      await admin.from('coach_profiles').update({ coach_status: 'inactive' }).eq('user_id', id);
+    }
+    const toCombo = comboOf(finalRole, wantCoach || finalRole === 'coach');
+    await audit(actor.id, 'account.role_changed', 'profile', id, {
+      username: target.username,
+      name: target.full_name,
+      changes: { account_type: { from: fromCombo ? COMBO_LABELS[fromCombo] : target.role, to: COMBO_LABELS[toCombo] } },
+    });
+    if (!Object.keys(patch).length) return ok({ success: true, combo: toCombo });
   }
 
   await audit(actor.id, statusChanged ? `account.${patch.account_status === 'active' ? 'activate' : 'deactivate'}` : 'account.update', 'profile', id, {
@@ -295,7 +366,7 @@ async function loadCoachProfile(id: string): Promise<CoachRow | null> {
  */
 async function upsertCoach(actor: Actor, id: string, body: any): Promise<ApiResponse> {
   const target = await loadTarget(id);
-  assertCanManage(actor, target);
+  await assertCanManage(actor, target, 'coach_role');
 
   const fields: Record<string, string> = { ...readCoachFields(body) };
   if (body?.coach_status !== undefined) {
@@ -402,7 +473,7 @@ async function updateOwnProfile(actor: Actor, body: any): Promise<ApiResponse> {
 
 async function resetPassword(actor: Actor, id: string, body: any): Promise<ApiResponse> {
   const target = await loadTarget(id);
-  assertCanManage(actor, target);
+  await assertCanManage(actor, target, 'reset_password');
 
   let password: string = typeof body?.password === 'string' ? body.password : '';
   let generated = false;
@@ -486,10 +557,11 @@ async function supabaseStatus(): Promise<ApiResponse> {
 
 
 export const accountRoutes: RouteDef[] = [
-  { method: 'POST', path: '/api/admin/users', auth: 'staff', summary: 'Create account', handler: (c) => createUser(c.actor, c.body) },
-  { method: 'PATCH', path: '/api/admin/users/:id', auth: 'staff', summary: 'Update account', handler: (c) => updateUser(c.actor, c.params.id, c.body) },
-  { method: 'POST', path: '/api/admin/users/:id/reset-password', auth: 'staff', summary: 'Reset password', handler: (c) => resetPassword(c.actor, c.params.id, c.body) },
-  { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', summary: 'Add / update coach role', handler: (c) => upsertCoach(c.actor, c.params.id, c.body) },
+  // Users (account management) is part of Settings: behind the Settings PIN when that lock is ON (requirement 16)
+  { method: 'POST', path: '/api/admin/users', auth: 'staff', page: 'settings', summary: 'Create account (one of the five role combinations; an Admin never creates a Super Admin one)', handler: (c) => createUser(c.actor, c.body) },
+  { method: 'PATCH', path: '/api/admin/users/:id', auth: 'staff', page: 'settings', summary: 'Update account / change role combination (Super Admin) / activate · deactivate; never the owner account', handler: (c) => updateUser(c.actor, c.params.id, c.body) },
+  { method: 'POST', path: '/api/admin/users/:id/reset-password', auth: 'staff', page: 'settings', summary: 'Reset password (never the owner account; Admins never a Super Admin)', handler: (c) => resetPassword(c.actor, c.params.id, c.body) },
+  { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role', handler: (c) => upsertCoach(c.actor, c.params.id, c.body) },
   { method: 'PATCH', path: '/api/account/profile', auth: 'user', summary: 'Update own profile', handler: (c) => updateOwnProfile(c.actor, c.body) },
   { method: 'POST', path: '/api/account/password', auth: 'user', summary: 'Change own password', handler: (c) => changeOwnPassword(c.actor, c.body) },
 ];

@@ -1,7 +1,10 @@
 # Security matrix (generated)
 
 Generated from `web/server/routes` by `npm run docs:security-matrix` — do not edit by hand.
-🔒 = also needs a valid unlock session for that page when its lock is ON (otherwise **423**, no data).
+🔒 = also needs a valid unlock session for that page when its lock is ON (otherwise **423**, no data). Four locks:
+contacts, records (Achievements), fees and settings (the whole Settings page and every settings API, incl. accounts).
+"✓ approver" = only an Admin a Super Admin chose as an attendance approver (Super Admins always approve).
+A coach-only account writes nothing but its own work (Finish class, withdraw, class-log students, own profile / password).
 Checked offline by `scripts/security-offline.ts` and live by `scripts/test-security.ts`.
 
 | Method | Path | Signed out | Coach | Admin | Super Admin | What |
@@ -12,28 +15,30 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/absences/hold` | — | — | ✓ | ✓ | Put absence cases on hold (note, remind date) |
 | `POST` | `/api/absences/reopen` | — | — | ✓ | ✓ | Undo a Hold / Cancel (case back to open) |
 | `POST` | `/api/absences/reschedule/preview` | — | — | ✓ | ✓ | Preview make-up classes for one or many cases (checked by the engine, nothing saved) |
-| `GET` | `/api/academy-config` | — | — | ✓ | ✓ | Academy Configuration (batch types, levels, hours, morning, tournaments, quota) |
-| `PUT` | `/api/academy-config` | — | — | ✓ | ✓ | Save the configuration (version check, impact confirmation, audited) |
-| `POST` | `/api/academy-config/preview` | — | — | ✓ | ✓ | Check a proposed configuration: errors and what it would affect (changes nothing) |
-| `GET` | `/api/academy-config/versions` | — | — | ✓ | ✓ | Configuration history (who changed what, when, why) |
+| `GET` | `/api/academy-config` | — | — | ✓ | ✓ | Academy Configuration (batch types, levels, hours, morning, tournaments, quota) — read by every form |
+| `PUT` | `/api/academy-config` | — | — | 🔒 settings | 🔒 settings | Save the configuration (version check, impact confirmation, audited) |
+| `POST` | `/api/academy-config/preview` | — | — | 🔒 settings | 🔒 settings | Check a proposed configuration: errors and what it would affect (changes nothing) |
+| `GET` | `/api/academy-config/versions` | — | — | 🔒 settings | 🔒 settings | Configuration history (who changed what, when, why) |
 | `POST` | `/api/account/password` | — | ✓ | ✓ | ✓ | Change own password |
 | `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile |
-| `GET` | `/api/admin/export` | — | — | — | ✓ | Super Admin: download a JSON export (locked data only if unlocked now) |
-| `POST` | `/api/admin/users` | — | — | ✓ | ✓ | Create account |
-| `PATCH` | `/api/admin/users/:id` | — | — | ✓ | ✓ | Update account |
-| `PUT` | `/api/admin/users/:id/coach` | — | — | ✓ | ✓ | Add / update coach role |
-| `POST` | `/api/admin/users/:id/reset-password` | — | — | ✓ | ✓ | Reset password |
-| `POST` | `/api/attendance/direct` | — | — | ✓ | ✓ | Staff: record attendance directly |
+| `GET` | `/api/admin/export` | — | — | — | 🔒 settings | Super Admin: download a JSON export (locked data only if unlocked now) |
+| `POST` | `/api/admin/users` | — | — | 🔒 settings | 🔒 settings | Create account (one of the five role combinations; an Admin never creates a Super Admin one) |
+| `PATCH` | `/api/admin/users/:id` | — | — | 🔒 settings | 🔒 settings | Update account / change role combination (Super Admin) / activate · deactivate; never the owner account |
+| `PUT` | `/api/admin/users/:id/coach` | — | — | 🔒 settings | 🔒 settings | Add / update coach role |
+| `POST` | `/api/admin/users/:id/reset-password` | — | — | 🔒 settings | 🔒 settings | Reset password (never the owner account; Admins never a Super Admin) |
+| `GET` | `/api/attendance/approvers` | — | — | ✓ approver | ✓ | "Choose approvers": Admin and Super Admin accounts with their approver switch (Super Admins always approve) |
+| `PUT` | `/api/attendance/approvers` | — | — | — | ✓ | Super Admin: choose the Admin approvers (Admin / Admin + Coach accounts, at most 3; audited) |
+| `POST` | `/api/attendance/direct` | — | — | ✓ approver | ✓ | Approver: record attendance directly |
 | `POST` | `/api/attendance/finish` | — | ✓ | ✓ | ✓ | Coach: Finish class (class log + attendance request, one transaction) |
 | `GET` | `/api/attendance/history` | — | — | ✓ | ✓ | Staff: a student's official attendance records (and reversals) |
 | `GET` | `/api/attendance/quota` | — | ✓ | ✓ | ✓ | Quota dashboard for a month (coach: own students only) |
 | `PUT` | `/api/attendance/quota` | — | — | ✓ | ✓ | Staff: set a student's monthly quota (manual override) |
-| `POST` | `/api/attendance/records/:id/correct` | — | — | ✓ | ✓ | Staff: correct an attendance record (reverse + record the right class/student) |
-| `POST` | `/api/attendance/records/:id/reverse` | — | — | ✓ | ✓ | Staff: reverse an official attendance record |
-| `GET` | `/api/attendance/requests` | — | ✓ | ✓ | ✓ | Requests (coach: own only; staff: all) with roster differences |
-| `POST` | `/api/attendance/requests/:id/review` | — | — | ✓ | ✓ | Staff: approve / reject (per student) one request |
+| `POST` | `/api/attendance/records/:id/correct` | — | — | ✓ approver | ✓ | Approver: correct an attendance record (reverse + record the right class/student) |
+| `POST` | `/api/attendance/records/:id/reverse` | — | — | ✓ approver | ✓ | Approver: reverse an official attendance record |
+| `GET` | `/api/attendance/requests` | — | ✓ | ✓ | ✓ | Requests (approvers: all; everyone else: their own) with roster differences |
+| `POST` | `/api/attendance/requests/:id/review` | — | — | ✓ approver | ✓ | Approver: approve / reject (per student) one request (own requests too, Q59) |
 | `POST` | `/api/attendance/requests/:id/withdraw` | — | ✓ | ✓ | ✓ | Coach: withdraw own pending request |
-| `POST` | `/api/attendance/requests/approve-matching` | — | — | ✓ | ✓ | Staff: approve all requests that match the schedule exactly |
+| `POST` | `/api/attendance/requests/approve-matching` | — | — | ✓ approver | ✓ | Approver: approve all requests that match the schedule exactly |
 | `GET` | `/api/attendance/status-summary` | — | — | ✓ | ✓ | Official attendance per day and per coach for a date range (So far this month, Coach workload) |
 | `GET` | `/api/audit/events` | — | — | ✓ | ✓ | Audit page: every history by module (who, what, where, when, result, before → after); locked modules only after unlock |
 | `GET` | `/api/change-sets` | — | — | ✓ | ✓ | Change sets (holiday / make-up / tournament history with Undo) |
@@ -44,7 +49,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/class-logs/:id/students` | — | ✓ | ✓ | ✓ | Class log ↔ students by ID (picker, requirement 3); the typed class name stays in the log as history |
 | `GET` | `/api/class-reports/markers` | — | ✓ | ✓ | ✓ | Weekly Class Reports: tournament, C and "Absent" per class log (a coach: their own class logs only) |
 | `GET` | `/api/class-statuses` | — | ✓ | ✓ | ✓ | "Absent" everywhere: attended / absent / waiting / not submitted / holiday per student per class (coach: own only) |
-| `PUT` | `/api/coach-priority/:level` | — | — | ✓ | ✓ | Who may teach a level, in priority order (first = first choice) |
+| `PUT` | `/api/coach-priority/:level` | — | — | 🔒 settings | 🔒 settings | Who may teach a level, in priority order (first = first choice) |
 | `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role) |
 | `GET` | `/api/coaches/scheduling` | — | — | ✓ | ✓ | Coach scheduling rules (availability, limits, levels and priority) for every coach account |
 | `GET` | `/api/config-status` | ✓ | ✓ | ✓ | ✓ | Which server settings are present (booleans only) |
@@ -79,7 +84,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/my/absences` | — | ✓ | ✓ | ✓ | Coach: absences of my own classes and students (read only) |
 | `GET` | `/api/my/sessions` | — | ✓ | ✓ | ✓ | Coach: my published sessions (with roster names) |
 | `GET` | `/api/my/sessions.ics` | — | ✓ | ✓ | ✓ | Coach: my sessions as a calendar file |
-| `GET` | `/api/nav-counts` | — | — | ✓ | ✓ | Sidebar badges: pending approvals, schedule attention |
+| `GET` | `/api/nav-counts` | — | — | ✓ | ✓ | Sidebar badges: pending approvals (approvers only), schedule attention |
 | `GET` | `/api/people/lookup` | — | ✓ | ✓ | ✓ | Person picker: names for already-chosen IDs (same non-sensitive fields as search) |
 | `GET` | `/api/people/search` | — | ✓ | ✓ | ✓ | Person picker: students or coaches by name / Clevermate ID (no contacts, fees or records) |
 | `GET` | `/api/recent-changes` | — | — | ✓ | ✓ | Recent changes (MKCA feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused |
@@ -94,25 +99,30 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/schedule/build/:taskId` | — | — | ✓ | ✓ | Progress / result of a queued build |
 | `GET` | `/api/schedule/coach-links` | — | — | ✓ | ✓ | Scheduler coaches and their linked accounts |
 | `PUT` | `/api/schedule/coach-links` | — | — | ✓ | ✓ | Link a scheduler coach to an account |
-| `DELETE` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (DELETE) |
-| `GET` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (GET) |
-| `PATCH` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (PATCH) |
-| `POST` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (POST) |
-| `PUT` | `/api/schedule/engine/*` | — | — | ✓ | ✓ | Scheduling engine proxy (PUT) |
+| `DELETE` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (DELETE) |
+| `GET` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (GET) |
+| `PATCH` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (PATCH) |
+| `POST` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (POST) |
+| `PUT` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (PUT) |
 | `GET` | `/api/schedule/months` | — | — | ✓ | ✓ | Month lifecycle: built / published (locked) per month |
 | `POST` | `/api/schedule/publish` | — | — | ✓ | ✓ | Publish a month: lock it (no rebuild; changes through exceptions) + class sessions + quotas |
 | `POST` | `/api/schedule/single/options` | — | — | ✓ | ✓ | One-class options for a student missing classes (engine; nothing saved) |
 | `POST` | `/api/schedule/single/preview` | — | — | ✓ | ✓ | Preview booking one class for a student (checked by the engine, nothing saved) |
 | `GET` | `/api/schedule/status` | — | — | ✓ | ✓ | Is the engine configured / awake |
 | `POST` | `/api/schedule/unlock` | — | — | ✓ | ✓ | Unlock a published month (published sessions stay until the next publish) |
-| `POST` | `/api/schedule/upload` | — | — | ✓ | ✓ | Excel upload to the engine |
-| `PUT` | `/api/security/locks/:page` | — | — | — | ✓ | Turn a page lock on / off |
-| `POST` | `/api/security/locks/:page/pin` | — | — | — | ✓ | Set / change a page PIN (current PIN or login password) |
-| `GET` | `/api/security/overview` | — | — | — | ✓ | Locks, PIN status, recent access, recovery set-up |
+| `POST` | `/api/schedule/upload` | — | — | ✓ (🔒 settings: the master-data Excel) | ✓ (🔒 settings: the master-data Excel) | Excel upload to the engine |
+| `PUT` | `/api/security/locks/:page` | — | — | — | 🔒 settings | Turn a page lock on / off |
+| `POST` | `/api/security/locks/:page/pin` | — | — | — | 🔒 settings | Set / change a page PIN (current PIN or login password) |
+| `GET` | `/api/security/overview` | — | — | — | 🔒 settings | Locks, PIN status, recent access, recovery set-up |
 | `POST` | `/api/security/recover` | — | — | — | ✓ | Reset a page PIN with the e-mailed token (owner signed in) |
-| `POST` | `/api/security/recovery-email` | — | — | — | ✓ | Set the recovery e-mail (owner only) and send a verification link |
+| `POST` | `/api/security/recovery-email` | — | — | — | 🔒 settings | Set the recovery e-mail (owner only) and send a verification link |
 | `POST` | `/api/security/recovery-email/verify` | — | — | — | ✓ | Confirm the recovery e-mail with the link token |
 | `GET` | `/api/sessions` | — | — | ✓ | ✓ | Staff: sessions by date range (optionally one coach) |
+| `PUT` | `/api/settings/academy` | — | — | 🔒 settings | 🔒 settings | Settings → Academy: the academy name (used in messages and exports; audited) |
+| `POST` | `/api/settings/delete-pin` | — | — | — | 🔒 settings | Settings → Deletion & archive: change the 4-digit deletion PIN (current PIN required; rate-limited; audited) |
+| `PUT` | `/api/settings/deletion` | — | — | — | 🔒 settings | Settings → Deletion & archive: coach deletion switches and archive retention (audited) |
+| `PUT` | `/api/settings/fees-module` | — | — | — | 🔒 settings | Settings → Academy: Fees module on / off (hidden when off; no fee data is deleted) |
+| `PUT` | `/api/settings/validation` | — | — | 🔒 settings | 🔒 settings | Settings → Validation: the two "Enable Required Details" switches (changes no records; audited) |
 | `GET` | `/api/student-tickets` | — | — | ✓ | ✓ | Action Center → Student changes (date tickets synced first; never duplicated) |
 | `POST` | `/api/student-tickets/:id/decide` | — | — | ✓ | ✓ | Decide a ticket (applies its previewed change set first, if any); preference: apply now / next month / reject |
 | `POST` | `/api/student-tickets/:id/plans` | — | — | ✓ | ✓ | The engine plans of a ticket (Same routine / Best fit / Finish soonest) |

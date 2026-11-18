@@ -1,0 +1,202 @@
+/**
+ * Group G (Step 9, prompt.md requirement 16): the five role combinations, who may manage which account, the permanent
+ * owner account (first Super Admin), attendance approvers, the Settings functions behind the server and "coaches write
+ * nothing but their own work" — against real Postgres (PGlite). Owner answers Q56–Q63 (2026-11-18).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createTestDb, MIGRATIONS_DIR, TestDb } from './harness';
+
+let t: TestDb;
+let early: string, owner: string, super2: string, superCoach: string;
+let admin: string, admin2: string, admin3: string, admin4: string, adminCoach: string, coach: string;
+
+const rpc = async (fn: string, args: unknown[]) => {
+  const ph = args.map((_, i) => `$${i + 1}`).join(', ');
+  return (await t.service(`select public.${fn}(${ph}) r`, args))[0].r;
+};
+const may = (actor: string, target: string | null, action: string, role: string | null = null) =>
+  rpc('account_action_check', [actor, target, action, role]);
+const MIGRATION = '20261128000000_roles_approvers_settings_lock.sql';
+
+before(async () => {
+  t = await createTestDb();
+  // A leftover test Super Admin is created first: the back-fill must never pick it as the owner.
+  early = await t.createAccount({ role: 'super_admin', username: 'zz_test_early' });
+  owner = await t.createAccount({ role: 'super_admin', username: 'owner01' });
+  super2 = await t.createAccount({ role: 'super_admin' });
+  superCoach = await t.createAccount({ role: 'super_admin', coach: true });
+  admin = await t.createAccount({ role: 'admin' });
+  admin2 = await t.createAccount({ role: 'admin' });
+  admin3 = await t.createAccount({ role: 'admin' });
+  admin4 = await t.createAccount({ role: 'admin' });
+  adminCoach = await t.createAccount({ role: 'admin', coach: true });
+  coach = await t.createAccount({ role: 'coach' });
+  await t.service(`update public.profiles set created_at = now() - interval '2 days' where id = $1`, [early]);
+  await t.service(`update public.profiles set created_at = now() - interval '1 day' where id = $1`, [owner]);
+  // The migration runs again (it must be safe to re-run) and back-fills the owner, as on a project where bootstrap
+  // never recorded one.
+  await t.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, MIGRATION), 'utf8'));
+});
+after(async () => t.close());
+
+test('the migration is re-runnable and back-fills the owner with the earliest real Super Admin', async () => {
+  assert.equal((await t.service(`select public.owner_account_id() id`))[0].id, owner);
+  assert.equal((await t.service(`select count(*)::int n from public.page_locks where page_key = 'settings'`))[0].n, 1);
+});
+
+test('exactly five role combinations', async () => {
+  const combo = async (id: string) => (await t.service(`select public.account_combo($1) c`, [id]))[0].c;
+  assert.deepEqual(
+    await Promise.all([owner, superCoach, admin, adminCoach, coach].map(combo)),
+    ['super_admin', 'super_admin_coach', 'admin', 'admin_coach', 'coach']
+  );
+  await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [coach]);
+  assert.equal(await combo(coach), 'coach', 'a coach whose coaching is paused is still a Coach account');
+  await t.service(`update public.coach_profiles set coach_status = 'active' where user_id = $1`, [coach]);
+});
+
+test('who creates which account: Super Admin any of the five; Admin only Admin / Coach / Admin + Coach; coach none', async () => {
+  for (const role of ['super_admin', 'admin', 'coach']) assert.equal(await may(super2, null, 'create', role), null, `Super Admin creates ${role}`);
+  assert.equal(await may(admin, null, 'create', 'admin'), null);
+  assert.equal(await may(admin, null, 'create', 'coach'), null);
+  assert.match(await may(admin, null, 'create', 'super_admin'), /Only a Super Admin/);
+  assert.equal(await may(coach, null, 'create', 'coach'), 'Admins only.');
+  assert.equal(await may(adminCoach, null, 'create', 'coach'), null, 'Admin + Coach keeps the admin rights');
+});
+
+test('edit / reset / deactivate follow the same rule; role changes are for Super Admins (never their own)', async () => {
+  for (const action of ['update', 'reset_password', 'set_status', 'coach_role']) {
+    assert.match(await may(admin, super2, action), /Only a Super Admin can manage Super Admin accounts/, action);
+    assert.equal(await may(admin, coach, action), null, `Admin ${action} a coach`);
+  }
+  assert.match(await may(admin, coach, 'set_role', 'admin'), /Only a Super Admin can change roles/);
+  assert.match(await may(admin, coach, 'set_role', 'super_admin'), /Only a Super Admin/, 'an Admin never gives the Super Admin role');
+  assert.equal(await may(super2, coach, 'set_role', 'admin'), null);
+  assert.match(await may(super2, super2, 'set_role', 'admin'), /your own role/);
+  assert.match(await may(admin, admin, 'set_status'), /your own account/);
+  assert.equal(await may(coach, coach, 'update'), 'Admins only.', 'a coach uses Profile & password, never account management');
+});
+
+test('the owner account is permanent: nobody else changes it; the owner never changes its own role, status or (by reset) password', async () => {
+  for (const who of [super2, superCoach, admin]) {
+    for (const action of ['update', 'set_role', 'set_status', 'reset_password', 'coach_role']) {
+      assert.match(await may(who, owner, action, 'admin'), /owner/, `${action} by someone else`);
+    }
+  }
+  assert.equal(await may(owner, owner, 'update'), null, 'the owner edits their own details');
+  assert.equal(await may(owner, owner, 'coach_role'), null, 'the owner may add the Coach role to their own account');
+  for (const action of ['set_role', 'set_status', 'reset_password']) assert.match(await may(owner, owner, action), /permanent/, action);
+});
+
+test('the owner account is permanent in the database too (service role included)', async () => {
+  const perm = /owner/;
+  await assert.rejects(t.service(`update public.profiles set role = 'admin' where id = $1`, [owner]), perm);
+  await assert.rejects(t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [owner]), perm);
+  await assert.rejects(t.service(`update public.profiles set username = 'renamed01' where id = $1`, [owner]), perm);
+  await assert.rejects(t.service(`delete from public.profiles where id = $1`, [owner]), perm);
+  await assert.rejects(t.db.query(`delete from auth.users where id = $1`, [owner]), perm, 'deleting the login cascades and is refused');
+  await assert.rejects(t.service(`update public.app_settings set recovery_owner_id = $1 where id = 1`, [super2]), perm);
+  await assert.rejects(t.service(`update public.app_settings set recovery_owner_id = null where id = 1`), perm);
+  const row = (await t.service(`select role, account_status, username from public.profiles where id = $1`, [owner]))[0];
+  assert.deepEqual(row, { role: 'super_admin', account_status: 'active', username: 'owner01' });
+  // Other Super Admins are not frozen
+  await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [early]);
+  await t.service(`update public.profiles set full_name = 'Owner Display Name' where id = $1`, [owner]);
+});
+
+test('Super Admins always approve; an Admin only when chosen; coaches and inactive accounts never', async () => {
+  const can = async (id: string) => (await t.service(`select public.actor_can_approve($1) c`, [id]))[0].c;
+  assert.deepEqual(await Promise.all([owner, super2, superCoach, admin, adminCoach, coach].map(can)), [true, true, true, false, false, false]);
+  await t.service(`update public.profiles set can_approve_attendance = true where id = $1`, [coach]);
+  assert.equal(await can(coach), false, 'a flag on a coach account means nothing (and is cleared)');
+  assert.equal((await t.service(`select can_approve_attendance f from public.profiles where id = $1`, [coach]))[0].f, false);
+  assert.equal(await can(early), false, 'an inactive Super Admin approves nothing');
+});
+
+test('only a Super Admin chooses approvers: active Admins only, at most 3, audited before → after', async () => {
+  await assert.rejects(rpc('attendance_set_approvers', [admin, `{${admin}}`]), /Only a Super Admin/);
+  await assert.rejects(rpc('attendance_set_approvers', [coach, `{${admin}}`]), /Only a Super Admin/);
+  assert.equal((await rpc('attendance_set_approvers', [super2, `{${coach}}`])).error, 'invalid_input', 'coaches are never listed');
+  assert.equal((await rpc('attendance_set_approvers', [super2, `{${super2}}`])).error, 'invalid_input', 'Super Admins always approve');
+  assert.equal((await rpc('attendance_set_approvers', [super2, `{${admin},${admin2},${admin3},${admin4}}`])).error, 'invalid_input', 'at most 3');
+  const one = await rpc('attendance_set_approvers', [super2, `{${admin}}`]);
+  assert.equal(one.ok, true);
+  assert.match(one.warning, /Two or three/);
+  const r = await rpc('attendance_set_approvers', [super2, `{${admin},${adminCoach}}`]);
+  assert.deepEqual([r.ok, r.warning], [true, null]);
+  assert.equal((await t.service(`select public.actor_can_approve($1) c`, [adminCoach]))[0].c, true, 'Admin + Coach can be chosen');
+  const audits = await t.service(`select actor_user_id, metadata from public.audit_logs where action = 'attendance.approvers_changed' order by id`);
+  assert.equal(audits.length, 2);
+  assert.equal(audits[1].actor_user_id, super2);
+  assert.equal(audits[1].metadata.changes.approvers.from.length, 1);
+  assert.equal(audits[1].metadata.changes.approvers.to.length, 2);
+  await rpc('attendance_set_approvers', [super2, `{${adminCoach},${admin}}`]);
+  assert.equal((await t.service(`select count(*)::int n from public.audit_logs where action = 'attendance.approvers_changed'`))[0].n, 2, 'no change → no audit row');
+});
+
+test('"Choose approvers" lists Admin and Super Admin accounts only; only a Super Admin may edit', async () => {
+  const forSuper = await rpc('attendance_approver_list', [super2]);
+  const forAdmin = await rpc('attendance_approver_list', [admin]);
+  assert.deepEqual([forSuper.can_edit, forAdmin.can_edit, forSuper.max], [true, false, 3]);
+  const ids = forSuper.accounts.map((a: any) => a.id);
+  assert.ok(!ids.includes(coach), 'no coach-only account');
+  assert.ok(!ids.includes(early), 'no inactive account');
+  const o = forSuper.accounts.find((a: any) => a.id === owner);
+  assert.deepEqual([o.always, o.approves, o.owner], [true, true, true]);
+  assert.equal(forSuper.accounts.find((a: any) => a.id === adminCoach).combo, 'admin_coach');
+  await assert.rejects(rpc('attendance_approver_list', [coach]), /Admins only/);
+});
+
+test('the approver switch follows the account: demoted, promoted or deactivated → off and audited', async () => {
+  await t.service(`update public.profiles set role = 'coach' where id = $1`, [admin]);
+  await t.service(`update public.profiles set role = 'admin' where id = $1`, [admin]);
+  assert.equal((await t.service(`select public.actor_can_approve($1) c`, [admin]))[0].c, false, 'must be chosen again');
+  await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [adminCoach]);
+  await t.service(`update public.profiles set account_status = 'active' where id = $1`, [adminCoach]);
+  assert.equal((await t.service(`select public.actor_can_approve($1) c`, [adminCoach]))[0].c, false);
+  const reasons = (await t.service(`select metadata ->> 'reason' r from public.audit_logs where action = 'attendance.approver_removed' order by id`)).map((x) => x.r);
+  assert.deepEqual(reasons, ['No longer an Admin', 'Account deactivated']);
+});
+
+test('Settings functions run only through the server, as the person, with their own role checks', async () => {
+  const call = async (who: string, fn: string, args: object) =>
+    (await t.service(`select public.settings_call($1, $2, $3::jsonb) r`, [who, fn, JSON.stringify(args)]))[0].r;
+  assert.equal((await call(admin, 'deletion', { archive_retention_days: 45 })).ok, false, 'deletion & archive: Super Admin only');
+  assert.equal((await call(super2, 'deletion', { archive_retention_days: 45 })).ok, true);
+  assert.equal((await t.service(`select archive_retention_days d from public.app_settings`))[0].d, 45);
+  assert.equal((await call(admin, 'academy_name', { academy_name: 'Test Academy' })).ok, true);
+  const a = await t.service(`select actor_user_id from public.audit_logs where action = 'settings.academy_name' order by id desc limit 1`);
+  assert.equal(a[0].actor_user_id, admin);
+  await assert.rejects(call(admin, 'drop_everything', {}), /Unknown setting/);
+  await assert.rejects(call(coach, 'academy_name', { academy_name: 'X' }), /Admins only/);
+  for (const fn of ['update_academy_settings($1)', 'set_fees_module(true)', 'update_validation_settings(true, null)',
+                    'update_app_settings(true, null, null)', "change_delete_pin('1234', '5678')"]) {
+    await assert.rejects(t.as(super2, `select public.${fn.replace('$1', "'X'")}`), /permission denied/, fn);
+  }
+  for (const fn of ['account_action_check($1, null, \'create\', null)', 'attendance_set_approvers($1, \'{}\')', 'actor_can_approve($1)']) {
+    await assert.rejects(t.as(super2, `select public.${fn}`, [super2]), /permission denied/, `browser: ${fn}`);
+  }
+});
+
+test('coaches write nothing but their own work (class logs, attendance requests, profile)', async () => {
+  const denied = /permission denied|row-level security|Only Admins|Admins only/;
+  await assert.rejects(t.as(coach, `insert into public.students (full_name, level) values ('Nope', 3)`), denied);
+  await t.service(`insert into public.students (full_name, level) values ('Untouched Student', 3)`);
+  assert.deepEqual(await t.as(coach, `update public.students set level = 4 returning id`), [], 'row-level security: no row changes');
+  assert.equal((await t.service(`select count(*)::int n from public.students where level = 4`))[0].n, 0);
+  await assert.rejects(t.as(coach, `update public.profiles set role = 'admin' where id = $1`, [coach]), denied);
+  await assert.rejects(t.as(coach, `update public.profiles set can_approve_attendance = true where id = $1`, [coach]), denied);
+  await assert.rejects(t.as(coach, `insert into public.coach_profiles (user_id) values ($1)`, [admin2]), denied);
+  await assert.rejects(t.as(coach, `select public.curriculum_add_topic(3::smallint, 'Nope', 1)`), denied);
+  await assert.rejects(t.as(coach, `update public.app_settings set academy_name = 'Nope'`), denied);
+  await assert.rejects(t.as(coach, `insert into public.attendance_records (student_id, class_date, session_key, source) values (gen_random_uuid(), current_date, 'x', 'direct')`), denied);
+  await assert.rejects(
+    t.as(coach, `insert into public.batches (user_id, work_date, start_time, end_time, class_name, topic) values ($1, current_date, '5:00 PM', '6:00 PM', 'Not mine', '')`, [superCoach]),
+    denied, "another person's class log"
+  );
+  const own = await t.as(coach, `insert into public.batches (user_id, work_date, start_time, end_time, class_name, topic) values ($1, current_date, '5:00 PM', '6:00 PM', 'My class', 'Openings') returning id`, [coach]);
+  assert.equal(own.length, 1, 'their own class log is still theirs to write');
+});

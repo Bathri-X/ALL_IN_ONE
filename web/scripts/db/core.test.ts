@@ -101,9 +101,13 @@ test('recovery contacts are invisible to browsers (even Super Admin)', async () 
 
 test('validation toggles: staff only, audited, change no rows', async () => {
   const before = (await t.service(`select count(*)::int n from public.students`))[0].n;
-  const coachTry = await t.as(coachA, `select public.update_validation_settings(true, null) r`);
-  assert.equal(coachTry[0].r.ok, false);
-  const ok = await t.as(admin, `select public.update_validation_settings(true, true) r`);
+  // Group G: Settings writes run only through the server (behind the Settings PIN), never from the browser
+  for (const who of [coachA, admin, superA]) {
+    await assert.rejects(t.as(who, `select public.update_validation_settings(true, null) r`), /permission denied/);
+    await assert.rejects(t.as(who, `select public.settings_call($1, 'validation', '{}'::jsonb) r`, [who]), /permission denied/);
+  }
+  await assert.rejects(t.service(`select public.settings_call($1, 'validation', '{"contacts_required": true}'::jsonb) r`, [coachA]), /Admins only/);
+  const ok = await t.service(`select public.settings_call($1, 'validation', '{"contacts_required": true, "records_required": true}'::jsonb) r`, [admin]);
   assert.equal(ok[0].r.ok, true);
   const st = await t.service(`select contacts_required_enabled c, records_required_enabled r from public.app_settings`);
   assert.deepEqual(st[0], { c: true, r: true });
@@ -113,8 +117,12 @@ test('validation toggles: staff only, audited, change no rows', async () => {
 });
 
 test('fees module switch is Super Admin only', async () => {
-  assert.equal((await t.as(admin, `select public.set_fees_module(false) r`))[0].r.ok, false);
-  assert.equal((await t.as(superA, `select public.set_fees_module(false) r`))[0].r.ok, true);
+  const call = async (who: string) => (await t.service(`select public.settings_call($1, 'fees_module', '{"enabled": false}'::jsonb) r`, [who]))[0].r;
+  assert.equal((await call(admin)).ok, false);
+  assert.equal((await call(superA)).ok, true);
+  const a = await t.service(`select actor_user_id from public.audit_logs where action = 'settings.fees_module' order by id desc limit 1`);
+  assert.equal(a[0].actor_user_id, superA, 'audited as the person, not the server');
+  await assert.rejects(t.as(superA, `select public.set_fees_module(true) r`), /permission denied/, 'not callable from the browser');
 });
 
 test('audit log is append-only for every app role', async () => {

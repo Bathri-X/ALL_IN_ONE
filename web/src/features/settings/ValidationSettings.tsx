@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Card, CardHeader, Toggle } from '../../components/ui';
 import { useAuth } from '../../app/AuthContext';
-import { getSupabase } from '../../lib/supabase';
-import { unwrapRpcResult } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 
 /**
  * Settings → Validation: the two independent "Enable Required Details" switches (Contacts, Achievements).
@@ -16,8 +15,7 @@ export const ValidationSettings: React.FC = () => {
   const save = async (contacts: boolean | null, records: boolean | null) => {
     setMsg(null);
     try {
-      const { data, error } = await getSupabase()!.rpc('update_validation_settings', { p_contacts_required: contacts, p_records_required: records });
-      unwrapRpcResult(data, error);
+      await apiFetch('/api/settings/validation', { method: 'PUT', body: { contacts_required: contacts, records_required: records } });
       await reloadSettings();
       setMsg({ tone: 'success', text: 'Saved. Existing records are not changed; they are checked when next edited.' });
     } catch (e: any) {

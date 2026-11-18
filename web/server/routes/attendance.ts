@@ -2,6 +2,11 @@
  * Attendance (docs/features/03). Every write is ONE SECURITY DEFINER function call (one transaction,
  * audit inside). The server validates shapes and passes the signed-in actor; the database re-checks the
  * role and does all quota math.
+ *
+ * Group G (requirement 16, Q56–Q62): every account that teaches (Coach, Admin + Coach, Super Admin + Coach) raises requests
+ * for its own classes; only an attendance approver (every Super Admin + the Admins a Super Admin chose on the Approvals
+ * page) reviews, approves matching, enters directly, reverses or corrects — `auth: 'approver'` here, and
+ * public.require_approver() in the database. Approvers may approve their own requests (Q59).
  */
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
@@ -67,7 +72,8 @@ async function listRequests(ctx: RouteContext) {
   if (status !== 'all') q = q.eq('status', status);
   if (from) q = q.gte('class_date', from);
   if (to) q = q.lte('class_date', to);
-  if (!isStaff(ctx.actor)) q = q.eq('coach_id', ctx.actor.id);
+  // Non-approvers (coaches, and Admins not chosen as approvers) see only their own requests and their status
+  if (!isStaff(ctx.actor) || !ctx.actor.canApprove) q = q.eq('coach_id', ctx.actor.id);
   else if (ctx.query.get('coach')) q = q.eq('coach_id', uuid(ctx.query.get('coach'), 'coach id'));
   const { data, error } = await q;
   if (error) {
@@ -138,6 +144,25 @@ async function listRequests(ctx: RouteContext) {
 const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export const attendanceRoutes: RouteDef[] = [
+  {
+    method: 'GET',
+    path: '/api/attendance/approvers',
+    auth: 'approver',
+    summary: '"Choose approvers": Admin and Super Admin accounts with their approver switch (Super Admins always approve)',
+    handler: async (ctx) => ok({ success: true, ...(await rpc('attendance_approver_list', { p_actor: ctx.actor.id })) }),
+  },
+  {
+    method: 'PUT',
+    path: '/api/attendance/approvers',
+    auth: 'super_admin',
+    summary: 'Super Admin: choose the Admin approvers (Admin / Admin + Coach accounts, at most 3; audited)',
+    handler: async (ctx) => {
+      const ids = ctx.body?.admin_ids;
+      if (!Array.isArray(ids) || ids.length > 10) throw new HttpError(400, 'Give the list of Admin accounts (at most 3).');
+      const r = await rpc('attendance_set_approvers', { p_actor: ctx.actor.id, p_admin_ids: [...new Set(ids.map((x: unknown) => uuid(x, 'account id')))] });
+      return ok({ success: true, ...r });
+    },
+  },
   {
     method: 'GET',
     path: '/api/attendance/status-summary',
@@ -212,14 +237,14 @@ export const attendanceRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/attendance/requests',
     auth: 'user',
-    summary: 'Requests (coach: own only; staff: all) with roster differences',
+    summary: 'Requests (approvers: all; everyone else: their own) with roster differences',
     handler: async (ctx) => ok({ requests: await listRequests(ctx) }),
   },
   {
     method: 'POST',
     path: '/api/attendance/requests/:id/review',
-    auth: 'staff',
-    summary: 'Staff: approve / reject (per student) one request',
+    auth: 'approver',
+    summary: 'Approver: approve / reject (per student) one request (own requests too, Q59)',
     handler: async (ctx) => {
       const approve = Array.isArray(ctx.body?.approve) ? uuidList(ctx.body.approve) : [];
       const reject = (Array.isArray(ctx.body?.reject) ? ctx.body.reject : []).slice(0, 40).map((x: any) => {
@@ -240,8 +265,8 @@ export const attendanceRoutes: RouteDef[] = [
   {
     method: 'POST',
     path: '/api/attendance/requests/approve-matching',
-    auth: 'staff',
-    summary: 'Staff: approve all requests that match the schedule exactly',
+    auth: 'approver',
+    summary: 'Approver: approve all requests that match the schedule exactly',
     handler: async (ctx) => {
       const ids = Array.isArray(ctx.body?.ids) ? ctx.body.ids.slice(0, 200).map((x: unknown) => uuid(x, 'request')) : [];
       return ok({ success: true, ...(await rpc('attendance_approve_matching', { p_actor: ctx.actor.id, p_request_ids: ids })) });
@@ -250,8 +275,8 @@ export const attendanceRoutes: RouteDef[] = [
   {
     method: 'POST',
     path: '/api/attendance/direct',
-    auth: 'staff',
-    summary: 'Staff: record attendance directly',
+    auth: 'approver',
+    summary: 'Approver: record attendance directly',
     handler: async (ctx) => {
       const { session, man } = classTarget(ctx.body);
       const res = await rpc('attendance_direct', {
@@ -267,15 +292,15 @@ export const attendanceRoutes: RouteDef[] = [
   {
     method: 'POST',
     path: '/api/attendance/records/:id/reverse',
-    auth: 'staff',
-    summary: 'Staff: reverse an official attendance record',
+    auth: 'approver',
+    summary: 'Approver: reverse an official attendance record',
     handler: async (ctx) => ok({ success: true, ...(await rpc('attendance_reverse', { p_actor: ctx.actor.id, p_record_id: uuid(ctx.params.id, 'record'), p_reason: text(ctx.body?.reason, 500) })) }),
   },
   {
     method: 'POST',
     path: '/api/attendance/records/:id/correct',
-    auth: 'staff',
-    summary: 'Staff: correct an attendance record (reverse + record the right class/student)',
+    auth: 'approver',
+    summary: 'Approver: correct an attendance record (reverse + record the right class/student)',
     handler: async (ctx) => {
       const session = ctx.body?.session_id ? uuid(ctx.body.session_id, 'class') : null;
       const man = session ? null : ctx.body?.manual ? manual(ctx.body.manual) : null;

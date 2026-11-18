@@ -17,7 +17,7 @@ import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigat
 const BRAND = 'Clevermate';
 
 export const AppShell: React.FC = () => {
-  const { profile, coachProfile, isStaff, isCoach, signOut, settings } = useAuth();
+  const { profile, coachProfile, isStaff, isCoach, canApprove, signOut, settings } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // MKCA M0.15: the desktop sidebar can shrink to icons only (remembered per browser)
@@ -58,8 +58,10 @@ export const AppShell: React.FC = () => {
   }, []);
 
   const items = useMemo(
-    () => (isStaff ? STAFF_NAV.filter((i) => (!i.coachOnly || isCoach) && (!i.superAdminOnly || profile?.role === 'super_admin') && !(i.path === '/fees' && settings?.fees_module_enabled === false)) : COACH_NAV),
-    [isStaff, isCoach, profile?.role, settings?.fees_module_enabled]
+    () => (isStaff ? STAFF_NAV.filter((i) => (!i.coachOnly || isCoach) && (!i.superAdminOnly || profile?.role === 'super_admin')
+      && (!i.approverOnly || canApprove) && (!i.notApprover || !canApprove)
+      && !(i.path === '/fees' && settings?.fees_module_enabled === false)) : COACH_NAV),
+    [isStaff, isCoach, canApprove, profile?.role, settings?.fees_module_enabled]
   );
   if (!profile) return null;
 

@@ -26,11 +26,14 @@ export const navRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/nav-counts',
     auth: 'staff',
-    summary: 'Sidebar badges: pending approvals, schedule attention',
-    handler: async () => {
-      const { count } = await getAdmin().from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+    summary: 'Sidebar badges: pending approvals (approvers only), schedule attention',
+    handler: async (ctx) => {
+      // Group G: the Approvals badge is for attendance approvers only
+      const count = ctx.actor.canApprove
+        ? (await getAdmin().from('attendance_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')).count
+        : 0;
       const month = new Date().toISOString().slice(0, 7);
-      return ok({ counts: { approvals: count || 0, attention: await attentionCount(month) } });
+      return ok({ counts: { approvals: count || 0, attention: await attentionCount(month) }, can_approve: ctx.actor.canApprove });
     },
   },
 ];

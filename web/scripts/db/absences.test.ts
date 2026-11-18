@@ -31,6 +31,8 @@ let baseSessions: any[];
 before(async () => {
   t = await createTestDb();
   admin = await t.createAccount({ role: 'admin' });
+  // Group G: only a chosen approver (or a Super Admin) reviews attendance
+  await t.service(`update public.profiles set can_approve_attendance = true where id = $1`, [admin]);
   coach = await t.createAccount({ role: 'coach' });
   coach2 = await t.createAccount({ role: 'coach' });
   const mk = async (name: string, c = coach) =>

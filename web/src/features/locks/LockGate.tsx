@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { LockedScreen, Spinner, Button } from '../../components/ui';
 import { ApiError } from '../../lib/api';
@@ -21,6 +21,14 @@ export const LockGate: React.FC<{ page: LockKey; children: React.ReactNode; inli
   const [forcedLocked, setForcedLocked] = useState(false);
   const [generation, setGeneration] = useState(0);
   const status = locks[page];
+  // Any API call of this page that answers 423 (the unlock session ended) shows the PIN screen again
+  useEffect(() => {
+    const onLocked = (e: Event) => {
+      if ((e as CustomEvent).detail === page) setForcedLocked(true);
+    };
+    window.addEventListener('cm:page-locked', onLocked);
+    return () => window.removeEventListener('cm:page-locked', onLocked);
+  }, [page]);
 
   const handleLockError = useCallback((err: unknown) => {
     if (err instanceof ApiError && err.status === 423) {

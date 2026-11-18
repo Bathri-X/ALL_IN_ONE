@@ -39,7 +39,12 @@ export const overviewRoutes: RouteDef[] = [
       const [sessions, recent, pending, quota] = await Promise.all([
         loadSessions({ from: today, to: today }),
         loadSessions({ from: addDays(today, -2), to: today }),
-        admin.from('attendance_requests').select('id, session_key, coach_id, class_date, start_time, batch_label, submitted_at, coach:profiles!attendance_requests_coach_id_fkey(full_name)', { count: 'exact' }).eq('status', 'pending').order('submitted_at').limit(6),
+        // Group G: the approvals card is for attendance approvers; everyone else sees only their own pending requests
+        (() => {
+          let q = admin.from('attendance_requests').select('id, session_key, coach_id, class_date, start_time, batch_label, submitted_at, coach:profiles!attendance_requests_coach_id_fkey(full_name)', { count: 'exact' }).eq('status', 'pending');
+          if (!ctx.actor.canApprove) q = q.eq('coach_id', ctx.actor.id);
+          return q.order('submitted_at').limit(6);
+        })(),
         rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null }),
       ]);
       const keys = [...new Set(recent.map((s) => s.session_key))];
@@ -67,7 +72,7 @@ export const overviewRoutes: RouteDef[] = [
       return ok({
         today,
         classes: sessions.map((s) => ({ id: s.id, start_time: s.start_time, end_time: s.end_time, coach_name: s.coach_name, coach_id: s.coach_id, batch_label: s.batch_label || s.level_name, students: s.students.length, status: statusOf(s) })),
-        approvals: { count: pending.count || 0, top: pending.data || [] },
+        approvals: { count: pending.count || 0, top: pending.data || [], can_approve: ctx.actor.canApprove },
         student_changes: studentChanges.count || 0,
         not_submitted: notSubmitted.map((s) => ({ id: s.id, class_date: s.class_date, start_time: s.start_time, coach_name: s.coach_name, batch_label: s.batch_label || s.level_name, students: s.students.length })),
         quota: { low: low.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), low_count: low.length, zero: zero.slice(0, 8).map((q) => ({ student_id: q.student_id, full_name: q.full_name, remaining: q.remaining })), zero_count: zero.length },

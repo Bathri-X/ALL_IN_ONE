@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, Field, Input, Toggle } from '../../components/ui';
 import { useAuth } from '../../app/AuthContext';
-import { getSupabase } from '../../lib/supabase';
-import { unwrapRpcResult } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 
 /** Settings → Academy: name (used in messages) and the optional Fees module (Super Admin). */
 export const AcademySettings: React.FC = () => {
@@ -13,11 +12,11 @@ export const AcademySettings: React.FC = () => {
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   useEffect(() => setName(s.academy_name || ''), [s.academy_name]);
 
-  const run = async (fn: string, args: Record<string, unknown>, ok: string) => {
+  // Group G: through the server, behind the Settings PIN when that lock is ON
+  const run = async (path: string, body: Record<string, unknown>, ok: string) => {
     setMsg(null);
     try {
-      const { data, error } = await getSupabase()!.rpc(fn, args);
-      unwrapRpcResult(data, error);
+      await apiFetch(path, { method: 'PUT', body });
       await reloadSettings();
       setMsg({ tone: 'success', text: ok });
     } catch (e: any) {
@@ -33,7 +32,7 @@ export const AcademySettings: React.FC = () => {
           className="flex flex-wrap gap-2 items-end"
           onSubmit={(e) => {
             e.preventDefault();
-            run('update_academy_settings', { p_academy_name: name }, 'Academy name saved.');
+            run('/api/settings/academy', { academy_name: name }, 'Academy name saved.');
           }}
         >
           <Field label="Academy name" htmlFor="ac-name" className="flex-1 min-w-64">
@@ -49,7 +48,7 @@ export const AcademySettings: React.FC = () => {
         <Toggle
           checked={s.fees_module_enabled !== false}
           disabled={!isSuperAdmin}
-          onChange={(v) => run('set_fees_module', { p_enabled: v }, v ? 'Fees module turned on.' : 'Fees module turned off (hidden; all fee data is kept).')}
+          onChange={(v) => run('/api/settings/fees-module', { enabled: v }, v ? 'Fees module turned on.' : 'Fees module turned off (hidden; all fee data is kept).')}
           label="Fees module"
           description={isSuperAdmin ? 'Off = the Fees page is hidden for everyone; no fee data is deleted.' : 'Only a Super Admin can switch modules.'}
         />

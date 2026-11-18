@@ -4,8 +4,10 @@ import {
   Eye, Edit3, KeyRound, Power, RefreshCw, ScrollText, Settings, Archive, LayoutDashboard, GraduationCap, ShieldCheck,
 } from 'lucide-react';
 import { displayCoachName } from '../../../shared/names';
+import { COMBO_LABELS, comboOf } from '../../../shared/roles';
+import { LockedScreen } from '../ui';
 import { getSupabase } from '../../lib/supabase';
-import { unwrapRpcResult, apiFetch } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 import { getTodayString } from '../../lib/dateUtils';
 import { AppRole, AppSettings, AuditLogEntry, CoachProfile, DashboardStats, UserProfile, ROLE_LABELS, rolesLabel } from '../../types';
 import { UserFormModal, ResetPasswordModal, ModalShell, CoachProfileModal, RoleChangeModal } from './AccountModals';
@@ -70,6 +72,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const [roleChanging, setRoleChanging] = useState<UserProfile | null>(null);
   const [viewing, setViewing] = useState<UserProfile | null>(null);
   const [classesCoach, setClassesCoach] = useState<string | undefined>(undefined);
+  // Group G: account management is "Users" of Settings — when the Settings lock is ON an account change answers 423 and
+  // the Settings PIN is asked for here (the change is then saved again by the person)
+  const [settingsLocked, setSettingsLocked] = useState(false);
+  useEffect(() => {
+    const onLocked = (e: Event) => {
+      if ((e as CustomEvent).detail === 'settings') setSettingsLocked(true);
+    };
+    window.addEventListener('cm:page-locked', onLocked);
+    return () => window.removeEventListener('cm:page-locked', onLocked);
+  }, []);
 
   const toastTimer = useRef<number | undefined>(undefined);
   const flash = useCallback((msg: string) => {
@@ -140,9 +152,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     }
   };
 
-  const canManage = (p: UserProfile) => p.role !== 'super_admin' || isSuper;
+  // Group G: the owner's account (the first Super Admin) is permanent — nobody else manages it (server + database refuse too)
+  const ownerId = settings?.recovery_owner_id || null;
+  const isOwnerAcct = (p: UserProfile) => Boolean(ownerId && p.id === ownerId);
+  const canManage = (p: UserProfile) => (p.role !== 'super_admin' || isSuper) && (!isOwnerAcct(p) || p.id === profile.id);
+  const comboLabel = (p: UserProfile) => COMBO_LABELS[comboOf(p.role, coachById.get(p.id)?.coach_status === 'active')];
+  const badges = (p: UserProfile) => (
+    <>
+      {isOwnerAcct(p) && <span className="ml-1 text-[10px] font-semibold text-violet-700" title="The academy owner's account (first Super Admin): permanent">• owner</span>}
+      {p.role === 'admin' && p.can_approve_attendance && <span className="ml-1 text-[10px] font-semibold text-emerald-700" title="Chosen attendance approver">• approver</span>}
+    </>
+  );
   const roleButton = (p: UserProfile) =>
-    isSuper && p.id !== profile.id ? (
+    isSuper && p.id !== profile.id && !isOwnerAcct(p) ? (
       <button onClick={() => setRoleChanging(p)} data-change-role={p.username} title="Change role (Coach / Admin / Super Admin)" className="p-1 rounded text-violet-700 hover:bg-violet-50">
         <ShieldCheck className="w-3.5 h-3.5" />
       </button>
@@ -181,10 +203,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   <td className="px-3 py-2 font-semibold text-slate-900">
                     {p.full_name}
                     {p.id === profile.id && <span className="ml-1 text-[10px] text-blue-600">(you)</span>}
+                    {badges(p)}
                     {p.must_change_password && <span className="ml-1 text-[10px] text-amber-600" title="Has not set their own password yet">• temp pw</span>}
                   </td>
                   <td className="px-3 py-2 font-mono">{p.username}</td>
-                  {kind === 'staff' && <td className="px-3 py-2 whitespace-nowrap">{rolesLabel(p.role, coachById.has(p.id))}</td>}
+                  {kind === 'staff' && <td className="px-3 py-2 whitespace-nowrap">{comboLabel(p)}</td>}
                   <td className="px-3 py-2"><StatusPill status={p.account_status} /></td>
                   <td className="px-3 py-2 text-right">{s?.class_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.month_count ?? 0}</td>
@@ -209,7 +232,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         )}
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
-                        <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>
+                        {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
                         {p.id !== profile.id && (
                           <button
                             onClick={() => toggleStatus(p)}
@@ -263,9 +286,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   <td className="px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">
                     {displayCoachName(p.full_name, (p as any).name_keep_exact)}
                     {p.id === profile.id && <span className="ml-1 text-[10px] text-blue-600">(you)</span>}
+                    {badges(p)}
                   </td>
                   <td className="px-3 py-2 font-mono">{p.username}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{rolesLabel(p.role, true)}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">{comboLabel(p)}</td>
                   <td className="px-3 py-2">
                     <StatusPill status={coachActive(p) ? 'active' : 'inactive'} />
                     {p.account_status !== 'active' && <span className="block text-[10px] text-slate-400">login disabled</span>}
@@ -286,7 +310,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         <button onClick={() => setCoachEditing(p)} title="Edit coach profile" className="p-1 rounded text-emerald-700 hover:bg-emerald-50"><GraduationCap className="w-3.5 h-3.5" /></button>
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit account" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
-                        <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>
+                        {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
                         <button
                           onClick={() => toggleCoachStatus(p)}
                           title={c.coach_status === 'active' ? 'Set coaching status to inactive' : 'Set coaching status to active'}
@@ -455,6 +479,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         }}
         editing={editing}
         defaultRole={formRole}
+        actorRole={profile.role}
         allowedRoles={
           // Existing accounts keep their role here; Super Admins change it with "Change role".
           editing
@@ -467,9 +492,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         }
       />
       <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} />
+      {settingsLocked && (
+        <ModalShell title="Settings PIN needed" onClose={() => setSettingsLocked(false)}>
+          <p className="mt-3 text-xs text-slate-600">Creating and changing accounts is part of Settings, which is locked. Enter the Settings PIN, then save again.</p>
+          <LockedScreen
+            page="settings"
+            inline
+            onUnlocked={() => {
+              setSettingsLocked(false);
+              flash('Settings unlocked — save your change again.');
+            }}
+          />
+        </ModalShell>
+      )}
       <RoleChangeModal
         user={roleChanging}
-        hasCoachProfile={roleChanging ? coachById.has(roleChanging.id) : false}
+        coachActive={roleChanging ? coachById.get(roleChanging.id)?.coach_status === 'active' : false}
         onClose={() => setRoleChanging(null)}
         onSaved={(msg) => {
           flash(msg);
@@ -640,15 +678,18 @@ export const SettingsView: React.FC<{ settings: AppSettings | null; onSaved: () 
     if (settings) setForm(settings);
   }, [settings]);
 
+  // Group G: Settings writes go through the server (behind the Settings PIN when that lock is ON)
   const save = async () => {
     setErr('');
-    const { data, error } = await getSupabase()!.rpc('update_app_settings', {
-      p_coach_can_delete_classes: form.coach_can_delete_classes,
-      p_coach_can_delete_month: form.coach_can_delete_month,
-      p_archive_retention_days: form.archive_retention_days,
-    });
     try {
-      unwrapRpcResult(data, error);
+      await apiFetch('/api/settings/deletion', {
+        method: 'PUT',
+        body: {
+          coach_can_delete_classes: form.coach_can_delete_classes,
+          coach_can_delete_month: form.coach_can_delete_month,
+          archive_retention_days: form.archive_retention_days,
+        },
+      });
       onSaved();
     } catch (e: any) {
       setErr(e.message);
@@ -658,9 +699,8 @@ export const SettingsView: React.FC<{ settings: AppSettings | null; onSaved: () 
   const changePin = async (e: React.FormEvent) => {
     e.preventDefault();
     setPinMsg('');
-    const { data, error } = await getSupabase()!.rpc('change_delete_pin', { p_current_pin: currentPin, p_new_pin: newPin });
     try {
-      unwrapRpcResult(data, error);
+      await apiFetch('/api/settings/delete-pin', { method: 'POST', body: { current_pin: currentPin, new_pin: newPin } });
       setPinMsg('✓ Deletion PIN changed.');
     } catch (e: any) {
       setPinMsg(e.message);

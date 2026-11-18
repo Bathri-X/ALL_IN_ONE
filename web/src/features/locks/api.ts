@@ -14,6 +14,7 @@ export const LOCK_LABELS: Record<LockKey, string> = {
   contacts: 'Contacts',
   records: 'Achievements',
   fees: 'Fees',
+  settings: 'Settings',
 };
 
 export async function fetchLockStatus(): Promise<LockStatus[]> {

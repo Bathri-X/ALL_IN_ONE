@@ -28,6 +28,11 @@ fee_audit(...)  -- INSERT only: action, actor, student, year, month, before json
 
 ## B. Protected pages — requirements (from the owner)
 - Three independent locks: **Contacts**, **Student Records (Achievements)**, **Fees**. Each has its own toggle and its own PIN (all three different).
+- **Group G (2026-11-18, prompt.md requirement 16): a fourth lock, Settings** — the whole Settings page (every tab) and every
+  settings API, incl. account management (Users). Same feature: own PIN (different from the other three), unlock session,
+  Lock now, forgot PIN to the owner Super Admin only, every attempt audited; Super Admins need the PIN too; it can be turned
+  ON only after its PIN is set; anyone the Super Admin gives the PIN to (Admins included) may unlock it. Details:
+  `ARCHITECTURE_PLAN.md` §9 Step 9, `DECISIONS.md` 2026-11-18 (Group G).
 - Toggle ON → that page requires its PIN before any content. OFF → normal role permissions.
 - Only **Super Admin** can enable/disable locks, set/change PINs and authorise access. Admins and Coaches can't change them. Super Admin may share a PIN with selected Admins.
 - No bypass via direct URL, refresh, API calls, settings changes or frontend edits.

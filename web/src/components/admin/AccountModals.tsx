@@ -5,6 +5,7 @@ import { copyToClipboard } from '../../lib/reportUtils';
 import { AppRole, CoachProfile, UserProfile, ROLE_LABELS } from '../../types';
 import { saveCoachProfile } from '../../lib/coaches';
 import { MIN_PASSWORD_LENGTH } from '../../../shared/accounts';
+import { COMBO_HINTS, COMBO_LABELS, comboOf, creatableCombos, RoleCombo, ROLE_COMBOS, splitCombo } from '../../../shared/roles';
 
 const input =
   'w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white';
@@ -65,12 +66,19 @@ interface UserFormModalProps {
   onSaved: () => void;
   /** null = create */
   editing: UserProfile | null;
-  /** Roles the current admin may assign in this form. */
+  /** Roles the current admin may assign in this form (edit mode shows the role; Change role changes it). */
   allowedRoles: AppRole[];
   defaultRole: AppRole;
+  /** Who is creating: a Super Admin may create all five account types, an Admin only Coach / Admin / Admin + Coach. */
+  actorRole: AppRole;
 }
 
-export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSaved, editing, allowedRoles, defaultRole }) => {
+export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, onSaved, editing, allowedRoles, defaultRole, actorRole }) => {
+  const combos = creatableCombos(actorRole);
+  const firstCombo = (): RoleCombo => {
+    const want = comboOf(defaultRole, defaultRole === 'coach');
+    return combos.includes(want) ? want : combos[0] || 'coach';
+  };
   const [form, setForm] = useState({
     full_name: '',
     username: '',
@@ -81,6 +89,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
     role: defaultRole as AppRole,
     account_status: 'active' as 'active' | 'inactive',
     is_coach: false,
+    combo: 'coach' as RoleCombo,
     specialization: '',
     experience: '',
   });
@@ -102,9 +111,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
       role: editing?.role || defaultRole,
       account_status: editing?.account_status || 'active',
       is_coach: false,
+      combo: firstCombo(),
       specialization: '',
       experience: '',
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, editing, defaultRole]);
 
   if (!isOpen) return null;
@@ -129,14 +140,15 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
         onSaved();
         onClose();
       } else {
-        const coach = form.role === 'coach' || form.is_coach;
-        const { is_coach, specialization, experience, ...account } = form;
+        // One of the five account types (Group G); the server and the database check who may create it
+        const coach = splitCombo(form.combo).isCoach;
+        const { is_coach, role, combo, specialization, experience, ...account } = form;
         const res = await apiFetch<{ temporary_password?: string }>('/api/admin/users', {
           method: 'POST',
           body: {
             ...account,
+            combo,
             password: form.password || undefined,
-            is_coach: coach,
             ...(coach ? { specialization, experience } : {}),
           },
         });
@@ -150,7 +162,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
     }
   };
 
-  const roleLabel = ROLE_LABELS[form.role];
+  const roleLabel = editing ? ROLE_LABELS[form.role] : COMBO_LABELS[form.combo];
 
   return (
     <ModalShell
@@ -219,14 +231,25 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
             <input id="user-form-availability" value={form.availability} onChange={set('availability')} className={input} placeholder="e.g. Mon–Fri 5–9 PM, Sat mornings" />
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block font-semibold text-slate-600 mb-1">Role</label>
-              <select id="user-form-role" value={form.role} onChange={set('role')} className={input} disabled={allowedRoles.length < 2}>
-                {allowedRoles.map((r) => (
-                  <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                ))}
-              </select>
-            </div>
+            {editing ? (
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Role</label>
+                <select id="user-form-role" value={form.role} onChange={set('role')} className={input} disabled={allowedRoles.length < 2}>
+                  {allowedRoles.map((r) => (
+                    <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="user-form-combo" className="block font-semibold text-slate-600 mb-1">Account type *</label>
+                <select id="user-form-combo" value={form.combo} onChange={(e) => setForm({ ...form, combo: e.target.value as RoleCombo })} className={input}>
+                  {combos.map((c) => (
+                    <option key={c} value={c}>{COMBO_LABELS[c]}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block font-semibold text-slate-600 mb-1">Account status</label>
               <select id="user-form-status" value={form.account_status} onChange={set('account_status')} className={input}>
@@ -235,22 +258,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
               </select>
             </div>
           </div>
-          {!editing && (
+          {!editing && <p className="text-[11px] text-slate-500">{COMBO_HINTS[form.combo]}</p>}
+          {!editing && splitCombo(form.combo).isCoach && (
             <div className="space-y-2 p-3 rounded-md bg-blue-50/50 border border-blue-100">
-              {form.role !== 'coach' ? (
-                <label className="flex items-center gap-2 font-semibold text-slate-700">
-                  <input
-                    id="user-form-is-coach"
-                    type="checkbox"
-                    checked={form.is_coach}
-                    onChange={(e) => setForm({ ...form, is_coach: e.target.checked })}
-                  />
-                  Also a coach (adds the Coach role to this {ROLE_LABELS[form.role]} account)
-                </label>
-              ) : (
-                <div className="font-semibold text-slate-700">Coach profile</div>
-              )}
-              {(form.role === 'coach' || form.is_coach) && (
+              <div className="font-semibold text-slate-700">Coach profile</div>
+              {(
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold text-slate-600 mb-1">Specialisation</label>
@@ -434,41 +446,41 @@ export const ResetPasswordModal: React.FC<{ user: UserProfile | null; onClose: (
   );
 };
 
-// ───────────────────────────── Change role (Super Admin only) ─────────────────────────────
-const ROLE_EFFECTS: Record<AppRole, string> = {
-  coach: 'Coach: their own workspace, Students, Curriculum and Weekly Reports (view). No Admin Dashboard.',
-  admin: 'Admin: manages coaches, classes, students and the curriculum. Cannot change roles, Super Admins or the deletion PIN.',
-  super_admin: 'Super Admin: full control, including changing anyone’s role and the deletion PIN.',
-};
+// ───────────────────────────── Change role (Super Admin only): one of the five combinations ─────────────────────────────
+const LEVEL_ORDER: AppRole[] = ['coach', 'admin', 'super_admin'];
 
 export const RoleChangeModal: React.FC<{
   user: UserProfile | null;
-  hasCoachProfile: boolean;
+  /** The account's coaching is active (decides "+ Coach"). */
+  coachActive: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
-}> = ({ user, hasCoachProfile, onClose, onSaved }) => {
-  const [role, setRole] = useState<AppRole>('coach');
+}> = ({ user, coachActive, onClose, onSaved }) => {
+  const [combo, setCombo] = useState<RoleCombo>('coach');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const current = user ? comboOf(user.role, coachActive) : 'coach';
 
   useEffect(() => {
     if (user) {
-      setRole(user.role);
+      setCombo(comboOf(user.role, coachActive));
       setError('');
     }
-  }, [user]);
+  }, [user, coachActive]);
 
   if (!user) return null;
-  const changed = role !== user.role;
-  const promoting = (['coach', 'admin', 'super_admin'] as AppRole[]).indexOf(role) > (['coach', 'admin', 'super_admin'] as AppRole[]).indexOf(user.role);
+  const changed = combo !== current;
+  const to = splitCombo(combo);
+  const promoting = LEVEL_ORDER.indexOf(to.role) > LEVEL_ORDER.indexOf(user.role);
+  const demoting = LEVEL_ORDER.indexOf(to.role) < LEVEL_ORDER.indexOf(user.role);
 
   const save = async () => {
     if (!changed || saving) return;
     setSaving(true);
     setError('');
     try {
-      await apiFetch(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { role } });
-      onSaved(`${user.full_name} is now ${ROLE_LABELS[role]}${role !== 'coach' && hasCoachProfile ? ' + Coach' : ''}.`);
+      await apiFetch(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { combo } });
+      onSaved(`${user.full_name} is now ${COMBO_LABELS[combo]}.`);
       onClose();
     } catch (err: any) {
       setError(err.message);
@@ -481,30 +493,31 @@ export const RoleChangeModal: React.FC<{
     <ModalShell title={`Change role · ${user.full_name}`} icon={<Shield className="w-5 h-5 text-blue-600" />} onClose={onClose}>
       <div className="pt-4 space-y-3 text-sm">
         <p className="text-xs text-slate-600">
-          Current role: <b>{ROLE_LABELS[user.role]}{user.role !== 'coach' && hasCoachProfile ? ' + Coach' : ''}</b> · Login ID <span className="font-mono">{user.username}</span> stays the same.
+          Current: <b>{COMBO_LABELS[current]}</b> · Login ID <span className="font-mono">{user.username}</span> stays the same.
         </p>
-        <div className="space-y-2" role="radiogroup" aria-label="New role">
-          {(['coach', 'admin', 'super_admin'] as AppRole[]).map((r) => (
+        <div className="space-y-2" role="radiogroup" aria-label="New account type">
+          {ROLE_COMBOS.map((c) => (
             <label
-              key={r}
-              className={`flex items-start gap-2 p-2.5 rounded-md border cursor-pointer ${role === r ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}
+              key={c}
+              className={`flex items-start gap-2 p-2.5 rounded-md border cursor-pointer ${combo === c ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}
             >
-              <input type="radio" name="new-role" value={r} data-role-option={r} checked={role === r} onChange={() => setRole(r)} className="mt-0.5" />
+              <input type="radio" name="new-role" value={c} data-role-option={c} checked={combo === c} onChange={() => setCombo(c)} className="mt-0.5" />
               <span>
                 <span className="block text-sm font-bold text-slate-900">
-                  {ROLE_LABELS[r]}
-                  {r === user.role && <span className="ml-1 text-[10px] font-semibold text-slate-500">(current)</span>}
+                  {COMBO_LABELS[c]}
+                  {c === current && <span className="ml-1 text-[10px] font-semibold text-slate-500">(current)</span>}
                 </span>
-                <span className="block text-[11px] text-slate-600">{ROLE_EFFECTS[r]}</span>
+                <span className="block text-[11px] text-slate-600">{COMBO_HINTS[c]}</span>
               </span>
             </label>
           ))}
         </div>
         {changed && (
           <div className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
-            {promoting ? 'Promote' : 'Demote'} <b>{user.full_name}</b> from <b>{ROLE_LABELS[user.role]}</b> to <b>{ROLE_LABELS[role]}</b>?
+            {promoting ? 'Promote' : demoting ? 'Demote' : 'Change'} <b>{user.full_name}</b> from <b>{COMBO_LABELS[current]}</b> to <b>{COMBO_LABELS[combo]}</b>?
             {' '}It takes effect immediately. Their classes, students and password are not changed.
-            {role === 'coach' ? ' They keep (or get) a coach profile.' : hasCoachProfile ? ' They keep their Coach role too.' : ''}
+            {splitCombo(current).isCoach && !to.isCoach ? ' Their coaching is paused (coach profile and class history are kept).' : ''}
+            {user.role === 'admin' && user.can_approve_attendance && to.role !== 'admin' ? ' They stop being an attendance approver.' : ''}
           </div>
         )}
         {error && <div id="role-change-error" className="rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{error}</div>}

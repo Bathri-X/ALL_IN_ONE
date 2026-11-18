@@ -13,6 +13,16 @@ import { audit } from '../core/audit';
 const MONTH = /^\d{4}-\d{2}$/;
 /** Engine operations that wipe or rebuild everything: Super Admin only. */
 const SUPER_ONLY = [/^master\/clear-all$/, /^master\/all$/];
+/**
+ * Engine paths that belong to Settings (Engine rules, Master data import summary, Clear all): behind the Settings PIN
+ * when that lock is ON (Group G, requirement 16). Every other engine path is the schedule itself and stays open to staff.
+ */
+export const SETTINGS_ENGINE_PATHS = [/^engine\/settings$/, /^master\/clear-all$/, /^data\/summary$/];
+const settingsEngine = {
+  page: 'settings' as const,
+  when: (ctx: RouteContext) => SETTINGS_ENGINE_PATHS.some((re) => re.test(ctx.params.splat || '')),
+  note: 'Engine rules, Import summary, Clear all',
+};
 /** Engine paths the proxy never forwards (old self-hosted UI, docs, file serving). */
 const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./, /^deleted-records\/[^/]+\/permanent$/, /^master\/all$/];
 /**
@@ -269,10 +279,19 @@ export const scheduleRoutes: RouteDef[] = [
     method,
     path: '/api/schedule/engine/*',
     auth: 'staff',
+    pageIf: settingsEngine,
     summary: `Scheduling engine proxy (${method})`,
     handler: proxy,
   })),
-  { method: 'POST', path: '/api/schedule/upload', auth: 'staff', summary: 'Excel upload to the engine', handler: upload },
+  {
+    method: 'POST',
+    path: '/api/schedule/upload',
+    auth: 'staff',
+    // The master-data Excel is Settings → Master data import; a month plan upload (baseline) is the schedule
+    pageIf: { page: 'settings', when: (ctx) => ctx.body?.target === 'master', note: 'the master-data Excel' },
+    summary: 'Excel upload to the engine',
+    handler: upload,
+  },
   {
     method: 'POST',
     path: '/api/schedule/publish',

@@ -216,6 +216,14 @@ async function main() {
 
   const { data: supers } = await service.from('profiles').select('id').eq('role', 'super_admin').eq('account_status', 'active');
   check('A real Super Admin exists (run "npm run bootstrap" first)', (supers?.length || 0) > 0);
+  // Group G: creating the test accounts is a Settings API (Users). The suite never switches a live lock, so it needs the
+  // Settings lock OFF while it runs.
+  const { data: settingsLock } = await service.from('page_locks').select('enabled').eq('page_key', 'settings').maybeSingle();
+  check('Group G migration applied (the Settings lock exists)', Boolean(settingsLock), 'run npm run db:migrate first');
+  if (settingsLock?.enabled) {
+    console.log('  The Settings lock is ON: turn it off in Settings → Security while the security suite runs, then on again.');
+    process.exit(1);
+  }
 
   // Temp super admin, created directly with the service role (same as bootstrap).
   const superName = `${PREFIX}super`;
@@ -410,7 +418,7 @@ async function main() {
   const restore = await coachA.client.rpc('restore_batches', { p_ids: [aClasses[0].id] });
   check('Coach cannot use admin restore', restore.data?.ok === false);
   const settingsW = await coachA.client.rpc('update_app_settings', { p_coach_can_delete_classes: true, p_coach_can_delete_month: true, p_archive_retention_days: 30 });
-  check('Coach cannot change app settings', settingsW.data?.ok === false);
+  check('Coach cannot change app settings (not callable from the browser since Group G)', Boolean(settingsW.error) || settingsW.data?.ok === false);
 
   section('7. Coaches blocked from admin APIs');
   r = await mk(coachA.token, `${PREFIX}x1`, 'coach');
@@ -990,7 +998,8 @@ async function main() {
     // Page locks: a page whose lock is ON answers 423 with no data until this user unlocks it (no unlock cookie here)
     const { data: locks } = await service.from('page_locks').select('page_key, enabled');
     for (const l of locks || []) {
-      const url = l.page_key === 'contacts' ? '/api/contacts/students' : l.page_key === 'fees' ? `/api/fees/summary?year=${y}&month=${m}` : '/api/records';
+      const url = l.page_key === 'contacts' ? '/api/contacts/students' : l.page_key === 'fees' ? `/api/fees/summary?year=${y}&month=${m}`
+        : l.page_key === 'settings' ? '/api/academy-config/versions' : '/api/records';
       const res = await api('GET', url, admin1.token);
       if (l.enabled) check(`Locked page "${l.page_key}": an Admin without the PIN gets 423 and no data`, res.status === 423 && !Array.isArray(res.json?.rows), `${res.status}`);
       else check(`Page "${l.page_key}" lock is off: the Admin reads it (200)`, res.status === 200, `${res.status}`);
@@ -1028,6 +1037,76 @@ async function main() {
     const leak = await coachA.client.from('staff_contacts').select('*');
     check('…and the coach still cannot read any Contacts record directly', Boolean(leak.error) || (leak.data?.length || 0) === 0);
     await service.from('batches').delete().eq('id', mine.id);
+  }
+
+  section('28. Group G: five role combinations, the owner account, attendance approvers, Settings APIs');
+  {
+    let g = await api('POST', '/api/admin/users', admin1.token, { username: `${PREFIX}admcoach`, full_name: 'ADMIN COACH', password: PW, combo: 'admin_coach' });
+    check('An Admin creates an Admin + Coach account', g.status === 201 && g.json?.user?.combo === 'admin_coach', JSON.stringify(g.json));
+    const acId = g.json?.user?.id;
+    const acCoach = acId ? await service.from('coach_profiles').select('coach_status').eq('user_id', acId).maybeSingle() : null;
+    check('…which has an active coach profile (teaches, submits attendance)', acCoach?.data?.coach_status === 'active');
+    g = await api('POST', '/api/admin/users', admin1.token, { username: `${PREFIX}evilsc`, full_name: 'NOPE', password: PW, combo: 'super_admin_coach' });
+    check('An Admin CANNOT create a Super Admin + Coach account (403)', g.status === 403, `${g.status}`);
+    g = await api('POST', '/api/admin/users', admin1.token, { username: `${PREFIX}oddrole`, full_name: 'NOPE', password: PW, combo: 'owner' });
+    check('Only the five account types exist (400)', g.status === 400, `${g.status}`);
+    g = await api('POST', '/api/admin/users', superS.token, { username: `${PREFIX}supcoach`, full_name: 'SUPER COACH', password: PW, combo: 'super_admin_coach' });
+    check('A Super Admin creates a Super Admin + Coach account', g.status === 201, JSON.stringify(g.json));
+    g = await api('PATCH', `/api/admin/users/${superS.id}`, admin1.token, { availability: 'x' });
+    check('An Admin cannot edit a Super Admin account (403)', g.status === 403, `${g.status}`);
+
+    // The owner account (first Super Admin): another Super Admin is refused before anything is written
+    const { data: st } = await service.from('app_settings').select('recovery_owner_id').eq('id', 1).single();
+    const ownerId = st?.recovery_owner_id as string | null;
+    check('The owner account (first Super Admin) is recorded', Boolean(ownerId));
+    if (ownerId) {
+      const { data: ownerRow } = await service.from('profiles').select('full_name').eq('id', ownerId).single();
+      g = await api('PATCH', `/api/admin/users/${ownerId}`, superS.token, { full_name: ownerRow?.full_name, account_status: 'active' });
+      check('Another Super Admin cannot change the owner account (403)', g.status === 403, `${g.status}`);
+      g = await api('PATCH', `/api/admin/users/${ownerId}`, admin1.token, { full_name: ownerRow?.full_name });
+      check('An Admin cannot change the owner account (403)', g.status === 403, `${g.status}`);
+    }
+
+    // Approvers: only the chosen Admins (and every Super Admin) review attendance; only a Super Admin chooses
+    const before = await api('GET', '/api/attendance/approvers', superS.token);
+    check('A Super Admin opens "Choose approvers"', before.status === 200 && Array.isArray(before.json?.accounts), `${before.status}`);
+    const keep = ((before.json?.accounts || []) as any[]).filter((a) => !a.always && a.approves).map((a) => a.id);
+    g = await api('PUT', '/api/attendance/approvers', admin1.token, { admin_ids: [admin1.id] });
+    check('An Admin cannot choose approvers (403)', g.status === 403, `${g.status}`);
+    g = await api('PUT', '/api/attendance/approvers', superS.token, { admin_ids: [...keep, coachA.id].slice(-3) });
+    check('A coach can never be an approver (400)', g.status === 400, `${g.status}`);
+    const fake = '00000000-0000-4000-8000-000000000000';
+    g = await api('POST', `/api/attendance/requests/${fake}/review`, admin1.token, { approve: [], reject: [] });
+    check('An Admin who is not an approver cannot review attendance (403)', g.status === 403, `${g.status}`);
+    g = await api('POST', '/api/attendance/direct', admin1.token, { student_ids: [], session_id: fake });
+    check('…nor enter attendance directly (403)', g.status === 403, `${g.status}`);
+    if (keep.length < 3) {
+      g = await api('PUT', '/api/attendance/approvers', superS.token, { admin_ids: [...keep, admin1.id] });
+      check('A Super Admin chooses an Admin as approver', g.status === 200, JSON.stringify(g.json));
+      const admin1b = await signIn(`${PREFIX}admin1`);
+      g = await api('POST', `/api/attendance/requests/${fake}/review`, admin1b.token, { approve: [], reject: [] });
+      check('…who then passes the approver check (the request itself does not exist: 404)', g.status === 404, `${g.status} ${JSON.stringify(g.json)}`);
+      g = await api('GET', '/api/nav-counts', admin1b.token);
+      check('…and gets the Approvals badge', g.status === 200 && g.json?.can_approve === true);
+      g = await api('PUT', '/api/attendance/approvers', superS.token, { admin_ids: keep });
+      check('The approver list is put back as it was', g.status === 200);
+      const { data: logs } = await service.from('audit_logs').select('id').eq('action', 'attendance.approvers_changed').gte('action_timestamp', new Date(Date.now() - 10 * 60 * 1000).toISOString());
+      check('Approver changes are in the audit log', (logs?.length || 0) >= 2);
+    } else {
+      console.log('  ℹ Three Admin approvers are already chosen: the "becomes an approver" checks are skipped (the list is not changed).');
+    }
+    g = await api('GET', '/api/nav-counts', coachA.token);
+    check('Coaches get no Approvals badge (403)', g.status === 403, `${g.status}`);
+
+    // Settings writes: through the server only (behind the Settings PIN), never from the browser
+    const brw = await admin1.client.rpc('update_validation_settings', { p_contacts_required: null, p_records_required: null });
+    check('Settings functions are not callable from the browser any more', Boolean(brw.error));
+    g = await api('PUT', '/api/settings/validation', coachA.token, { contacts_required: true });
+    check('Coaches cannot change Settings (403)', g.status === 403, `${g.status}`);
+    g = await api('PUT', '/api/settings/fees-module', admin1.token, { enabled: true });
+    check('An Admin cannot switch modules (Super Admin only, 403)', g.status === 403, `${g.status}`);
+    const lockRows = await api('GET', '/api/locks', admin1.token);
+    check('Settings is the fourth page lock', (lockRows.json?.locks || []).some((l: any) => l.page === 'settings'));
   }
 
   section('20. Audit log');

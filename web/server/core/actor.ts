@@ -14,6 +14,11 @@ export interface Actor {
   email: string;
   /** Has an active coach profile (multi-role: an Admin can also coach). */
   isCoach: boolean;
+  /**
+   * May approve / reject / enter / reverse attendance (Group G): every Super Admin, and an Admin a Super Admin chose on
+   * the Approvals page. The database re-checks it (public.require_approver).
+   */
+  canApprove: boolean;
 }
 
 export const isStaff = (a: Pick<Actor, 'role'>) => a.role === 'admin' || a.role === 'super_admin';
@@ -29,7 +34,7 @@ export async function resolveActor(authorization?: string | null): Promise<Actor
 
   const { data: profile, error } = await admin
     .from('profiles')
-    .select('id, role, username, full_name, account_status, coach_profiles!coach_profiles_user_id_fkey(coach_status)')
+    .select('id, role, username, full_name, account_status, can_approve_attendance, coach_profiles!coach_profiles_user_id_fkey(coach_status)')
     .eq('id', userData.user.id)
     .maybeSingle();
   if (error) throw new HttpError(500, 'Could not load your profile.');
@@ -43,5 +48,6 @@ export async function resolveActor(authorization?: string | null): Promise<Actor
     fullName: profile.full_name,
     email: userData.user.email || usernameToAuthEmail(profile.username),
     isCoach: coachStatus === 'active',
+    canApprove: profile.role === 'super_admin' || (profile.role === 'admin' && (profile as any).can_approve_attendance === true),
   };
 }

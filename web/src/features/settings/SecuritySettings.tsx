@@ -27,6 +27,14 @@ const ACTION_TEXT: Record<string, string> = {
   pin_change_failed: 'PIN change refused', recovery_requested: 'Reset link requested', recovery_completed: 'Reset completed', recovery_failed: 'Reset link refused',
 };
 
+/** What each lock covers (shown on its card). */
+const LOCK_SCOPE: Record<LockKey, string> = {
+  contacts: 'The Contacts page and the Contact tab of every profile.',
+  records: 'The Achievements page and the Achievements tab of every profile.',
+  fees: 'The Fees page, the Fees tab of every profile and the fee totals on Today.',
+  settings: 'The whole Settings page — every tab (Academy, Configuration, Engine rules, Security, Import, Validation, Deletion & archive) — and every settings API, including creating and editing accounts (Users).',
+};
+
 /** Settings → Page locks & PINs (Super Admin only; the route and every API refuse others). */
 export const SecuritySettings: React.FC = () => {
   const [data, setData] = useState<Overview | null>(null);
@@ -48,9 +56,9 @@ export const SecuritySettings: React.FC = () => {
   return (
     <div className="space-y-4">
       <Alert tone="info">
-        Each locked page asks for its own 6-digit PIN before showing anything — also for Super Admins. Unlocking lasts while someone keeps working (30 minutes idle, 8 hours at most). Changing a PIN or a lock signs everyone out of that page.
+        Each locked page asks for its own 6-digit PIN before showing anything — also for Super Admins. Unlocking lasts while someone keeps working (30 minutes idle, 8 hours at most). Changing a PIN or a lock signs everyone out of that page. The four PINs must all be different. Give a PIN only to the people who should open that page.
       </Alert>
-      <div className="grid lg:grid-cols-3 gap-4">
+      <div className="grid md:grid-cols-2 2xl:grid-cols-4 gap-4">
         {data.locks.map((l) => (
           <LockCard key={l.page} info={l} onChanged={load} />
         ))}
@@ -76,6 +84,7 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
 
   const toggle = async (enabled: boolean) => {
     setMsg(null);
+    if (info.page === 'settings' && enabled && !window.confirm('Turn on the Settings lock? Settings will ask for the Settings PIN straight away — also for you. Make sure you know the PIN.')) return;
     try {
       await apiFetch(`/api/security/locks/${info.page}`, { method: 'PUT', body: { enabled } });
       notifyLocksChanged();
@@ -117,6 +126,7 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
         subtitle={info.pin_set ? `PIN set ${info.pin_set_at ? new Date(info.pin_set_at).toLocaleDateString() : ''}` : 'No PIN yet'}
         action={<Badge tone={info.enabled ? 'success' : 'neutral'}>{info.enabled ? 'Locked' : 'Off'}</Badge>}
       />
+      <p className="text-xs text-fg-muted mb-3">{LOCK_SCOPE[info.page]}</p>
       <Toggle checked={info.enabled} disabled={!info.pin_set} onChange={toggle} label={`Lock ${label}`} description={info.pin_set ? `${info.active_sessions} open unlock session(s)` : 'Set a PIN first'} />
       <form onSubmit={savePin} className="mt-4 space-y-2 border-t border-border pt-4">
         <div className="text-sm font-medium text-fg flex items-center gap-1.5">

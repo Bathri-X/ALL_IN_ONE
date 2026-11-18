@@ -19,13 +19,16 @@ export const academyConfigRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/academy-config',
     auth: 'staff',
-    summary: 'Academy Configuration (batch types, levels, hours, morning, tournaments, quota)',
+    // Read by every form (batch types, levels, hours): stays open to staff when Settings is locked — the configuration
+    // itself is not secret (the browser may read academy_config_json() too). Changing it needs the Settings PIN.
+    summary: 'Academy Configuration (batch types, levels, hours, morning, tournaments, quota) — read by every form',
     handler: async () => ok({ success: true, config: await getAcademyConfig() }),
   },
   {
     method: 'POST',
     path: '/api/academy-config/preview',
     auth: 'staff',
+    page: 'settings',
     summary: 'Check a proposed configuration: errors and what it would affect (changes nothing)',
     handler: async (ctx) => {
       const { data, error } = await getAdmin().rpc('academy_config_preview', { p: asConfig(ctx.body) });
@@ -37,6 +40,7 @@ export const academyConfigRoutes: RouteDef[] = [
     method: 'PUT',
     path: '/api/academy-config',
     auth: 'staff',
+    page: 'settings',
     summary: 'Save the configuration (version check, impact confirmation, audited)',
     handler: async (ctx) => {
       const version = Number(ctx.body?.version);
@@ -63,6 +67,7 @@ export const academyConfigRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/academy-config/versions',
     auth: 'staff',
+    page: 'settings',
     summary: 'Configuration history (who changed what, when, why)',
     handler: async () => {
       const admin = getAdmin();

@@ -48,7 +48,7 @@ function useLocked<T>(url: string | null): Locked<T> {
 
 /** Admin landing: the Command Center (NAVIGATION.md → Today). */
 export const StaffToday: React.FC = () => {
-  const { settings, profile } = useAuth();
+  const { settings, profile, canApprove } = useAuth();
   const [d, setD] = useState<TodayData | null>(null);
   const [attention, setAttention] = useState<number | undefined>(undefined);
   const [error, setError] = useState('');
@@ -99,7 +99,7 @@ export const StaffToday: React.FC = () => {
       <PageHeader title="Today" description={`${now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · good ${now.getHours() < 12 ? 'morning' : now.getHours() < 17 ? 'afternoon' : 'evening'}, ${profile?.full_name.split(' ')[0]}`} />
       <div className="flex flex-wrap gap-2 mb-4">
         <Link to="/students?new=1"><Button size="sm" icon={<UserPlus className="w-4 h-4" />}>Student</Button></Link>
-        <Link to="/approvals?tab=direct"><Button size="sm" icon={<ClipboardCheck className="w-4 h-4" />}>Record attendance</Button></Link>
+        {canApprove && <Link to="/approvals?tab=direct"><Button size="sm" icon={<ClipboardCheck className="w-4 h-4" />}>Record attendance</Button></Link>}
         <Link to="/achievements?new=1"><Button size="sm" icon={<Trophy className="w-4 h-4" />}>New tournament record</Button></Link>
         {settings?.fees_module_enabled !== false && <Link to="/fees"><Button size="sm" icon={<BadgeIndianRupee className="w-4 h-4" />}>Record payment</Button></Link>}
         <Link to="/month-end"><Button size="sm" variant="ghost" icon={<CalendarDays className="w-4 h-4" />}>Month-end close</Button></Link>
@@ -129,8 +129,15 @@ export const StaffToday: React.FC = () => {
           <ScheduleCard />
 
           <Card>
-            <CardHeader icon={<CheckSquare className="w-4 h-4" />} title="Approvals waiting" action={<Badge tone={d.approvals.count ? 'warning' : 'success'}>{d.approvals.count}</Badge>} />
-            {d.approvals.count === 0 ? <Done text="Nothing to approve" /> : (
+            <CardHeader icon={<CheckSquare className="w-4 h-4" />} title={canApprove ? 'Approvals waiting' : 'My requests waiting'} subtitle={canApprove ? undefined : 'An approver reviews them'} action={<Badge tone={d.approvals.count ? 'warning' : 'success'}>{d.approvals.count}</Badge>} />
+            {d.approvals.count === 0 ? <Done text={canApprove ? 'Nothing to approve' : 'Nothing waiting'} /> : !canApprove ? (
+              <>
+                <ul className="text-sm space-y-1 mb-3">
+                  {d.approvals.top.map((r) => <li key={r.id} className="truncate text-fg">{new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(r.start_time)} · {r.batch_label}</li>)}
+                </ul>
+                <Link to="/more/requests"><Button size="sm">My Requests</Button></Link>
+              </>
+            ) : (
               <>
                 <ul className="text-sm space-y-1 mb-3">
                   {d.approvals.top.map((r) => <li key={r.id} className="truncate text-fg">{displayCoachName(r.coach?.full_name)} · {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(r.start_time)}</li>)}
@@ -150,7 +157,7 @@ export const StaffToday: React.FC = () => {
                 <ul className="text-sm space-y-1 mb-3">
                   {d.not_submitted.slice(0, 6).map((s) => <li key={s.id} className="truncate text-fg">{displayCoachName(s.coach_name)} · {new Date(`${s.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(s.start_time)} · {s.batch_label}</li>)}
                 </ul>
-                <Link to="/approvals?tab=direct"><Button size="sm">Enter directly</Button></Link>
+                {canApprove && <Link to="/approvals?tab=direct"><Button size="sm">Enter directly</Button></Link>}
               </>
             )}
           </Card>

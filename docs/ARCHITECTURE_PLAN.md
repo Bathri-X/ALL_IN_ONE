@@ -1,6 +1,6 @@
 # Architecture plan — integration & expansion (prompt.md Steps 1–8; Step 7 = 7a + 7b since 2026-11-17)
 
-Status: **approved by the owner 2026-11-16; Groups B–E built; Group F (Step 8) built 2026-11-18 except the race test and the browser pass.** Groups B–F follow this plan; any change is made here
+Status: **approved by the owner 2026-11-16; Groups B–E built; Group F (Step 8) built 2026-11-18 except the race test and the browser pass; Group G (Step 9, roles / approvers / Settings lock) built 2026-11-18 — see §9 Step 9.** Groups B–F follow this plan; any change is made here
 and explained in `DECISIONS.md`. **2026-11-17: Group E now has two steps.** Step 7a is the owner's student lifecycle + FIDE
 history request (`docs/features/06_student_lifecycle_and_fide.md`, prompt.md requirement 15); Step 7b is the Audit page.
 
@@ -646,6 +646,60 @@ security suite updated and run, the remaining FEATURE_MAP rows built (no migrati
 `/api/class-reports/markers`, `/api/class-logs/:id/students`, `/api/attendance/status-summary`). Not run: the two-connection
 race test and the browser mobile / accessibility pass (U3 ⚠️). DECISIONS.md, Group F entries.
 
+### Step 9 — Roles, approvers & Settings lock (Group G) — prompt.md requirement 16, FEATURE_MAP H1–H11
+
+**Built 2026-11-18.** Owner answers Q56–Q63 (2026-11-18). Extends what exists: the accounts routes, multi-role accounts
+(C0.04), the attendance review functions and the page-lock feature. No second account, approval or lock system.
+
+**Database** — one migration, `20261128000000_roles_approvers_settings_lock.sql` (idempotent; a DB test re-runs it):
+1. **Owner account** = `app_settings.recovery_owner_id` (the first Super Admin, set by `npm run bootstrap`; also the
+   PIN-recovery owner). Back-filled once, if empty, with the earliest active Super Admin that is not a `zz_test_` account.
+   Triggers: the owner id never changes once set; the owner's profile is never deleted and its role, status and login ID
+   never change (service role included). `owner_account_id()`.
+2. **Five role combinations** = `profiles.role` × an active coach profile: `account_combo()`. `account_action_check(actor,
+   target, action, new_role)` = the one account rule (NULL or the refusal text), asked by the server before every account
+   write: Admin / Super Admin only; only a Super Admin creates a Super Admin (+ Coach) or gives that role; an Admin never
+   manages a Super Admin; role changes Super Admin only, never their own; nobody else changes the owner account; the
+   owner never changes its own role / status and never resets its own password (Change password only).
+3. **Approvers**: `profiles.can_approve_attendance` · `actor_can_approve()` (every Super Admin; an Admin only with the
+   flag; never inactive accounts) · `require_approver()` · `attendance_approver_list()` · `attendance_set_approvers()`
+   (Super Admin only; active Admin / Admin + Coach accounts; at most 3; fewer than 2 = a warning; one audit row before →
+   after) · trigger: the flag is cleared (and audited) when the account stops being an active Admin. The five review
+   functions (`attendance_review`, `_approve_matching`, `_direct`, `_reverse`, `_correct`) require an approver; the old
+   "not your own request" block is gone (Q59).
+4. **Settings lock**: `page_locks` accepts `settings` (row added: off, no PIN). The existing lock functions already handle
+   any page: own PIN different from the other three, sessions, rate limits, recovery, audit. The five Settings functions
+   the browser called directly (`update_academy_settings`, `set_fees_module`, `update_validation_settings`,
+   `update_app_settings`, `change_delete_pin`) are revoked from the browser; `settings_call(actor, fn, args)` (service
+   role) runs them as the person (same checks, same audit rows).
+
+**Server**
+- `Actor.canApprove`; router auth level **`approver`**; **`pageIf`** = a page lock for some requests of a route only
+  (enforced by the router before the handler, listed in the matrix).
+- **`page: 'settings'`**: `/api/settings/*` (new: academy, fees-module, validation, deletion, delete-pin), Academy
+  Configuration save / preview / versions, `/api/security/*` except the two e-mailed links (recover, verify), `/api/admin/*`
+  (accounts = Users, export), `/api/coach-priority/:level`. `pageIf`: the engine proxy's `engine/settings`,
+  `data/summary`, `master/clear-all`; the master-data Excel upload. Stay open to staff (read by other pages / schedule
+  work): `GET /api/academy-config`, coach scheduling, holidays, the rest of the engine proxy.
+- Accounts: `combo` (one of five) on create and on Change role; Admins create Coach / Admin / Admin + Coach only; owner
+  permanent. Attendance: review / approve-matching / direct / reverse / correct = `approver`; `GET /api/attendance/approvers`
+  (approver), `PUT` (Super Admin); requests list, sidebar badge and Today's card: everything for approvers, own requests
+  for everyone else.
+- Coaches: the offline registry test fails if any write route a coach can reach is not on the own-work list (Finish
+  class, withdraw, class-log students, own profile / password, sign-out).
+
+**Screens**: account form "Account type" (the five, filtered by who creates) · Change role with the five · owner /
+approver marks, no manage buttons on the owner account for others · Approvals → **Choose approvers** · Approvals and its
+badge for approvers only, **My Requests** in the sidebar for other teaching staff · Settings → Security: fourth lock card
+(what each lock covers) · the whole Settings page inside `LockGate page="settings"` · Settings → **Users** (the same
+account lists as People → Coaches) · Coaches page: account changes ask for the Settings PIN when locked · any 423 re-shows
+the PIN screen of that page.
+
+**Tests**: offline registry + guards (Settings APIs declare the lock, e-mailed links stay open, `pageIf`, approver routes,
+coach own-work allow-list), DB `roles.test.ts` (12: re-run + back-fill, five combinations, account rules, owner guard in
+the database, approvers, Settings functions server-only, coach writes), updated lock / attendance / core / absences /
+profile tests, unit `roles.test.ts`, live suite section 28 (runs once the migration is applied; never toggles a live lock).
+
 | Group | Steps | Model · effort |
 |---|---|---|
 | B | 1 · 2 · 3 | Opus 5.5 · xhigh |
@@ -653,3 +707,4 @@ race test and the browser mobile / accessibility pass (U3 ⚠️). DECISIONS.md,
 | D | 5 · 6 | Opus 5.5 · xhigh |
 | E | 7a · 7b | Opus 5.5 · xhigh (was Sonnet 5.5 · high before 7a was added, 2026-11-17 — Q54) |
 | F | 8 | Opus 5.5 · max |
+| G | 9 | Opus 5.5 · xhigh |

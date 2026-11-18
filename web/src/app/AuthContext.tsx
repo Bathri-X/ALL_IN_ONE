@@ -16,6 +16,10 @@ export interface AuthState {
   isStaff: boolean;
   isSuperAdmin: boolean;
   isCoach: boolean;
+  /** Group G: may approve attendance (every Super Admin; an Admin only when chosen on the Approvals page). */
+  canApprove: boolean;
+  /** This account is the academy owner's (the first Super Admin): permanent. */
+  isOwner: boolean;
   reloadProfile: () => Promise<void>;
   reloadSettings: () => Promise<void>;
   signOut: (notice?: string) => Promise<void>;
@@ -107,6 +111,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isStaff: isStaffRole(profile?.role),
       isSuperAdmin: profile?.role === 'super_admin',
       isCoach: Boolean(coachProfile),
+      canApprove: profile?.role === 'super_admin' || (profile?.role === 'admin' && profile?.can_approve_attendance === true),
+      isOwner: Boolean(profile && settings?.recovery_owner_id && profile.id === settings.recovery_owner_id),
       reloadProfile: async () => {
         if (authUserId) await loadProfile(authUserId);
       },

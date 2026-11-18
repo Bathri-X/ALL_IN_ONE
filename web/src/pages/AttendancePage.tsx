@@ -1,3 +1,4 @@
+import { useAuth } from '../app/AuthContext';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, RotateCcw, Save } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../shared/names';
@@ -116,6 +117,8 @@ export const StudentAttendanceDrawer: React.FC<{ row: QuotaRow; month: string; o
 );
 
 export const StudentAttendancePanel: React.FC<{ studentId: string; month: string; initialQuota: number | null; onChanged?: () => void }> = ({ studentId, month, initialQuota, onChanged }) => {
+  // Group G: only attendance approvers reverse official records (the server and database refuse others)
+  const { canApprove } = useAuth();
   const [records, setRecords] = useState<AttendanceRecord[] | null>(null);
   const [quota, setQuota] = useState(initialQuota === null ? '' : String(initialQuota));
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
@@ -180,7 +183,7 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
           {r.status === 'reversed' ? ` · reversed: ${r.reverse_reason}` : ''}
         </span>
       </span>
-      {r.status === 'active' && (
+      {r.status === 'active' && canApprove && (
         <Button size="sm" variant="ghost" icon={<RotateCcw className="w-3.5 h-3.5" />} onClick={() => setReversing(r)}>
           Reverse
         </Button>

@@ -4,10 +4,13 @@
  *   auth: 'public'      no sign-in (health/config only)
  *         'user'        any active account (coach, admin, super admin)
  *         'staff'       Admin or Super Admin
+ *         'approver'    an attendance approver: every Super Admin, and the Admins a Super Admin chose (Group G)
  *         'super_admin' Super Admin only
- *   page: 'contacts' | 'records' | 'fees'
+ *   page: 'contacts' | 'records' | 'fees' | 'settings'
  *         → requirePageAccess(page): role check, then (if that page's lock is ON) a valid unlock
  *           session for THIS user + THIS page, else 423 with no data.
+ *   pageIf: the same check, only for the requests it matches (a route that is a settings API for some paths only,
+ *           e.g. the engine proxy's rule settings). Enforced here, before the handler, like `page`.
  *
  * scripts/test-security.ts and server/router.test.ts check the registry itself (e.g. every route that
  * touches a sensitive module declares its page), so a forgotten guard fails the tests.
@@ -19,7 +22,7 @@ import { isStaff } from './actor';
 import type { LockKey } from './locks';
 import { rateLimit, limitFor } from '../security';
 
-export type AuthLevel = 'public' | 'user' | 'staff' | 'super_admin';
+export type AuthLevel = 'public' | 'user' | 'staff' | 'approver' | 'super_admin';
 
 export interface RouteContext {
   req: ApiRequest;
@@ -37,6 +40,8 @@ export interface RouteDef {
   path: string;
   auth: AuthLevel;
   page?: LockKey;
+  /** A page lock that applies only to the requests `when` matches (`note` says which, for the permission matrix). */
+  pageIf?: { page: LockKey; when: (ctx: RouteContext) => boolean; note: string };
   /** Short description used in the generated permission matrix (docs/SECURITY_MATRIX.md). */
   summary: string;
   handler: (ctx: RouteContext) => Promise<ApiResponse>;
@@ -130,8 +135,12 @@ export class Router {
       if (r.auth !== 'public') {
         ctx.actor = await this.guards.resolveActor(req.authorization);
         if (r.auth === 'staff' && !isStaff(ctx.actor)) throw new HttpError(403, 'Admins only.', 'forbidden');
+        if (r.auth === 'approver' && !(isStaff(ctx.actor) && ctx.actor.canApprove)) {
+          throw new HttpError(403, 'Only the chosen attendance approvers can do this. Ask a Super Admin.', 'not_approver');
+        }
         if (r.auth === 'super_admin' && ctx.actor.role !== 'super_admin') throw new HttpError(403, 'Super Admin only.', 'forbidden');
         if (r.page) await this.guards.requirePageAccess(ctx, r.page);
+        else if (r.pageIf && r.pageIf.when(ctx)) await this.guards.requirePageAccess(ctx, r.pageIf.page);
       }
       const res = await r.handler(ctx);
       return withCookies(res, ctx.setCookies);
