@@ -88,7 +88,7 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
           <GraduationCap className="w-4 h-4 text-blue-600" />
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-500">My Coach Profile</div>
-            <div className="text-[11px] text-slate-500">{rolesLabel(profile.role, Boolean(coachProfile))}</div>
+            <div className="text-[11px] text-slate-500">{rolesLabel(profile.role, coachProfile?.coach_status === 'active')}</div>
           </div>
         </div>
         <div className="flex items-center gap-2">

@@ -10,7 +10,7 @@ import { getSupabase } from '../../lib/supabase';
 import { apiFetch } from '../../lib/api';
 import { getTodayString } from '../../lib/dateUtils';
 import { AppRole, AppSettings, AuditLogEntry, CoachProfile, DashboardStats, UserProfile, ROLE_LABELS, rolesLabel } from '../../types';
-import { UserFormModal, ResetPasswordModal, ModalShell, CoachProfileModal, RoleChangeModal } from './AccountModals';
+import { UserFormModal, ResetPasswordModal, ModalShell, CoachProfileModal, RoleChangeModal, impactText } from './AccountModals';
 import { listCoachProfiles, saveCoachProfile } from '../../lib/coaches';
 import { AdminClasses, AdminArchive } from './AdminClasses';
 import { SyllabusPanel } from '../SyllabusPanel';
@@ -92,7 +92,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const flash = useCallback((msg: string) => {
     setToast(msg);
     window.clearTimeout(toastTimer.current); // an older message's timer must not hide a newer one
-    toastTimer.current = window.setTimeout(() => setToast(''), 4000);
+    toastTimer.current = window.setTimeout(() => setToast(''), msg.length > 70 ? 10000 : 4000);
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
@@ -138,8 +138,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     const next = p.account_status === 'active' ? 'inactive' : 'active';
     if (next === 'inactive' && !window.confirm(`Deactivate ${p.full_name} (${p.username})? They will be signed out and unable to log in.`)) return;
     try {
-      await apiFetch(`/api/admin/users/${p.id}`, { method: 'PATCH', body: { account_status: next } });
-      flash(`${p.username} is now ${next}.`);
+      const r = await apiFetch<{ impact?: { upcoming_classes: number; students_assigned: number } }>(`/api/admin/users/${p.id}`, { method: 'PATCH', body: { account_status: next } });
+      flash(`${p.username} is now ${next}.${impactText(r.impact)}`);
       load();
     } catch (e: any) {
       setError(e.message);
@@ -151,8 +151,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     const next = current === 'active' ? 'inactive' : 'active';
     if (next === 'inactive' && !window.confirm(`Set ${p.full_name}'s coaching status to inactive? They keep their login and admin access, but can't be assigned new classes.`)) return;
     try {
-      await saveCoachProfile(p.id, { coach_status: next });
-      flash(`${p.username}: coaching status is now ${next}.`);
+      const r = await saveCoachProfile(p.id, { coach_status: next });
+      flash(`${p.username}: coaching status is now ${next}.${impactText(r.impact)}`);
       load();
       if (p.id === profile.id) onMyCoachProfileChanged?.();
     } catch (e: any) {
@@ -454,7 +454,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                     <li key={c.id} className="p-2.5 rounded border border-slate-200 bg-slate-50/60 flex justify-between gap-2">
                       <span>
                         <b>{displayCoachName(c.full_name)}</b> <span className="font-mono text-slate-500">{c.username}</span>
-                        <span className="block text-[10px] text-slate-500">{rolesLabel(c.role, true)}</span>
+                        <span className="block text-[10px] text-slate-500">{rolesLabel(c.role, coachingOn(c))}</span>
                         <span className="block text-slate-600">{c.availability || 'No availability set'}</span>
                       </span>
                       <StatusPill status={coachActive(c) ? 'active' : 'inactive'} />

@@ -150,8 +150,9 @@ export const ROLE_LABELS: Record<AppRole, string> = {
 };
 
 /** "Super Admin + Coach", "Admin + Coach", "Admin" or "Coach". */
-export const rolesLabel = (role: AppRole, hasCoachProfile: boolean) =>
-  isStaffRole(role) && hasCoachProfile ? `${ROLE_LABELS[role]} + Coach` : ROLE_LABELS[role];
+/** The account type shown everywhere. `coaching` = the coach profile is ACTIVE (a paused one is not "+ Coach"). */
+export const rolesLabel = (role: AppRole, coaching: boolean) =>
+  isStaffRole(role) && coaching ? `${ROLE_LABELS[role]} + Coach` : ROLE_LABELS[role];
 
 /** Can this person be given classes right now? */
 export const isActiveCoach = (p: Pick<UserProfile, 'account_status'>, c?: Pick<CoachProfile, 'coach_status'> | null) =>

@@ -445,6 +445,16 @@ export const ResetPasswordModal: React.FC<{ user: UserProfile | null; onClose: (
   );
 };
 
+/** What stopping someone's coaching affects, in one sentence ("" when nothing). */
+export function impactText(impact?: { upcoming_classes: number; students_assigned: number }): string {
+  if (!impact || (!impact.upcoming_classes && !impact.students_assigned)) return '';
+  const parts = [
+    impact.upcoming_classes ? `${impact.upcoming_classes} upcoming class${impact.upcoming_classes === 1 ? '' : 'es'} now need a new coach (Schedule → Action Center)` : '',
+    impact.students_assigned ? `${impact.students_assigned} student${impact.students_assigned === 1 ? '' : 's'} still list them as assigned coach (Students)` : '',
+  ].filter(Boolean);
+  return ` ${parts.join('; ')}.`;
+}
+
 // ───────────────────────────── Change role (Super Admin only): one of the five combinations ─────────────────────────────
 const LEVEL_ORDER: AppRole[] = ['coach', 'admin', 'super_admin'];
 
@@ -478,8 +488,8 @@ export const RoleChangeModal: React.FC<{
     setSaving(true);
     setError('');
     try {
-      await apiFetch(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { combo } });
-      onSaved(`${user.full_name} is now ${COMBO_LABELS[combo]}.`);
+      const r = await apiFetch<{ impact?: { upcoming_classes: number; students_assigned: number } }>(`/api/admin/users/${user.id}`, { method: 'PATCH', body: { combo } });
+      onSaved(`${user.full_name} is now ${COMBO_LABELS[combo]}.${impactText(r.impact)}`);
       onClose();
     } catch (err: any) {
       setError(err.message);

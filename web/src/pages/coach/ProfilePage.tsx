@@ -39,7 +39,7 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Profile & password" description={`${profile.full_name} · ${profile.username} · ${rolesLabel(profile.role, Boolean(coachProfile))}`} />
+      <PageHeader title="Profile & password" description={`${profile.full_name} · ${profile.username} · ${rolesLabel(profile.role, coachProfile?.coach_status === 'active')}`} />
       <div className="grid md:grid-cols-2 gap-4">
         <Card>
           <CardHeader title="My details" subtitle="Visible to Admins for scheduling." />

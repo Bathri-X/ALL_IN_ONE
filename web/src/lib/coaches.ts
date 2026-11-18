@@ -33,7 +33,7 @@ export async function listCoachProfiles(): Promise<CoachProfile[]> {
 export async function saveCoachProfile(
   userId: string,
   fields: { coach_status?: 'active' | 'inactive'; specialization?: string; experience?: string; availability?: string }
-): Promise<{ created: boolean }> {
+): Promise<{ created: boolean; impact?: { upcoming_classes: number; students_assigned: number } }> {
   return apiFetch(`/api/admin/users/${userId}/coach`, { method: 'PUT', body: fields });
 }
 

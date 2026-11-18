@@ -114,7 +114,7 @@ export const AppShell: React.FC = () => {
             </button>
           </div>
         ) : (
-          <AccountBox name={profile.full_name} role={rolesLabel(profile.role, Boolean(coachProfile))} onSignOut={() => signOut()} />
+          <AccountBox name={profile.full_name} role={rolesLabel(profile.role, isCoach)} onSignOut={() => signOut()} />
         )}
       </aside>
 
@@ -130,7 +130,7 @@ export const AppShell: React.FC = () => {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto">{sidebar}</div>
-            <AccountBox name={profile.full_name} role={rolesLabel(profile.role, Boolean(coachProfile))} onSignOut={() => signOut()} />
+            <AccountBox name={profile.full_name} role={rolesLabel(profile.role, isCoach)} onSignOut={() => signOut()} />
           </aside>
         </div>
       )}

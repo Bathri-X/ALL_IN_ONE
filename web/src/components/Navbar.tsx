@@ -29,7 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onGoToToday,
 }) => {
   const staff = isStaffRole(profile.role);
-  const roles = rolesLabel(profile.role, Boolean(coachProfile));
+  const roles = rolesLabel(profile.role, coachProfile?.coach_status === 'active');
 
   return (
     <header

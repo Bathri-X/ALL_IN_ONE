@@ -110,7 +110,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       settings,
       isStaff: isStaffRole(profile?.role),
       isSuperAdmin: profile?.role === 'super_admin',
-      isCoach: Boolean(coachProfile),
+      // Coaching only while the coach profile is ACTIVE: an account changed to plain Admin / Super Admin keeps its (paused)
+      // coach profile and history, but is no longer a coach anywhere (nav, My Workspace, labels).
+      isCoach: coachProfile?.coach_status === 'active',
       canApprove: profile?.role === 'super_admin' || (profile?.role === 'admin' && profile?.can_approve_attendance === true),
       isOwner: Boolean(profile && settings?.recovery_owner_id && profile.id === settings.recovery_owner_id),
       reloadProfile: async () => {

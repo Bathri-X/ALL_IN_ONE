@@ -82,6 +82,22 @@ async function assertCanManage(actor: Actor, target: { id: string; role: Role },
   await assertAllowed(actor, target.id, action, newRole);
 }
 
+/**
+ * What stopping someone's coaching affects (role change to plain Admin / Super Admin, coaching paused, account deactivated):
+ * their upcoming published classes — the engine no longer has them as a coach, so the Action Center lists each one as
+ * "Coach removed — classes need a new coach" — and the current students assigned to them. Counts only (no names).
+ */
+export interface CoachingImpact { upcoming_classes: number; students_assigned: number }
+async function coachingImpact(id: string): Promise<CoachingImpact> {
+  const admin = getAdmin();
+  const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10); // IST date
+  const [cls, st] = await Promise.all([
+    admin.from('class_sessions').select('id', { count: 'exact', head: true }).eq('coach_id', id).gte('class_date', today).eq('status', 'scheduled'),
+    admin.from('students').select('id', { count: 'exact', head: true }).eq('assigned_coach_id', id).eq('status', 'current'),
+  ]);
+  return { upcoming_classes: cls.count || 0, students_assigned: st.count || 0 };
+}
+
 /** Is this account's coaching active? (decides "+ Coach" in the five combinations) */
 async function coachActive(id: string): Promise<boolean> {
   const { data } = await getAdmin().from('coach_profiles').select('coach_status').eq('user_id', id).maybeSingle();
@@ -216,13 +232,14 @@ async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
 
 async function updateUser(actor: Actor, id: string, body: any): Promise<ApiResponse> {
   const target = await loadTarget(id);
+  const wasCoaching = await coachActive(id);
   // Change role (Super Admin): one of the five combinations = admin level + the coach role
   let wantCoach: boolean | undefined;
   let fromCombo: RoleCombo | undefined;
   if (body?.combo !== undefined) {
     if (!isRoleCombo(body.combo)) throw new HttpError(400, 'Choose one of the five account types.');
     const s = splitCombo(body.combo);
-    fromCombo = comboOf(target.role, await coachActive(id));
+    fromCombo = comboOf(target.role, wasCoaching);
     if (body.combo !== fromCombo) {
       body = { ...body, role: s.role };
       wantCoach = s.isCoach;
@@ -317,21 +334,28 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
       await admin.from('coach_profiles').update({ coach_status: 'inactive' }).eq('user_id', id);
     }
     const toCombo = comboOf(finalRole, wantCoach || finalRole === 'coach');
+    const stoppedCoaching = existing?.coach_status === 'active' && !(wantCoach || finalRole === 'coach');
+    const impact = stoppedCoaching ? await coachingImpact(id) : null;
     await audit(actor.id, 'account.role_changed', 'profile', id, {
       username: target.username,
       name: target.full_name,
       changes: { account_type: { from: fromCombo ? COMBO_LABELS[fromCombo] : target.role, to: COMBO_LABELS[toCombo] } },
+      ...(impact ? { coaching_stopped: impact } : {}),
     });
-    if (!Object.keys(patch).length) return ok({ success: true, combo: toCombo });
+    if (!Object.keys(patch).length) return ok({ success: true, combo: toCombo, ...(impact ? { impact } : {}) });
   }
 
+  // Deactivating a coaching account (or a role change that ends coaching) — report what needs a new coach
+  const stopsCoaching = wasCoaching && ((statusChanged && patch.account_status === 'inactive') || (wantCoach === false && patch.role !== 'coach'));
+  const impact = stopsCoaching ? await coachingImpact(id) : null;
   await audit(actor.id, statusChanged ? `account.${patch.account_status === 'active' ? 'activate' : 'deactivate'}` : 'account.update', 'profile', id, {
     username: target.username,
     changes: Object.keys(patch),
     ...(patch.role ? { from_role: target.role, to_role: patch.role } : {}),
+    ...(impact && (impact.upcoming_classes || impact.students_assigned) ? { coaching_stopped: impact } : {}),
   });
 
-  return ok({ success: true });
+  return ok({ success: true, ...(impact ? { impact } : {}) });
 }
 
 // ───────────────────────────── Coach profiles (the COACH role) ─────────────────────────────
@@ -431,7 +455,8 @@ async function upsertCoach(actor: Actor, id: string, body: any): Promise<ApiResp
     }
   }
 
-  return ok({ success: true, created: !existing }, existing ? 200 : 201);
+  const paused = existing?.coach_status === 'active' && fields.coach_status === 'inactive';
+  return ok({ success: true, created: !existing, ...(paused ? { impact: await coachingImpact(id) } : {}) }, existing ? 200 : 201);
 }
 
 /** Lets a signed-in user update their own contact details / availability and, if they are a coach, their coach profile. */

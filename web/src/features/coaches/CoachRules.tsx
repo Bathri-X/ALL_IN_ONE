@@ -64,6 +64,12 @@ export const CoachRules: React.FC = () => {
       {msg && <Alert tone="success" className="mb-3">{msg}</Alert>}
       {error && <Alert tone="danger">{error}</Alert>}
       {!coaches && !error && <Spinner label="Loading…" />}
+      {coaches && coaches.length > 0 && coaches.some((c) => !c.active) && (
+        <p className="text-xs text-fg-muted mb-2">
+          Only accounts that coach now are listed. {coaches.filter((c) => !c.active).length} with coaching off (past coaches, or Admins / Super Admins without
+          "+ Coach") are hidden; their rules are kept and come back if coaching is switched on again.
+        </p>
+      )}
       {coaches && coaches.length === 0 && <EmptyState title="No coach accounts yet" message="Create a coach above; their scheduling rules start empty and are edited here." />}
       {coaches && coaches.length > 0 && (
         <div className="overflow-x-auto">
@@ -72,7 +78,7 @@ export const CoachRules: React.FC = () => {
               <tr><th className="py-1 pr-3">Coach</th><th className="pr-3">Levels</th><th className="pr-3">Availability</th><th className="pr-3">Preferred</th><th className="pr-3">Limits</th><th /></tr>
             </thead>
             <tbody>
-              {coaches.map((c) => (
+              {coaches.filter((c) => c.active).map((c) => (
                 <tr key={c.profile_id} className="border-t border-border align-top">
                   <td className="py-2 pr-3">
                     <div className="font-medium">{displayCoachName(c.full_name, c.name_keep_exact)} {!c.active && <Badge tone="warning">Inactive</Badge>}</div>

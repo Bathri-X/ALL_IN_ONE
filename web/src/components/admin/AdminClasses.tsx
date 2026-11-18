@@ -119,7 +119,7 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
   // Everyone with the COACH role (any admin level), then staff without it.
   const coachOptions = people
     .filter((p) => coachById.has(p.id))
-    .map((p) => ({ id: p.id, label: `${p.full_name} (${p.username})${p.role !== 'coach' ? ` — ${rolesLabel(p.role, true)}` : ''}` }));
+    .map((p) => ({ id: p.id, label: `${p.full_name} (${p.username})${p.role !== 'coach' ? ` — ${rolesLabel(p.role, coachById.get(p.id)?.coach_status === 'active')}` : ''}` }));
   const staffOptions = people
     .filter((p) => !coachById.has(p.id) && p.role !== 'coach')
     .map((p) => ({ id: p.id, label: `${p.full_name} (${p.username}) — staff` }));

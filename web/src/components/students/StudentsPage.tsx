@@ -158,7 +158,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
 
   const coachById = useMemo(() => new Map(coaches.map((c) => [c.user_id, c])), [coaches]);
   const coachName = (id: string | null) => (id ? coachById.get(id)?.full_name || 'Unknown coach' : '');
-  const isCoach = coachById.has(profile.id);
+  const isCoach = Boolean(coachById.get(profile.id)?.active);
 
   const counts = useMemo(
     () => ({ current: students.filter((s) => s.status === 'current').length, past: students.filter((s) => s.status === 'past').length }),

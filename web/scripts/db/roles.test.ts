@@ -238,3 +238,23 @@ test('delete a past coach: Super Admin only, inactive only, never counted attend
   assert.equal((await t.service(`select count(*)::int n from public.audit_logs where action = 'coach.deleted'`))[0].n, 1);
   void sub;
 });
+
+test('any coaching account (also Admin + Coach) refreshes the engine when the account changes; plain admins do not', async () => {
+  const ver = async () => Number((await t.service(`select version from scheduler.data_version where id = 1`))[0].version);
+  const ac = await t.createAccount({ role: 'admin', coach: true });
+  const plain = await t.createAccount({ role: 'admin' });
+  let v = await ver();
+  await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [ac]);
+  assert.ok((await ver()) > v, 'deactivating an Admin + Coach reaches the engine');
+  v = await ver();
+  await t.service(`update public.profiles set full_name = 'Renamed Admin Coach' where id = $1`, [ac]);
+  assert.ok((await ver()) > v, 'renaming an Admin + Coach reaches the engine');
+  v = await ver();
+  await t.service(`update public.profiles set full_name = 'Renamed Plain Admin' where id = $1`, [plain]);
+  assert.equal(await ver(), v, 'a plain Admin (no coach profile) never touches the engine cache');
+  v = await ver();
+  await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [ac]);
+  assert.ok((await ver()) > v, 'pausing coaching reaches the engine');
+  const inView = await t.service(`select count(*)::int n from scheduler.coaches c join public.coach_scheduling cs on upper(cs.engine_key) = upper(c.coach_name) where cs.profile_id = $1`, [ac]);
+  assert.equal(inView[0].n, 0, 'a paused coach is not in the engine coach list (its classes go to the Action Center)');
+});

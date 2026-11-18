@@ -163,16 +163,20 @@ const PriorityMatrix: React.FC = () => {
     load();
   }, []);
 
-  const order = (level: number) =>
+  const ranked = (level: number) =>
     (coaches || [])
       .map((c) => ({ c, rank: c.levels.find((l) => l.level === level)?.rank }))
       .filter((x) => x.rank !== undefined)
       .sort((a, b) => a.rank! - b.rank!)
       .map((x) => x.c);
+  // Only accounts that coach now are shown; paused ones (past coaches, Admins / Super Admins without "+ Coach") are hidden
+  const order = (level: number) => ranked(level).filter((c) => c.active);
   const save = async (level: number, ids: string[]) => {
     setMsg(null);
     try {
-      await apiFetch(`/api/coach-priority/${level}`, { method: 'PUT', body: { profile_ids: ids } });
+      // keep the hidden (paused) coaches' saved place at the end, so switching coaching on again restores it
+      const paused = ranked(level).filter((c) => !c.active).map((c) => c.profile_id).filter((id) => !ids.includes(id));
+      await apiFetch(`/api/coach-priority/${level}`, { method: 'PUT', body: { profile_ids: [...ids, ...paused] } });
       await load();
     } catch (e: any) {
       setMsg({ tone: 'danger', text: e.message });
@@ -204,7 +208,6 @@ const PriorityMatrix: React.FC = () => {
                     <li key={c.profile_id} className="flex items-center gap-1 text-sm">
                       <span className="w-5 text-fg-muted tabular-nums">{i + 1}</span>
                       <span className="flex-1 text-fg">{displayCoachName(c.full_name, c.name_keep_exact)}</span>
-                      {!c.active && <Badge tone="warning">Inactive</Badge>}
                       {i === 0 && <Badge tone="primary">Primary</Badge>}
                       <Button size="icon" variant="ghost" aria-label="Move up" disabled={i === 0}
                         onClick={() => save(lv.number, ids.map((x, j) => (j === i - 1 ? ids[i] : j === i ? ids[i - 1] : x)))}>
