@@ -258,3 +258,23 @@ test('any coaching account (also Admin + Coach) refreshes the engine when the ac
   const inView = await t.service(`select count(*)::int n from scheduler.coaches c join public.coach_scheduling cs on upper(cs.engine_key) = upper(c.coach_name) where cs.profile_id = $1`, [ac]);
   assert.equal(inView[0].n, 0, 'a paused coach is not in the engine coach list (its classes go to the Action Center)');
 });
+
+test('every account change moves the accounts counter that open screens poll (live refresh)', async () => {
+  const v = async () => Number((await t.service(`select (public.live_version() ->> 'accounts_version')::bigint v`))[0].v);
+  const x = await t.createAccount({ role: 'coach' });
+  let before = await v();
+  await t.service(`update public.profiles set role = 'admin' where id = $1`, [x]);
+  assert.ok((await v()) > before, 'a role change');
+  before = await v();
+  await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [x]);
+  assert.ok((await v()) > before, 'coaching paused');
+  before = await v();
+  await t.service(`update public.profiles set can_approve_attendance = true where id = $1`, [x]);
+  assert.ok((await v()) > before, 'approver switch');
+  before = await v();
+  await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [x]);
+  assert.ok((await v()) > before, 'deactivated');
+  const keys = Object.keys((await t.service(`select public.live_version() j`))[0].j).sort();
+  assert.deepEqual(keys, ['accounts_version', 'config_version', 'schedule_version']);
+  await assert.rejects(t.as(x, `select * from public.live_counters`), /permission denied/);
+});

@@ -5,6 +5,7 @@
  * and FIDE (one ID + Classical / Rapid / Blitz). Saved in Clevermate and audited; the engine reads it at once.
  */
 import React, { useEffect, useState } from 'react';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { RebuildMonthButton } from '../schedule/RebuildMonthButton';
 import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors } from '../../../shared/fide';
 import { Pencil } from 'lucide-react';
@@ -55,6 +56,7 @@ export const CoachRules: React.FC = () => {
   const [editing, setEditing] = useState<Coach | null>(null);
   const [msg, setMsg] = useState('');
   const load = () => apiFetch<{ coaches: Coach[] }>('/api/coaches/scheduling').then((r) => setCoaches(r.coaches)).catch((e) => setError(e.message));
+  useLiveVersion(() => void load(), ['accounts', 'schedule']);
   useEffect(() => {
     load();
   }, []);

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { Search, UserPlus, RefreshCw, ExternalLink } from 'lucide-react';
 import { ACADEMY_LEVELS, CoachDirectoryEntry, Student, StudentStatus, UserProfile, isStaffRole } from '../../types';
 import {
@@ -155,6 +156,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   useEffect(() => {
     load();
   }, [load]);
+  useLiveVersion(load, ['accounts']);
 
   const coachById = useMemo(() => new Map(coaches.map((c) => [c.user_id, c])), [coaches]);
   const coachName = (id: string | null) => (id ? coachById.get(id)?.full_name || 'Unknown coach' : '');

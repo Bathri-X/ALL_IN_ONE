@@ -1,6 +1,7 @@
 /** Coaches (with the engine's scheduling name and levels) and academy start times for the schedule forms. */
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useAcademyConfig } from '../academy/api';
 import { clock12, startTimes } from '../../../shared/academyConfig';
 
@@ -17,15 +18,22 @@ let cache: CoachOption[] | null = null;
 
 export function useCoaches() {
   const [coaches, setCoaches] = useState<CoachOption[]>(cache || []);
-  useEffect(() => {
-    if (cache) return;
+  const fetchCoaches = () =>
     apiFetch<{ coaches: CoachOption[] }>('/api/coaches/scheduling')
       .then((r) => {
         cache = r.coaches;
         setCoaches(r.coaches);
       })
       .catch(() => undefined);
+  useEffect(() => {
+    if (cache) return;
+    void fetchCoaches();
   }, []);
+  // an account changed (coaching on / off, role, name): the coach lists follow at once
+  useLiveVersion(() => {
+    cache = null;
+    void fetchCoaches();
+  }, ['accounts']);
   return coaches;
 }
 export const resetCoachCache = () => {

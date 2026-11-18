@@ -4,6 +4,7 @@ import { getSupabase } from '../lib/supabase';
 import { fetchMyProfile, apiFetch } from '../lib/api';
 import { fetchMyCoachProfile } from '../lib/coaches';
 import { clearLocalCachedBatches } from '../lib/storage';
+import { useLiveVersion } from '../lib/useLiveVersion';
 
 export interface AuthState {
   authUserId: string | null;
@@ -76,6 +77,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     },
     [reloadSettings]
   );
+
+  // Someone changed an account (maybe mine: role, coaching, approver, active): reload my profile — the new account type,
+  // menu and pages apply at once. The server already checks the role again on every request.
+  useLiveVersion(() => {
+    if (authUserId) void loadProfile(authUserId);
+  }, ['accounts'], Boolean(authUserId));
 
   useEffect(() => {
     if (authUserId) loadProfile(authUserId);

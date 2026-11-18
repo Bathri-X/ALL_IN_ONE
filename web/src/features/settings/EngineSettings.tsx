@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { ArrowDown, ArrowUp, Plus, Save, X } from 'lucide-react';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Select, Spinner } from '../../components/ui';
@@ -162,6 +163,7 @@ const PriorityMatrix: React.FC = () => {
   useEffect(() => {
     load();
   }, []);
+  useLiveVersion(() => void load(), ['accounts', 'schedule']);
 
   const ranked = (level: number) =>
     (coaches || [])

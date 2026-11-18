@@ -6,6 +6,7 @@ import {
 import { displayCoachName } from '../../../shared/names';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, ROLE_COMBOS } from '../../../shared/roles';
 import { LockedScreen, StrictConfirm } from '../ui';
+import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
 import { getSupabase } from '../../lib/supabase';
 import { apiFetch } from '../../lib/api';
 import { getTodayString } from '../../lib/dateUtils';
@@ -90,6 +91,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
 
   const toastTimer = useRef<number | undefined>(undefined);
   const flash = useCallback((msg: string) => {
+    // every successful change ends here: tell the other open screens (and this page's other cards) right away
+    refreshLiveVersion();
     setToast(msg);
     window.clearTimeout(toastTimer.current); // an older message's timer must not hide a newer one
     toastTimer.current = window.setTimeout(() => setToast(''), msg.length > 70 ? 10000 : 4000);
@@ -114,6 +117,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   useEffect(() => {
     load();
   }, [load]);
+  useLiveVersion(load, ['accounts']);
 
   const perUser = useMemo(() => new Map((stats?.per_user || []).map((u) => [u.user_id, u])), [stats]);
   const coachById = useMemo(() => new Map(coachProfiles.map((c) => [c.user_id, c])), [coachProfiles]);
