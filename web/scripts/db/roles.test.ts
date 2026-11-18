@@ -200,3 +200,41 @@ test('coaches write nothing but their own work (class logs, attendance requests,
   const own = await t.as(coach, `insert into public.batches (user_id, work_date, start_time, end_time, class_name, topic) values ($1, current_date, '5:00 PM', '6:00 PM', 'My class', 'Openings') returning id`, [coach]);
   assert.equal(own.length, 1, 'their own class log is still theirs to write');
 });
+
+test('delete a past coach: Super Admin only, inactive only, never counted attendance, audited', async () => {
+  const del = (actor: string, id: string) => rpc('coach_delete', [actor, id]);
+  const c = await t.createAccount({ role: 'coach', username: 'gone_coach' });
+  await assert.rejects(del(admin, c), /Only a Super Admin/);
+  assert.match((await del(super2, c)).message, /inactive first/, 'a current coach is made inactive first');
+  const s = (await t.service(`insert into public.students (full_name, level, assigned_coach_id) values ('Kept Student', 3, $1) returning id`, [c]))[0].id;
+  await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [c]);
+  assert.match((await del(super2, owner)).message, /owner|Only Coach/, 'never the owner');
+  assert.match((await del(super2, adminCoach)).message, /Only Coach accounts/, 'never an Admin');
+  assert.match((await del(super2, super2)).message, /own account/);
+  // counted attendance keeps the coach
+  const today = (await t.service(`select public.att_today()::text d`))[0].d;
+  await t.service(`select public.publish_class_sessions($1, $2::jsonb)`, [today.slice(0, 7), JSON.stringify([
+    { session_key: 'DEL-1', date: today, start_time: '05:00', coach_id: c, coach_name: 'GONE', batch_label: 'B', student_ids: [s] }])]);
+  const sess = (await t.service(`select id from public.class_sessions where session_key = 'DEL-1'`))[0].id;
+  const sub = await rpc('attendance_submit', [c, sess, null, `{${s}}`, null]);
+  const pending = await del(super2, c);
+  assert.equal(pending.ok, true, 'a pending request alone does not block (it is removed with the coach)');
+  const c2 = await t.createAccount({ role: 'coach' });
+  await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [c2]);
+  await t.service(`select public.publish_class_sessions($1, $2::jsonb)`, [today.slice(0, 7), JSON.stringify([
+    { session_key: 'DEL-2', date: today, start_time: '06:00', coach_id: c2, coach_name: 'TWO', batch_label: 'B', student_ids: [s] }])]);
+  const sess2 = (await t.service(`select id from public.class_sessions where session_key = 'DEL-2'`))[0].id;
+  await t.service(`update public.coach_profiles set coach_status = 'active' where user_id = $1`, [c2]);
+  const sub2 = await rpc('attendance_submit', [c2, sess2, null, `{${s}}`, null]);
+  await rpc('attendance_review', [super2, sub2.request_id, `{${s}}`, '[]', null]);
+  await t.service(`update public.coach_profiles set coach_status = 'inactive' where user_id = $1`, [c2]);
+  const blocked = await del(super2, c2);
+  assert.equal(blocked.error, 'conflict');
+  assert.match(blocked.message, /counted in students' monthly quotas/);
+  assert.equal((await t.service(`select count(*)::int n from public.profiles where id = $1`, [c2]))[0].n, 1, 'still there');
+  assert.equal((await t.service(`select count(*)::int n from public.profiles where id = $1`, [c]))[0].n, 0, 'deleted coach is gone');
+  assert.equal((await t.service(`select assigned_coach_id from public.students where id = $1`, [s]))[0].assigned_coach_id, null, 'students lose the assigned coach');
+  assert.equal((await t.service(`select coach_name from public.class_sessions where session_key = 'DEL-1'`))[0].coach_name, 'GONE', 'past classes keep the printed name');
+  assert.equal((await t.service(`select count(*)::int n from public.audit_logs where action = 'coach.deleted'`))[0].n, 1);
+  void sub;
+});

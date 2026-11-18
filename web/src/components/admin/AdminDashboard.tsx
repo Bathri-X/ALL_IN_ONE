@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Users, UserCheck, UserX, Shield, CalendarDays, BookOpen, CalendarClock, Layers, Search, UserPlus,
-  Eye, Edit3, KeyRound, Power, RefreshCw, ScrollText, Settings, Archive, LayoutDashboard, GraduationCap, ShieldCheck,
+  Eye, Edit3, KeyRound, Power, Trash2, RefreshCw, ScrollText, Settings, Archive, LayoutDashboard, GraduationCap, ShieldCheck,
 } from 'lucide-react';
 import { displayCoachName } from '../../../shared/names';
 import { COMBO_LABELS, comboOf } from '../../../shared/roles';
-import { LockedScreen } from '../ui';
+import { LockedScreen, StrictConfirm } from '../ui';
 import { getSupabase } from '../../lib/supabase';
 import { apiFetch } from '../../lib/api';
 import { getTodayString } from '../../lib/dateUtils';
@@ -72,6 +72,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const [roleChanging, setRoleChanging] = useState<UserProfile | null>(null);
   const [viewing, setViewing] = useState<UserProfile | null>(null);
   const [classesCoach, setClassesCoach] = useState<string | undefined>(undefined);
+  // Coaches tab: Current coaches / Past coaches (inactive; their classes and history stay). Super Admin may delete a past coach.
+  const [coachView, setCoachView] = useState<'current' | 'past'>('current');
+  const [deleting, setDeleting] = useState<UserProfile | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteErr, setDeleteErr] = useState('');
   // Group G: account management is "Users" of Settings — when the Settings lock is ON an account change answers 423 and
   // the Settings PIN is asked for here (the change is then saved again by the person)
   const [settingsLocked, setSettingsLocked] = useState(false);
@@ -311,6 +316,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit account" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
                         {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
+                        {coachView === 'past' && isSuper && p.role === 'coach' && !isOwnerAcct(p) && (
+                          <button onClick={() => { setDeleteErr(''); setDeleting(p); }} title="Delete this coach completely" className="p-1 rounded text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                        )}
                         <button
                           onClick={() => toggleCoachStatus(p)}
                           title={c.coach_status === 'active' ? 'Set coaching status to inactive' : 'Set coaching status to active'}
@@ -440,8 +448,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
 
         {tab === 'coaches' && (
           <>
+            <div className="flex gap-1" role="tablist" aria-label="Coaches">
+              {([['current', 'Current coaches'], ['past', 'Past coaches']] as const).map(([v, label]) => (
+                <button key={v} role="tab" aria-selected={coachView === v} onClick={() => setCoachView(v)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold ${coachView === v ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                  {label} ({coaches.filter((p) => coachActive(p) === (v === 'current')).length})
+                </button>
+              ))}
+            </div>
+            {coachView === 'past' && <p className="text-[11px] text-slate-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
             {renderSearchBar('Create Coach', () => openCreate('coach'))}
-            {renderCoachesTable(filterPeople(coaches, (p) => (coachActive(p) ? 'active' : 'inactive')))}
+            {renderCoachesTable(filterPeople(coaches.filter((p) => coachActive(p) === (coachView === 'current')), () => ''))}
             <p className="text-[11px] text-slate-500">
               Admins and Super Admins can also be coaches: use <b>Add Coach role</b> (🎓) in the Admins tab. They keep one account and one login.
             </p>
@@ -492,6 +509,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 : ['coach', 'admin']
         }
       />
+      <StrictConfirm
+        open={Boolean(deleting)}
+        danger
+        title={`Delete ${deleting?.full_name || 'coach'} completely?`}
+        message={<>This removes the coach's login, class logs and syllabus from the project. Past classes stay in the schedule with the coach's name; students lose this assigned coach. It cannot be undone. A coach whose attendance was counted in student quotas cannot be deleted — keep them as a past coach.</>}
+        word={deleting?.username}
+        confirmLabel="Delete coach"
+        busy={deleteBusy}
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          setDeleteBusy(true);
+          setDeleteErr('');
+          try {
+            await apiFetch(`/api/admin/users/${deleting.id}/delete`, { method: 'POST', body: { confirm: deleting.username } });
+            flash(`${deleting.full_name} was deleted.`);
+            setDeleting(null);
+            load();
+          } catch (e: any) {
+            setDeleteErr(e.message);
+          } finally {
+            setDeleteBusy(false);
+          }
+        }}
+      >
+        {deleteErr && <div className="mt-2 rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{deleteErr}</div>}
+      </StrictConfirm>
       <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} />
       {settingsLocked && (
         <ModalShell title="Settings PIN needed" onClose={() => setSettingsLocked(false)}>

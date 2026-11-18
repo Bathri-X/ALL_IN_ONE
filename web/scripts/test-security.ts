@@ -1055,6 +1055,37 @@ async function main() {
     g = await api('PATCH', `/api/admin/users/${superS.id}`, admin1.token, { availability: 'x' });
     check('An Admin cannot edit a Super Admin account (403)', g.status === 403, `${g.status}`);
 
+    // A coach account becomes a Super Admin (+ Coach) through the Change role form (was reported as "nothing to update")
+    g = await api('POST', '/api/admin/users', superS.token, { username: `${PREFIX}promote`, full_name: 'PROMOTE ME', password: PW, combo: 'coach' });
+    const proId = g.json?.user?.id;
+    g = await api('PATCH', `/api/admin/users/${proId}`, superS.token, { combo: 'super_admin_coach' });
+    const pro = await service.from('profiles').select('role').eq('id', proId).single();
+    const proCoach = await service.from('coach_profiles').select('coach_status').eq('user_id', proId).maybeSingle();
+    check('Change role: a Coach becomes a Super Admin + Coach', g.status === 200 && pro.data?.role === 'super_admin' && proCoach.data?.coach_status === 'active', `${g.status} ${JSON.stringify(g.json)}`);
+    g = await api('PATCH', `/api/admin/users/${proId}`, superS.token, { combo: 'super_admin' });
+    const pro2 = await service.from('coach_profiles').select('coach_status').eq('user_id', proId).maybeSingle();
+    check('Change role: Super Admin + Coach → Super Admin pauses the coaching (profile kept)', g.status === 200 && pro2.data?.coach_status === 'inactive', `${g.status}`);
+    g = await api('PATCH', `/api/admin/users/${proId}`, admin1.token, { combo: 'coach' });
+    check('An Admin cannot change a Super Admin account type (403)', g.status === 403, `${g.status}`);
+
+    // Delete a past coach completely
+    g = await api('POST', '/api/admin/users', superS.token, { username: `${PREFIX}delme`, full_name: 'DELETE ME', password: PW, combo: 'coach' });
+    const delId = g.json?.user?.id;
+    g = await api('POST', `/api/admin/users/${delId}/delete`, admin1.token, { confirm: `${PREFIX}delme` });
+    check('An Admin cannot delete a coach (403)', g.status === 403, `${g.status}`);
+    g = await api('POST', `/api/admin/users/${delId}/delete`, superS.token, { confirm: 'wrong' });
+    check('Delete needs the typed Coach ID (400)', g.status === 400, `${g.status}`);
+    g = await api('POST', `/api/admin/users/${delId}/delete`, superS.token, { confirm: `${PREFIX}delme` });
+    check('A current coach cannot be deleted before they are inactive (400)', g.status === 400, `${g.status} ${JSON.stringify(g.json)}`);
+    await api('PUT', `/api/admin/users/${delId}/coach`, superS.token, { coach_status: 'inactive' });
+    g = await api('POST', `/api/admin/users/${delId}/delete`, superS.token, { confirm: `${PREFIX}delme` });
+    const gone = await service.from('profiles').select('id').eq('id', delId);
+    const goneAuth = await service.auth.admin.getUserById(delId);
+    check('A past coach is deleted completely (profile and login)', g.status === 200 && (gone.data?.length || 0) === 0 && !goneAuth.data?.user, `${g.status} ${JSON.stringify(g.json)}`);
+    const ownRow = await service.from('app_settings').select('recovery_owner_id').eq('id', 1).single();
+    g = await api('POST', `/api/admin/users/${ownRow.data?.recovery_owner_id}/delete`, superS.token, { confirm: 'x' });
+    check('The owner account can never be deleted', g.status === 400 || g.status === 403, `${g.status}`);
+
     // The owner account (first Super Admin): another Super Admin is refused before anything is written
     const { data: st } = await service.from('app_settings').select('recovery_owner_id').eq('id', 1).single();
     const ownerId = st?.recovery_owner_id as string | null;
