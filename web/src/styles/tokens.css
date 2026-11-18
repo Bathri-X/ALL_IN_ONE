@@ -51,8 +51,9 @@
   --cm-neutral-100: #eff1f4;
   --cm-neutral-200: #e2e5ea;
   --cm-neutral-300: #cbd0d8;
-  --cm-neutral-400: #9aa2ae;
-  --cm-neutral-500: #6b7380;
+  /* 400 / 500 are text greys: ≥ 4.5:1 on white, bg and surface-muted (browser accessibility pass, 2026-11-18) */
+  --cm-neutral-400: #656d7a;
+  --cm-neutral-500: #5c6370;
   --cm-neutral-600: #4d5562;
   --cm-neutral-700: #383f4a;
   --cm-neutral-800: #252a32;
@@ -77,7 +78,7 @@
   --cm-success-300: #73dfa6;
   --cm-success-400: #3cc781;
   --cm-success-500: #1aab66;
-  --cm-success-600: #0f8a52;
+  --cm-success-600: #0e7d4b; /* white text on it: 5.2:1 */
   --cm-success-700: #0d6e44;
   --cm-success-800: #0e5738;
   --cm-success-900: #0d4830;

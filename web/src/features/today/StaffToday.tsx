@@ -114,7 +114,7 @@ export const StaffToday: React.FC = () => {
           <Card className="lg:col-span-2">
             <CardHeader icon={<CalendarClock className="w-4 h-4" />} title="Classes now & next" subtitle={`${d.classes.length} today`} action={<Link className="text-xs text-primary-700 hover:underline" to="/schedule/day">Day Planner</Link>} />
             {d.classes.length === 0 ? <Done text="No classes scheduled today" /> : (
-              <ul className="divide-y divide-border max-h-96 overflow-y-auto">
+              <ul className="divide-y divide-border max-h-96 overflow-y-auto" tabIndex={0} aria-label="Today's classes">
                 {d.classes.map((c) => (
                   <li key={c.id} className="py-2 flex items-center gap-3 text-sm">
                     <span className="w-20 font-semibold text-fg">{clock(c.start_time)}</span>

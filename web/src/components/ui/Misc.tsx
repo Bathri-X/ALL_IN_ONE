@@ -127,7 +127,7 @@ export const ProgressBar: React.FC<{ value: number; max: number; tone?: 'primary
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   const bar = { primary: 'bg-primary', success: 'bg-success-500', warning: 'bg-warning-500', danger: 'bg-danger-500' }[tone];
   return (
-    <div className="w-full" aria-label={label} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
+    <div className="w-full" aria-label={label || `${value} of ${max}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
       <div className="h-2 rounded-full bg-surface-muted overflow-hidden">
         <div className={cx('h-full rounded-full transition-all', bar)} style={{ width: `${pct}%` }} />
       </div>

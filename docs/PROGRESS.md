@@ -27,7 +27,7 @@ Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
   including creating / changing accounts on People → Coaches (the PIN is asked for there). Forgot PIN works as for the
   other locks. New tab **Settings → Users** (the same account lists as People → Coaches).
 - One database migration `20261128000000_roles_approvers_settings_lock.sql`; the engine is unchanged.
-- FEATURE_MAP: ✅ **342** · ⚠️ 1 · ❌ 0 of 343 (section H all ✅; the ⚠️ is still U3).
+- FEATURE_MAP: ✅ **343 of 343** (U3 closed after the group, see below).
 - **Owner, after the group:** Q64 answered (coaches keep editing their own space, as in Chess Manager); the migration was
   **applied to the live project** and the branch **pushed** (2026-11-18).
 
@@ -37,8 +37,19 @@ pytest **331 / 331** ✅ · **live security suite 294 passed** (Group G section 
 PIN has never been set on the live project (as in Group F), 9 skipped (need that PIN). The live run found one changed
 status code (own role / self-deactivation answered 403 instead of 400) — fixed. Its 12 test accounts and 5 test
 students were removed. A process already listening on port 3000 (probably your dev server, possibly older code) was left
-alone; the suite ran against a fresh server on port 3011. **Not done:** U3 (the two-connection race test and the browser
-mobile / accessibility pass).
+alone; the suite ran against a fresh server on port 3011. **U3 finished afterwards (owner: "finish every test"):**
+- **Two-connection race test 22 / 22** on a real PostgreSQL 17 started locally for the test (`npm run test:race`; it
+  refuses any non-local database): two approvers at once (the second waits for the row lock, then "already reviewed"),
+  8 simultaneous reviews ×5 (one wins every time), review vs direct entry, two direct entries ×10, withdraw vs review
+  (both orders), two reversals at once, and the approver guard under load. After every scenario the quota equals the
+  official records exactly.
+- **Browser pass** with two temporary `zz_test_` accounts (deleted afterwards): 24 staff pages and 10 coach pages at
+  phone (390 px) and desktop width = 68 views. **No page scrolls sideways; no application errors.** Accessibility
+  (axe-core, WCAG 2.1 AA): 2,356 low-contrast texts, 33 unnamed buttons, 20 unlabeled filters and a few unnamed meters
+  fixed (grey text tokens slightly darker, labels added) → clean everywhere except one disabled switch (exempt).
+  The only console messages were the server's rate limiter answering the test's burst of page loads (429) and the dev
+  server's live-reload socket.
+- FEATURE_MAP: ✅ **343 of 343**.
 
 **Before you test**
 1. **Deploy the web app** (Netlify) from the pushed branch. No Render deploy: the engine is unchanged.
@@ -58,7 +69,8 @@ mobile / accessibility pass).
 
 **Questions:** none waiting (Q64 answered: kept).
 
-**Next:** all groups are done. Optional: the U3 race test and the browser mobile / accessibility pass.
+**Next:** nothing pending on my side. Yours: deploy the web app, then set the deletion PIN and run
+`npm run test:security:pin` once for the last 4 live checks.
 
 ## Hand-over — Group F (Step 8: integrity & live checks) · 2026-11-18 · **waiting for the owner**
 

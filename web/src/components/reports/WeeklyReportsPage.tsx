@@ -608,6 +608,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
             </label>
             <select
               id="reports-coach-filter"
+              aria-label="Coach"
               value={coachFilter}
               onChange={(e) => setCoachFilter(e.target.value)}
               className="ml-auto w-full sm:w-auto rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-600"

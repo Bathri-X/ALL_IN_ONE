@@ -269,7 +269,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
               spellCheck={false}
             />
           </div>
-          <select id="students-level-filter" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} className={filterSel}>
+          <select id="students-level-filter" aria-label="Level" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} className={filterSel}>
             <option value="all">All levels</option>
             {ACADEMY_LEVELS.map((l) => <option key={l} value={String(l)}>Level {l}{levelNames[l] ? ` · ${levelNames[l]}` : ''}</option>)}
           </select>
@@ -278,13 +278,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             <option value="I">Individual</option><option value="S">Squad</option><option value="G">Group</option>
           </select>
           <label className="inline-flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" checked={missingOnly} onChange={(e) => setMissingOnly(e.target.checked)} /> Missing details ({missingCount})</label>
-          <select id="students-coach-filter" value={coachFilter} onChange={(e) => setCoachFilter(e.target.value)} className={filterSel}>
+          <select id="students-coach-filter" aria-label="Coach" value={coachFilter} onChange={(e) => setCoachFilter(e.target.value)} className={filterSel}>
             <option value="all">All coaches</option>
             {isCoach && <option value="mine">My students</option>}
             <option value="none">Not assigned</option>
             {coaches.map((c) => <option key={c.user_id} value={c.user_id}>{c.full_name}</option>)}
           </select>
-          <select id="students-sort" value={sort} onChange={(e) => setSort(e.target.value as any)} className={filterSel}>
+          <select id="students-sort" aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as any)} className={filterSel}>
             <option value="level">Sort: Level 1 → 10</option>
             <option value="name">Sort: Name A–Z</option>
             <option value="joined">Sort: Newest joined</option>

@@ -88,7 +88,7 @@ export const StatsTracker: React.FC<StatsTrackerProps> = ({
             >
               {displayGrand}
             </span>
-            <span className="block text-[10px] opacity-70 mt-0.5">
+            <span className="block text-[10px] opacity-90 mt-0.5">
               G + (D ÷ 2)
             </span>
           </div>
@@ -104,7 +104,7 @@ export const StatsTracker: React.FC<StatsTrackerProps> = ({
             >
               {stats.general}
             </span>
-            <span className="block text-[10px] opacity-70 mt-0.5">
+            <span className="block text-[10px] opacity-90 mt-0.5">
               1.0 hr classes
             </span>
           </div>
@@ -120,7 +120,7 @@ export const StatsTracker: React.FC<StatsTrackerProps> = ({
             >
               {stats.demo}
             </span>
-            <span className="block text-[10px] opacity-70 mt-0.5">
+            <span className="block text-[10px] opacity-90 mt-0.5">
               0.5 credit each
             </span>
           </div>

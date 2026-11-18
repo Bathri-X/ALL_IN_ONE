@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
-const PLATFORM_STUBS = `
+export const PLATFORM_STUBS = `
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;

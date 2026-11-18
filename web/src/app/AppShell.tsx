@@ -145,6 +145,7 @@ export const AppShell: React.FC = () => {
         <span className="md:hidden font-bold text-fg">{BRAND}</span>
         <button
           onClick={() => setSearchOpen(true)}
+          aria-label="Search students, coaches and pages (Ctrl K)"
           className="ml-auto md:ml-0 flex items-center gap-2 h-9 px-3 rounded-md border border-border bg-surface-muted text-fg-muted text-sm hover:text-fg cursor-pointer md:w-80"
         >
           <Search className="w-4 h-4" />

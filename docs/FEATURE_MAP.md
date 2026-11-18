@@ -17,15 +17,16 @@ rows = 7b) · 8 Integrity & live checks · F = closed in Group F). Q# = question
 | A. MKCA pages M0–M11 | 154 | 154 | 0 | 0 |
 | B. Chess Manager pages C0–C6 | 60 | 60 | 0 | 0 |
 | C. Overlaps (LEGACY_PAGES §C) | 7 | 7 | 0 | 0 |
-| D. prompt.md requirements, hours, tournaments, gender, data rules, demo data, unfinished work | 55 | 54 | 1 | 0 |
+| D. prompt.md requirements, hours, tournaments, gender, data rules, demo data, unfinished work | 55 | 55 | 0 | 0 |
 | E. Integration links (Step 0.5) | 23 | 23 | 0 | 0 |
 | F. Owner additions (answers of 2026-11-16) | 11 | 11 | 0 | 0 |
 | G. Student lifecycle & FIDE history (features/06) | 22 | 22 | 0 | 0 |
 | H. Roles, approvers & Settings lock (requirement 16, built in Group G 2026-11-18) | 11 | 11 | 0 | 0 |
-| **Total** | **343** | **342** | **1** | **0** |
+| **Total** | **343** | **343** | **0** | **0** |
 
-The one ⚠️ is U3: the two-connection approval race test and the browser mobile / accessibility pass were not run
-(PROGRESS hand-over). Step **F** = closed in Group F (2026-11-18). Rows closed by an owner decision say so in their text
+Every row is ✅ (2026-11-18). U3 closed after Group G: the two-connection race test (`npm run test:race`, real PostgreSQL)
+and the browser mobile / accessibility pass. The only live checks still waiting are the 4 that need the deletion PIN,
+which the owner sets (Settings → Deletion & archive). Step **F** = closed in Group F (2026-11-18). Rows closed by an owner decision say so in their text
 (M5.22 emergency overtime, M8.02 per-student quota above 12). `npm run check:integrity` re-counts this table.
 
 **Owner answers win.** Where `DECISIONS.md` (owner answers of 2026-11-16) differs from `prompt.md` or from an older row
@@ -454,7 +455,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | S4 | Generate + publish this month and next; report placed students and Action Center issues | `npm run seed:demo -- --schedule`; live run 2026-11-16: Nov 517 / Dec 960 sessions published & locked, 152 / 153 of 200 students with all classes, Action Center ~208 need you each (160 tournament prompts until Step 6) — PROGRESS hand-over | ✅ | 3 |
 | U1 | features/05 Absences / On hold / Holiday changes / C badges | Built (Group D): detection, decisions, C per student everywhere schedules show, holidays with make-ups | ✅ | 5 |
 | U2 | MKCA screens not ported 1:1 (DnD, breaks / leave editor, batch editor, smart-batch / consolidation advisor) | Drag and drop, breaks / leave editor, batch editor, smart-batch advisor rebuilt | ✅ | 4 |
-| U3 | Live checks: security suite, two-connection approval race, browser mobile + accessibility pass | Integrity check ✅ (npm run check:integrity, live: every rule holds, engine valid) · live security suite ✅ (267 passed; 4 need the deletion PIN set) · two-connection approval race and the browser mobile / accessibility pass not run in Group F (the review locks the request row; see PROGRESS) | ⚠️ | 8 |
+| U3 | Live checks: security suite, two-connection approval race, browser mobile + accessibility pass | Integrity check ✅ (npm run check:integrity, live: every rule holds, engine valid) · live security suite ✅ (267 passed; 4 need the deletion PIN set) · **two-connection race test 22 / 22** on a real PostgreSQL 17 (`npm run test:race`: concurrent reviews, review vs direct entry, double direct entry, withdraw vs review, double reversal, 8-way burst — one deduction each time, quota always equals the official records) · **browser pass**: 34 pages × phone (390 px) and desktop, staff and coach — no sideways scroll, no application errors, WCAG 2.1 AA (axe-core) clean after fixes (text contrast tokens, labels); the one remaining finding is a disabled switch (inactive controls are exempt) | ✅ | 8 + after G |
 | U4 | Switch off the MKCA people import (keep curriculum / settings) | = D1 | ✅ | 1 |
 
 ---

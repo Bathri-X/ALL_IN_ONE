@@ -339,10 +339,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search name, ID or phone…"
+          aria-label="Search name, ID or phone"
           className="w-full pl-8 pr-3 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-blue-600"
         />
       </div>
-      <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-xs">
+      <select aria-label="Account status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-xs">
         <option value="">All statuses</option>
         <option value="active">Active</option>
         <option value="inactive">Inactive</option>

@@ -91,6 +91,7 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
               value={currentDateStr}
               onChange={handleDatePickerChange}
               className="sr-only"
+              aria-label="Pick a date"
               id="calendar-date-picker-input"
             />
             <button
