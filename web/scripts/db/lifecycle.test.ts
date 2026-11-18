@@ -293,7 +293,7 @@ test('ID re-issue (migration B): old CM00001 IDs → CM + type + level + 001 eve
   await t.service(`insert into scheduler.activity_log (created_at, kind, outcome, title, student_id) values ('2026-11-01', 'x', 'ok', 'Old One (CM00001) placed', 'CM00001')`);
   await t.service(`insert into public.change_sets (kind, title, plan) values ('bulk', 't', $1::jsonb)`, [JSON.stringify({ ops: [{ op: 'add_student', student_ids: ['CM00002'] }] })]);
   await t.service(`select public.publish_class_sessions('2026-12', $1::jsonb)`, [JSON.stringify([
-    { session_key: 'CLS_2026-12-02_KIRTHI_0500PM', date: '2026-12-02', start_time: '17:00', coach_id: coach, coach_name: 'KIRTHI', batch_label: 'G Level 5 Batch 1', student_ids: [a, b] }])]);
+    { session_key: 'CLS_2026-12-02_KIRTHI_0500PM', date: '2026-12-02', start_time: '17:00', coach_id: coach, coach_name: 'KIRTHI', batch_label: 'G Level 5 Batch 1', student_ids: [a, b] }])]); // gitleaks:allow (class code, not a key)
   const sessionsBefore = await t.service(`select cs.session_key, cs.class_date, array_agg(css.student_id order by css.student_id) roster from public.class_sessions cs join public.class_session_students css on css.session_id = cs.id group by 1, 2 order by 1`);
 
   await t.db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, '20261127010000_reissue_student_ids.sql'), 'utf8'));

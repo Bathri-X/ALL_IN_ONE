@@ -1,0 +1,3 @@
+# False positives only (reviewed 2026-11-18). One fingerprint per line: commit:file:rule:line.
+# A test class code (session_key: CLS_<date>_<coach>_<time>) read as an API key by the generic rule.
+6578b932e22d837311dc559694bd5acf25380207:web/scripts/db/lifecycle.test.ts:generic-api-key:296
