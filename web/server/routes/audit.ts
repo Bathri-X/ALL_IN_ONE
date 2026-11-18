@@ -74,7 +74,28 @@ export async function logRefusedRequest(route: RouteDef, ctx: RouteContext, err:
   }
 }
 
+/** MKCA's "Recent changes" (feed + pop-ups, M0.11–M0.12): the scheduling side of the audit, saved or refused. */
+const RECENT_MODULES = ['schedule', 'people', 'action_center', 'academy_config'];
+
 export const auditRoutes: RouteDef[] = [
+  {
+    method: 'GET',
+    path: '/api/recent-changes',
+    auth: 'staff',
+    summary: 'Recent changes (MKCA feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused',
+    handler: async (ctx) => {
+      const since = ctx.query.get('since');
+      if (since && Number.isNaN(Date.parse(since))) throw new HttpError(400, 'Invalid time.');
+      const limit = Math.min(Math.max(Number(ctx.query.get('limit')) || 40, 1), 100);
+      const rows = await rpc<any[]>('audit_events', {
+        p_actor: ctx.actor.id, p_modules: RECENT_MODULES, p_unlocked: [],
+        p_from: since ? new Date(Date.parse(since)).toISOString() : new Date(Date.now() - 7 * 86_400_000).toISOString(),
+        p_to: null, p_q: null, p_result: null, p_limit: limit + 20, p_before: null,
+      });
+      // The proxy's generic "scheduler.change" row repeats the engine's own friendly line for the same change
+      return ok({ success: true, rows: rows.filter((r) => r.action !== 'scheduler.change').slice(0, limit), now: new Date().toISOString() });
+    },
+  },
   {
     method: 'GET',
     path: '/api/audit/events',

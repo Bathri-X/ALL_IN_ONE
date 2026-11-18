@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Download } from 'lucide-react';
+import { displayStudentName } from '../../../shared/names';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, PageHeader, Skeleton } from '../../components/ui';
 import { ClassSession, clock, sessionsApi } from '../../features/sessions/api';
 import { MonthPicker, monthOf, todayISO } from '../../features/schedule/shared';
@@ -69,7 +70,7 @@ export const MySchedulePage: React.FC = () => {
                     <span className="font-medium text-fg w-20">{clock(s.start_time)}</span>
                     <span className="flex-1 min-w-0 text-fg">
                       {s.batch_label || s.level_name}
-                      <span className="block text-xs text-fg-muted truncate">{s.students.map((x) => x.full_name).join(', ') || 'No students listed'}</span>
+                      <span className="block text-xs text-fg-muted truncate">{s.students.map((x) => `${displayStudentName(x.full_name)}${x.compensation ? ' (C)' : ''}`).join(', ') || 'No students listed'}</span>
                     </span>
                     {s.kind === 'tournament' && <Badge tone="warning">Tournament</Badge>}
                     {s.level_name && <Badge>{s.level_name}</Badge>}

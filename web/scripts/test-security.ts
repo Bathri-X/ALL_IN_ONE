@@ -123,7 +123,17 @@ async function signIn(username: string, password = PW): Promise<Session> {
   return { client, token: data.session.access_token, id: data.user.id };
 }
 
-async function api(method: string, path: string, token?: string, body?: unknown) {
+async function api(method: string, path: string, token?: string, body?: unknown): Promise<{ status: number; json: any; headers: Headers }> {
+  // The server limits requests per IP (429 + "try again in N seconds"); the suite waits instead of counting it as a failure
+  for (let attempt = 0; ; attempt++) {
+    const r = await apiOnce(method, path, token, body);
+    if (r.status !== 429 || attempt >= 6) return r;
+    const wait = Number(/in (\d+) seconds/.exec(String(r.json?.error || ''))?.[1] || 10);
+    await new Promise((res) => setTimeout(res, (wait + 1) * 1000));
+  }
+}
+
+async function apiOnce(method: string, path: string, token?: string, body?: unknown) {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -686,8 +696,13 @@ async function main() {
     const hardDel = await admin1.client.from('students').delete().eq('id', s2.id);
     const s2Still = await service.from('students').select('id').eq('id', s2.id);
     check('Students can never be erased (even by an Admin)', Boolean(hardDel.error) && s2Still.data?.length === 1, hardDel.error?.message);
-    const rm = await admin1.client.from('students').update({ status: 'past' }).eq('id', s1.id).select(cols).single();
-    check('Admin removes a student → moved to Past Students', rm.data?.status === 'past' && Boolean(rm.data?.left_at) && rm.data?.left_by === admin1.id, rm.error?.message);
+    // Group E: a browser can no longer write students.status — Student left / Reactivate go through the server services
+    // (engine first, then Clevermate's bookkeeping in one transaction; covered by the DB tests). Here the status is then set
+    // the way the service sets it, so the Past Students rules below are still checked against the live database.
+    const rmDirect = await admin1.client.from('students').update({ status: 'past' }).eq('id', s1.id).select(cols);
+    check('A browser cannot move a student to Past directly (Student left goes through the server)', Boolean(rmDirect.error) || (rmDirect.data?.length || 0) === 0, rmDirect.error?.message);
+    const rm = await service.from('students').update({ status: 'past', left_at: new Date().toISOString() }).eq('id', s1.id).select(cols).single();
+    check('A student moved to Past keeps every detail and gets a leaving time', rm.data?.status === 'past' && Boolean(rm.data?.left_at), rm.error?.message);
     const currentList = await coachA.client.from('students').select('id').eq('status', 'current').in('id', [s1.id, s2.id]);
     check('Removed student disappears from the current list', currentList.data?.length === 1 && currentList.data[0].id === s2.id);
     const pastList = await coachA.client.from('students').select(cols).eq('status', 'past').eq('id', s1.id);
@@ -696,18 +711,20 @@ async function main() {
     // A past student's ID is free again; restoring while someone else uses it is refused.
     const reuse = await admin1.client.from('students').insert(st('stu_three', { chesscom_username: `ZzCc_${tag}` })).select('id').single();
     check('A past student’s chess.com ID can be given to a new student', !reuse.error, reuse.error?.message);
-    const clash = await admin1.client.from('students').update({ status: 'current' }).eq('id', s1.id);
+    const clash = await service.from('students').update({ status: 'current' }).eq('id', s1.id);
     check('Restoring is refused if a current student now has the same ID', clash.error?.code === '23505');
-    await admin1.client.from('students').update({ status: 'past' }).eq('id', reuse.data!.id);
-    const restored = await superS.client.from('students').update({ status: 'current' }).eq('id', s1.id).select(cols).single();
-    check('Super Admin can restore a past student to Current', restored.data?.status === 'current' && restored.data?.left_at === null, restored.error?.message);
+    await service.from('students').update({ status: 'past', left_at: new Date().toISOString() }).eq('id', reuse.data!.id);
+    const restoreDirect = await superS.client.from('students').update({ status: 'current' }).eq('id', s1.id).select(cols);
+    check('Even a Super Admin cannot restore by writing the status (Reactivate goes through the server)', Boolean(restoreDirect.error) || (restoreDirect.data?.length || 0) === 0);
+    const restored = await service.from('students').update({ status: 'current' }).eq('id', s1.id).select(cols).single();
+    check('A past student restored to Current loses the leaving time', restored.data?.status === 'current' && restored.data?.left_at === null, restored.error?.message);
 
     // Deleting an account that added / removed students must work, and the students are kept.
     r = await mk(superS.token, `${PREFIX}stuadmin`, 'admin', { is_coach: true });
     const tmpId: string = r.json?.user?.id;
     const tmp = await signIn(`${PREFIX}stuadmin`);
     const tmpStu = await tmp.client.from('students').insert(st('stu_tmp', { assigned_coach_id: tmpId })).select('id').single();
-    await tmp.client.from('students').update({ status: 'past' }).eq('id', tmpStu.data!.id);
+    await service.from('students').update({ status: 'past', left_at: new Date().toISOString(), left_by: tmpId }).eq('id', tmpStu.data!.id);
     await service.from('audit_logs').update({ actor_user_id: null }).eq('actor_user_id', tmpId);
     const delTmp = await service.auth.admin.deleteUser(tmpId);
     check('An account that added / removed students can still be deleted', !delTmp.error, delTmp.error?.message);
@@ -966,6 +983,51 @@ async function main() {
     check('Unknown roles are refused', r2.status === 400);
     const { data: roleLogs } = await service.from('audit_logs').select('metadata').eq('action', 'account.update').eq('target_id', coachC.id);
     check('Role changes are recorded in the audit log', (roleLogs || []).filter((l: any) => l.metadata?.from_role && l.metadata?.to_role).length >= 3);
+  }
+
+  section('27. Clevermate (Groups B–F): page locks, class-log student links, report markers, recent changes');
+  {
+    // Page locks: a page whose lock is ON answers 423 with no data until this user unlocks it (no unlock cookie here)
+    const { data: locks } = await service.from('page_locks').select('page_key, enabled');
+    for (const l of locks || []) {
+      const url = l.page_key === 'contacts' ? '/api/contacts/students' : l.page_key === 'fees' ? `/api/fees/summary?year=${y}&month=${m}` : '/api/records';
+      const res = await api('GET', url, admin1.token);
+      if (l.enabled) check(`Locked page "${l.page_key}": an Admin without the PIN gets 423 and no data`, res.status === 423 && !Array.isArray(res.json?.rows), `${res.status}`);
+      else check(`Page "${l.page_key}" lock is off: the Admin reads it (200)`, res.status === 200, `${res.status}`);
+      const c = await api('GET', url, coachA.token);
+      check(`Coach never reads "${l.page_key}" (403)`, c.status === 403, `${c.status}`);
+    }
+    // Requirement 3: the students of a class log by ID — only the class's owner or staff
+    const mine = batch(coachA.id, `${thisMonth}-15`, `${PREFIX}Linked Kid`);
+    await coachA.client.from('batches').insert(mine);
+    const kid = await service.from('students').insert({ full_name: `${PREFIX}linked kid`, joining_date: `${thisMonth}-01`, level: 3 }).select('id').single();
+    let r27 = await api('PUT', `/api/class-logs/${mine.id}/students`, coachA.token, { student_ids: [kid.data!.id] });
+    check('A coach links a student (by ID) to their own class log', r27.status === 200 && r27.json?.linked === 1, JSON.stringify(r27.json));
+    r27 = await api('PUT', `/api/class-logs/${mine.id}/students`, coachC.token, { student_ids: [] });
+    check("Another coach cannot change a class log's students (403)", r27.status === 403, `${r27.status}`);
+    r27 = await api('GET', `/api/class-logs/${mine.id}/students`, coachC.token);
+    check("Another coach cannot read a class log's students (403)", r27.status === 403, `${r27.status}`);
+    r27 = await api('PUT', `/api/class-logs/${mine.id}/students`, admin1.token, { student_ids: ['not-a-uuid'] });
+    check('Malformed student IDs are refused (400)', r27.status === 400, `${r27.status}`);
+    const links = await service.from('batch_students').select('student_id, typed_name').eq('batch_id', mine.id);
+    check('The link is stored by ID with the name as it was', links.data?.length === 1 && links.data[0].student_id === kid.data!.id);
+    // Weekly reports markers: a coach only ever gets markers for their own class logs
+    r27 = await api('GET', `/api/class-reports/markers?from=${thisMonth}-01&to=${thisMonth}-28`, coachC.token);
+    check('Report markers: a coach gets only their own class logs', r27.status === 200 && !Object.keys(r27.json?.markers || {}).includes(mine.id), `${r27.status}`);
+    // Recent changes (MKCA feed): staff only
+    r27 = await api('GET', '/api/recent-changes', admin1.token);
+    check('Recent changes load for staff', r27.status === 200 && Array.isArray(r27.json?.rows), `${r27.status}`);
+    r27 = await api('GET', '/api/recent-changes', coachA.token);
+    check('Recent changes are refused to coaches (403)', r27.status === 403, `${r27.status}`);
+    r27 = await api('GET', `/api/attendance/status-summary?from=${thisMonth}-01&to=${thisMonth}-10`, coachA.token);
+    check('The attendance summary is refused to coaches (403)', r27.status === 403, `${r27.status}`);
+    // The account's phone follows into the Contacts record (one value, C1.08) — never readable by a coach
+    r27 = await api('PATCH', '/api/account/profile', coachA.token, { phone: '+91 98450 00000' });
+    const sc = await service.from('staff_contacts').select('personal_phone').eq('profile_id', coachA.id).maybeSingle();
+    check("A coach's own phone also updates their Contacts record (one value)", r27.status === 200 && sc.data?.personal_phone === '+91 98450 00000', JSON.stringify(r27.json));
+    const leak = await coachA.client.from('staff_contacts').select('*');
+    check('…and the coach still cannot read any Contacts record directly', Boolean(leak.error) || (leak.data?.length || 0) === 0);
+    await service.from('batches').delete().eq('id', mine.id);
   }
 
   section('20. Audit log');

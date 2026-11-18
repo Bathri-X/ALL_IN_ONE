@@ -21,6 +21,7 @@ import { DateNavigation } from './DateNavigation';
 import { BatchCard } from './BatchCard';
 import { BatchModal, BatchFormData } from './BatchModal';
 import { copyClassTopics } from '../lib/curriculum';
+import { apiFetch } from '../lib/api';
 import { DeletePinModal } from './DeletePinModal';
 import { DailyReportSection } from './DailyReportSection';
 import { HistorySearchModal } from './HistorySearchModal';
@@ -125,6 +126,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
       class_type: data.class_type,
       class_status: data.class_status,
       syllabus_id: data.syllabus_id,
+      student_ids: data.student_ids,
       created_at: editingBatch ? editingBatch.created_at : new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -156,8 +158,9 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
         userId
       );
       replaceOrAdd(saved);
-      // Copy its "Syllabus Covered" topics too (keeps their original names).
+      // Copy its "Syllabus Covered" topics too (keeps their original names), and its students (IDs).
       await copyClassTopics(batch.id, saved.id).catch(() => undefined);
+      await apiFetch(`/api/class-logs/${saved.id}/students`, { method: 'PUT', body: { from_class_log: batch.id } }).catch(() => undefined);
       flash(`Duplicated batch for ${batch.class_name}.`);
     } catch (err: any) {
       flash(err.message, 5000);

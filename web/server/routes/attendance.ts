@@ -75,6 +75,16 @@ async function listRequests(ctx: RouteContext) {
     throw new HttpError(500, 'Could not load attendance requests.');
   }
   const rows = data || [];
+  // Owner N2: approving a class beyond the student's monthly quota is accepted, and flagged "over quota" before you approve
+  const remainingBy = new Map<string, number | null>();
+  for (const month of [...new Set(rows.filter((r: any) => r.status === 'pending').map((r: any) => String(r.class_date).slice(0, 7)))]) {
+    try {
+      const q = await rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: null });
+      (q || []).forEach((x: any) => remainingBy.set(`${month}|${x.student_id}`, x.remaining));
+    } catch {
+      /* the flag is a hint only */
+    }
+  }
   const sessionIds = [...new Set(rows.map((r: any) => r.session_id).filter(Boolean))];
   const rosters = new Map<string, { coach_id: string | null; class_date: string; students: { id: string; full_name: string }[] }>();
   if (sessionIds.length) {
@@ -97,6 +107,10 @@ async function listRequests(ctx: RouteContext) {
       level: x.students?.level ?? null,
       decision: x.decision,
       reject_reason: x.reject_reason,
+      over_quota: (() => {
+        const rem = remainingBy.get(`${String(r.class_date).slice(0, 7)}|${x.student_id}`);
+        return r.status === 'pending' && x.decision === 'pending' && rem !== undefined && rem !== null && rem <= 0;
+      })(),
     }));
     const roster = r.session_id ? rosters.get(r.session_id) : undefined;
     const rosterIds = new Set((roster?.students || []).map((s) => s.id));
@@ -120,7 +134,47 @@ async function listRequests(ctx: RouteContext) {
   });
 }
 
+/** ISO date + n days. */
+const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
 export const attendanceRoutes: RouteDef[] = [
+  {
+    method: 'GET',
+    path: '/api/attendance/status-summary',
+    auth: 'staff',
+    summary: 'Official attendance per day and per coach for a date range (So far this month, Coach workload)',
+    handler: async (ctx) => {
+      // I1.4 / M9.09: counts of the official statuses, aggregated on the server — a month of rows per student would pass the
+      // API's 1,000-row limit, so the statuses are read a few days at a time
+      const from = ctx.query.get('from') || '';
+      const to = ctx.query.get('to') || '';
+      if (!DATE.test(from) || !DATE.test(to) || to < from) throw new HttpError(400, 'Give from / to dates (YYYY-MM-DD).');
+      if ((Date.parse(to) - Date.parse(from)) / 86_400_000 > 62) throw new HttpError(400, 'At most two months at a time.');
+      const byDate: Record<string, Record<string, number>> = {};
+      const coaches: Record<string, { held: Set<string>; attended: number; absent: number; not_submitted: Set<string>; scheduled: Set<string> }> = {};
+      for (let d = from; d <= to; d = plusDays(d, 4)) {
+        const end = plusDays(d, 3) < to ? plusDays(d, 3) : to;
+        const rows = await rpc<any[]>('student_class_statuses', { p_actor: ctx.actor.id, p_from: d, p_to: end, p_student: null, p_coach: null });
+        for (const r of rows || []) {
+          const day = (byDate[r.class_date] ||= {});
+          day[r.status] = (day[r.status] || 0) + 1;
+          const key = String(r.coach_name || 'Not assigned').toUpperCase();
+          const c = (coaches[key] ||= { held: new Set(), attended: 0, absent: 0, not_submitted: new Set(), scheduled: new Set() });
+          c.scheduled.add(r.session_key);
+          if (r.status === 'attended') {
+            c.held.add(r.session_key);
+            c.attended += 1;
+          }
+          if (r.status === 'absent' || r.status === 'absent_compensated') c.absent += 1;
+          if (r.status === 'not_submitted') c.not_submitted.add(r.session_key);
+        }
+      }
+      const by_coach = Object.fromEntries(Object.entries(coaches).map(([k, c]) => [k, {
+        classes_held: c.held.size, students_attended: c.attended, absences: c.absent, not_submitted: c.not_submitted.size, classes: c.scheduled.size,
+      }]));
+      return ok({ success: true, from, to, by_date: byDate, by_coach });
+    },
+  },
   {
     method: 'POST',
     path: '/api/attendance/finish',
@@ -249,8 +303,21 @@ export const attendanceRoutes: RouteDef[] = [
       const month = ctx.query.get('month') || '';
       if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
       const student = ctx.query.get('student');
-      const rows = await rpc('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: student ? uuid(student, 'student id') : null });
-      return ok({ month, rows });
+      const rows = await rpc<any[]>('attendance_quota_rows', { p_actor: ctx.actor.id, p_month: month, p_student: student ? uuid(student, 'student id') : null });
+      // Requirement 11 / T4: how many of the completed classes were tournaments (the rows only cover students this user may see)
+      const ids = new Set((rows || []).map((r: any) => r.student_id));
+      const admin = getAdmin();
+      const [y, m] = month.split('-').map(Number);
+      const last = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+      // From the month's tournament sessions (a few dozen), never all records of the month (the API returns at most 1,000 rows)
+      const { data: ts } = await admin.from('class_sessions').select('id').eq('kind', 'tournament').gte('class_date', `${month}-01`).lte('class_date', last);
+      const tids = (ts || []).map((x: any) => x.id);
+      const count = new Map<string, number>();
+      for (let i = 0; i < tids.length; i += 40) {
+        const { data: recs } = await admin.from('attendance_records').select('student_id').in('session_id', tids.slice(i, i + 40)).eq('status', 'active');
+        (recs || []).forEach((r: any) => ids.has(r.student_id) && count.set(r.student_id, (count.get(r.student_id) || 0) + 1));
+      }
+      return ok({ month, rows: (rows || []).map((r: any) => ({ ...r, tournaments: count.get(r.student_id) || 0 })) });
     },
   },
   {
@@ -276,7 +343,7 @@ export const attendanceRoutes: RouteDef[] = [
       if (month && !MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
       let q = getAdmin()
         .from('attendance_records')
-        .select('id, class_date, month, session_key, session_id, source, status, note, created_at, reversed_at, reverse_reason, coach:profiles!attendance_records_coach_id_fkey(full_name), creator:profiles!attendance_records_created_by_fkey(full_name), session:class_sessions(batch_label, start_time)')
+        .select('id, class_date, month, session_key, session_id, source, status, note, created_at, reversed_at, reverse_reason, coach:profiles!attendance_records_coach_id_fkey(full_name), creator:profiles!attendance_records_created_by_fkey(full_name), session:class_sessions(batch_label, start_time, kind, tournament)')
         .eq('student_id', student)
         .order('class_date', { ascending: false })
         .limit(400);

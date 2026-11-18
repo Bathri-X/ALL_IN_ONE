@@ -5,6 +5,7 @@
  * keeps the quota at 12 and puts every student in Action Center → Holiday compensation. Undo restores them.
  */
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, CalendarX2, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Spinner, StrictConfirm, Table } from '../../components/ui';
@@ -40,6 +41,7 @@ export const HolidaysPanel: React.FC = () => {
     holidays.list().then((r) => setList(r.holidays)).catch((e) => setErr(e.message));
   }, []);
   useEffect(load, [load]);
+  useLiveVersion(load);
 
   const reset = () => {
     setName('');

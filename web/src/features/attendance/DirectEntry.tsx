@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { PersonPicker } from '../../components/people/PersonPicker';
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea } from '../../components/ui';
 import { getSupabase } from '../../lib/supabase';
 import { attendanceApi } from './api';
@@ -83,7 +85,7 @@ export const DirectEntry: React.FC = () => {
               <option value="">Not in the schedule (enter time)</option>
               {sessions.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {clock(s.start_time)} · {s.coach_name} · {s.batch_label || s.level_name}
+                  {clock(s.start_time)} · {displayCoachName(s.coach_name)} · {s.batch_label || s.level_name}
                 </option>
               ))}
             </Select>
@@ -94,14 +96,7 @@ export const DirectEntry: React.FC = () => {
                 <Input id="de-start" type="time" value={manualStart} onChange={(e) => setManualStart(e.target.value)} />
               </Field>
               <Field label="Coach" htmlFor="de-coach">
-                <Select id="de-coach" value={manualCoach} onChange={(e) => setManualCoach(e.target.value)}>
-                  <option value="">—</option>
-                  {coaches.map((c) => (
-                    <option key={c.user_id} value={c.user_id}>
-                      {c.full_name}
-                    </option>
-                  ))}
-                </Select>
+                <PersonPicker id="de-coach" kind="coach" value={manualCoach || null} placeholder="Choose the coach" onChange={(id) => setManualCoach(id || '')} />
               </Field>
             </>
           )}
@@ -126,23 +121,20 @@ export const DirectEntry: React.FC = () => {
                       })
                     }
                   />
-                  {s.full_name}
+                  {displayStudentName(s.full_name)}
                 </label>
               </li>
             ))}
           </ul>
           <div className="flex gap-2 mt-2">
-            <Select value={addId} onChange={(e) => setAddId(e.target.value)} aria-label="Add a student">
-              <option value="">Add a student…</option>
-              {students.filter((s) => !selected.has(s.id)).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.full_name} · Level {s.level}
-                </option>
-              ))}
-            </Select>
-            <Button disabled={!addId} onClick={() => { setSelected((c) => new Set(c).add(addId)); setAddId(''); }}>
-              Add
-            </Button>
+            <div className="flex-1">
+              <PersonPicker kind="student" value={null} exclude={[...selected]} placeholder="Add a student by name or Clevermate ID" aria-label="Add a student"
+                onChange={(id, p) => {
+                  if (!id) return;
+                  if (p && !students.some((s) => s.id === id)) setStudents((all) => [...all, { id, full_name: p.full_name, level: p.level ?? 0 }]);
+                  setSelected((c) => new Set(c).add(id));
+                }} />
+            </div>
           </div>
         </div>
         <Field label="Note" htmlFor="de-note">

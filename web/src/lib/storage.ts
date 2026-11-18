@@ -1,7 +1,7 @@
 import { Batch, TrackingPeriod, TrackingStats } from '../types';
 import { getSupabase, isValidUuid, generateUuid } from './supabase';
 import { parseISODate } from './dateUtils';
-import { unwrapRpcResult } from './api';
+import { apiFetch, unwrapRpcResult } from './api';
 import { ClassTopic, saveClassTopics } from './curriculum';
 
 export const TRACKING_PREFERENCE_KEY = 'clevermate_tracking_view_pref';
@@ -183,6 +183,15 @@ export async function upsertBatch(
       throw new Error(
         error.code === '42501' ? 'You do not have permission to change this class.' : `Could not save: ${error.message}`
       );
+    }
+    // Requirement 3: the students by ID (the class name text stays as the readable history)
+    if (Array.isArray(batch.student_ids)) {
+      try {
+        await apiFetch(`/api/class-logs/${finalBatch.id}/students`, { method: 'PUT', body: { student_ids: batch.student_ids } });
+      } catch (linkErr: any) {
+        if (isNetworkError(linkErr)) throw linkErr;
+        throw new Error(`The class was saved, but its students could not be linked: ${linkErr?.message || 'unknown error'}. Please press Save again.`);
+      }
     }
     if (topics) {
       try {

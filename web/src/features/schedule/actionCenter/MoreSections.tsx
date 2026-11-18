@@ -3,16 +3,21 @@
  * opportunities · Merge small batches · New trainer assignment. Read-mostly screens over the engine's own data; Restore,
  * Revert and the trainer assignment (the engine's own plans, one Undo) are the only writes.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { PersonPicker } from '../../../components/people/PersonPicker';
+import { AlertTriangle, Info } from 'lucide-react';
+import { RecentChangesFeed } from '../RecentChanges';
+import { useLiveVersion } from '../../../lib/useLiveVersion';
 import { Alert, Badge, Button, Card, EmptyState, Input, Select, cx } from '../../../components/ui';
 import { engine } from '../engineApi';
 import { EngineView, useEngine } from '../useEngine';
-import { displayCoachName } from '../../../../shared/names';
+import { displayCoachName, displayStudentName } from '../../../../shared/names';
 import { batchLabel } from '../shared';
 import { useCoaches } from '../lookups';
 
-export type MoreId = 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge' | 'trainer';
+export type MoreId = 'issues' | 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge' | 'trainer';
 export const MORE_TITLES: Record<MoreId, string> = {
+  issues: 'Issue list & recent changes',
   trainer: 'New trainer assignment',
   coach_free: 'Coach free time',
   deleted: 'Deleted & restored',
@@ -24,6 +29,7 @@ export const MORE_TITLES: Record<MoreId, string> = {
 export const MoreSection: React.FC<{ id: MoreId; month: string; onChanged: () => void }> = ({ id, month, onChanged }) => (
   <Card>
     <h3 className="text-base font-semibold mb-3">{MORE_TITLES[id]}</h3>
+    {id === 'issues' && <IssueList month={month} onChanged={onChanged} />}
     {id === 'coach_free' && <CoachFree month={month} />}
     {id === 'deleted' && <Deleted onChanged={onChanged} />}
     {id === 'exceptions' && <Exceptions month={month} onChanged={onChanged} />}
@@ -187,7 +193,8 @@ const Smart: React.FC<{ month: string }> = ({ month }) => {
           <ul className="divide-y divide-border text-sm">
             {rows.map((o) => (
               <li key={o.opportunity_id} className="py-2">
-                <div className="font-medium">{o.title}</div>
+                <div className="font-medium flex flex-wrap items-center gap-2">{o.title} <Badge tone="primary">Resolves {o.student_count ?? (o.student_ids || []).length} students</Badge></div>
+                {(o.student_names || []).length > 0 && <div className="text-xs text-fg">Students: {(o.student_names as string[]).join(', ')}</div>}
                 <div className="text-fg-muted">{o.suggestion || o.impact_summary}</div>
                 <div className="text-xs text-fg-muted">
                   {o.student_level} · {batchLabel(o.batch_type)} · {o.student_count ?? (o.student_ids || []).length} students
@@ -292,10 +299,11 @@ const TrainerAssignment: React.FC<{ month: string; onChanged: () => void }> = ({
     <div className="space-y-3">
       <p className="text-sm text-fg-muted">For a new or freed-up trainer: the students of their levels who are still missing classes, each with the engine's plan using only this trainer.</p>
       <div className="flex flex-wrap gap-2 items-center">
-        <Select aria-label="Trainer" className="w-auto" value={coach} onChange={(e) => (setCoach(e.target.value), setRows(null))}>
-          <option value="">Pick a trainer</option>
-          {coaches.map((c) => <option key={c.engine_key} value={c.engine_key.toUpperCase()}>{displayCoachName(c.full_name)} ({c.engine_key})</option>)}
-        </Select>
+        <div className="w-72">
+          <PersonPicker kind="coach" aria-label="Trainer" placeholder="Pick a trainer"
+            value={coaches.find((c) => c.engine_key.toUpperCase() === coach)?.profile_id || null}
+            onChange={(id) => (setCoach((coaches.find((c) => c.profile_id === id)?.engine_key || '').toUpperCase()), setRows(null))} />
+        </div>
         <Button disabled={!coach || busy} loading={busy && !rows} onClick={find}>Find students for this trainer</Button>
       </div>
       {progress && <p className="text-xs text-fg-muted">{progress}</p>}
@@ -312,7 +320,7 @@ const TrainerAssignment: React.FC<{ month: string; onChanged: () => void }> = ({
               <li key={r.item.id} className="py-2 flex items-start gap-2">
                 <input type="checkbox" className="mt-1" checked={sel.has(r.item.id)} onChange={() => setSel((s) => { const x = new Set(s); x.has(r.item.id) ? x.delete(r.item.id) : x.add(r.item.id); return x; })} />
                 <span className="flex-1">
-                  <span className="font-medium">{r.item.student_name}</span> <span className="text-fg-muted">· {r.item.level} · missing {r.item.needed}</span>
+                  <span className="font-medium">{displayStudentName(r.item.student_name)}</span> <span className="text-fg-muted">· {r.item.level} · missing {r.item.needed}</span>
                   <span className="block text-xs text-fg-muted">{r.option.pattern_text || r.option.title} — covers {r.option.classes_covered} of {r.item.needed}{r.option.needs_ok ? ' · needs your OK' : ''}</span>
                 </span>
                 {!r.option.is_complete && <Badge tone="warning">Partial</Badge>}
@@ -321,6 +329,83 @@ const TrainerAssignment: React.FC<{ month: string; onChanged: () => void }> = ({
           </ul>
           <Button variant="success" disabled={!sel.size || busy} loading={busy} onClick={assign}>Assign {sel.size} to {displayCoachName(coach)}</Button>
         </>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * MKCA "Attention > General" (M5.21): the latest changes (NEW since you last looked), then the live list of rule and data
+ * issues — search, category filter, "Action required" before "For information", Resolve. Reloads when the schedule changes.
+ */
+const IssueList: React.FC<{ month: string; onChanged: () => void }> = ({ month, onChanged }) => {
+  const { state, reload } = useEngine(() => engine.attentionIssues(month), [month]);
+  useLiveVersion(reload);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('');
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const resolve = async (id: string) => {
+    setBusy(id);
+    try {
+      await engine.resolveIssue(id, month);
+      setMsg({ tone: 'success', text: 'Resolved.' });
+      reload();
+      onChanged();
+    } catch (e: any) {
+      setMsg({ tone: 'danger', text: e.message });
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <>
+      <RecentChangesFeed />
+      <EngineView state={state} reload={reload}>
+        {(d: any) => <IssueRows issues={d.issues || []} q={q} setQ={setQ} cat={cat} setCat={setCat} busy={busy} msg={msg} onResolve={resolve} />}
+      </EngineView>
+    </>
+  );
+};
+
+const catLabel = (c: string) => String(c || 'general').replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (x) => x.toUpperCase());
+
+const IssueRows: React.FC<{ issues: any[]; q: string; setQ: (v: string) => void; cat: string; setCat: (v: string) => void; busy: string;
+  msg: { tone: 'success' | 'danger'; text: string } | null; onResolve: (id: string) => void }> = ({ issues, q, setQ, cat, setCat, busy, msg, onResolve }) => {
+  const cats = useMemo(() => [...new Set(issues.map((i) => i.category || 'general'))].sort(), [issues]);
+  const needle = q.trim().toLowerCase();
+  const visible = issues.filter((i) => (!cat || (i.category || 'general') === cat)
+    && (!needle || [i.message, i.student_id, i.student_name, i.coach, i.date, i.category].some((v) => String(v || '').toLowerCase().includes(needle))));
+  const groups = [
+    { key: 'action', title: 'Action required', icon: <AlertTriangle className="w-4 h-4 text-danger-600" />, list: visible.filter((i) => i.severity === 'action') },
+    { key: 'info', title: 'For information', icon: <Info className="w-4 h-4 text-primary-600" />, list: visible.filter((i) => i.severity !== 'action') },
+  ];
+  return (
+    <div className="space-y-3">
+      <h4 className="text-sm font-semibold">Issues this month <Badge tone={groups[0].list.length ? 'danger' : 'success'}>{groups[0].list.length} need action</Badge> <Badge>{groups[1].list.length} for information</Badge></h4>
+      <div className="flex flex-wrap gap-2">
+        <Input aria-label="Search issues" placeholder="Search by student, ID, coach, date or text" className="w-72" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Select aria-label="Category" className="w-auto" value={cat} onChange={(e) => setCat(e.target.value)}>
+          <option value="">All categories</option>
+          {cats.map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}
+        </Select>
+      </div>
+      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      {visible.length === 0 ? <EmptyState compact title={issues.length ? 'No issue matches' : 'No issues this month'} message={issues.length ? undefined : 'Rule and data problems the engine finds appear here; they disappear by themselves once fixed.'} /> : groups.map((g) => g.list.length > 0 && (
+        <section key={g.key} aria-label={g.title}>
+          <h5 className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5 flex items-center gap-1.5">{g.icon} {g.title} ({g.list.length})</h5>
+          <ul className="space-y-1.5">
+            {g.list.slice(0, 200).map((i) => (
+              <li key={i.id} className="rounded-md border border-border px-3 py-2 text-sm flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5"><Badge>{catLabel(i.category)}</Badge>{i.date && <span className="text-xs text-fg-muted">{i.date}</span>}{i.coach && <span className="text-xs text-fg-muted">· {displayCoachName(i.coach)}</span>}{i.student_name && <span className="text-xs text-fg-muted">· {i.student_name} {i.student_id ? `(${i.student_id})` : ''}</span>}</div>
+                  <div className="text-fg mt-0.5">{i.message}</div>
+                </div>
+                <Button size="sm" variant="ghost" loading={busy === i.id} onClick={() => onResolve(i.id)}>Resolve</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
     </div>
   );

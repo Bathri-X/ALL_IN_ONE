@@ -2,6 +2,58 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Hand-over — Group F (Step 8: integrity & live checks) · 2026-11-18 · **waiting for the owner**
+
+> **Next session — read first:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (Group F entries of 2026-11-18) →
+> `docs/FEATURE_MAP.md` (counts) → `docs/INTEGRITY_REPORT.md`.
+
+**Finished**
+- **Integrity check** `npm run check:integrity` (read-only transaction, rolled back): every MKCA rule on the 1,746 published
+  classes (capacity, batch types and isolated levels never mixed, coach qualification, coach overlap, one class a day,
+  academy hours, daily caps, leavers and breaks), quota / attendance invariants, one-ID rules and the security invariants
+  (RLS on every table, append-only audit, no browser grants on locked data, fixed search_path). **Live result: every rule
+  holds; the engine validates November and December as "Valid (0 violations)".** Report: `docs/INTEGRITY_REPORT.md`.
+  The checks have their own DB test (`scripts/db/integrity.test.ts`, 7 tests — they caught two bugs in my first draft).
+- **Live security suite** updated for Groups B–E (status writes now go through the server) and extended (page locks 423,
+  class-log student links, report markers, recent changes, contact sync) and **run against the live project: 267 passed**.
+  The only 4 failures: **the deletion PIN has never been set on the live project** (Settings → Deletion & archive).
+  Cleanup removed all 10 temporary `zz_test_` accounts and 5 test students; the curriculum was put back.
+- **Every remaining FEATURE_MAP row closed: ✅ 331 · ⚠️ 1 · ❌ 0 of 332** (was 270 / 42 / 20). Built in this group:
+  the month bar (shared month, banner figures, compact mode, Build), Recent changes pop-ups + feed with NEW marks,
+  collapsible sidebar, Today's Month health + Needs you, rebuild of the month on screen (Engine rules save, Excel upload,
+  Re-run engine buttons, Run monthly engine), the Send… dialog (Excel + calendar + WhatsApp, editable, print), all students'
+  timetables, Action Center group-by / week chips / phone Accept bar / Issue list, ranked student suggestions in the class
+  editor, "Not saved" logging, Validate in MKCA's format, Month plans (confirm upload over active, activation blocked by
+  errors — also on the server —, plan roster / timetable, validation report, So far this month, Undo after Unlock),
+  tournament eligibility on the form, free-day letters + batch in the Students list, 🏆 / C / Absent on Weekly Class
+  Reports, the daily report, Attendance history and past Day Planner days, the 🏆 column and "over quota" on Approvals,
+  held-so-far on Coach workload, the picker on every chooser that stores a person (class logs now store student IDs),
+  the name formatter and Clevermate ID on the remaining lists, the profile photo once Contacts is unlocked, one phone /
+  e-mail for a coach's account and Contacts record.
+- **Bugs fixed:** the Action Center's "Open student" levers led to "Invalid student id" (the profile now accepts a
+  Clevermate ID); the new "Not saved" log line is read-only in the proxy (it would have re-published the month).
+- No database migration in this group; the engine is unchanged.
+
+**Checks (all run 2026-11-18):** lint ✅ · build ✅ · offline security 19 / 19 ✅ · unit 15 / 15 ✅ · DB **116 / 116** ✅ (7 new) ·
+scheduler pytest 331 / 331 ✅ (start of the group; the engine was not changed) · live security 267 ✅ (4 need the PIN set) ·
+integrity ✅ (every rule holds, engine valid for 2026-11 and 2026-12).
+**Not done (the one ⚠️, U3):** the two-connection approval race test (the review locks the request row `for update` and a
+unique index allows one deduction per student per class — but no real two-connection run) and the browser mobile /
+accessibility pass. You asked to finish quickly, so I stopped here.
+
+**Before you test:** push the branch (tell me and I push) → Render Manual Deploy (Group E engine) → deploy the web app.
+
+**Please check in the browser**
+1. Schedule: the month bar (This month / Next month, Shrink), switch tabs — the month stays; Student schedule with no
+   student picked shows everyone's timetable.
+2. Today: Month health (score, counts) and Needs you; Build <next month>.
+3. Action Center: Group by student, Week chips; More → Issue list & recent changes (NEW marks); on a phone the Accept bar.
+4. Messages → Coach schedule → pick a coach → Send… (Excel + calendar + WhatsApp, Print).
+5. Workspace → add a class: students are picked from the list (a demo class may name a trial student).
+6. Settings → Deletion & archive: **set the deletion PIN** (then `npm run test:security:pin` passes the last 4 checks).
+
+**Questions:** none waiting. **Next:** all groups done — tell me if you want the race test and the browser pass run.
+
 ## Hand-over — Group E (Step 7a: student lifecycle & FIDE history · Step 7b: Audit page) · 2026-11-17 · **waiting for the owner**
 
 > **Next session — read first, in this order:** `prompt.md` → this hand-over → `docs/DECISIONS.md` (the Group E entries of

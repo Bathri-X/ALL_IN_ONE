@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button, Card, EmptyState, FilterBar } from '../../components/ui';
 import { engine, EngineClass, EffectiveSchedule } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { addDays, monthOf, slotMinutes, weekStart } from './shared';
 
 /** Week: coaches × days for the week containing `date` (read-only overview; edit in the Day Planner). */
@@ -11,6 +12,7 @@ export const WeekView: React.FC<{ date: string; onDate: (d: string) => void; onO
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const months = [...new Set(days.map(monthOf))];
   const { state, reload } = useEngine<EffectiveSchedule[]>(() => Promise.all(months.map((m) => engine.effective(m))), [months.join(",")]);
+  useLiveVersion(reload);
 
   return (
     <>
@@ -60,7 +62,7 @@ export const WeekView: React.FC<{ date: string; onDate: (d: string) => void; onO
                         return (
                           <td key={d} className="px-2 py-2 space-y-1">
                             {list.map((c) => (
-                              <div key={c.class_id} className="rounded border border-border bg-surface-muted px-1.5 py-1" title={c.student_names.join(', ')}>
+                              <div key={c.class_id} className="rounded border border-border bg-surface-muted px-1.5 py-1" title={c.student_names.map((n, i) => `${n} (${c.student_ids[i]})`).join(', ')}>
                                 <div className="font-medium text-fg">{c.time_slot}</div>
                                 <div className="text-fg-muted truncate">{c.batch_name || c.student_level} · {c.student_ids.length}</div>
                               </div>

@@ -7,11 +7,12 @@
  *     nobody goes over 12) → preview → typed confirmation → Undo.
  */
 import React, { useCallback, useEffect, useState } from 'react';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { Plus, RotateCcw, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Spinner, StrictConfirm, cx } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
-import { displayCoachName } from '../../../shared/names';
-import { MonthPicker, monthLabel } from '../schedule/shared';
+import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { monthLabel } from '../schedule/shared';
 import { TournamentInput, TournamentPlan, changeSets, clock12, shortDate, tournaments } from './api';
 
 type Kind = 'manual' | 'grand';
@@ -28,6 +29,7 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
     tournaments.month(month).then(setData).catch((e) => setErr(e.message));
   }, [month]);
   useEffect(load, [load]);
+  useLiveVersion(load);
 
   const byDate = new Map<string, any[]>();
   for (const s of data?.sessions || []) byDate.set(s.class_date, [...(byDate.get(s.class_date) || []), s]);
@@ -36,7 +38,6 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <MonthPicker value={month} onChange={onMonth} />
         <Button icon={<Plus className="w-4 h-4" />} onClick={() => (setForm('manual'), setMsg(null))}>Tournament</Button>
         {data?.grand?.enabled !== false && <Button variant="secondary" icon={<Trophy className="w-4 h-4" />} onClick={() => (setForm('grand'), setMsg(null))}>Grand tournament</Button>}
       </div>
@@ -228,7 +229,7 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
                   <ul className="space-y-1">{g.convert.map((r) => r.student_id && (
                     <li key={r.student_id}><label className="flex items-start gap-2 cursor-pointer">
                       <input type="checkbox" checked={!skip.has(r.student_id)} onChange={() => flip(skip, setSkip, r.student_id!)} />
-                      <span>{r.student_name} <span className="text-xs text-fg-muted">{r.student_level} · {r.batch_type}{r.replaces ? ` · was ${clock12(r.replaces.time_slot)} ${displayCoachName(r.replaces.coach)}` : ''}</span></span>
+                      <span>{displayStudentName(r.student_name)} <span className="text-xs text-fg-muted">{r.student_level} · {r.batch_type}{r.replaces ? ` · was ${clock12(r.replaces.time_slot)} ${displayCoachName(r.replaces.coach)}` : ''}</span></span>
                     </label></li>
                   ))}</ul>
                 </div>
@@ -237,7 +238,7 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
                   <ul className="space-y-1">{g.optional.map((r) => r.student_id && (
                     <li key={r.student_id}><label className="flex items-start gap-2 cursor-pointer">
                       <input type="checkbox" checked={add.has(r.student_id)} onChange={() => flip(add, setAdd, r.student_id!)} />
-                      <span>{r.student_name} <span className="text-xs text-fg-muted">{r.student_level} · {r.replaces ? `instead of ${shortDate(r.replaces.date)} ${clock12(r.replaces.time_slot)}` : r.at_quota ? 'already has 12 — would be over quota' : 'fills a missing class'}</span></span>
+                      <span>{displayStudentName(r.student_name)} <span className="text-xs text-fg-muted">{r.student_level} · {r.replaces ? `instead of ${shortDate(r.replaces.date)} ${clock12(r.replaces.time_slot)}` : r.at_quota ? 'already has 12 — would be over quota' : 'fills a missing class'}</span></span>
                     </label></li>
                   ))}</ul>
                   {g.skipped.length > 0 && <p className="text-xs text-fg-muted mt-1">Not offered: {g.skipped.map((s) => `${s.student_name} (${s.why})`).join(', ')}</p>}

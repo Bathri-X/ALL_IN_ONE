@@ -124,7 +124,15 @@ export async function checkChange(p: Proposal): Promise<Checked> {
     action_type: p.action_type,
   });
   const violations = ((res?.violations || []) as Violation[]).filter((v) => v.severity === 'hard' || v.severity === 'soft');
-  return { violations, blocked: violations.some(isBlocking), needsReason: violations.some((v) => isHard(v) && !v.pre_existing) };
+  const stopped = violations.filter(isBlocking);
+  // MKCA M2.19: a change a never-overridable rule stops is recorded (Recent changes pop-up + Audit), like MKCA's rule window
+  if (stopped.length) {
+    void engine
+      .logRefused(p.month || null, `Not saved: change to ${p.coach_name || 'a'} class on ${p.date} ${String(p.time_slot || '').split('-')[0].trim()}`.trim(),
+        `${stopped.map((v) => `${v.rule_name || 'Rule'}: ${v.reason || ''}`).join('; ')}. This rule can never be overridden.`)
+      .catch(() => undefined);
+  }
+  return { violations, blocked: stopped.length > 0, needsReason: violations.some((v) => isHard(v) && !v.pre_existing) };
 }
 
 /** Saves a change that was checked. Hard breaks are saved as an approved exception with the admin's kind and reason. */

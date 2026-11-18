@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { displayName } from '../../shared/names';
 import { Camera, Contact, Plus, Trash2, User } from 'lucide-react';
 import { Alert, Badge, Button, Card, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, SearchInput, Select, Skeleton, Table, Tabs, Toggle } from '../components/ui';
 import type { Column } from '../components/ui';
@@ -88,7 +89,7 @@ const ContactsBody: React.FC = () => {
         <span className="flex items-center gap-3">
           <Avatar url={r.photo_url} />
           <span>
-            <span className="block font-medium text-fg">{r.full_name}</span>
+            <span className="block font-medium text-fg">{displayName(tab === 'students' ? 'student' : 'coach', r.full_name)}</span>
             <span className="block text-xs text-fg-muted">{r.sub}</span>
           </span>
         </span>

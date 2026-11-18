@@ -5,12 +5,13 @@
  * another class to move them, or a student who is missing classes onto a class to place them. Every change is checked
  * by the engine first; the Move dialog (Edit) stays for keyboards and phones.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarX2, GripVertical, Pencil, Plus, UserMinus, UserPlus, Users } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Select, cx } from '../../components/ui';
 import { engine, EffectiveSchedule, EngineClass } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
-import { batchLabel, ClassChips, DatePicker, dayLabel, monthOf, slotMinutes } from './shared';
+import { batchLabel, ClassChips, DatePicker, dayLabel, monthOf, slotMinutes, todayISO } from './shared';
+import { absences, ClassStatus } from '../absences/api';
 import { ClassEditor, EditorState } from './ClassEditor';
 import { ClassMarkers, isChanged, isCompensation, StudentC } from './ClassMarkers';
 import { ChangeDialog } from './ChangeDialog';
@@ -28,6 +29,30 @@ type Pending = { title: string; message: React.ReactNode; steps: Proposal[]; rea
 
 let dragging: Drag | null = null;
 
+/** Owner N6: on a past day each student shows their official status (attended / absent / waiting / not submitted). */
+function useDayStatuses(date: string) {
+  const [map, setMap] = useState<Map<string, ClassStatus>>(new Map());
+  useEffect(() => {
+    let alive = true;
+    if (date >= todayISO()) return setMap(new Map());
+    absences.statuses(date, date)
+      .then((r) => alive && setMap(new Map(r.statuses.map((x) => [`${x.session_key}|${String(x.student_code || '').toUpperCase()}`, x]))))
+      .catch(() => alive && setMap(new Map()));
+    return () => {
+      alive = false;
+    };
+  }, [date]);
+  return map;
+}
+const DAY_STATUS: Record<string, { text: string; cls: string }> = {
+  attended: { text: '✓', cls: 'text-success-700' },
+  absent: { text: 'Absent', cls: 'text-danger-700 font-semibold' },
+  absent_compensated: { text: 'Absent → C', cls: 'text-warning-800 font-semibold' },
+  absent_pending: { text: 'Absent (waiting)', cls: 'text-warning-800' },
+  pending: { text: 'waiting', cls: 'text-fg-muted' },
+  not_submitted: { text: 'Not submitted', cls: 'text-fg-muted' },
+};
+
 export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }> = ({ date, onDate }) => {
   const month = monthOf(date);
   const { config } = useAcademyConfig();
@@ -42,6 +67,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
   const [showMissing, setShowMissing] = useState(false);
   const [over, setOver] = useState<string | null>(null);
   useLiveVersion(reload);
+  const dayStatus = useDayStatuses(date);
 
   const done = (text: string) => {
     setEditing(null);
@@ -212,7 +238,13 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                                 <li key={id} draggable onDragStart={(e) => (e.stopPropagation(), (dragging = { kind: 'student', cls: c, id, name: c.student_names[i] || id }))} onDragEnd={() => setOver(null)}
                                   className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5 cursor-grab">
                                   {displayStudentName(c.student_names[i] || id)}
+                                  <span className="font-mono text-[10px] text-fg-muted">{id}</span>
                                   <StudentC c={c} id={id} />
+                                  {(() => {
+                                    const st = dayStatus.get(`${c.class_id}|${String(id).toUpperCase()}`);
+                                    const look = st && DAY_STATUS[st.status];
+                                    return look ? <span className={cx('text-[10px]', look.cls)} title={st!.label}>{look.text}</span> : null;
+                                  })()}
                                   <button className="p-0.5 rounded-full hover:bg-danger-100 text-fg-muted hover:text-danger-700 cursor-pointer" aria-label={`Remove ${c.student_names[i] || id}`}
                                     onClick={() => setPending({
                                       title: 'Remove student', reason: 'Student removed from the class in the Day Planner',

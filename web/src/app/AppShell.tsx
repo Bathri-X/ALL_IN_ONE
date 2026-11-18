@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronDown, KeyRound, Lock, LogOut, Menu, Moon, Search, Sun, X, Monitor } from 'lucide-react';
+import { ArrowLeft, ChevronDown, KeyRound, Lock, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, X, Monitor } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { COACH_NAV, COLLAPSIBLE_GROUPS, NavItem, STAFF_GROUPS, STAFF_NAV } from './nav';
 import { useNavCounts } from './useNavCounts';
 import { useLockStatus } from '../features/locks/api';
-import { CountBadge, cx } from '../components/ui';
+import { CountBadge, ToastHost, cx } from '../components/ui';
+import { RecentChangesToaster } from '../features/schedule/RecentChanges';
 import { OfflineIndicator } from '../components/OfflineIndicator';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { rolesLabel } from '../types';
@@ -19,6 +20,23 @@ export const AppShell: React.FC = () => {
   const { profile, coachProfile, isStaff, isCoach, signOut, settings } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // MKCA M0.15: the desktop sidebar can shrink to icons only (remembered per browser)
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('cm_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('cm_sidebar_collapsed', c ? '0' : '1');
+      } catch {
+        /* ignore */
+      }
+      return !c;
+    });
   const location = useLocation();
   const counts = useNavCounts(isStaff);
   const { locks } = useLockStatus(isStaff);
@@ -45,31 +63,57 @@ export const AppShell: React.FC = () => {
   );
   if (!profile) return null;
 
-  const sidebar = (
-    <nav aria-label="Main" className="flex flex-col gap-0.5 p-3 text-sm">
+  const sidebarNav = (iconOnly: boolean) => (
+    <nav aria-label="Main" className={cx('flex flex-col gap-0.5 text-sm', iconOnly ? 'p-2' : 'p-3')}>
       {isStaff ? (
-        STAFF_GROUPS.map((g) => (
-          <NavGroup key={g} title={g} collapsible={COLLAPSIBLE_GROUPS.has(g)}>
-            {items
-              .filter((i) => i.group === g)
-              .map((i) => (
-                <SideLink key={i.path} item={i} count={i.badge ? counts[i.badge] : undefined} locked={Boolean(i.lock && locks[i.lock]?.enabled)} />
+        STAFF_GROUPS.map((g) =>
+          iconOnly ? (
+            <div key={g} className="mb-2 flex flex-col gap-0.5 border-b border-border pb-2 last:border-0">
+              {items.filter((i) => i.group === g).map((i) => (
+                <SideLink key={i.path} item={i} iconOnly count={i.badge ? counts[i.badge] : undefined} locked={Boolean(i.lock && locks[i.lock]?.enabled)} />
               ))}
-          </NavGroup>
-        ))
+            </div>
+          ) : (
+            <NavGroup key={g} title={g} collapsible={COLLAPSIBLE_GROUPS.has(g)}>
+              {items
+                .filter((i) => i.group === g)
+                .map((i) => (
+                  <SideLink key={i.path} item={i} count={i.badge ? counts[i.badge] : undefined} locked={Boolean(i.lock && locks[i.lock]?.enabled)} />
+                ))}
+            </NavGroup>
+          )
+        )
       ) : (
-        items.map((i) => <SideLink key={i.path} item={i} />)
+        items.map((i) => <SideLink key={i.path} item={i} iconOnly={iconOnly} />)
       )}
     </nav>
   );
+  const sidebar = sidebarNav(false);
 
   return (
-    <div className="min-h-screen bg-bg text-fg md:pl-[var(--cm-sidebar-width)]">
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex fixed inset-y-0 left-0 w-[var(--cm-sidebar-width)] flex-col bg-nav border-r border-border">
-        <Brand />
-        <div className="flex-1 overflow-y-auto">{sidebar}</div>
-        <AccountBox name={profile.full_name} role={rolesLabel(profile.role, Boolean(coachProfile))} onSignOut={() => signOut()} />
+    <div className={cx('min-h-screen bg-bg text-fg', collapsed ? 'md:pl-16' : 'md:pl-[var(--cm-sidebar-width)]')}>
+      {/* Desktop sidebar (full or icons only) */}
+      <aside className={cx('hidden md:flex fixed inset-y-0 left-0 flex-col bg-nav border-r border-border', collapsed ? 'w-16' : 'w-[var(--cm-sidebar-width)]')}>
+        <Brand iconOnly={collapsed} />
+        <div className="flex-1 overflow-y-auto">{sidebarNav(collapsed)}</div>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className={cx('mx-2 mb-1 inline-flex items-center gap-2 h-8 px-2 rounded-md text-xs text-fg-muted hover:text-fg hover:bg-surface-muted cursor-pointer', collapsed && 'justify-center')}
+          aria-label={collapsed ? 'Expand the menu' : 'Shrink the menu to icons'}
+          title={collapsed ? 'Expand the menu' : 'Shrink the menu to icons'}
+        >
+          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <><PanelLeftClose className="w-4 h-4" /> Shrink menu</>}
+        </button>
+        {collapsed ? (
+          <div className="border-t border-border p-2 flex flex-col items-center gap-1">
+            <button onClick={() => signOut()} className="p-2 rounded-md text-fg-muted hover:bg-surface-muted cursor-pointer" aria-label="Sign out" title={`Sign out (${profile.full_name})`}>
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <AccountBox name={profile.full_name} role={rolesLabel(profile.role, Boolean(coachProfile))} onSignOut={() => signOut()} />
+        )}
       </aside>
 
       {/* Mobile drawer (staff) */}
@@ -136,16 +180,19 @@ export const AppShell: React.FC = () => {
       )}
 
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+      {/* Every saved or refused change pops up on any page (MKCA M0.11); page messages use the same host */}
+      {isStaff && <RecentChangesToaster />}
+      <ToastHost aboveBottomBar={!isStaff} />
     </div>
   );
 };
 
-const Brand: React.FC = () => (
-  <div className="h-[var(--cm-topbar-height)] flex items-center gap-2 px-4 border-b border-border">
+const Brand: React.FC<{ iconOnly?: boolean }> = ({ iconOnly }) => (
+  <div className={cx('h-[var(--cm-topbar-height)] flex items-center gap-2 border-b border-border', iconOnly ? 'justify-center px-2' : 'px-4')}>
     <span className="w-7 h-7 rounded-md bg-primary text-on-primary flex items-center justify-center font-bold text-sm" aria-hidden>
       C
     </span>
-    <span className="font-bold text-fg">{BRAND}</span>
+    {iconOnly ? <span className="sr-only">{BRAND}</span> : <span className="font-bold text-fg">{BRAND}</span>}
   </div>
 );
 
@@ -185,20 +232,29 @@ const NavGroup: React.FC<{ title: string; collapsible: boolean; children: React.
   );
 };
 
-const SideLink: React.FC<{ item: NavItem; count?: number; locked?: boolean }> = ({ item, count, locked }) => (
+const SideLink: React.FC<{ item: NavItem; count?: number; locked?: boolean; iconOnly?: boolean }> = ({ item, count, locked, iconOnly }) => (
   <NavLink
     to={item.path}
+    title={iconOnly ? `${item.label}${count ? ` (${count})` : ''}${locked ? ' — locked' : ''}` : undefined}
+    aria-label={iconOnly ? `${item.label}${count ? `, ${count} waiting` : ''}${locked ? ', locked' : ''}` : undefined}
     className={({ isActive }) =>
       cx(
-        'flex items-center gap-2.5 px-2.5 py-2 rounded-md font-medium transition-colors',
+        'relative flex items-center rounded-md font-medium transition-colors',
+        iconOnly ? 'justify-center h-9' : 'gap-2.5 px-2.5 py-2',
         isActive ? 'bg-nav-active text-nav-active-fg' : 'text-nav-fg hover:bg-surface-muted'
       )
     }
   >
     <item.icon className="w-4 h-4 shrink-0" />
-    <span className="truncate">{item.label}</span>
-    {locked && <Lock className="w-3.5 h-3.5 text-fg-subtle" aria-label="Locked" />}
-    <CountBadge count={count} />
+    {iconOnly ? (
+      count ? <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-danger-600 text-white text-[10px] leading-4 text-center animate-pulse">{count > 99 ? '99+' : count}</span> : null
+    ) : (
+      <>
+        <span className="truncate">{item.label}</span>
+        {locked && <Lock className="w-3.5 h-3.5 text-fg-subtle" aria-label="Locked" />}
+        <CountBadge count={count} />
+      </>
+    )}
   </NavLink>
 );
 

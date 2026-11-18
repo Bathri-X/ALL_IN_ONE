@@ -4,7 +4,8 @@
  * suggestions with notes). "Check rules" shows the rule problems; nothing is saved unchecked.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
+import { useEngine } from './useEngine';
 import { Alert, Badge, Button, Drawer, Field, Input, Select, cx } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import type { PersonOption } from '../people/api';
@@ -175,12 +176,11 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
               </>
             )}
             <Field label="Coach" htmlFor="ce-coach" required className="col-span-2" hint={levelNum ? `Coaches who teach Level ${levelNum}` : undefined}>
-              <Select id="ce-coach" value={coach} onChange={(e) => setCoach(e.target.value)}>
-                <option value="">Choose a coach</option>
-                {coachList.map((c) => (
-                  <option key={c.profile_id} value={c.engine_key}>{displayCoachName(c.full_name, c.name_keep_exact)}{c.engine_key === cls?.coach_name ? ' (current)' : ''}</option>
-                ))}
-              </Select>
+              <PersonPicker id="ce-coach" kind="coach" level={levelNum} placeholder="Choose a coach"
+                value={coaches.find((c) => c.engine_key === coach)?.profile_id || null}
+                onChange={(id) => setCoach(coaches.find((c) => c.profile_id === id)?.engine_key || '')} />
+              {cls && coach !== cls.coach_name && <span className="block text-xs text-fg-muted mt-1">Current coach: {displayCoachName(cls.coach_name)}</span>}
+              {coach && !coachList.some((c) => c.engine_key === coach) && <span className="block text-xs text-warning-800 mt-1">This coach does not teach this level — the rule check will say so.</span>}
             </Field>
           </div>
         )}
@@ -216,6 +216,10 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
               }}
             />
             {over && <Alert tone="warning">That is more than the {cap} seats a {batchLabel(btype)} class has. The rule check will list it.</Alert>}
+            {date && (
+              <Candidates date={date} level={level || cls?.student_level || ''} btype={btype} have={roster.map((r) => r.id)}
+                onAdd={(r) => setRoster((x) => (x.some((y) => y.id === r.id) ? x : [...x, r]))} />
+            )}
           </div>
         </Field>
 
@@ -262,3 +266,59 @@ const CancelClass: React.FC<{ cls: EngineClass; onDone: (msg: string) => void }>
   );
 };
 
+
+/**
+ * MKCA M2.15 — suggested students for this class: students still missing classes this month first, then the best fit
+ * (free that day, same level, same batch type), each with what does not fit ("has a class this day", "level unknown",
+ * "different level", "different batch type"). The rule check still decides; this only ranks.
+ */
+const Candidates: React.FC<{ date: string; level: string; btype: string; have: string[]; onAdd: (r: { id: string; name: string }) => void }> = ({ date, level, btype, have, onAdd }) => {
+  const month = date.slice(0, 7);
+  const { data } = useEngine(() => engine.effective(month), [month]);
+  const [q, setQ] = useState('');
+  const list = useMemo(() => {
+    if (!data) return [];
+    const busy = new Set((data.scheduled_classes || []).filter((c) => c.date === date).flatMap((c) => c.student_ids || []));
+    const lvl = level.toLowerCase();
+    const type = String(btype || '').toUpperCase().charAt(0);
+    const needle = q.trim().toLowerCase();
+    const taken = new Set(have);
+    return ((data.student_schedules || []) as any[])
+      .filter((s) => !taken.has(String(s.student_id)))
+      .filter((s) => !needle || [s.student_name, s.student_id, s.student_level].some((v) => String(v || '').toLowerCase().includes(needle)))
+      .map((s) => {
+        const done = (s.scheduled_classes_count ?? (s.classes || []).length) - Number(s.compensation_classes || 0) + Number(s.holiday_cancelled || 0);
+        const missing = Math.max(Number(s.required_classes || 0) - done, 0);
+        const notes: string[] = [];
+        if (busy.has(s.student_id)) notes.push('has a class this day');
+        if (!s.student_level || s.student_level === 'Unassigned') notes.push('level unknown');
+        else if (lvl && String(s.student_level).toLowerCase() !== lvl) notes.push('different level');
+        if (['G', 'L', 'I'].includes(type) && String(s.batch_type || '').toUpperCase().charAt(0) !== type) notes.push('different batch type');
+        return { id: String(s.student_id), name: String(s.student_name || s.student_id), level: String(s.student_level || ''), type: String(s.batch_type || ''), missing, notes };
+      })
+      .sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0) || a.notes.length - b.notes.length || a.name.localeCompare(b.name))
+      .slice(0, 30);
+  }, [data, date, level, btype, q, have]);
+  if (!data) return null;
+  return (
+    <div className="rounded-md border border-border">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border">
+        <span className="text-xs font-semibold text-fg-muted">Suggested students — missing classes first, best fit first</span>
+        <Input aria-label="Filter suggestions" placeholder="Name, ID or level" className="h-8 w-44 text-xs" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {list.length === 0 ? <p className="px-3 py-2 text-xs text-fg-muted">No other students in this month's plan match.</p> : (
+        <ul className="max-h-48 overflow-y-auto divide-y divide-border">
+          {list.map((c) => (
+            <li key={c.id} className="px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-fg">{displayStudentName(c.name)}</span>
+              <span className="text-fg-muted">{c.id} · {c.level} · {batchLabel(c.type)}</span>
+              {c.missing > 0 && <Badge tone="danger">missing {c.missing}</Badge>}
+              {c.notes.map((n) => <Badge key={n} tone="warning">{n}</Badge>)}
+              <Button size="sm" variant="ghost" className="ml-auto" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => onAdd({ id: c.id, name: c.name })}>Add</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+};

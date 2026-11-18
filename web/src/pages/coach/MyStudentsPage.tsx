@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
+import { displayStudentName } from '../../../shared/names';
 import { Alert, Badge, Card, EmptyState, FilterBar, PageHeader, ProgressBar, SearchInput, Skeleton, Table } from '../../components/ui';
 import type { Column } from '../../components/ui';
 import { attendanceApi, QuotaRow } from '../../features/attendance/api';
@@ -24,7 +25,7 @@ export const MyStudentsPage: React.FC = () => {
 
   const filtered = (rows || []).filter((r) => !q.trim() || r.full_name.toLowerCase().includes(q.trim().toLowerCase()));
   const columns: Column<QuotaRow>[] = [
-    { key: 'name', header: 'Student', render: (r) => <span className="font-medium">{r.full_name}</span>, sortValue: (r) => r.full_name },
+    { key: 'name', header: 'Student', render: (r) => <span className="font-medium">{displayStudentName(r.full_name)}{r.student_code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{r.student_code}</span>}</span>, sortValue: (r) => r.full_name },
     { key: 'level', header: 'Level', render: (r) => <Badge tone="primary">Level {r.level}</Badge>, sortValue: (r) => r.level },
     {
       key: 'quota',

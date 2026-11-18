@@ -1,10 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Copy, MessageSquare, Send } from 'lucide-react';
+import { PersonPicker } from '../components/people/PersonPicker';
+import { useCoaches } from '../features/schedule/lookups';
+import { Copy, MessageSquare, Send, Share2 } from 'lucide-react';
 import { Alert, Button, Card, EmptyState, FilterBar, PageHeader, Select, Skeleton, Tabs } from '../components/ui';
 import { engine } from '../features/schedule/engineApi';
 import { EngineView, useEngine } from '../features/schedule/useEngine';
-import { DatePicker, MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
+import { DatePicker, todayISO } from '../features/schedule/shared';
+import { MonthBar } from '../features/schedule/MonthBar';
+import { RebuildMonthButton } from '../features/schedule/RebuildMonthButton';
+import { DispatchDialog } from '../features/schedule/DispatchDialog';
+import { screenMonth } from '../lib/scheduleMonth';
+import { displayCoachName } from '../../shared/names';
 import { copyToClipboard, shareToWhatsApp } from '../lib/reportUtils';
 import { DailyReportSection } from '../components/DailyReportSection';
 import { allDaysText, buildDayMessages } from '../../shared/messages';
@@ -23,12 +30,21 @@ type Tab = 'days' | 'coach' | 'academy' | 'daily';
 export const MessagesPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'days';
+  // One month for the three schedule texts, the same month as the Schedule pages (MKCA M0.02)
+  const month = params.get('month') || screenMonth();
+  const setMonth = (m: string) => setParams((p) => {
+    p.set('month', m);
+    return p;
+  });
   return (
     <>
       <PageHeader title="Messages" icon={<MessageSquare className="w-5 h-5" />} description="Ready-to-send WhatsApp texts: coach schedules and daily class reports." />
       <Tabs<Tab>
         value={tab}
-        onChange={(t) => setParams({ tab: t })}
+        onChange={(t) => setParams((p) => {
+          p.set('tab', t);
+          return p;
+        })}
         tabs={[
           { id: 'days', label: 'By day' },
           { id: 'coach', label: 'Coach schedule' },
@@ -36,9 +52,10 @@ export const MessagesPage: React.FC = () => {
           { id: 'daily', label: 'Daily class report' },
         ]}
       />
-      {tab === 'days' && <ByDay />}
-      {tab === 'coach' && <CoachSchedule />}
-      {tab === 'academy' && <AcademyMessage />}
+      {tab !== 'daily' && <MonthBar month={month} onMonth={setMonth} />}
+      {tab === 'days' && <ByDay month={month} />}
+      {tab === 'coach' && <CoachSchedule month={month} />}
+      {tab === 'academy' && <AcademyMessage month={month} />}
       {tab === 'daily' && <DailyReport />}
     </>
   );
@@ -69,12 +86,19 @@ const MessageBox: React.FC<{ text: string }> = ({ text }) => {
   );
 };
 
-const CoachSchedule: React.FC = () => {
-  const [month, setMonth] = useState(monthOf(todayISO()));
+const CoachSchedule: React.FC<{ month: string }> = ({ month }) => {
+  const coachRows = useCoaches();
   const [coach, setCoach] = useState('');
+  const [dispatch, setDispatch] = useState(false);
   const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState('');
+  // A new month: pick the coach again (their text is for one month)
+  useEffect(() => {
+    setCoach('');
+    setText(null);
+    setError('');
+  }, [month]);
 
   return (
     <EngineView state={state} reload={reload}>
@@ -97,14 +121,16 @@ const CoachSchedule: React.FC = () => {
         return (
           <>
             <FilterBar>
-              <MonthPicker value={month} onChange={(m) => { setMonth(m); setText(null); }} />
-              <Select value={coach} onChange={(e) => load(e.target.value)} className="w-auto" aria-label="Coach">
-                <option value="">Choose a coach</option>
-                {coaches.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </Select>
+              <div className="w-72">
+                <PersonPicker kind="coach" aria-label="Coach" placeholder="Choose a coach"
+                  value={coachRows.find((c) => c.engine_key.toUpperCase() === coach.toUpperCase())?.profile_id || null}
+                  onChange={(id) => load(coachRows.find((x) => x.profile_id === id)?.engine_key || '')} />
+              </div>
+              {coach && text !== null && (
+                <Button variant="primary" icon={<Share2 className="w-4 h-4" />} onClick={() => setDispatch(true)}>Send… (Excel + calendar + WhatsApp)</Button>
+              )}
             </FilterBar>
+            <DispatchDialog open={dispatch} onClose={() => setDispatch(false)} coach={coach} scheduleId={scheduleId || null} month={month} />
             {error && <Alert tone="danger">{error}</Alert>}
             {!coach ? (
               <Card>
@@ -124,14 +150,11 @@ const CoachSchedule: React.FC = () => {
   );
 };
 
-const AcademyMessage: React.FC = () => {
-  const [month, setMonth] = useState(monthOf(todayISO()));
+const AcademyMessage: React.FC<{ month: string }> = ({ month }) => {
   const { state, reload } = useEngine(() => engine.effective(month), [month]);
+  useLiveVersion(reload);
   return (
     <>
-      <FilterBar>
-        <MonthPicker value={month} onChange={setMonth} />
-      </FilterBar>
       <EngineView state={state} reload={reload}>
         {(eff: any) => (eff.whatsapp_plain_text ? <MessageBox text={eff.whatsapp_plain_text} /> : <Card><EmptyState title="No classes this month" /></Card>)}
       </EngineView>
@@ -176,14 +199,9 @@ const DailyReport: React.FC = () => {
     <>
       <FilterBar>
         <DatePicker value={date} onChange={setDate} />
-        <Select value={coachId} onChange={(e) => setCoachId(e.target.value)} className="w-auto" aria-label="Coach">
-          <option value="">Choose a coach</option>
-          {coaches.map((c) => (
-            <option key={c.user_id} value={c.user_id}>
-              {c.full_name}
-            </option>
-          ))}
-        </Select>
+        <div className="w-72">
+          <PersonPicker kind="coach" aria-label="Coach" placeholder="Choose a coach" value={coachId || null} onChange={(id) => setCoachId(id || '')} />
+        </div>
       </FilterBar>
       {error && <Alert tone="danger">{error}</Alert>}
       {!coachId ? (
@@ -204,8 +222,7 @@ const DailyReport: React.FC = () => {
 };
 
 /** One card per date with a Copy each (MKCA Output 1): markers C · Changed · 🏆, "Changed only", hide markers in the copy. */
-const ByDay: React.FC = () => {
-  const [month, setMonth] = useState(monthOf(todayISO()));
+const ByDay: React.FC<{ month: string }> = ({ month }) => {
   const [hide, setHide] = useState(false);
   const [changedOnly, setChangedOnly] = useState(false);
   const [copied, setCopied] = useState('');
@@ -220,9 +237,10 @@ const ByDay: React.FC = () => {
   return (
     <>
       <FilterBar>
-        <MonthPicker value={month} onChange={setMonth} />
         <Toggle checked={changedOnly} onChange={setChangedOnly} label="Changed classes only" />
         <Toggle checked={hide} onChange={setHide} label="Hide markers in copy" />
+        {/* MKCA M3.06: run the monthly engine from the coach messages */}
+        <RebuildMonthButton month={month} label="Run monthly engine" className="ml-auto" />
       </FilterBar>
       <EngineView state={state} reload={reload}>
         {(eff: any) => {

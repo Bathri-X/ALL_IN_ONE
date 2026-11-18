@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Edit3, Plus, RefreshCw, Search, Trash2, X, History,
 } from 'lucide-react';
+import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { Batch, CoachDirectoryEntry, Student, Syllabus, UserProfile, isStaffRole } from '../../types';
 import { ClassReport, fetchClassReports, searchClassReports } from '../../lib/curriculum';
 import { listCoachDirectory, listStudents } from '../../lib/students';
@@ -13,6 +14,18 @@ import { listSyllabuses } from '../../lib/syllabus';
 import { getSupabase, generateUuid } from '../../lib/supabase';
 import { useFlash } from '../../lib/useFlash';
 import { BatchModal } from '../BatchModal';
+import { apiFetch } from '../../lib/api';
+
+/** Group D + owner N6: what a Finish-class report carries from its published session — 🏆, C per student, and who was absent. */
+export interface ReportMarker {
+  session_key: string;
+  tournament: string | null;
+  compensation: Record<string, string>;
+  compensated?: { student_id: string; student_name: string; missed: string }[];
+  absent: { student_id: string; student_name: string; student_code: string | null; status: string; label: string }[];
+}
+const fetchMarkers = (from: string, to: string) =>
+  apiFetch<{ markers: Record<string, ReportMarker> }>(`/api/class-reports/markers?from=${from}&to=${to}`).then((r) => r.markers).catch(() => ({} as Record<string, ReportMarker>));
 import { DeletePinModal } from '../DeletePinModal';
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
@@ -59,7 +72,9 @@ const StudentReportCard: React.FC<{
   onEdit?: (r: ClassReport) => void;
   onDelete?: (r: ClassReport) => void;
   extra?: React.ReactNode;
-}> = ({ number, student, report, classmates, canEdit, onEdit, onDelete, extra }) => {
+  marker?: ReportMarker | null;
+}> = ({ number, student, report, classmates, canEdit, onEdit, onDelete, extra, marker }) => {
+  const madeUp = student.student ? marker?.compensation?.[student.student.id] : undefined;
   const homework = (report.homework || '').split(/\r?\n/).map((h) => h.trim()).filter(Boolean);
   const topics = report.topics.length
     ? report.topics
@@ -79,6 +94,7 @@ const StudentReportCard: React.FC<{
         </div>
         <div className="flex flex-wrap gap-1">
           {report.class_type === 'demo' && <span className="px-1.5 py-0.5 rounded bg-purple-600 text-white text-[10px] font-bold">DEMO</span>}
+          {marker?.tournament && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold" title="A tournament class">🏆 {marker.tournament}</span>}
           <span
             className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
               status === 'completed' ? 'bg-emerald-100 text-emerald-800' : status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'
@@ -90,11 +106,13 @@ const StudentReportCard: React.FC<{
       </div>
       <dl>
         <Row label="Student Name">
-          <span className="font-bold">{student.name}</span>
+          <span className="font-bold">{student.student ? displayStudentName(student.student.full_name, student.student.name_keep_exact) : student.name}</span>
+          {student.student?.student_code && <span className="ml-1.5 font-mono text-[10px] text-slate-500">{student.student.student_code}</span>}
           {student.student && <span className="ml-2 text-[11px] font-bold text-slate-500">Level {student.student.level}</span>}
           {student.note && <span className="ml-2 text-[11px] text-slate-500">({student.note})</span>}
+          {madeUp && <span className="ml-2 px-1 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold" title={`Compensation for ${madeUp}`}>C · for {madeUp}</span>}
         </Row>
-        <Row label="Coach">{report.coach_name}</Row>
+        <Row label="Coach">{displayCoachName(report.coach_name)}</Row>
         <Row label="Date">{dmy(report.work_date)}</Row>
         <Row label="Time">{report.start_time} – {report.end_time}</Row>
         <Row label="Syllabus Covered">
@@ -158,6 +176,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
   const isCurrentWeek = start === weekStartOf(today);
 
   const [reports, setReports] = useState<ClassReport[]>([]);
+  const [markers, setMarkers] = useState<Record<string, ReportMarker>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
@@ -188,9 +207,10 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
       const id = ++requestId.current;
       if (!quiet) setLoading(true);
       try {
-        const rows = await fetchClassReports(start, end);
+        const [rows, marks] = await Promise.all([fetchClassReports(start, end), fetchMarkers(start, end)]);
         if (id !== requestId.current) return; // a newer week was requested meanwhile
         setReports(rows);
+        setMarkers(marks);
         setError('');
       } catch (err: any) {
         if (id === requestId.current) setError(err.message);
@@ -386,27 +406,42 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
               [...groups.entries()].map(([coachId, items]) => (
                 <div key={coachId} data-coach-group={items[0].coach_name}>
                   <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Coach: <span className="text-slate-800">{items[0].coach_name}</span> · {items.length} class{items.length === 1 ? '' : 'es'}
+                    Coach: <span className="text-slate-800">{displayCoachName(items[0].coach_name)}</span> · {items.length} class{items.length === 1 ? '' : 'es'}
                   </div>
                   <div className="space-y-2">
                     {items.map((r) => {
                       const parsed = splitStudentNames(r.class_name, index);
                       const people = parsed.length ? parsed : [{ name: r.class_name, typed: r.class_name, note: '', student: null }];
-                      return people.map((p) => {
-                        n += 1;
-                        return (
-                          <StudentReportCard
-                            key={`${r.id}-${studentKey(p)}`}
-                            number={n}
-                            student={p}
-                            report={r}
-                            classmates={people.filter((x) => studentKey(x) !== studentKey(p)).map((x) => x.name)}
-                            canEdit={staff}
-                            onEdit={openEdit}
-                            onDelete={openDelete}
-                          />
-                        );
-                      });
+                      const absent = markers[r.id]?.absent || [];
+                      return (
+                        <React.Fragment key={r.id}>
+                          {people.map((p) => {
+                            n += 1;
+                            return (
+                              <StudentReportCard
+                                key={`${r.id}-${studentKey(p)}`}
+                                number={n}
+                                student={p}
+                                report={r}
+                                marker={markers[r.id]}
+                                classmates={people.filter((x) => studentKey(x) !== studentKey(p)).map((x) => x.name)}
+                                canEdit={staff}
+                                onEdit={openEdit}
+                                onDelete={openDelete}
+                              />
+                            );
+                          })}
+                          {absent.map((a) => (
+                            <div key={`${r.id}-absent-${a.student_id}`} data-report-absent={a.student_name}
+                              className="rounded-lg border border-red-200 bg-red-50/40 px-3 py-2 text-xs flex flex-wrap items-center gap-2">
+                              <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold uppercase">Absent</span>
+                              <span className="font-bold text-slate-900">{displayStudentName(a.student_name)}</span>
+                              {a.student_code && <span className="font-mono text-[10px] text-slate-500">{a.student_code}</span>}
+                              <span className="text-slate-600">{a.label}</span>
+                            </div>
+                          ))}
+                        </React.Fragment>
+                      );
                     })}
                   </div>
                 </div>
@@ -531,7 +566,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                             {earlier.map(({ report: r }) => (
                               <li key={r.id} className="px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
                                 <span className="min-w-0">
-                                  <b>{dmy(r.work_date)}</b> · {r.start_time} – {r.end_time} · {r.coach_name}
+                                  <b>{dmy(r.work_date)}</b> · {r.start_time} – {r.end_time} · {displayCoachName(r.coach_name)}
                                   <span className="block text-slate-600 break-words">{r.topics.length ? r.topics.map((t) => t.name).join(', ') : r.topic}</span>
                                 </span>
                                 <button type="button" onClick={() => setAnchor(r.work_date)} className="text-[11px] font-bold text-blue-700 whitespace-nowrap">Open week</button>

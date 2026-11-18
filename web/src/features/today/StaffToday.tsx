@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { AlertTriangle, BadgeIndianRupee, CakeSlice, CalendarClock, CalendarDays, CheckCheck, CheckCircle2, CheckSquare, ClipboardCheck, Gauge, Lock, Trophy, UserPlus } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, PageHeader, Skeleton, cx } from '../../components/ui';
 import type { BadgeTone } from '../../components/ui';
@@ -9,6 +10,8 @@ import { attendanceApi } from '../attendance/api';
 import { clock } from '../sessions/api';
 import { inr } from '../../pages/FeesPage';
 import { ScheduleCard } from './ScheduleCard';
+import { MonthHealthCards } from './MonthHealth';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 
 interface TodayData {
   today: string;
@@ -64,6 +67,8 @@ export const StaffToday: React.FC = () => {
     const t = window.setInterval(load, 60_000);
     return () => window.clearInterval(t);
   }, [load]);
+  // MKCA M1.06: refresh when anyone changes the schedule
+  useLiveVersion(load);
 
   const fees = useLocked<{ summary: { paid_students: number; pending_students: number; collected: number; pending_amount: number } }>(settings?.fees_module_enabled === false ? null : `/api/fees/summary?year=${ym.y}&month=${ym.m}`);
   const records = useLocked<{ rows: { id: string; student_name: string | null; tournament_name: string | null; tournament_date: string | null; position: number | null }[] }>('/api/records');
@@ -105,6 +110,7 @@ export const StaffToday: React.FC = () => {
         <Card><Skeleton lines={8} /></Card>
       ) : (
         <div className="grid lg:grid-cols-3 gap-4">
+          <MonthHealthCards />
           <Card className="lg:col-span-2">
             <CardHeader icon={<CalendarClock className="w-4 h-4" />} title="Classes now & next" subtitle={`${d.classes.length} today`} action={<Link className="text-xs text-primary-700 hover:underline" to="/schedule/day">Day Planner</Link>} />
             {d.classes.length === 0 ? <Done text="No classes scheduled today" /> : (
@@ -112,7 +118,7 @@ export const StaffToday: React.FC = () => {
                 {d.classes.map((c) => (
                   <li key={c.id} className="py-2 flex items-center gap-3 text-sm">
                     <span className="w-20 font-semibold text-fg">{clock(c.start_time)}</span>
-                    <span className="flex-1 min-w-0 truncate text-fg">{c.coach_name} · {c.batch_label} <span className="text-fg-muted">· {c.students} students</span></span>
+                    <span className="flex-1 min-w-0 truncate text-fg">{displayCoachName(c.coach_name)} · {c.batch_label} <span className="text-fg-muted">· {c.students} students</span></span>
                     <Badge tone={(STATUS[c.status] || STATUS.upcoming).tone}>{(STATUS[c.status] || { label: c.status }).label}</Badge>
                   </li>
                 ))}
@@ -127,7 +133,7 @@ export const StaffToday: React.FC = () => {
             {d.approvals.count === 0 ? <Done text="Nothing to approve" /> : (
               <>
                 <ul className="text-sm space-y-1 mb-3">
-                  {d.approvals.top.map((r) => <li key={r.id} className="truncate text-fg">{r.coach?.full_name} · {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(r.start_time)}</li>)}
+                  {d.approvals.top.map((r) => <li key={r.id} className="truncate text-fg">{displayCoachName(r.coach?.full_name)} · {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(r.start_time)}</li>)}
                 </ul>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="primary" icon={<CheckCheck className="w-4 h-4" />} loading={busy} onClick={approveMatching}>Approve all that match</Button>
@@ -142,7 +148,7 @@ export const StaffToday: React.FC = () => {
             {d.not_submitted.length === 0 ? <Done text="Every class is submitted" /> : (
               <>
                 <ul className="text-sm space-y-1 mb-3">
-                  {d.not_submitted.slice(0, 6).map((s) => <li key={s.id} className="truncate text-fg">{s.coach_name} · {new Date(`${s.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(s.start_time)} · {s.batch_label}</li>)}
+                  {d.not_submitted.slice(0, 6).map((s) => <li key={s.id} className="truncate text-fg">{displayCoachName(s.coach_name)} · {new Date(`${s.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} {clock(s.start_time)} · {s.batch_label}</li>)}
                 </ul>
                 <Link to="/approvals?tab=direct"><Button size="sm">Enter directly</Button></Link>
               </>
@@ -166,8 +172,8 @@ export const StaffToday: React.FC = () => {
             <CardHeader title="Quota alerts" subtitle="This month" />
             {d.quota.low_count + d.quota.zero_count === 0 ? <Done text="No quota alerts" /> : (
               <div className="space-y-2 text-sm">
-                {d.quota.zero_count > 0 && <div><Badge tone="danger">{d.quota.zero_count} at 0 · renewal due</Badge><div className="text-fg-muted mt-1 truncate">{d.quota.zero.map((q) => q.full_name).join(', ')}</div></div>}
-                {d.quota.low_count > 0 && <div><Badge tone="warning">{d.quota.low_count} with ≤ 2 left</Badge><div className="text-fg-muted mt-1 truncate">{d.quota.low.map((q) => `${q.full_name} (${q.remaining})`).join(', ')}</div></div>}
+                {d.quota.zero_count > 0 && <div><Badge tone="danger">{d.quota.zero_count} at 0 · renewal due</Badge><div className="text-fg-muted mt-1 truncate">{d.quota.zero.map((q) => displayStudentName(q.full_name)).join(', ')}</div></div>}
+                {d.quota.low_count > 0 && <div><Badge tone="warning">{d.quota.low_count} with ≤ 2 left</Badge><div className="text-fg-muted mt-1 truncate">{d.quota.low.map((q) => `${displayStudentName(q.full_name)} (${q.remaining})`).join(', ')}</div></div>}
                 <Link to="/attendance"><Button size="sm">Attendance & Quota</Button></Link>
               </div>
             )}
@@ -196,8 +202,8 @@ export const StaffToday: React.FC = () => {
                 if (!upcoming.length && !recent.length) return <Done text="Nothing recent" />;
                 return (
                   <ul className="text-sm space-y-1">
-                    {upcoming.map((x) => <li key={x.id} className="truncate"><Badge tone="primary">upcoming</Badge> {x.tournament_name} · {x.student_name}</li>)}
-                    {recent.map((x) => <li key={x.id} className="truncate text-fg">{x.student_name} · {x.tournament_name}{x.position ? ` · ${x.position}${['th', 'st', 'nd', 'rd'][(x.position % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][x.position % 100] || 'th'}` : ''}</li>)}
+                    {upcoming.map((x) => <li key={x.id} className="truncate"><Badge tone="primary">upcoming</Badge> {x.tournament_name} · {displayStudentName(x.student_name)}</li>)}
+                    {recent.map((x) => <li key={x.id} className="truncate text-fg">{displayStudentName(x.student_name)} · {x.tournament_name}{x.position ? ` · ${x.position}${['th', 'st', 'nd', 'rd'][(x.position % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][x.position % 100] || 'th'}` : ''}</li>)}
                   </ul>
                 );
               }}
@@ -208,7 +214,7 @@ export const StaffToday: React.FC = () => {
             <CardHeader icon={<CakeSlice className="w-4 h-4" />} title="Birthdays today" />
             <LockedBody s={birthdays} to="/contacts">
               {(b) => (b.birthdays.length === 0 ? <Done text="No birthdays today" /> : (
-                <ul className="text-sm space-y-1">{b.birthdays.map((x) => <li key={x.id} className="text-fg">{x.full_name}{x.age ? ` turns ${x.age}` : ''} <span className="text-fg-muted text-xs">{x.kind === 'staff' ? 'coach' : ''}</span></li>)}</ul>
+                <ul className="text-sm space-y-1">{b.birthdays.map((x) => <li key={x.id} className="text-fg">{x.kind === 'staff' ? displayCoachName(x.full_name) : displayStudentName(x.full_name)}{x.age ? ` turns ${x.age}` : ''} <span className="text-fg-muted text-xs">{x.kind === 'staff' ? 'coach' : ''}</span></li>)}</ul>
               ))}
             </LockedBody>
           </Card>

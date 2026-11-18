@@ -16,7 +16,7 @@ export interface AttendanceRequest {
   reviewed_at: string | null;
   review_note: string | null;
   class_log_id: string | null;
-  students: { id: string; full_name: string; level: number | null; decision: 'pending' | 'approved' | 'rejected'; reject_reason: string | null }[];
+  students: { id: string; full_name: string; level: number | null; decision: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; over_quota?: boolean }[];
   roster: { id: string; full_name: string }[] | null;
   flags: { unscheduled: boolean; extra: string[]; absent: { id: string; full_name: string }[]; wrong_coach: boolean; wrong_date: boolean };
   matches_schedule: boolean;
@@ -38,6 +38,8 @@ export interface QuotaRow {
   percent: number | null;
   over_quota: boolean;
   last_class: string | null;
+  /** Requirement 11 / T4: how many of the completed classes were tournaments. */
+  tournaments?: number;
 }
 
 export interface AttendanceRecord {
@@ -54,7 +56,7 @@ export interface AttendanceRecord {
   reverse_reason: string | null;
   coach: { full_name: string } | null;
   creator: { full_name: string } | null;
-  session: { batch_label: string | null; start_time: string } | null;
+  session: { batch_label: string | null; start_time: string; kind?: string | null; tournament?: { label?: string } | null } | null;
 }
 
 export interface FinishClassInput {
@@ -66,7 +68,16 @@ export interface FinishClassInput {
 
 const qs = (o: Record<string, string | undefined | null>) => new URLSearchParams(Object.fromEntries(Object.entries(o).filter(([, v]) => v)) as Record<string, string>).toString();
 
+export interface StatusSummary {
+  from: string;
+  to: string;
+  by_date: Record<string, Record<string, number>>;
+  by_coach: Record<string, { classes_held: number; students_attended: number; absences: number; not_submitted: number; classes: number }>;
+}
+
 export const attendanceApi = {
+  /** Official attendance per day and per coach (I1.4, M9.09). */
+  statusSummary: (from: string, to: string) => apiFetch<StatusSummary>(`/api/attendance/status-summary?from=${from}&to=${to}`),
   finish: (input: FinishClassInput) => apiFetch<{ request_id: string; replaced: boolean; class_log_id: string }>('/api/attendance/finish', { method: 'POST', body: input }),
   withdraw: (id: string) => apiFetch(`/api/attendance/requests/${id}/withdraw`, { method: 'POST' }),
   requests: (q: { status?: string; from?: string; to?: string; coach?: string }) => apiFetch<{ requests: AttendanceRequest[] }>(`/api/attendance/requests?${qs(q)}`),

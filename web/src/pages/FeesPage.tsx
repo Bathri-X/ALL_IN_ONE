@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { displayStudentName } from '../../shared/names';
 import { BadgeIndianRupee, Check, ChevronLeft, ChevronRight, Pencil, Plus, Undo2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, FilterBar, Input, Modal, PageHeader, SearchInput, Select, Skeleton, StatCard, Textarea, cx } from '../components/ui';
 import { useAuth } from '../app/AuthContext';
@@ -138,7 +139,7 @@ const FeesBody: React.FC = () => {
               {shown.map((r) => (
                 <tr key={r.student_id} className="border-t border-border">
                   <td className="px-3 py-1.5 sticky left-0 bg-surface">
-                    <button className="text-left font-medium text-fg hover:underline cursor-pointer" onClick={() => setHistory(r)}>{r.full_name}</button>
+                    <button className="text-left font-medium text-fg hover:underline cursor-pointer" onClick={() => setHistory(r)}>{displayStudentName(r.full_name)}</button>
                     {r.status === 'past' && <Badge className="ml-1">past</Badge>}
                   </td>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap">
@@ -218,7 +219,7 @@ const MonthDialog: React.FC<{ year: number; row: GridRow; cell: MonthCell; onClo
     }
   };
   return (
-    <Modal open onClose={onClose} title={`${row.full_name} · ${MONTHS[cell.month - 1]} ${year}`} description={`${CELL[cell.state].label} · fee ${inr(cell.fee)} · paid ${inr(cell.paid)}`}>
+    <Modal open onClose={onClose} title={`${displayStudentName(row.full_name)} · ${MONTHS[cell.month - 1]} ${year}`} description={`${CELL[cell.state].label} · fee ${inr(cell.fee)} · paid ${inr(cell.paid)}`}>
       <div className="space-y-4">
         {hasPayment && (
           <ul className="divide-y divide-border text-sm">
@@ -279,7 +280,7 @@ const FeeDialog: React.FC<{ year: number; row: GridRow; onClose: () => void; onS
       open
       onClose={onClose}
       size="sm"
-      title={`Monthly fee · ${row.full_name}`}
+      title={`Monthly fee · ${displayStudentName(row.full_name)}`}
       description="A new fee applies from the chosen month; earlier months keep their fee."
       footer={
         <>
@@ -351,7 +352,7 @@ export const FeeHistoryPanel: React.FC<{ studentId: string }> = ({ studentId }) 
 };
 
 const HistoryDrawer: React.FC<{ row: GridRow; onClose: () => void }> = ({ row, onClose }) => (
-  <Drawer open onClose={onClose} title={row.full_name} description="Fee plans and every payment, including undone ones.">
+  <Drawer open onClose={onClose} title={displayStudentName(row.full_name)} description="Fee plans and every payment, including undone ones.">
     <FeeHistoryPanel studentId={row.student_id} />
   </Drawer>
 );

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Copy, MessageSquare, Check, ShieldAlert, FileText } from 'lucide-react';
 import { Batch, WeekdayThemeConfig } from '../types';
-import { generateDailyReport, copyToClipboard, shareToWhatsApp } from '../lib/reportUtils';
+import { generateDailyReport, copyToClipboard, shareToWhatsApp, DailyMarker } from '../lib/reportUtils';
+import { apiFetch } from '../lib/api';
 
 interface DailyReportSectionProps {
   currentDateStr: string;
@@ -17,8 +18,22 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
   const [copied, setCopied] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>('');
 
+  // 🏆 / C / Absent from each class's published session (a coach gets their own classes only)
+  const [markers, setMarkers] = useState<Record<string, DailyMarker>>({});
+  const ids = batches.map((b) => b.id).join(',');
+  useEffect(() => {
+    let alive = true;
+    if (!ids) return setMarkers({});
+    apiFetch<{ markers: Record<string, DailyMarker> }>(`/api/class-reports/markers?from=${currentDateStr}&to=${currentDateStr}`)
+      .then((r) => alive && setMarkers(r.markers))
+      .catch(() => alive && setMarkers({}));
+    return () => {
+      alive = false;
+    };
+  }, [currentDateStr, ids]);
+
   // Generates live report text strictly excluding Demo classes
-  const reportText = generateDailyReport(currentDateStr, batches);
+  const reportText = generateDailyReport(currentDateStr, batches, markers);
 
   // Count Demo and General classes for this day
   const dayBatches = batches.filter((b) => b.work_date === currentDateStr);

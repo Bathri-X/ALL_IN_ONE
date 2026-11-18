@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, UserPlus } from 'lucide-react';
+import { displayStudentName } from '../../../shared/names';
+import { PersonPicker } from '../../components/people/PersonPicker';
 import { Alert, Button, Drawer, Field, Input, Select, Textarea } from '../../components/ui';
 import { TopicPicker } from '../../components/classForm/TopicPicker';
 import { ClassTopic, Curriculum, fetchCurriculum } from '../../lib/curriculum';
@@ -136,7 +138,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
               <li key={s.id}>
                 <label className="flex items-center gap-3 rounded-md border border-border px-3 py-2 cursor-pointer hover:bg-surface-muted">
                   <input type="checkbox" className="w-4 h-4 accent-[var(--cm-primary)]" checked={present.has(s.id)} onChange={() => toggle(s.id)} />
-                  <span className="flex-1 text-sm text-fg">{s.full_name}</span>
+                  <span className="flex-1 text-sm text-fg">{displayStudentName(s.full_name)}</span>
                   {s.compensation && (
                     <span title={`Compensation for ${s.compensation.missed_label || 'a missed class'}`} className="text-xs font-bold rounded-full bg-success-100 text-success-800 px-1.5">C</span>
                   )}
@@ -147,17 +149,14 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
             ))}
           </ul>
           <div className="flex gap-2 mt-2">
-            <Select value={addId} onChange={(e) => setAddId(e.target.value)} aria-label="Add a make-up or guest student">
-              <option value="">Add a make-up / guest student…</option>
-              {allStudents.filter((s) => !everyone.some((x) => x.id === s.id)).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.full_name} · Level {s.level}
-                </option>
-              ))}
-            </Select>
-            <Button icon={<UserPlus className="w-4 h-4" />} disabled={!addId} onClick={addStudent}>
-              Add
-            </Button>
+            <div className="flex-1">
+              <PersonPicker kind="student" value={null} exclude={everyone.map((x) => x.id)} placeholder="Add a make-up / guest student (name or Clevermate ID)" aria-label="Add a make-up or guest student"
+                onChange={(id, p) => {
+                  if (!id || !p || everyone.some((x) => x.id === id)) return;
+                  setExtra((e) => [...e, { id, full_name: p.full_name, level: p.level ?? 0 }]);
+                  setPresent((cur) => new Set(cur).add(id));
+                }} />
+            </div>
           </div>
         </section>
 

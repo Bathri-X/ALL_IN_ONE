@@ -4,6 +4,7 @@ import { Alert, Button, Card, CardHeader, ConfirmDialog, Field, Input, StatCard 
 import { useAuth } from '../../app/AuthContext';
 import { engine, engineFiles, scheduling } from '../schedule/engineApi';
 import { EngineView, useEngine } from '../schedule/useEngine';
+import { rebuildMonth } from '../schedule/rebuild';
 
 /**
  * Settings → Master data import: the academy's Excel master sheet (students, coaches, availability) for
@@ -26,6 +27,8 @@ export const ImportSettings: React.FC = () => {
       const errs = r?.parsing_errors?.length || r?.errors?.length || 0;
       setMsg({ tone: errs ? 'warning' : 'success', text: `Imported ${f.name}.${errs ? ` ${errs} rows had problems — see the summary below.` : ''}` });
       reload();
+      // MKCA M0.06: an Excel upload re-runs the engine for the month on screen
+      void rebuildMonth();
     } catch (e: any) {
       setMsg({ tone: 'danger', text: e.message });
     } finally {

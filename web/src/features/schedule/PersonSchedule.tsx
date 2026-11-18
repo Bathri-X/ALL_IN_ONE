@@ -4,14 +4,17 @@
  * Any change anywhere shows here at once (live refresh). The student's calendar (.ics) is locked until 100 % of their
  * monthly classes are scheduled (with the explanation); staff can still "Download anyway" for a partial calendar.
  */
-import React, { useEffect, useState } from 'react';
-import { Download, Lock } from 'lucide-react';
-import { Alert, Badge, Button, Card, EmptyState, FilterBar, Modal, ProgressBar } from '../../components/ui';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Copy, Download, Lock, Pencil } from 'lucide-react';
+import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Modal, ProgressBar, Select } from '../../components/ui';
+import { ClassEditor, EditorState } from './ClassEditor';
+import { copyToClipboard } from '../../lib/reportUtils';
+import { displayStudentName } from '../../../shared/names';
 import { PersonPicker, PersonName } from '../../components/people/PersonPicker';
 import type { PersonOption } from '../people/api';
 import { engine, engineFiles, EffectiveSchedule, EngineClass } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
-import { batchLabel, MonthPicker, monthLabel, slotMinutes } from './shared';
+import { batchLabel, monthLabel, slotMinutes } from './shared';
 import { ClassMarkers } from './ClassMarkers';
 import { useUrlState } from '../../lib/navigation';
 import { useLiveVersion } from '../../lib/useLiveVersion';
@@ -53,6 +56,7 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
   const [studentId, setStudentId] = useUrlState('student');
   const [person, setPerson] = useState<PersonOption | null>(null);
   const [lock, setLock] = useState(false);
+  const [editing, setEditing] = useState<EditorState | null>(null);
   const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
   useLiveVersion(reload);
   const statuses = useClassStatuses(person?.id, month);
@@ -60,7 +64,6 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
   return (
     <>
       <FilterBar>
-        <MonthPicker value={month} onChange={onMonth} />
         <div className="w-80">
           <PersonPicker kind="student" value={person?.id ?? null} placeholder="Pick a student" onChange={(_id, p) => (setPerson(p), setStudentId(p?.code || '', { push: true }))} />
         </div>
@@ -68,7 +71,8 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
       <EngineView state={state} reload={reload}>
         {([sched, active]: [EffectiveSchedule, any]) => {
           const code = person?.code || studentId;
-          if (!code) return <Card><EmptyState title="Pick a student" message="Search by name or Clevermate ID to see their month: quota, remaining, dates, times, coach and markers." /></Card>;
+          // MKCA M7.01: every student's timetable at a glance until one is picked
+          if (!code) return <AllTimetables sched={sched} month={month} onOpen={(c) => setStudentId(c, { push: true })} />;
           const rec = (sched.student_schedules || []).find((s: any) => String(s.student_id).toUpperCase() === code.toUpperCase());
           const scheduleId: string | undefined = active?.schedule_id || active?.schedule?.schedule_id;
           if (!rec) return <Alert tone="warning">{code} has no schedule in {monthLabel(month)} (not in this month's plan).</Alert>;
@@ -98,13 +102,17 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
               </div>
               <div>
                 <div className="flex justify-between text-sm mb-1">
-                  <span>{done} of {need} classes scheduled{comp ? <> · <Badge tone="success">{comp} C</Badge></> : null}{rec.tournament_classes ? <> · 🏆 {rec.tournament_classes}</> : null}</span>
+                  <span>{done} of {need} classes scheduled{comp ? <> · <Badge tone="success">{comp} C</Badge></> : null}{rec.tournament_classes ? <> · 🏆 {rec.tournament_classes}</> : null}
+                    {/* I1.4: official attendance next to the plan */}
+                    {statuses.length > 0 && <> · <span className="text-success-700">{statuses.filter((x) => x.status === 'attended').length} attended (approved)</span>{statuses.some((x) => x.status === 'absent' || x.status === 'absent_compensated') ? <span className="text-danger-700"> · {statuses.filter((x) => x.status === 'absent' || x.status === 'absent_compensated').length} absent</span> : null}</>}
+                  </span>
                   <span className="text-fg-muted">{Math.max(need - done, 0)} remaining</span>
                 </div>
                 {owed > 0 && <p className="text-xs text-warning-800">{owed} class{owed === 1 ? '' : 'es'} cancelled by a holiday — owed, see Action Center → Holiday compensation.</p>}
                 <ProgressBar value={done} max={Math.max(need, 1)} tone={full ? 'success' : 'warning'} label="Scheduled classes" />
               </div>
-              <SessionTable sessions={sessions} coachCol onReverted={reload} statusOf={statusOf} studentCode={rec.student_id} />
+              <SessionTable sessions={sessions} coachCol onReverted={reload} statusOf={statusOf} studentCode={rec.student_id} onEdit={(c) => setEditing({ mode: 'edit', cls: c })} />
+              {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={() => (setEditing(null), reload())} />}
               {holidayRows.length > 0 && (
                 <div className="text-sm"><span className="font-medium">Cancelled by a holiday:</span> {holidayRows.map((h) => `${h.class_date.slice(5)} ${h.start_time.slice(0, 5)} (${h.holiday_name || 'holiday'})`).join(', ')}</div>
               )}
@@ -128,12 +136,12 @@ export const CoachSchedule: React.FC<{ month: string; onMonth: (m: string) => vo
   const [coachKey, setCoachKey] = useUrlState('coach');
   const coaches = useCoaches();
   const [personId, setPersonId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<EditorState | null>(null);
   const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
   useLiveVersion(reload);
   return (
     <>
       <FilterBar>
-        <MonthPicker value={month} onChange={onMonth} />
         <div className="w-80">
           <PersonPicker kind="coach" value={personId} placeholder="Pick a coach"
             onChange={(id) => {
@@ -162,7 +170,8 @@ export const CoachSchedule: React.FC<{ month: string; onMonth: (m: string) => vo
                   </div>
                 )}
               </div>
-              <SessionTable sessions={mine} onReverted={reload} />
+              <SessionTable sessions={mine} onReverted={reload} onEdit={(c) => setEditing({ mode: 'edit', cls: c })} />
+              {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={() => (setEditing(null), reload())} />}
             </Card>
           );
         }}
@@ -171,14 +180,14 @@ export const CoachSchedule: React.FC<{ month: string; onMonth: (m: string) => vo
   );
 };
 
-const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onReverted: () => void; statusOf?: Map<string, ClassStatus>; studentCode?: string }> = ({ sessions, coachCol, onReverted, statusOf, studentCode }) =>
+const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onReverted: () => void; statusOf?: Map<string, ClassStatus>; studentCode?: string; onEdit?: (c: EngineClass) => void }> = ({ sessions, coachCol, onReverted, statusOf, studentCode, onEdit }) =>
   sessions.length === 0 ? (
     <p className="text-sm text-fg-muted">No classes this month.</p>
   ) : (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-xs text-fg-muted text-left">
-          <tr><th className="py-1 pr-3">Date</th><th className="pr-3">Time</th>{coachCol ? <th className="pr-3">Coach</th> : <th className="pr-3">Students</th>}<th className="pr-3">Level · batch</th><th>Status</th></tr>
+          <tr><th className="py-1 pr-3">Date</th><th className="pr-3">Time</th>{coachCol ? <th className="pr-3">Coach</th> : <th className="pr-3">Students</th>}<th className="pr-3">Level · batch</th><th>Status</th>{onEdit && <th><span className="sr-only">Edit</span></th>}</tr>
         </thead>
         <tbody>
           {sessions.map((c) => (
@@ -193,9 +202,79 @@ const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onRe
                 <StatusBadge s={statusOf?.get(c.class_id)} />
                 {!c.exception_metadata && !c.is_tournament && !c.tournament && !statusOf?.get(c.class_id) && <span className="text-xs text-fg-muted">Planned</span>}
               </td>
+              {onEdit && <td className="text-right"><Button size="sm" variant="ghost" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => onEdit(c)}>Edit</Button></td>}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
   );
+
+/**
+ * MKCA M7.01 — every student's timetable for the month: search by name or Clevermate ID, level filter, how many are fully
+ * scheduled and the average completion; each row shows x / y classes with a bar, copies the ID, and opens the student.
+ */
+const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen: (code: string) => void }> = ({ sched, month, onOpen }) => {
+  const [q, setQ] = useUrlState('q');
+  const [level, setLevel] = useUrlState('level');
+  const [copied, setCopied] = useState('');
+  const all = useMemo(() => ((sched.student_schedules || []) as any[]).map((r) => {
+    const comp = Number(r.compensation_classes || 0);
+    const owed = Number(r.holiday_cancelled || 0);
+    const done = (r.scheduled_classes_count ?? (r.classes || []).length) - comp + owed;
+    const need = Number(r.required_classes || 0);
+    return { id: String(r.student_id), name: String(r.student_name || ''), level: String(r.student_level || ''), type: String(r.batch_type || ''), done, need,
+             pct: need ? Math.min(100, Math.round((100 * done) / need)) : 100 };
+  }).sort((a, b) => a.pct - b.pct || a.name.localeCompare(b.name)), [sched]);
+  const levels = useMemo(() => [...new Set(all.map((r) => r.level))].sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })), [all]);
+  const needle = q.trim().toLowerCase();
+  const rows = all.filter((r) => (!level || r.level === level) && (!needle || r.name.toLowerCase().includes(needle) || r.id.toLowerCase().includes(needle)));
+  const full = rows.filter((r) => r.need > 0 && r.done >= r.need).length;
+  const avg = rows.length ? Math.round(rows.reduce((n, r) => n + r.pct, 0) / rows.length) : 0;
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-base font-semibold">All students' timetables · {monthLabel(month)}</h3>
+          <p className="text-sm text-fg-muted">{full} of {rows.length} fully scheduled · average completion {avg}%</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Input aria-label="Search students" placeholder="Search name or Clevermate ID" className="w-56" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}>
+            <option value="">All levels</option>
+            {levels.map((l) => <option key={l} value={l}>{l}</option>)}
+          </Select>
+        </div>
+      </div>
+      {rows.length === 0 ? <EmptyState compact title={all.length ? 'No student matches' : 'No students in this month\'s plan'} /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-fg-muted text-left"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Level · batch</th><th className="pr-3 w-56">Classes</th><th><span className="sr-only">Open</span></th></tr></thead>
+            <tbody>
+              {rows.slice(0, 400).map((r) => (
+                <tr key={r.id} className="border-t border-border">
+                  <td className="py-1.5 pr-3">
+                    <span className="font-medium">{displayStudentName(r.name)}</span>{' '}
+                    <button type="button" className="text-xs text-fg-muted hover:text-fg inline-flex items-center gap-0.5 cursor-pointer" title="Copy the Clevermate ID"
+                      onClick={async () => { if (await copyToClipboard(r.id)) { setCopied(r.id); setTimeout(() => setCopied(''), 1500); } }}>
+                      {r.id} {copied === r.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    </button>
+                  </td>
+                  <td className="pr-3 whitespace-nowrap">{r.level} · {batchLabel(r.type)}</td>
+                  <td className="pr-3">
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1"><ProgressBar value={r.done} max={Math.max(r.need, 1)} tone={r.done >= r.need ? 'success' : 'warning'} label={`${r.done} of ${r.need}`} /></div>
+                      <span className="tabular-nums text-xs whitespace-nowrap">{r.done} / {r.need}</span>
+                    </div>
+                  </td>
+                  <td className="text-right"><Button size="sm" variant="ghost" onClick={() => onOpen(r.id)}>Open</Button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length > 400 && <p className="text-xs text-fg-muted mt-2">Showing the first 400 — search to narrow the list.</p>}
+        </div>
+      )}
+    </Card>
+  );
+};

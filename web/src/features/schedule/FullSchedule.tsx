@@ -8,7 +8,7 @@ import { CheckCircle2, Download, LayoutGrid, ListChecks, Pencil, Table2 } from '
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Select } from '../../components/ui';
 import { engine, engineFiles, EffectiveSchedule, EngineClass } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
-import { batchLabel, MonthPicker, slotMinutes } from './shared';
+import { batchLabel, slotMinutes } from './shared';
 import { ClassMarkers } from './ClassMarkers';
 import { ClassEditor, EditorState } from './ClassEditor';
 import { ChangeDialog } from './ChangeDialog';
@@ -30,7 +30,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
   const [view, setView] = useUrlState('view', 'matrix');
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [pending, setPending] = useState<{ steps: Proposal[]; message: React.ReactNode } | null>(null);
-  const [validation, setValidation] = useState<{ ok: boolean; text: string } | null>(null);
+  const [validation, setValidation] = useState<{ ok: boolean; text: string; items?: string[]; historical?: string[] } | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [dragged, setDragged] = useState<EngineClass | null>(null);
   useLiveVersion(reload);
@@ -38,9 +38,14 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
   const validate = async (scheduleId: string) => {
     try {
       const r: any = await engine.validate(scheduleId, month);
-      const n = r?.violations?.length ?? r?.total_violations ?? 0;
-      const hist = r?.historical_count ?? r?.historical ?? 0;
-      setValidation({ ok: n === 0, text: n === 0 ? 'Valid (0 violations)' : `${n} violations${hist ? ` · ${hist} historical` : ''}` });
+      // MKCA M4.04: "Valid (0 violations)" / "N violations", plus "· K historical" (problems in classes kept unchanged from the
+      // protected schedule: reported, never blocking)
+      const items: string[] = (r?.violations || []).map((v: any) => (typeof v === 'string' ? v : v?.message || JSON.stringify(v)));
+      const historical: string[] = (r?.historical || []).map((v: any) => (typeof v === 'string' ? v : v?.message || JSON.stringify(v)));
+      const n = r?.violations_count ?? items.length;
+      const hist = r?.historical_count ?? historical.length;
+      const ok = r?.is_valid ?? n === 0;
+      setValidation({ ok, text: `${ok ? 'Valid (0 violations)' : `${n} violation${n === 1 ? '' : 's'}`}${hist ? ` · ${hist} historical` : ''}`, items, historical });
     } catch (e: any) {
       setValidation({ ok: false, text: e.message });
     }
@@ -77,7 +82,6 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
         return (
           <>
             <FilterBar>
-              <MonthPicker value={month} onChange={onMonth} />
               <Input aria-label="Search" placeholder="Search date, coach, level, student…" className="w-64" value={q} onChange={(e) => setQ(e.target.value)} />
               <Input aria-label="From" type="date" className="w-40" value={from} onChange={(e) => setFrom(e.target.value)} />
               <Input aria-label="To" type="date" className="w-40" value={to} onChange={(e) => setTo(e.target.value)} />
@@ -95,7 +99,17 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
               </div>
             </FilterBar>
             <p className="text-sm text-fg-muted mb-2">Showing {rows.length} of {all.length} classes{span ? ` · ${span}` : ''}</p>
-            {validation && <Alert tone={validation.ok ? 'success' : 'warning'} className="mb-2">{validation.text}</Alert>}
+            {validation && (
+              <Alert tone={validation.ok ? 'success' : 'warning'} className="mb-2">
+                <div className="font-medium">{validation.text}</div>
+                {!!validation.items?.length && <ul className="list-disc ml-5 mt-1 text-sm max-h-48 overflow-y-auto">{validation.items.slice(0, 100).map((v, i) => <li key={i}>{v}</li>)}</ul>}
+                {!!validation.historical?.length && (
+                  <details className="mt-1 text-sm"><summary className="cursor-pointer">{validation.historical.length} in classes kept from the protected schedule — reported, they do not block</summary>
+                    <ul className="list-disc ml-5 mt-1 max-h-40 overflow-y-auto">{validation.historical.slice(0, 100).map((v, i) => <li key={i}>{v}</li>)}</ul>
+                  </details>
+                )}
+              </Alert>
+            )}
             {msg && <Alert tone={msg.tone} className="mb-2">{msg.text}</Alert>}
 
             {rows.length === 0 ? (
@@ -116,7 +130,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
                         <td className="font-medium">{displayCoachName(c.coach_name)}</td>
                         <td>{c.student_level} · {batchLabel(c.batch_type)}</td>
                         <td className="text-right pr-3 tabular-nums">{c.student_ids.length}</td>
-                        <td className="text-fg-muted max-w-xs">{c.student_names.map((n, i) => `${displayStudentName(n)}${c.compensation_for?.[c.student_ids[i]] ? ' (C)' : ''}`).join(', ')}</td>
+                        <td className="text-fg-muted max-w-xs">{c.student_names.map((n, i) => `${displayStudentName(n)} (${c.student_ids[i]})${c.compensation_for?.[c.student_ids[i]] ? ' C' : ''}`).join(', ')}</td>
                         <td>{c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : <span className="text-success-700 inline-flex items-center gap-1 text-xs"><CheckCircle2 className="w-3.5 h-3.5" /> Compatible</span>}</td>
                         <td><Button size="sm" variant="ghost" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'edit', cls: c })}>Edit</Button></td>
                       </tr>

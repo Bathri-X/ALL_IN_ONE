@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, RotateCcw, Save } from 'lucide-react';
+import { displayCoachName, displayStudentName } from '../../shared/names';
 import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, ProgressBar, SearchInput, Select, Skeleton, StatCard, Table, Textarea } from '../components/ui';
 import type { Column } from '../components/ui';
 import { AttendanceRecord, attendanceApi, QuotaRow } from '../features/attendance/api';
 import { MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
+import { useClassStatuses } from '../features/schedule/PersonSchedule';
 
 /** Attendance & Quota (NAVIGATION.md #9): quota per student, completed, remaining, pending, completion %. */
 export const AttendancePage: React.FC = () => {
@@ -44,10 +46,12 @@ export const AttendancePage: React.FC = () => {
   const totalDone = all.reduce((s, r) => s + r.completed, 0);
 
   const columns: Column<QuotaRow>[] = [
-    { key: 'name', header: 'Student', sortValue: (r) => r.full_name, render: (r) => <span className="font-medium">{r.full_name}{r.status === 'past' && <Badge className="ml-2">past</Badge>}</span> },
-    { key: 'coach', header: 'Coach', hideOnMobile: true, sortValue: (r) => r.coach_name, render: (r) => r.coach_name || <span className="text-fg-subtle">—</span> },
+    { key: 'name', header: 'Student', sortValue: (r) => r.full_name, render: (r) => <span className="font-medium">{displayStudentName(r.full_name)}{r.student_code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{r.student_code}</span>}{r.status === 'past' && <Badge className="ml-2">past</Badge>}</span> },
+    { key: 'coach', header: 'Coach', hideOnMobile: true, sortValue: (r) => r.coach_name, render: (r) => (r.coach_name ? displayCoachName(r.coach_name) : <span className="text-fg-subtle">—</span>) },
     { key: 'quota', header: 'Quota', align: 'right', sortValue: (r) => r.quota ?? -1, render: (r) => (r.quota === null ? <span className="text-fg-muted text-xs">No quota set</span> : <span className="tabular-nums">{r.quota}{r.quota_source === 'manual' && <span className="text-fg-subtle" title="Set by hand"> ✎</span>}</span>) },
     { key: 'done', header: 'Completed', align: 'right', sortValue: (r) => r.completed, render: (r) => <span className="tabular-nums">{r.completed}</span> },
+    { key: 'tournaments', header: '🏆', align: 'right', hideOnMobile: true, sortValue: (r) => r.tournaments || 0,
+      render: (r) => (r.tournaments ? <span className="tabular-nums" title={`${r.tournaments} of the completed classes were tournaments`}>🏆 {r.tournaments}</span> : <span className="text-fg-subtle">0</span>) },
     {
       key: 'remaining',
       header: 'Remaining',
@@ -106,7 +110,7 @@ export const AttendancePage: React.FC = () => {
 
 /** History drawer: quota override, official records with reverse / correct. Also used by Student Profile. */
 export const StudentAttendanceDrawer: React.FC<{ row: QuotaRow; month: string; onClose: () => void; onChanged: () => void }> = ({ row, month, onClose, onChanged }) => (
-  <Drawer open onClose={onClose} size="lg" title={row.full_name} description={`${month} · ${row.coach_name || 'No coach assigned'}`}>
+  <Drawer open onClose={onClose} size="lg" title={`${displayStudentName(row.full_name)}${row.student_code ? ` · ${row.student_code}` : ''}`} description={`${month} · ${row.coach_name ? displayCoachName(row.coach_name) : 'No coach assigned'}`}>
     <StudentAttendancePanel studentId={row.student_id} month={month} initialQuota={row.quota} onChanged={onChanged} />
   </Drawer>
 );
@@ -160,12 +164,16 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
     }
   };
 
+  // Owner N6: "Absent" shows in the attendance history too
+  const statuses = useClassStatuses(studentId, month);
+  const absentRows = statuses.filter((x) => ['absent', 'absent_pending', 'absent_compensated'].includes(x.status));
   const monthRecords = (records || []).filter((r) => r.month === month);
   const older = (records || []).filter((r) => r.month !== month);
   const item = (r: AttendanceRecord) => (
     <li key={r.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
       <span className={r.status === 'reversed' ? 'line-through text-fg-muted' : 'text-fg'}>
-        {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {r.session?.batch_label || 'Class'} · {r.coach?.full_name || '—'}
+        {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {r.session?.batch_label || 'Class'} · {r.coach?.full_name ? displayCoachName(r.coach.full_name) : '—'}
+        {r.session?.kind === 'tournament' && <span className="ml-1" title={r.session.tournament?.label || 'Tournament'}>🏆</span>}
         <span className="block text-xs text-fg-muted">
           {r.source === 'direct' ? `Recorded directly by ${r.creator?.full_name || 'admin'}` : `Approved by ${r.creator?.full_name || 'admin'}`}
           {r.note ? ` · ${r.note}` : ''}
@@ -198,6 +206,21 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
         <CardHeader title={`Attendance in ${month}`} subtitle={`${monthRecords.filter((r) => r.status === 'active').length} counted`} />
         {records === null ? <Skeleton lines={3} /> : monthRecords.length === 0 ? <p className="text-sm text-fg-muted">No attendance recorded this month.</p> : <ul className="divide-y divide-border">{monthRecords.map(item)}</ul>}
       </Card>
+      {absentRows.length > 0 && (
+        <Card>
+          <CardHeader title={`Absences in ${month}`} subtitle="From official attendance — a class not submitted yet is never an absence" />
+          <ul className="divide-y divide-border text-sm">
+            {absentRows.map((a) => (
+              <li key={`${a.session_key}-${a.student_id}`} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-fg">{a.label}</span>
+                <Badge tone={a.status === 'absent_compensated' ? 'warning' : a.status === 'absent_pending' ? 'neutral' : 'danger'}>
+                  {a.status === 'absent_compensated' ? 'made up' : a.status === 'absent_pending' ? 'waiting for approval' : 'absent'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {older.length > 0 && (
         <Card>
           <CardHeader title="Earlier months" />

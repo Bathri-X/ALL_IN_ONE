@@ -12,3 +12,5 @@ export type { Column } from './Table';
 export { LockedScreen } from './LockedScreen';
 export { cx } from './cx';
 export { StrictConfirm } from './StrictConfirm';
+export { toast, ToastHost } from './Toast';
+export type { ToastTone, ToastOptions } from './Toast';

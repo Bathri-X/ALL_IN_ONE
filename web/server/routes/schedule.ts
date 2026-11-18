@@ -58,7 +58,9 @@ export async function resyncPublishedMonths(months: string[]): Promise<void> {
 }
 
 /** Engine POSTs that only check or preview (nothing is saved). */
-const READ_ONLY_POSTS = [/^action-center\/preview$/, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/, /^plans\//];
+const READ_ONLY_POSTS = [/^action-center\/preview$/, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/, /^plans\//,
+  // a "Not saved" line for Recent changes (MKCA M2.19): it changes no class, so no re-publish
+  /^activity\/refused$/];
 
 async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   const rest = ctx.params.splat || '';
@@ -69,6 +71,16 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   const method = ctx.req.method.toUpperCase();
   const owned = CLEVERMATE_OWNED.find((o) => o.re.test(rest) && o.methods.includes(method));
   if (owned) throw new HttpError(409, `This is managed in Clevermate now: use ${owned.where}.`, 'managed_in_clevermate');
+  // MKCA M9.03: a draft with blocking errors is never activated (MKCA only disabled the button; the server refuses too)
+  if (method === 'POST' && rest === 'baseline/activate') {
+    const month = String(ctx.body?.month || '');
+    const st = await schedulerFetch('/api/baseline/status', { query: `month=${encodeURIComponent(month)}` });
+    const draft = st.json?.draft_baseline;
+    const blocking = Array.isArray(draft?.validation_report?.blocking) ? draft.validation_report.blocking.length : 0;
+    if (draft && Number(draft.version) === Number(ctx.body?.version) && blocking > 0) {
+      throw new HttpError(409, `Version ${draft.version} has ${blocking} blocking problem${blocking === 1 ? '' : 's'}. Fix them (see the validation report) before activating it.`, 'blocking_errors');
+    }
+  }
   const r = await schedulerFetch(`/api/${rest}`, {
     method,
     query: ctx.req.query,

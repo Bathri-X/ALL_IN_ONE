@@ -5,7 +5,8 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { isStaff } from '../core/actor';
-import { getAdmin } from '../core/supabase';
+import { getAdmin, rpc } from '../core/supabase';
+import { audit } from '../core/audit';
 import { buildIcs } from '../lib/ics';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -143,6 +144,116 @@ export const sessionRoutes: RouteDef[] = [
       const r = range(ctx);
       const rows = await loadSessions({ ...r, studentId: ctx.params.id });
       return { status: 200, body: {}, raw: { contentType: 'text/calendar; charset=utf-8', data: icsFor('Chess classes', rows, ctx.params.id), filename: `classes-${r.from.slice(0, 7)}.ics` } };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/class-reports/markers',
+    auth: 'user',
+    summary: 'Weekly Class Reports: tournament, C and "Absent" per class log (a coach: their own class logs only)',
+    handler: async (ctx) => {
+      // features/05 + requirement 11 + owner N6: a class log saved by Finish class is the report of a published session; that
+      // session's tournament marker, the students it made up a class for (C) and the students marked absent go with it.
+      const { from, to } = range(ctx);
+      const admin = getAdmin();
+      let bq = admin.from('batches').select('id').gte('work_date', from).lte('work_date', to).is('deleted_at', null);
+      if (!isStaff(ctx.actor)) bq = bq.eq('user_id', ctx.actor.id);
+      const { data: logs, error } = await bq;
+      if (error) throw new HttpError(500, 'Could not load the class reports.');
+      const ids = (logs || []).map((r: any) => r.id as string);
+      const byLog = new Map<string, string>();
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data: reqs, error: e2 } = await admin.from('attendance_requests').select('class_log_id, session_key').in('class_log_id', ids.slice(i, i + 200)).neq('status', 'withdrawn');
+        if (e2) throw new HttpError(500, 'Could not load the class reports.');
+        (reqs || []).forEach((r: any) => r.class_log_id && byLog.set(r.class_log_id, r.session_key));
+      }
+      if (!byLog.size) return ok({ success: true, markers: {} });
+      const keys = new Set(byLog.values());
+      const [sessions, statuses] = await Promise.all([
+        loadSessions({ from, to, includeCancelled: true }),
+        // Absences: the database's own rule (Q38) — a coach only ever gets their own classes and students
+        rpc<any[]>('student_class_statuses', { p_actor: ctx.actor.id, p_from: from, p_to: to, p_student: null, p_coach: null }),
+      ]);
+      const sessionByKey = new Map(sessions.filter((x) => keys.has(x.session_key)).map((x) => [x.session_key, x]));
+      const absentByKey = new Map<string, any[]>();
+      for (const st of statuses || []) {
+        if (!keys.has(st.session_key) || !['absent', 'absent_pending', 'absent_compensated'].includes(st.status)) continue;
+        absentByKey.set(st.session_key, [...(absentByKey.get(st.session_key) || []),
+          { student_id: st.student_id, student_name: st.student_name, student_code: st.student_code, status: st.status, label: st.label }]);
+      }
+      const markers: Record<string, unknown> = {};
+      for (const [logId, key] of byLog) {
+        const s = sessionByKey.get(key);
+        markers[logId] = {
+          session_key: key,
+          tournament: s?.kind === 'tournament' ? String((s.tournament as any)?.label || 'Tournament') : null,
+          compensation: Object.fromEntries((s?.students || []).filter((x) => x.compensation).map((x) => [x.id, String((x.compensation as any)?.missed_label || 'a missed class')])),
+          compensated: (s?.students || []).filter((x) => x.compensation).map((x) => ({ student_id: x.id, student_name: x.full_name, missed: String((x.compensation as any)?.missed_label || 'a missed class') })),
+          absent: absentByKey.get(key) || [],
+        };
+      }
+      return ok({ success: true, markers });
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/api/class-logs/:id/students',
+    auth: 'user',
+    summary: 'Class log ↔ students by ID (picker, requirement 3); the typed class name stays in the log as history',
+    handler: async (ctx) => {
+      // Requirement 3: a class log names its students by record ID (batch_students); the text the coach saw / typed
+      // stays in batches.class_name for every report that reads it. Owner of the class log or staff only.
+      if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid class id.');
+      const admin = getAdmin();
+      const owned = async (id: string) => {
+        const { data } = await admin.from('batches').select('id, user_id, deleted_at').eq('id', id).maybeSingle();
+        if (!data || data.deleted_at) throw new HttpError(404, 'Class not found.', 'not_found');
+        if (!isStaff(ctx.actor) && data.user_id !== ctx.actor.id) throw new HttpError(403, 'You can only change your own classes.', 'forbidden');
+      };
+      await owned(ctx.params.id);
+      let ids: string[];
+      if (ctx.body?.from_class_log) {
+        const from = String(ctx.body.from_class_log);
+        if (!UUID.test(from)) throw new HttpError(400, 'Invalid class id.');
+        await owned(from);
+        const { data } = await admin.from('batch_students').select('student_id').eq('batch_id', from);
+        ids = (data || []).map((r: any) => r.student_id);
+      } else {
+        const list = Array.isArray(ctx.body?.student_ids) ? ctx.body.student_ids.map(String) : null;
+        if (!list || list.length > 40 || list.some((x: string) => !UUID.test(x))) throw new HttpError(400, 'Choose up to 40 students.');
+        ids = [...new Set<string>(list)];
+      }
+      const { data: studs, error } = ids.length ? await admin.from('students').select('id, full_name').in('id', ids) : { data: [] as any[], error: null };
+      if (error) throw new HttpError(500, 'Could not check the students.');
+      if ((studs || []).length !== ids.length) throw new HttpError(400, 'One of the students does not exist.');
+      const { data: before } = await admin.from('batch_students').select('student_id').eq('batch_id', ctx.params.id);
+      const had = new Set((before || []).map((r: any) => r.student_id));
+      const drop = [...had].filter((x) => !ids.includes(x));
+      if (drop.length) await admin.from('batch_students').delete().eq('batch_id', ctx.params.id).in('student_id', drop);
+      const add = (studs || []).filter((x: any) => !had.has(x.id)).map((x: any) => ({ batch_id: ctx.params.id, student_id: x.id, typed_name: String(x.full_name).slice(0, 200) }));
+      if (add.length) {
+        const { error: e2 } = await admin.from('batch_students').upsert(add, { onConflict: 'batch_id,student_id', ignoreDuplicates: true });
+        if (e2) throw new HttpError(500, 'Could not link the students.');
+      }
+      if (add.length || drop.length) {
+        await audit(ctx.actor.id, 'class_log.students_linked', 'batches', ctx.params.id, { module: 'people', page: 'Class log', added: add.length, removed: drop.length, students: ids.length });
+      }
+      return ok({ success: true, linked: ids.length, added: add.length, removed: drop.length });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/class-logs/:id/students',
+    auth: 'user',
+    summary: 'The students linked to a class log (IDs) — owner of the class log or staff',
+    handler: async (ctx) => {
+      if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid class id.');
+      const admin = getAdmin();
+      const { data: log } = await admin.from('batches').select('user_id').eq('id', ctx.params.id).maybeSingle();
+      if (!log) throw new HttpError(404, 'Class not found.', 'not_found');
+      if (!isStaff(ctx.actor) && log.user_id !== ctx.actor.id) throw new HttpError(403, 'You can only open your own classes.', 'forbidden');
+      const { data } = await admin.from('batch_students').select('student_id, typed_name').eq('batch_id', ctx.params.id);
+      return ok({ success: true, students: data || [] });
     },
   },
 ];

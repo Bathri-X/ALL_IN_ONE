@@ -7,7 +7,14 @@ import { formatReportDate, sortBatchesByTime } from './dateUtils';
  * DEMO BATCHES MUST NEVER APPEAR IN THIS REPORT.
  * Only GENERAL batches are included!
  */
-export function generateDailyReport(dateStr: string, batches: Batch[]): string {
+/** What a class log carries from its published session (GET /api/class-reports/markers): 🏆, C per student, absent students. */
+export interface DailyMarker {
+  tournament: string | null;
+  compensated?: { student_name: string; missed: string }[];
+  absent: { student_name: string; label: string }[];
+}
+
+export function generateDailyReport(dateStr: string, batches: Batch[], markers: Record<string, DailyMarker> = {}): string {
   // Filter out any Demo batches strictly
   const generalBatches = batches.filter(
     (b) => b.work_date === dateStr && b.class_type === 'general'
@@ -24,9 +31,13 @@ export function generateDailyReport(dateStr: string, batches: Batch[]): string {
 
 
   const batchBlocks = sortedBatches.map((b) => {
+    const m = markers[b.id];
     const lines = [
-      `🕐 ${b.start_time} – ${b.end_time}`,
+      `🕐 ${b.start_time} – ${b.end_time}${m?.tournament ? `  🏆 ${m.tournament}` : ''}`,
       `👤 ${b.class_name}`,
+      // features/05 + owner N6: make-up classes (C) and absences travel with the report
+      ...(m?.compensated || []).map((c) => `ⓒ C — ${c.student_name}: make-up for ${c.missed}`),
+      ...(m?.absent?.length ? [`❌ Absent: ${m.absent.map((a) => a.student_name).join(', ')}`] : []),
       `📚 Topic: ${b.topic}`,
     ];
     if (b.homework && b.homework.trim().length > 0) {

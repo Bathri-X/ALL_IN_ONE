@@ -68,6 +68,20 @@ export interface AcademyConfig {
   updated_at?: string;
 }
 
+/**
+ * MKCA M8.06 — tournament eligibility, derived from the level's rule and the batch types that play (never typed per student).
+ * Returns null while the level or batch type is not chosen.
+ */
+export function tournamentEligibility(config: AcademyConfig | null | undefined, level: number | null, batchType: BatchCode | '' | null): { eligible: boolean; text: string } | null {
+  if (!config || !level || !batchType) return null;
+  const rule = config.levels.find((l) => l.number === level);
+  const typeName = batchTypeName(config, batchType);
+  if (!rule || rule.tournament_day === 'none') return { eligible: false, text: `Level ${level} plays no tournaments.` };
+  if (!config.tournaments.batch_types.includes(batchType)) return { eligible: false, text: `${typeName} students do not play the academy's tournaments.` };
+  const day = rule.tournament_day === 'friday' ? 'Friday' : 'Sunday';
+  return { eligible: true, text: `Plays the ${day} tournament${rule.tournament_group ? ` (group ${rule.tournament_group})` : ''}, own level only — inside the monthly classes.` };
+}
+
 export interface ImpactItem {
   key: string;
   severity: 'block' | 'confirm' | 'info';

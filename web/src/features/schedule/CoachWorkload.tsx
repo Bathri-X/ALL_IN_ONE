@@ -3,14 +3,16 @@
  * Under-utilised · Above target — information only), totals, search and status filter, a coach's timetable (with Edit /
  * Add class) and Excel / .ics / dispatch exports.
  */
-import React, { useState } from 'react';
-import { CalendarDays, Download, Plus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { attendanceApi, StatusSummary } from '../attendance/api';
+import { todayISO } from './shared';
+import { CalendarDays, Download, Plus, Share2 } from 'lucide-react';
 import { Badge, Button, Card, FilterBar, Input, Select, StatCard, Table } from '../../components/ui';
 import type { Column } from '../../components/ui';
 import { engine, engineFiles } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
-import { MonthPicker } from './shared';
 import { ClassEditor, EditorState } from './ClassEditor';
+import { DispatchDialog } from './DispatchDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useUrlState } from '../../lib/navigation';
 import { displayCoachName } from '../../../shared/names';
@@ -38,13 +40,23 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
   const navigate = useNavigate();
   const { state, reload } = useEngine(() => Promise.all([engine.effective(month), engine.activeSchedule(month).catch(() => null)]), [month]);
   const [q, setQ] = useUrlState('q');
+  // I1.4: classes actually held so far (approved attendance), next to the planned classes
+  const [held, setHeld] = useState<StatusSummary['by_coach'] | null>(null);
+  useEffect(() => {
+    setHeld(null);
+    const [y, m] = month.split('-').map(Number);
+    const last = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+    const today = todayISO();
+    if (`${month}-01` > today) return;
+    attendanceApi.statusSummary(`${month}-01`, today < last ? today : last).then((r) => setHeld(r.by_coach)).catch(() => setHeld(null));
+  }, [month]);
   const [st, setSt] = useUrlState('status');
   const [editing, setEditing] = useState<EditorState | null>(null);
+  const [dispatch, setDispatch] = useState<{ coach: string; scheduleId: string } | null>(null);
   useLiveVersion(reload);
   return (
     <>
       <FilterBar>
-        <MonthPicker value={month} onChange={onMonth} />
         <Input aria-label="Search coach or level" placeholder="Search coach or level" className="w-56" value={q} onChange={(e) => setQ(e.target.value)} />
         <Select aria-label="Status" className="w-auto" value={st} onChange={(e) => setSt(e.target.value)}>
           <option value="">Any status</option><option>Optimal</option><option>Under-utilised</option><option>Above target</option>
@@ -72,6 +84,17 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
                 </span>
               ),
             },
+            {
+              key: 'held', header: 'Held so far', align: 'right', hideOnMobile: true, sortValue: (r) => held?.[r.coach_name.toUpperCase()]?.classes_held ?? -1,
+              render: (r) => {
+                const h = held?.[r.coach_name.toUpperCase()];
+                return held === null ? <span className="text-fg-subtle">—</span> : (
+                  <span className="tabular-nums" title={h ? `${h.classes_held} classes with approved attendance · ${h.students_attended} students present · ${h.absences} absences · ${h.not_submitted} not submitted` : 'No published classes yet'}>
+                    {h?.classes_held ?? 0}{h?.not_submitted ? <span className="text-warning-700"> · {h.not_submitted} not submitted</span> : null}
+                  </span>
+                );
+              },
+            },
             { key: 'hours', header: 'Hours', align: 'right', sortValue: (r) => r.total_hours, render: (r) => <span className="tabular-nums">{r.total_hours}</span> },
             { key: 'students', header: 'Student seats', align: 'right', sortValue: (r) => r.unique_students, render: (r) => <span className="tabular-nums">{r.unique_students}</span> },
             { key: 'target', header: 'Target (max)', align: 'right', hideOnMobile: true, render: (r) => <span className="tabular-nums">{r.monthly_capacity_max || '—'}</span> },
@@ -89,6 +112,8 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
                   <Button size="sm" variant="ghost" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'new', date: `${month}-01`, coach_name: r.coach_name })}>Class</Button>
                   {scheduleId && <Button size="sm" variant="ghost" icon={<Download className="w-3.5 h-3.5" />} onClick={() => engineFiles.coachExcel(scheduleId, r.coach_name, month)}>Excel</Button>}
                   {scheduleId && <Button size="sm" variant="ghost" icon={<Download className="w-3.5 h-3.5" />} onClick={() => engineFiles.coachIcs(scheduleId, r.coach_name, month)}>.ics</Button>}
+                  {/* MKCA M6.08: dispatch & share (Excel + calendar + WhatsApp, editable text, print) */}
+                  {scheduleId && <Button size="sm" variant="ghost" icon={<Share2 className="w-3.5 h-3.5" />} onClick={() => setDispatch({ coach: r.coach_name, scheduleId })}>Send…</Button>}
                 </span>
               ),
             },
@@ -103,6 +128,7 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
               <Card className="p-0"><Table columns={columns} rows={rows} rowKey={(r) => r.coach_name} initialSort={{ key: 'classes', dir: 'desc' }} /></Card>
               <p className="text-xs text-fg-muted mt-2">Showing {rows.length} of {all.length} coaches.</p>
               {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={() => (setEditing(null), reload())} />}
+              <DispatchDialog open={Boolean(dispatch)} onClose={() => setDispatch(null)} coach={dispatch?.coach || ''} scheduleId={dispatch?.scheduleId || null} month={month} />
             </>
           );
         }}

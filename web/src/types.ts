@@ -18,6 +18,8 @@ export interface Batch {
   updated_at: string;
   deleted_at?: string | null;
   deleted_by?: string | null;
+  /** Requirement 3: the students of this class by record ID (saved to batch_students; not a column of batches). */
+  student_ids?: string[];
 }
 
 export type TrackingPeriod = 'MONTHLY' | 'YEARLY' | 'SO_FAR';

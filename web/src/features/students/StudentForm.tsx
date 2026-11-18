@@ -14,7 +14,7 @@ import { ApiError } from '../../lib/api';
 import { extractUsername, USERNAME_PATTERN } from '../../lib/students';
 import { getTodayString } from '../../lib/dateUtils';
 import type { Student } from '../../types';
-import { Availability, normalizeAvailability } from '../../../shared/academyConfig';
+import { Availability, BatchCode, normalizeAvailability, tournamentEligibility } from '../../../shared/academyConfig';
 import { useAcademyConfig } from '../academy/api';
 import { createStudent, saveStudent, StudentFields } from '../people/api';
 import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors, formatFideRating } from '../../../shared/fide';
@@ -212,6 +212,10 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
             <Input value={config ? `${config.scheduling.monthly_quota} a month` : '—'} readOnly aria-label="Monthly classes" />
           </Field>
         </div>
+        {(() => {
+          const t = tournamentEligibility(config, f.level ? Number(f.level) : null, (f.batch_type || '') as BatchCode | '');
+          return t ? <p className={`text-xs ${t.eligible ? 'text-success-700' : 'text-fg-muted'}`}>🏆 Tournaments: {t.text}</p> : null;
+        })()}
         <Field label="Time preference" htmlFor="sf-tp" error={errors.time_preference}>
           <Select id="sf-tp" value={f.time_preference} onChange={(e) => set('time_preference', e.target.value as typeof f.time_preference)}>
             {TIME_PREFS.filter((t) => t.id !== 'morning' || morningOn || f.time_preference === 'morning').map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}

@@ -1,0 +1,125 @@
+/**
+ * Step 8 — integrity check of the LIVE academy (read-only):
+ *   npm run check:integrity                 report on screen
+ *   npm run check:integrity -- --write      also write docs/INTEGRITY_REPORT.md (counts and IDs only, no names)
+ *
+ * 1. Every MKCA scheduling rule, quota / attendance invariant, one-ID rule and security invariant (scripts/integrity/checks.ts),
+ *    run inside a READ ONLY transaction that is rolled back — nothing can be written.
+ * 2. The engine's own validation of every published (locked) month (GET /api/schedule/active/validate — read-only).
+ * 3. docs/FEATURE_MAP.md: every legacy page / feature and requirement row and its status.
+ * Exit code 1 when a rule is broken, the engine reports a violation, or a FEATURE_MAP row is not ✅.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import dotenv from 'dotenv';
+import pg from 'pg';
+import { runChecks, violations, type CheckResult } from './integrity/checks';
+
+dotenv.config();
+
+interface EngineResult { month: string; ok: boolean; violations: number; historical: number; error?: string; sample: string[] }
+
+async function engineValidate(months: string[]): Promise<EngineResult[]> {
+  const base = (process.env.SCHEDULER_URL || '').trim().replace(/\/+$/, '');
+  const token = (process.env.SCHEDULER_TOKEN || '').trim();
+  if (!base || !token) return months.map((m) => ({ month: m, ok: false, violations: 0, historical: 0, error: 'SCHEDULER_URL / SCHEDULER_TOKEN not set', sample: [] }));
+  const out: EngineResult[] = [];
+  for (const month of months) {
+    try {
+      const res = await fetch(`${base}/api/schedule/active/validate?month=${month}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(180_000),
+      });
+      const j: any = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(`engine answered ${res.status}`);
+      const v: any[] = j.violations || [];
+      out.push({ month, ok: Boolean(j.is_valid), violations: Number(j.violations_count ?? v.length), historical: Number(j.historical_count || 0),
+                 sample: v.slice(0, 5).map((x) => (typeof x === 'string' ? x : JSON.stringify(x)).replace(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/g, '…').slice(0, 200)) });
+    } catch (e: any) {
+      out.push({ month, ok: false, violations: 0, historical: 0, error: e.message, sample: [] });
+    }
+  }
+  return out;
+}
+
+/** Rows of the FEATURE_MAP tables with a status cell. */
+export function featureMapCounts(md: string) {
+  const counts = { '✅': 0, '⚠️': 0, '❌': 0 } as Record<string, number>;
+  const open: string[] = [];
+  for (const line of md.split('\n')) {
+    const m = /^\|\s*([A-Z][A-Z0-9.]*\d[a-z]?)\s*\|/.exec(line);
+    if (!m) continue;
+    const cells = line.split('|').map((c) => c.trim());
+    const status = cells.find((c) => c === '✅' || c === '⚠️' || c === '❌');
+    if (!status) continue;
+    counts[status] += 1;
+    if (status !== '✅') open.push(m[1]);
+  }
+  return { counts, open };
+}
+
+async function main() {
+  const write = process.argv.includes('--write');
+  const dbUrl = (process.env.SUPABASE_DB_URL || '').trim();
+  if (!dbUrl || dbUrl.includes('[YOUR-PASSWORD]')) throw new Error('SUPABASE_DB_URL is missing in .env.');
+  const ref = (process.env.VITE_SUPABASE_URL || '').match(/https:\/\/([a-z0-9]+)\.supabase\.co/)?.[1];
+  if (ref && !dbUrl.includes(ref)) throw new Error(`SUPABASE_DB_URL does not point at project "${ref}". Refusing to run.`);
+  const original = process.env.ORIGINAL_SUPABASE_PROJECT_REF?.trim();
+  if (original && dbUrl.includes(original)) throw new Error('SUPABASE_DB_URL points at the ORIGINAL project. Refusing to run.');
+
+  const client = new pg.Client({ connectionString: dbUrl, ssl: { rejectUnauthorized: false } });
+  await client.connect();
+  let results: CheckResult[] = [];
+  let months: string[] = [];
+  let figures: Record<string, number> = {};
+  try {
+    await client.query('begin transaction read only');
+    await client.query("set local statement_timeout = '120s'");
+    results = await runChecks(async (sql) => (await client.query(sql)).rows);
+    months = (await client.query("select month from public.schedule_months where state = 'locked' order by month")).rows.map((r) => r.month);
+    const f = await client.query(`select
+        (select count(*) from public.students where status = 'current')::int students,
+        (select count(*) from public.class_sessions where status = 'scheduled')::int sessions,
+        (select count(*) from public.class_session_students x join public.class_sessions s on s.id = x.session_id where s.status = 'scheduled')::int seats,
+        (select count(*) from public.attendance_records where status = 'active')::int attendance,
+        (select count(*) from public.profiles p join public.coach_profiles c on c.user_id = p.id where c.coach_status = 'active' and p.account_status = 'active')::int coaches`);
+    figures = f.rows[0];
+  } finally {
+    await client.query('rollback').catch(() => undefined);
+    await client.end();
+  }
+  const engine = await engineValidate(months);
+  const fm = featureMapCounts(fs.readFileSync(path.resolve('../docs/FEATURE_MAP.md'), 'utf8'));
+
+  const bad = violations(results);
+  const engineBad = engine.filter((e) => !e.ok);
+  const lines: string[] = [];
+  const at = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  lines.push(`# Integrity report — ${at} IST`, '');
+  lines.push(`Live academy: ${figures.students} current students · ${figures.coaches} active coaches · ${figures.sessions} published classes (${figures.seats} seats) · ${figures.attendance} official attendance records · published months: ${months.join(', ') || 'none'}.`, '');
+  lines.push(`**Result:** ${bad.length || engineBad.length ? `❌ ${bad.length} rule${bad.length === 1 ? '' : 's'} broken, engine ${engineBad.length ? 'reports problems' : 'valid'}` : '✅ every rule holds and the engine validates every published month'} · FEATURE_MAP ✅ ${fm.counts['✅']} · ⚠️ ${fm.counts['⚠️']} · ❌ ${fm.counts['❌']}`, '');
+  for (const area of [...new Set(results.map((r) => r.area))]) {
+    lines.push(`## ${area}`, '', '| Check | Kind | Found | Examples (IDs only) |', '|---|---|---:|---|');
+    for (const r of results.filter((x) => x.area === area)) {
+      const mark = r.count === 0 ? '✅' : r.severity === 'violation' ? '❌' : 'ℹ️';
+      lines.push(`| ${mark} ${r.title} | ${r.severity} | ${r.count} | ${r.samples.map((x) => x.replace(/\|/g, '/')).join('<br>') || '—'} |`);
+    }
+    lines.push('');
+  }
+  lines.push('## The engine\'s own validation (every hard rule, per published month)', '');
+  for (const e of engine) lines.push(`- ${e.month}: ${e.error ? `could not check (${e.error})` : e.ok ? `Valid (0 violations)${e.historical ? ` · ${e.historical} historical (kept from the protected schedule, never blocking)` : ''}` : `${e.violations} violations${e.historical ? ` · ${e.historical} historical` : ''}`}`);
+  if (!engine.length) lines.push('- No published month.');
+  lines.push('', `## FEATURE_MAP`, '', `✅ ${fm.counts['✅']} · ⚠️ ${fm.counts['⚠️']} · ❌ ${fm.counts['❌']}${fm.open.length ? ` — open: ${fm.open.join(', ')}` : ' — every row ✅'}`, '');
+  const text = lines.join('\n');
+  console.log(text);
+  if (write) {
+    fs.writeFileSync(path.resolve('../docs/INTEGRITY_REPORT.md'), `${text}\n`);
+    console.log('\nWritten to docs/INTEGRITY_REPORT.md');
+  }
+  if (bad.length || engineBad.length || fm.open.length) process.exitCode = 1;
+}
+
+main().catch((e) => {
+  console.error(`Integrity check failed to run: ${e.message}`);
+  process.exit(2);
+});

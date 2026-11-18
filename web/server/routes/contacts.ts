@@ -3,6 +3,7 @@
  * handler). Photos live in the private "people-photos" bucket; the browser only ever gets 5-minute signed URLs.
  */
 import { randomBytes } from 'node:crypto';
+import { syncAccountFromContact } from '../core/contactSync';
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
@@ -114,7 +115,11 @@ export const contactRoutes: RouteDef[] = [
     handler: async (ctx) => {
       const fields = pick(ctx.body, ['full_name', 'designation', 'date_of_birth', 'email', 'personal_phone', 'gender', 'emergency_contacts', 'photo_path']);
       await checkPhoto(fields);
-      return ok({ success: true, ...(await rpc('contacts_save_staff', { p_actor: ctx.actor.id, p_profile_id: uuid(ctx.params.id, 'account'), p_fields: fields })) });
+      const id = uuid(ctx.params.id, 'account');
+      const res = await rpc('contacts_save_staff', { p_actor: ctx.actor.id, p_profile_id: id, p_fields: fields });
+      // C1.08: the account's phone / e-mail follow (one value for the coach's card, the Coaches page and Contacts)
+      await syncAccountFromContact(id, fields);
+      return ok({ success: true, ...res });
     },
   },
   {

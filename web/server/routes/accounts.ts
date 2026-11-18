@@ -8,6 +8,7 @@ import { ApiResponse, HttpError, ok } from '../core/http';
 import { Actor, Role, ROLES } from '../core/actor';
 import { env, getAdmin, serverClient, supabaseUrl } from '../core/supabase';
 import { audit } from '../core/audit';
+import { syncContactFromAccount } from '../core/contactSync';
 import type { RouteDef } from '../core/router';
 
 /** Structured security event for the server/function logs. Never pass passwords, PINs or tokens. */
@@ -149,6 +150,8 @@ async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
     role,
     account_status: status,
   });
+  // C1.08: a phone / e-mail given when the account is created is also the person's Contacts record
+  if (phone || contactEmail) await syncContactFromAccount(created.user.id, actor.id, { phone, email: contactEmail });
 
   // COACH role: always for coach accounts (the database trigger creates the profile), and
   // optionally for Admin / Super Admin accounts ("is_coach").
@@ -242,6 +245,10 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
       ...(patch.role ? { app_metadata: { app_role: patch.role } } : {}),
     });
     if (authErr) console.error('[accounts] auth update failed:', authErr.message);
+  }
+
+  if (patch.phone !== undefined || patch.contact_email !== undefined) {
+    await syncContactFromAccount(id, actor.id, { phone: patch.phone, email: patch.contact_email });
   }
 
   await audit(actor.id, statusChanged ? `account.${patch.account_status === 'active' ? 'activate' : 'deactivate'}` : 'account.update', 'profile', id, {
@@ -378,6 +385,10 @@ async function updateOwnProfile(actor: Actor, body: any): Promise<ApiResponse> {
   if (Object.keys(profilePatch).length > 0) {
     const { error } = await admin.from('profiles').update(profilePatch).eq('id', actor.id);
     if (error) throw new HttpError(400, 'Could not update your profile.');
+  }
+
+  if (profilePatch.phone !== undefined || profilePatch.contact_email !== undefined) {
+    await syncContactFromAccount(actor.id, actor.id, { phone: profilePatch.phone, email: profilePatch.contact_email });
   }
 
   const isCoachChange = Object.keys(coachFields).length > 0;

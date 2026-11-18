@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { displayStudentName } from '../../../shared/names';
 import { AlertTriangle, CalendarPlus, CheckCircle2, Clock } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, Skeleton } from '../../components/ui';
 import { useProfile } from '../../app/AuthContext';
@@ -116,7 +117,7 @@ export const CoachToday: React.FC = () => {
                     <span className="min-w-0">
                       <span className="block truncate text-fg">{r.batch_label || 'Class'} · {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
                       {r.students.some((s) => s.decision === 'rejected') && (
-                        <span className="block text-xs text-danger-700 truncate">{r.students.filter((s) => s.decision === 'rejected').map((s) => `${s.full_name}: ${s.reject_reason}`).join('; ')}</span>
+                        <span className="block text-xs text-danger-700 truncate">{r.students.filter((s) => s.decision === 'rejected').map((s) => `${displayStudentName(s.full_name)}: ${s.reject_reason}`).join('; ')}</span>
                       )}
                     </span>
                     <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>

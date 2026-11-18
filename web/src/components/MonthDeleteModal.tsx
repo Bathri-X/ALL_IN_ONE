@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, AlertTriangle, CalendarX } from 'lucide-react';
+import { PersonPicker } from './people/PersonPicker';
 import { PinEntry, PIN_LENGTH } from './DeletePinModal';
 import { countMonthClasses, deleteMonthWithPin } from '../lib/storage';
 import { MONTH_NAMES } from '../lib/dateUtils';
@@ -126,21 +127,13 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
           <div className="mt-4 space-y-3 text-xs">
             {isAdminMode && (
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Coach</label>
-                <select
-                  id="month-delete-coach"
-                  value={coach}
-                  onChange={(e) => setCoach(e.target.value)}
-                  className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm"
-                >
-                  <option value="">Select a coach…</option>
-                  <option value={ALL}>All Coaches</option>
-                  {coachOptions!.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+                <label className="block font-semibold text-slate-600 mb-1" htmlFor="month-delete-coach">Coach</label>
+                <label className="flex items-center gap-2 mb-1.5 text-xs">
+                  <input type="checkbox" checked={coach === ALL} onChange={(e) => setCoach(e.target.checked ? ALL : '')} /> All coaches
+                </label>
+                {coach !== ALL && (
+                  <PersonPicker id="month-delete-coach" kind="coach" value={coach || null} placeholder="Select a coach" onChange={(id) => setCoach(id || '')} />
+                )}
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">

@@ -144,3 +144,10 @@
   .pb-safe { padding-bottom: calc(var(--cm-bottombar-height) + env(safe-area-inset-bottom, 0px)); }
   .hatched { background-image: repeating-linear-gradient(45deg, var(--cm-neutral-100) 0 6px, var(--cm-neutral-200) 6px 12px); }
 }
+
+/* Print / save as PDF of one area (Dispatch dialog): only .cm-print-area is printed while body has .cm-printing */
+.cm-print-area { display: none; }
+@media print {
+  body.cm-printing > *:not(.cm-print-area) { display: none !important; }
+  body.cm-printing > .cm-print-area { display: block !important; color: black; background: white; padding: 12mm; } /* paper: always black on white, whatever the theme */
+}

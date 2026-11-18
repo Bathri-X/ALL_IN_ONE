@@ -12,6 +12,8 @@ import { PersonPicker } from '../components/people/PersonPicker';
 import type { PersonOption } from '../features/people/api';
 import { engine } from '../features/schedule/engineApi';
 import { EngineView, useEngine } from '../features/schedule/useEngine';
+import { useLiveVersion } from '../lib/useLiveVersion';
+import { RebuildMonthButton } from '../features/schedule/RebuildMonthButton';
 import { useAcademyConfig } from '../features/academy/api';
 import { useCoaches } from '../features/schedule/lookups';
 import { useUrlState } from '../lib/navigation';
@@ -45,6 +47,7 @@ const TONE: Record<string, 'neutral' | 'danger' | 'warning' | 'success'> = { Emp
 export const BatchesPage: React.FC = () => {
   const { config } = useAcademyConfig();
   const { state, reload } = useEngine(() => Promise.all([engine.batches(), engine.masterStudents()]), []);
+  useLiveVersion(reload);
   const [q, setQ] = useUrlState('q');
   const [type, setType] = useUrlState('type');
   const [level, setLevel] = useUrlState('level');
@@ -56,7 +59,7 @@ export const BatchesPage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Batches" icon={<Layers className="w-5 h-5" />} description="The master batches the engine joins students to. Over the maximum is blocked; under the minimum is allowed and flagged." actions={<Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing('new')}>New batch</Button>} />
+      <PageHeader title="Batches" icon={<Layers className="w-5 h-5" />} description="The master batches the engine joins students to. Over the maximum is blocked; under the minimum is allowed and flagged." actions={<div className="flex flex-wrap gap-2"><RebuildMonthButton size="md" /><Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing('new')}>New batch</Button></div>} />
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
       <EngineView state={state} reload={reload}>
         {([braw, sraw]: [any, any]) => {

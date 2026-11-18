@@ -4,6 +4,7 @@
  * saved as an approved exception (the Changed marker). Enter saves.
  */
 import React, { useEffect, useState } from 'react';
+import { displayStudentName } from '../../../../shared/names';
 import { AlertTriangle, Check, PlusCircle, Users } from 'lucide-react';
 import { Alert, Button, Field, Modal, Skeleton, Textarea, cx } from '../../../components/ui';
 import type { FixPreviewResult } from '../engineApi';
@@ -139,7 +140,7 @@ export const BulkPreview: React.FC<{
         {entries.map((e) => (
           <li key={e.id} className="flex gap-2 px-3 py-2">
             <Check className="w-4 h-4 mt-0.5 text-success-600 shrink-0" />
-            <span className="font-medium w-40 shrink-0">{e.student_name}</span>
+            <span className="font-medium w-40 shrink-0">{displayStudentName(e.student_name)}</span>
             <span>{e.label}</span>
           </li>
         ))}

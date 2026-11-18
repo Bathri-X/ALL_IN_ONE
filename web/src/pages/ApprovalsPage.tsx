@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { displayCoachName, displayStudentName } from '../../shared/names';
 import { Check, CheckCheck, CheckSquare, Keyboard, X } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Skeleton, Tabs, Textarea, cx } from '../components/ui';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../features/attendance/api';
@@ -78,7 +79,7 @@ const Inbox: React.FC = () => {
           r.students.filter((s) => !(s.id in rej)).map((s) => s.id),
           Object.entries(rej).map(([student_id, reason]) => ({ student_id, reason }))
         );
-        setNotice(`${r.coach_name} · ${clock(r.start_time)}: ${STATUS_LABEL[res.status as keyof typeof STATUS_LABEL] || res.status}.${res.already_counted?.length ? ` ${res.already_counted.length} already counted (no second deduction).` : ''}`);
+        setNotice(`${displayCoachName(r.coach_name)} · ${clock(r.start_time)}: ${STATUS_LABEL[res.status as keyof typeof STATUS_LABEL] || res.status}.${res.already_counted?.length ? ` ${res.already_counted.length} already counted (no second deduction).` : ''}`);
         load();
       } catch (e: any) {
         setError(e.message);
@@ -172,7 +173,7 @@ const Inbox: React.FC = () => {
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <div className="text-sm font-semibold text-fg">
-                              {r.coach_name} · {clock(r.start_time)} · {r.batch_label || 'Class'}
+                              {displayCoachName(r.coach_name)} · {clock(r.start_time)} · {r.batch_label || 'Class'}
                             </div>
                             <div className="flex flex-wrap gap-1 mt-1">
                               {r.matches_schedule && <Badge tone="success">Matches the schedule</Badge>}
@@ -212,9 +213,10 @@ const Inbox: React.FC = () => {
                                       })
                                     }
                                   />
-                                  <span className={cx('text-fg', rejected && 'line-through text-fg-muted')}>{s.full_name}</span>
+                                  <span className={cx('text-fg', rejected && 'line-through text-fg-muted')}>{displayStudentName(s.full_name)}</span>
                                 </label>
                                 {isExtra && <Badge tone="warning">not on the schedule</Badge>}
+                                {s.over_quota && <Badge tone="danger" title="This student has already used the month's quota. Approving is allowed; the class is counted as over quota.">over quota</Badge>}
                                 {rejected && (
                                   <Input
                                     className="max-w-xs h-8 py-1"
@@ -229,7 +231,7 @@ const Inbox: React.FC = () => {
                           })}
                           {r.flags.absent.map((a) => (
                             <li key={a.id} className="text-sm text-fg-muted pl-6">
-                              {a.full_name} <span className="text-xs">— scheduled, not marked present</span>
+                              {displayStudentName(a.full_name)} <span className="text-xs">— scheduled, not marked present</span>
                             </li>
                           ))}
                         </ul>
@@ -267,7 +269,7 @@ const RejectAll: React.FC<{ req: AttendanceRequest; onClose: () => void; onDone:
       onClose={onClose}
       size="sm"
       title="Reject this request?"
-      description={`${req.coach_name} · ${clock(req.start_time)} · ${req.students.length} students`}
+      description={`${displayCoachName(req.coach_name)} · ${clock(req.start_time)} · ${req.students.length} students`}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -326,8 +328,8 @@ const Reviewed: React.FC = () => {
         {rows.map((r) => (
           <li key={r.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>
-              <span className="font-medium text-fg">{r.coach_name}</span> · {fmtDay(r.class_date)} · {clock(r.start_time)} · {r.batch_label || 'Class'}
-              <span className="block text-xs text-fg-muted">{r.students.map((s) => `${s.full_name}${s.decision === 'rejected' ? ' ✗' : ''}`).join(', ')}</span>
+              <span className="font-medium text-fg">{displayCoachName(r.coach_name)}</span> · {fmtDay(r.class_date)} · {clock(r.start_time)} · {r.batch_label || 'Class'}
+              <span className="block text-xs text-fg-muted">{r.students.map((s) => `${displayStudentName(s.full_name)}${s.decision === 'rejected' ? ' ✗' : ''}`).join(', ')}</span>
             </span>
             <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
           </li>

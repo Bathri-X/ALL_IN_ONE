@@ -1,6 +1,6 @@
 # Architecture plan — integration & expansion (prompt.md Steps 1–8; Step 7 = 7a + 7b since 2026-11-17)
 
-Status: **approved by the owner 2026-11-16; Groups B (Steps 1–3), C (Step 4), D (Steps 5–6) and E (Steps 7a–7b) built.** Groups B–F follow this plan; any change is made here
+Status: **approved by the owner 2026-11-16; Groups B–E built; Group F (Step 8) built 2026-11-18 except the race test and the browser pass.** Groups B–F follow this plan; any change is made here
 and explained in `DECISIONS.md`. **2026-11-17: Group E now has two steps.** Step 7a is the owner's student lifecycle + FIDE
 history request (`docs/features/06_student_lifecycle_and_fide.md`, prompt.md requirement 15); Step 7b is the Audit page.
 
@@ -641,6 +641,10 @@ altered or back-filled; the same fields live in `metadata`). DECISIONS.md, Group
 As in sections 4.2 / 7 / 8: audit by module with before → after and IST (R12, I8), including 7a's new audit types
 (features/06 F); then integrity check, live security suite, approval race test, mobile + accessibility pass, FEATURE_MAP
 all ✅ (U3).
+**Step 8 built 2026-11-18 (Group F):** `npm run check:integrity` (scripts/integrity/*, DB test `integrity.test.ts`), live
+security suite updated and run, the remaining FEATURE_MAP rows built (no migration; new routes `/api/recent-changes`,
+`/api/class-reports/markers`, `/api/class-logs/:id/students`, `/api/attendance/status-summary`). Not run: the two-connection
+race test and the browser mobile / accessibility pass (U3 ⚠️). DECISIONS.md, Group F entries.
 
 | Group | Steps | Model · effort |
 |---|---|---|

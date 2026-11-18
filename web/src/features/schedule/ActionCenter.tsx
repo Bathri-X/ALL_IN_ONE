@@ -11,7 +11,7 @@ import { CheckCheck, CheckCircle2, ChevronDown, MoreHorizontal, RefreshCw, Searc
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, FilterBar, Input, Select, Spinner, cx } from '../../components/ui';
 import { engine, FixPreviewResult, PlanOption } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
-import { MonthPicker, monthLabel } from './shared';
+import { monthLabel } from './shared';
 import { useUrlState } from '../../lib/navigation';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { ItemCard, AcItem } from './actionCenter/ItemCard';
@@ -61,6 +61,28 @@ const GROUPS = [
 ] as const;
 const PAGE = 30;
 
+/** MKCA: week of the month (Monday-based) of a date, for the week chips. */
+function weekOfMonth(d: string) {
+  const dt = new Date(`${d}T00:00:00`);
+  const first = new Date(dt.getFullYear(), dt.getMonth(), 1);
+  return Math.floor((dt.getDate() + ((first.getDay() + 6) % 7) - 1) / 7) + 1;
+}
+const itemDates = (it: AcItem): string[] => [it.date, ...(it.dates || []), ...(it.best_fix?.items || []).map((x: any) => x.date)].filter(Boolean);
+const itemCoaches = (it: AcItem): string[] =>
+  [...new Set([it.coach, it.best_fix?.coach, ...(it.best_fix?.items || []).map((x: any) => x.coach_id)].filter(Boolean))] as string[];
+type GroupBy = '' | 'student' | 'coach' | 'day' | 'problem';
+/** MKCA IssueList sub-groups: by student, coach, weekday or problem. */
+function subKey(it: AcItem, by: GroupBy): string {
+  if (by === 'student') return it.student_name || 'No student';
+  if (by === 'coach') return it.coach || it.best_fix?.items?.[0]?.coach_id || 'No coach';
+  if (by === 'day') {
+    const d = it.date || it.best_fix?.items?.[0]?.date;
+    return d ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long' }) : 'Any day';
+  }
+  if (by === 'problem') return it.kind === 'missing' ? 'Missing classes' : String(it.title || '').split(' — ')[1]?.replace(/ \(.*\)$/, '') || it.title;
+  return '';
+}
+
 export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
   const navigate = useNavigate();
   const [section, setSection] = useUrlState('section');
@@ -72,6 +94,8 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   const [btype, setBtype] = useUrlState('type');
   const [coach, setCoach] = useUrlState('coach');
   const [more, setMore] = useUrlState('more');
+  const [groupBy, setGroupBy] = useUrlState('group');
+  const [weekChip, setWeekChip] = useUrlState('week');
   const [caseCounts, setCaseCounts] = useState<CaseCounts | null>(null);
   const [studentCount, setStudentCount] = useState(0);
   useEffect(() => {
@@ -254,7 +278,6 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
       <>
         <FilterBar>
           <Button size="sm" onClick={() => setMore('')}>← Back to the list</Button>
-          <MonthPicker value={month} onChange={onMonth} />
         </FilterBar>
         <MoreSection id={more as MoreId} month={month} onChanged={reload} />
       </>
@@ -265,7 +288,6 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
     <>
       <SectionBar value="schedule" onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
       <FilterBar>
-        <MonthPicker value={month} onChange={onMonth} />
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-fg-subtle" />
           <Input ref={searchRef} aria-label="Search" placeholder="Search student, coach or date  ( / )" className="pl-8 w-64" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -290,19 +312,38 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
           const chips = {
             level: [...new Set(items.map((i) => i.level).filter(Boolean))].sort(),
             type: [...new Set(items.map((i) => i.batch_type).filter(Boolean))].sort(),
-            coach: [...new Set(items.flatMap((i) => [i.coach, ...(i.best_fix?.items || []).map((x: any) => x.coach_id)]).filter(Boolean))].sort() as string[],
+            coach: [...new Set(items.flatMap(itemCoaches))].sort() as string[],
+            week: [...new Set(items.flatMap(itemDates).filter((x) => x.startsWith(month)).map(weekOfMonth))].sort((a, b) => a - b),
           };
           const needle = q.trim().toLowerCase();
           const visible = items.filter((it) => {
             if (card && it.card !== card) return false;
             if (level && it.level !== level) return false;
             if (btype && it.batch_type !== btype) return false;
-            if (coach && it.coach !== coach && !(it.best_fix?.items || []).some((x: any) => x.coach_id === coach)) return false;
+            if (coach && !itemCoaches(it).includes(coach)) return false;
+            if (weekChip && !itemDates(it).some((x) => x.startsWith(month) && weekOfMonth(x) === Number(weekChip))) return false;
             if (!needle) return true;
-            return `${it.title} ${it.student_id || ''} ${it.coach || ''} ${it.date || ''} ${(it.dates || []).join(' ')}`.toLowerCase().includes(needle);
+            return [it.title, it.student_name, it.student_id, it.coach, it.why, it.best_fix?.label, ...itemDates(it)].filter(Boolean).join(' ').toLowerCase().includes(needle);
           });
           listRef.current = visible;
           const ready = visible.filter((it) => it.kind === 'missing' && it.best_fix?.is_complete && !it.best_fix?.needs_ok && it.best_fix.type === 'plan');
+          // Phones: the focused card's best fix (or the first one) stays reachable at the bottom (MKCA sticky Accept)
+          const stickyItem = listRef.current[focus]?.best_fix ? listRef.current[focus] : visible.find((it) => it.best_fix);
+          const renderCard = (it: AcItem) => (
+            <li key={it.id}>
+              <ItemCard
+                item={it} month={month} busy={busy} focused={listRef.current[focus]?.id === it.id}
+                expanded={expanded.has(it.id)}
+                onToggleOptions={() => setExpanded((s) => { const x = new Set(s); x.has(it.id) ? x.delete(it.id) : x.add(it.id); return x; })}
+                onFix={() => runFix(it)} onPreview={() => openPreview(it, null)}
+                onSnooze={() => quick(it, 'snooze')} onResolve={() => quick(it, 'resolve')}
+                onWeek={() => setWeek(it.student_id ? { type: 'student', id: it.student_id, name: it.student_name } : { type: 'coach', id: it.coach, name: it.coach })}
+                onLever={(l) => lever(l, it)}
+                onPreviewPlan={(o) => openPreview(it, o)} onAcceptPlan={(o) => openPreview(it, o)}
+                onOneClass={it.student_id ? () => setSingle({ code: it.student_id, name: it.student_name, month }) : undefined}
+              />
+            </li>
+          );
           const counts = d.counts || {};
           const filterBtn = (id: string, label: string, n: number, tone: string) => (
             <button key={id} onClick={() => setCard(card === id ? '' : id)} aria-pressed={card === id}
@@ -333,7 +374,15 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                 <Select aria-label="Level" className="w-auto" value={level} onChange={(e) => setLevel(e.target.value)}><option value="">All levels</option>{chips.level.map((x) => <option key={x}>{x}</option>)}</Select>
                 <Select aria-label="Batch type" className="w-auto" value={btype} onChange={(e) => setBtype(e.target.value)}><option value="">All batch types</option>{chips.type.map((x: string) => <option key={x} value={x}>{x === 'L' ? 'Squad' : x === 'G' ? 'Group' : 'Individual'}</option>)}</Select>
                 <Select aria-label="Coach" className="w-auto" value={coach} onChange={(e) => setCoach(e.target.value)}><option value="">All coaches</option>{chips.coach.map((x) => <option key={x}>{x}</option>)}</Select>
-                {(q || card || level || btype || coach) && <Button size="sm" variant="ghost" icon={<X className="w-3.5 h-3.5" />} onClick={() => (setQ(''), setCard(''), setLevel(''), setBtype(''), setCoach(''))}>Clear filters</Button>}
+                <Select aria-label="Week" className="w-auto" value={weekChip} onChange={(e) => setWeekChip(e.target.value)}><option value="">All weeks</option>{chips.week.map((w) => <option key={w} value={w}>Week {w}</option>)}</Select>
+                <Select aria-label="Group by" className="w-auto" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>
+                  <option value="">Most important first</option>
+                  <option value="student">Group by student</option>
+                  <option value="coach">Group by coach</option>
+                  <option value="day">Group by day</option>
+                  <option value="problem">Group by problem</option>
+                </Select>
+                {(q || card || level || btype || coach || weekChip) && <Button size="sm" variant="ghost" icon={<X className="w-3.5 h-3.5" />} onClick={() => (setQ(''), setCard(''), setLevel(''), setBtype(''), setCoach(''), setWeekChip(''))}>Clear filters</Button>}
                 <span className="text-xs text-fg-muted ml-auto hidden md:inline">Keys: J / K · Enter uses the best fix · U undo · / search</span>
               </div>
 
@@ -351,29 +400,27 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                         {g.label} <Badge>{list.length}</Badge>
                         {g.id === 'fyi' && <Button size="sm" variant="ghost" onClick={() => setFyiOpen((v) => !v)}>{fyiOpen ? 'Hide' : 'Show'}</Button>}
                       </h3>
-                      {!collapsed && (
-                        <ul className="space-y-2">
-                          {list.slice(0, n).map((it) => (
-                            <li key={it.id}>
-                              <ItemCard
-                                item={it} month={month} busy={busy} focused={listRef.current[focus]?.id === it.id}
-                                expanded={expanded.has(it.id)}
-                                onToggleOptions={() => setExpanded((s) => { const x = new Set(s); x.has(it.id) ? x.delete(it.id) : x.add(it.id); return x; })}
-                                onFix={() => runFix(it)} onPreview={() => openPreview(it, null)}
-                                onSnooze={() => quick(it, 'snooze')} onResolve={() => quick(it, 'resolve')}
-                                onWeek={() => setWeek(it.student_id ? { type: 'student', id: it.student_id, name: it.student_name } : { type: 'coach', id: it.coach, name: it.coach })}
-                                onLever={(l) => lever(l, it)}
-                                onPreviewPlan={(o) => openPreview(it, o)} onAcceptPlan={(o) => openPreview(it, o)}
-                                onOneClass={it.student_id ? () => setSingle({ code: it.student_id, name: it.student_name, month }) : undefined}
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {!collapsed && list.length > n && <Button className="mt-2" size="sm" onClick={() => setShown({ ...shown, [g.id]: n + PAGE })}>Show more ({list.length - n})</Button>}
+                      {!collapsed && !groupBy && <ul className="space-y-2">{list.slice(0, n).map(renderCard)}</ul>}
+                      {!collapsed && groupBy && [...list.reduce((m, it) => {
+                        const k = subKey(it, groupBy as GroupBy);
+                        return m.set(k, [...(m.get(k) || []), it]);
+                      }, new Map<string, AcItem[]>()).entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, its]) => (
+                        <div key={k} className="mb-3">
+                          <h4 className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">{k} ({its.length})</h4>
+                          <ul className="space-y-2">{its.map(renderCard)}</ul>
+                        </div>
+                      ))}
+                      {!collapsed && !groupBy && list.length > n && <Button className="mt-2" size="sm" onClick={() => setShown({ ...shown, [g.id]: n + PAGE })}>Show more ({list.length - n})</Button>}
                     </section>
                   );
                 })
+              )}
+
+              {stickyItem && (
+                <div className="md:hidden sticky bottom-0 z-20 -mx-4 px-4 py-2 bg-surface border-t border-border-strong shadow-lg flex items-center gap-2">
+                  <span className="flex-1 min-w-0 truncate text-xs text-fg-muted">{stickyItem.student_name || String(stickyItem.title).split(' — ')[0]}</span>
+                  <Button variant="primary" className="flex-1 justify-center" disabled={busy} onClick={() => runFix(stickyItem)}>Accept</Button>
+                </div>
               )}
 
               {(d.done_today || []).length > 0 && (

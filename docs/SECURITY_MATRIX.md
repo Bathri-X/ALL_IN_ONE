@@ -34,11 +34,15 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/attendance/requests/:id/review` | — | — | ✓ | ✓ | Staff: approve / reject (per student) one request |
 | `POST` | `/api/attendance/requests/:id/withdraw` | — | ✓ | ✓ | ✓ | Coach: withdraw own pending request |
 | `POST` | `/api/attendance/requests/approve-matching` | — | — | ✓ | ✓ | Staff: approve all requests that match the schedule exactly |
+| `GET` | `/api/attendance/status-summary` | — | — | ✓ | ✓ | Official attendance per day and per coach for a date range (So far this month, Coach workload) |
 | `GET` | `/api/audit/events` | — | — | ✓ | ✓ | Audit page: every history by module (who, what, where, when, result, before → after); locked modules only after unlock |
 | `GET` | `/api/change-sets` | — | — | ✓ | ✓ | Change sets (holiday / make-up / tournament history with Undo) |
 | `POST` | `/api/change-sets/:id/apply` | — | — | ✓ | ✓ | Apply a previewed change set (engine all-or-nothing, records, re-publish) |
 | `POST` | `/api/change-sets/:id/discard` | — | — | ✓ | ✓ | Discard a preview |
 | `POST` | `/api/change-sets/:id/undo` | — | — | ✓ | ✓ | Undo an applied change set (refused once a class it created was attended) |
+| `GET` | `/api/class-logs/:id/students` | — | ✓ | ✓ | ✓ | The students linked to a class log (IDs) — owner of the class log or staff |
+| `PUT` | `/api/class-logs/:id/students` | — | ✓ | ✓ | ✓ | Class log ↔ students by ID (picker, requirement 3); the typed class name stays in the log as history |
+| `GET` | `/api/class-reports/markers` | — | ✓ | ✓ | ✓ | Weekly Class Reports: tournament, C and "Absent" per class log (a coach: their own class logs only) |
 | `GET` | `/api/class-statuses` | — | ✓ | ✓ | ✓ | "Absent" everywhere: attended / absent / waiting / not submitted / holiday per student per class (coach: own only) |
 | `PUT` | `/api/coach-priority/:level` | — | — | ✓ | ✓ | Who may teach a level, in priority order (first = first choice) |
 | `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role) |
@@ -78,6 +82,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/nav-counts` | — | — | ✓ | ✓ | Sidebar badges: pending approvals, schedule attention |
 | `GET` | `/api/people/lookup` | — | ✓ | ✓ | ✓ | Person picker: names for already-chosen IDs (same non-sensitive fields as search) |
 | `GET` | `/api/people/search` | — | ✓ | ✓ | ✓ | Person picker: students or coaches by name / Clevermate ID (no contacts, fees or records) |
+| `GET` | `/api/recent-changes` | — | — | ✓ | ✓ | Recent changes (MKCA feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused |
 | `GET` | `/api/records` | — | — | 🔒 records | 🔒 records | Tournament & achievement records (optionally one student) |
 | `POST` | `/api/records` | — | — | 🔒 records | 🔒 records | Create a record |
 | `DELETE` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Delete a record (soft) |

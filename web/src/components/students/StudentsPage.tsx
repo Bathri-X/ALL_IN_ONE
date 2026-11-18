@@ -18,6 +18,9 @@ import { FIDE_FORMATS, FIDE_LABELS, formatFideRating } from '../../../shared/fid
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { batchTypeName } from '../../../shared/academyConfig';
 import { fetchLevelNames } from '../../lib/curriculum';
+import { RebuildMonthButton } from '../../features/schedule/RebuildMonthButton';
+import { engine } from '../../features/schedule/engineApi';
+import { WEEKDAYS } from '../../../shared/academyConfig';
 
 const input =
   'w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white';
@@ -32,6 +35,24 @@ const fmtDate = (iso: string | null) =>
     : '—';
 
 /** FIDE per format, "Unrated" when a format has no rating (features/06 A2). */
+/** MKCA M8.12: the weekdays a student is free, as letters (M T W T F S S); hover shows the times. */
+const AvailLetters: React.FC<{ a: Student['availability'] }> = ({ a }) => {
+  if (!a) return <span className="text-slate-400 text-[10px]">not given</span>;
+  return (
+    <span className="inline-flex gap-0.5 font-mono text-[10px]" aria-label={`Free on ${WEEKDAYS.filter((_, i) => (a[String(i)] || []).length).join(', ') || 'no day'}`}>
+      {WEEKDAYS.map((d, i) => {
+        const w = a[String(i)] || [];
+        return (
+          <span key={d} title={w.length ? `${d}: ${w.map(([x, y]) => `${x}–${y}`).join(', ')}` : `${d}: not free`}
+            className={w.length ? 'w-3.5 text-center rounded bg-emerald-100 text-emerald-800 font-bold' : 'w-3.5 text-center text-slate-300'}>
+            {d.charAt(0)}
+          </span>
+        );
+      })}
+    </span>
+  );
+};
+
 const FideCell: React.FC<{ s: Student }> = ({ s }) => (
   <span className="inline-flex flex-col text-[11px] leading-tight whitespace-nowrap">
     {FIDE_FORMATS.map((f) => {
@@ -95,6 +116,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   // One lifecycle status (Active / On break / Left) and the Past Students history (features/06 C4, D)
   const [statuses, setStatuses] = useState<Map<string, LifeStatus>>(new Map());
   const [past, setPast] = useState<Map<string, PastStudent>>(new Map());
+  // Assigned master batch names (MKCA M8.12) — staff only (coaches never call the engine)
+  const [batchNames, setBatchNames] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!canEdit) return;
+    engine.batches().then((r: any) => setBatchNames(new Map(((r?.batches || []) as any[]).map((b) => [String(b.batch_id), String(b.batch_name || b.batch_id)])))).catch(() => undefined);
+  }, [canEdit]);
 
   const toastTimer = useRef<number | undefined>(undefined);
   const flash = useCallback((msg: string) => {
@@ -150,7 +177,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
       if (!['all', 'mine', 'none'].includes(coachFilter) && s.assigned_coach_id !== coachFilter) return false;
       if (!q) return true;
       const coach = s.assigned_coach_id ? coachById.get(s.assigned_coach_id) : undefined;
-      return [s.full_name, s.student_code, ...(s.previous_codes || []), s.chesscom_username, s.lichess_username, coach?.full_name, coach?.username, `level ${s.level}`]
+      return [s.full_name, s.student_code, ...(s.previous_codes || []), s.chesscom_username, s.lichess_username, coach?.full_name, coach?.username, `level ${s.level}`,
+        s.region_timezone, s.batch_id ? batchNames.get(s.batch_id) || s.batch_id : null]
         .some((v) => v && v.toLowerCase().includes(q));
     });
     return rows.sort((a, b) =>
@@ -160,7 +188,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           ? a.level - b.level || a.full_name.localeCompare(b.full_name)
           : a.full_name.localeCompare(b.full_name)
     );
-  }, [students, tab, query, levelFilter, coachFilter, typeFilter, missingOnly, sort, coachById, profile.id]);
+  }, [students, tab, query, levelFilter, coachFilter, typeFilter, missingOnly, sort, coachById, profile.id, batchNames]);
   const missingCount = useMemo(() => students.filter((s) => s.status === tab && missingDetails(s).length > 0).length, [students, tab]);
 
   const changed = (msg: string) => {
@@ -199,6 +227,8 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             <button onClick={load} className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
+            {/* MKCA M8.17: re-run the engine on the updated students for the month on screen */}
+            {canEdit && <RebuildMonthButton />}
             {canEdit && (
               <button id="student-add-btn" onClick={() => setEditing('new')} className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
                 <UserPlus className="w-3.5 h-3.5" /> Add Student
@@ -272,6 +302,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
               <tr>
                 <th className="text-left px-3 py-2">Student</th>
                 <th className="text-left px-3 py-2">Batch</th>
+                <th className="text-left px-3 py-2">Free days</th>
                 <th className="text-left px-3 py-2">chess.com ID</th>
                 <th className="text-left px-3 py-2">lichess ID</th>
                 <th className="text-left px-3 py-2">FIDE</th>
@@ -300,7 +331,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                       {(s.previous_codes || []).length > 0 && <div className="text-[10px] text-slate-400 font-mono">was {(s.previous_codes || []).join(', ')}</div>}
                       <div className="mt-0.5"><LifecycleBadge status={statuses.get(s.id)} fallback={s.status} /></div>
                     </td>
-                    <td className="px-3 py-2">{s.batch_type ? batchTypeName(null, s.batch_type) : <span className="text-slate-400">—</span>}</td>
+                    <td className="px-3 py-2">
+                      {s.batch_type ? batchTypeName(null, s.batch_type) : <span className="text-slate-400">—</span>}
+                      {s.batch_id && <div className="text-[10px] text-slate-500 whitespace-nowrap">{batchNames.get(s.batch_id) || s.batch_id}</div>}
+                    </td>
+                    <td className="px-3 py-2"><AvailLetters a={s.availability} /></td>
                     <td className="px-3 py-2"><ChessId site="chesscom" username={s.chesscom_username} /></td>
                     <td className="px-3 py-2"><ChessId site="lichess" username={s.lichess_username} /></td>
                     <td className="px-3 py-2"><FideCell s={s} /></td>
@@ -352,7 +387,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                 <div className="grid grid-cols-[80px_1fr] gap-x-2 gap-y-1">
                   <span className="text-slate-500">chess.com</span><ChessId site="chesscom" username={s.chesscom_username} />
                   <span className="text-slate-500">lichess</span><ChessId site="lichess" username={s.lichess_username} />
-                  <span className="text-slate-500">Coach</span><span>{coachName(s.assigned_coach_id) || <span className="text-slate-400">Not assigned</span>}</span>
+                  <span className="text-slate-500">Coach</span><span>{coachName(s.assigned_coach_id) ? displayCoachName(coachName(s.assigned_coach_id)) : <span className="text-slate-400">Not assigned</span>}</span>
+                  <span className="text-slate-500">Batch</span><span>{s.batch_type ? batchTypeName(null, s.batch_type) : '—'}{s.batch_id ? ` · ${batchNames.get(s.batch_id) || s.batch_id}` : ''}</span>
+                  <span className="text-slate-500">Free days</span><AvailLetters a={s.availability} />
                   <span className="text-slate-500">FIDE</span><FideCell s={s} />
                 </div>
                 <div className="overflow-x-auto">{actions(s, true)}</div>

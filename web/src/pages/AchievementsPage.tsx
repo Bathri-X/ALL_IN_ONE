@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatFideRating } from '../../shared/fide';
+import { PersonPicker } from '../components/people/PersonPicker';
 import { useSearchParams } from 'react-router-dom';
 import { Award, ExternalLink, Medal, Plus, Trash2, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, SearchInput, Select, Skeleton, Table, Tabs, Textarea, Toggle } from '../components/ui';
@@ -319,10 +320,8 @@ const RecordForm: React.FC<{
           <p className="text-sm text-fg">Student: <b>{fixedStudent.name}</b></p>
         ) : (
           <Field label="Student" htmlFor="rf-student" required={req('student_id')} error={errors.student_id}>
-            <Select id="rf-student" value={f.student_id} onChange={(e) => set('student_id', e.target.value)} invalid={Boolean(errors.student_id)}>
-              <option value="">Choose a student</option>
-              {students.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
-            </Select>
+            <PersonPicker id="rf-student" kind="student" status="all" value={f.student_id || null} placeholder="Choose a student by name or Clevermate ID"
+              onChange={(id) => set('student_id', id || '')} invalid={Boolean(errors.student_id)} />
           </Field>
         )}
         <Field label="Tournament name" htmlFor="rf-name" required={req('tournament_name')} error={errors.tournament_name}>

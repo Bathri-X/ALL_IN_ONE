@@ -20,6 +20,10 @@ import { FideHistoryCard } from '../features/students/FideHistoryCard';
 import { StudentLifecycleInfo, lifecycle, niceDate } from '../features/students/lifecycle';
 import { TIME_ZONES } from '../features/students/StudentForm';
 import { FIELD_LABELS } from '../features/contacts/validation';
+import { searchPeople } from '../features/people/api';
+import { useLockStatus } from '../features/locks/api';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Tab = 'overview' | 'schedule' | 'breaks' | 'attendance' | 'progress' | 'achievements' | 'fees' | 'contact';
 interface Profile {
@@ -37,6 +41,20 @@ const BT: Record<string, string> = { G: 'Group', L: 'Squad', S: 'Squad', I: 'Ind
 export const StudentProfilePage: React.FC = () => {
   const { id = '', tab = 'overview' } = useParams();
   const navigate = useNavigate();
+  // Links from the engine screens (Action Center levers, schedules) name the student by Clevermate ID: find the record
+  const byCode = !UUID.test(id);
+  const [codeError, setCodeError] = useState('');
+  useEffect(() => {
+    if (!byCode || !id) return;
+    setCodeError('');
+    searchPeople({ kind: 'student', q: id, status: 'all', limit: 5 })
+      .then((list) => {
+        const hit = list.find((p) => (p.code || '').toUpperCase() === id.toUpperCase()) || (list.length === 1 ? list[0] : null);
+        if (hit) navigate(`/students/${hit.id}${tab && tab !== 'overview' ? `/${tab}` : ''}`, { replace: true });
+        else setCodeError(`No student with the ID ${id}.`);
+      })
+      .catch((e) => setCodeError(e.message));
+  }, [byCode, id, tab, navigate]);
   const { settings } = useAuth();
   const [p, setP] = useState<Profile | null>(null);
   const [quota, setQuota] = useState<QuotaRow | null>(null);
@@ -55,10 +73,13 @@ export const StudentProfilePage: React.FC = () => {
       .catch((e) => setError(e.message));
   };
   useEffect(() => {
+    if (byCode) return;
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  const photo = useHeaderPhoto(byCode ? '' : id);
 
+  if (byCode) return codeError ? <Alert tone="danger">{codeError}</Alert> : <Card><Skeleton lines={3} /></Card>;
   if (error) return <Alert tone="danger">{error}</Alert>;
   if (!p) return <Card><Skeleton lines={6} /></Card>;
   const t = tab as Tab;
@@ -68,6 +89,12 @@ export const StudentProfilePage: React.FC = () => {
     <>
       <PageHeader title={displayStudentName(p.full_name)} icon={<User className="w-5 h-5" />} description={[p.student_code, p.coach?.full_name ? `Coach ${p.coach.full_name}` : 'No coach assigned'].filter(Boolean).join(' · ')} />
       <Card className="mb-4 flex flex-wrap items-center gap-4">
+        {/* One photo per person, shown only here and on Contacts — and only once Contacts is unlocked (requirement 6) */}
+        {photo ? (
+          <img src={photo} alt={`Photo of ${displayStudentName(p.full_name, p.name_keep_exact)}`} className="w-14 h-14 rounded-full object-cover" />
+        ) : (
+          <span className="w-14 h-14 rounded-full bg-surface-muted flex items-center justify-center text-fg-subtle" aria-hidden><User className="w-6 h-6" /></span>
+        )}
         <Badge tone="primary">Level {p.level}{p.level_unresolved ? ' (to confirm)' : ''}</Badge>
         {p.batch_type && <Badge>{BT[p.batch_type]}</Badge>}
         <Badge tone={p.status === 'current' ? 'success' : 'neutral'}>{p.status === 'current' ? 'Current' : `Past · left ${niceDate(p.left_on)}`}</Badge>
@@ -112,6 +139,21 @@ export const StudentProfilePage: React.FC = () => {
     </>
   );
 };
+
+/** The student's photo for the header — only when the Contacts page is open for this user (lock off or unlocked). */
+function useHeaderPhoto(id: string): string | null {
+  const { locks, loaded } = useLockStatus(Boolean(id));
+  const open = loaded && (!locks.contacts?.enabled || locks.contacts.unlocked);
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    setUrl(null);
+    if (!id || !open) return;
+    apiFetch<{ contact: { photo_url?: string | null } | null }>(`/api/contacts/students/${id}`)
+      .then((r) => setUrl(r.contact?.photo_url || null))
+      .catch(() => setUrl(null));
+  }, [id, open]);
+  return url;
+}
 
 const Overview: React.FC<{ p: Profile }> = ({ p }) => (
   <Card>

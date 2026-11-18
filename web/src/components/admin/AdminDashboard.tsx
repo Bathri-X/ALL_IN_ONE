@@ -3,6 +3,7 @@ import {
   Users, UserCheck, UserX, Shield, CalendarDays, BookOpen, CalendarClock, Layers, Search, UserPlus,
   Eye, Edit3, KeyRound, Power, RefreshCw, ScrollText, Settings, Archive, LayoutDashboard, GraduationCap, ShieldCheck,
 } from 'lucide-react';
+import { displayCoachName } from '../../../shared/names';
 import { getSupabase } from '../../lib/supabase';
 import { unwrapRpcResult, apiFetch } from '../../lib/api';
 import { getTodayString } from '../../lib/dateUtils';
@@ -260,7 +261,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
               return (
                 <tr key={p.id} data-coach-row={p.username} className="border-t border-slate-100 hover:bg-slate-50/60">
                   <td className="px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">
-                    {p.full_name}
+                    {displayCoachName(p.full_name, (p as any).name_keep_exact)}
                     {p.id === profile.id && <span className="ml-1 text-[10px] text-blue-600">(you)</span>}
                   </td>
                   <td className="px-3 py-2 font-mono">{p.username}</td>
@@ -399,7 +400,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   {coaches.map((c) => (
                     <li key={c.id} className="p-2.5 rounded border border-slate-200 bg-slate-50/60 flex justify-between gap-2">
                       <span>
-                        <b>{c.full_name}</b> <span className="font-mono text-slate-500">{c.username}</span>
+                        <b>{displayCoachName(c.full_name)}</b> <span className="font-mono text-slate-500">{c.username}</span>
                         <span className="block text-[10px] text-slate-500">{rolesLabel(c.role, true)}</span>
                         <span className="block text-slate-600">{c.availability || 'No availability set'}</span>
                       </span>

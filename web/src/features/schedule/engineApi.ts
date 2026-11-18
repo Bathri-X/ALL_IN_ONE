@@ -171,6 +171,8 @@ export const engine = {
   attentionIssues: (month: string) => get(`/attention/issues${q({ month })}`),
   resolveIssue: (id: string, month: string, resolved_by = 'Admin') => post(`/attention/issues/${encodeURIComponent(id)}/resolve`, { month, resolved_by }),
   activity: (month?: string | null, after_id = 0, limit = 50) => get(`/activity${q({ month, after_id, limit })}`),
+  /** MKCA M2.19: a change stopped by a never-overridable rule is one "Not saved" line in Recent changes. */
+  logRefused: (month: string | null, title: string, detail: string) => post('/activity/refused', { month, title, detail }),
   flagReview: (id: string, note: string) => post(`/master/students/${encodeURIComponent(id)}/review`, { note }),
   resolveReview: (id: string) => post(`/master/students/${encodeURIComponent(id)}/review/resolve`, {}),
   engineAudit: (month?: string | null, limit = 100) => get(`/audit-logs${q({ month, limit })}`),
@@ -231,9 +233,10 @@ export const scheduling = {
     }),
   months: (from?: string, to?: string) =>
     apiFetch<{ months: MonthState[] }>(`/api/schedule/months?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`).then((r) => r.months),
-  build: (month: string, mode: 'straight' | 'mixed') => apiFetch<BuildResponse>('/api/schedule/build', { method: 'POST', body: { month, mode } }),
-  buildStatus: (taskId: string, month: string, mode: string) =>
-    apiFetch<BuildResponse>(`/api/schedule/build/${encodeURIComponent(taskId)}?month=${month}&mode=${mode}`),
+  /** No mode = the academy's default engine mode (Academy Configuration). */
+  build: (month: string, mode?: 'straight' | 'mixed') => apiFetch<BuildResponse>('/api/schedule/build', { method: 'POST', body: { month, ...(mode ? { mode } : {}) } }),
+  buildStatus: (taskId: string, month: string, mode?: string | null) =>
+    apiFetch<BuildResponse>(`/api/schedule/build/${encodeURIComponent(taskId)}?month=${month}${mode ? `&mode=${mode}` : ''}`),
   unlock: (month: string) => apiFetch<{ month: string; state: string }>('/api/schedule/unlock', { method: 'POST', body: { month } }),
   coachLinks: () => apiFetch<{ links: { coach_name: string; profile_id: string | null; profile_name: string | null; active: boolean }[] }>('/api/schedule/coach-links'),
   linkCoach: (coach_name: string, profile_id: string | null) => apiFetch('/api/schedule/coach-links', { method: 'PUT', body: { coach_name, profile_id } }),

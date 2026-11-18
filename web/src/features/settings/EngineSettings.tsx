@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, Save, X } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Select, Spinner } from '../../components/ui';
+import { PersonPicker } from '../../components/people/PersonPicker';
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Select, Spinner } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { displayCoachName } from '../../../shared/names';
 import { useAcademyConfig } from '../academy/api';
 import { EngineExplained } from './EngineExplained';
 import { engine } from '../schedule/engineApi';
 import { EngineView, useEngine } from '../schedule/useEngine';
+import { rebuildMonth } from '../schedule/rebuild';
+import { screenMonth } from '../../lib/scheduleMonth';
+import { monthLabel } from '../schedule/shared';
 
 /**
  * Settings → Engine rules: the scheduling engine's tunable settings (capacities, weights, tournament slots …)
@@ -29,18 +33,22 @@ const SettingsEditor: React.FC = () => {
   const [draft, setDraft] = useState<Record<string, Json> | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
   useEffect(() => {
     if (state.status === 'ready') setDraft(JSON.parse(JSON.stringify((state.data as any).engine_settings || {})));
   }, [state]);
 
   const save = async () => {
     if (!draft) return;
+    setConfirmSave(false);
     setBusy(true);
     setMsg(null);
     try {
       await engine.updateSettings(draft);
-      setMsg({ tone: 'success', text: 'Engine settings saved. New plans use them right away.' });
+      setMsg({ tone: 'success', text: `Engine settings saved. New plans use them right away; ${monthLabel(screenMonth())} is being rebuilt with them (a published month is never rebuilt).` });
       reload();
+      // MKCA M10.06: saving re-runs the engine for the month on screen (outcome shown as a message)
+      void rebuildMonth();
     } catch (e: any) {
       setMsg({ tone: 'danger', text: e.message });
     } finally {
@@ -54,10 +62,25 @@ const SettingsEditor: React.FC = () => {
         title="Engine settings"
         subtitle="Batch capacities, scoring weights and tournament slots. Changes affect new placements only; protected months are never reshuffled."
         action={
-          <Button variant="primary" icon={<Save className="w-4 h-4" />} loading={busy} onClick={save} disabled={!draft}>
+          <Button variant="primary" icon={<Save className="w-4 h-4" />} loading={busy} onClick={() => setConfirmSave(true)} disabled={!draft}>
             Save
           </Button>
         }
+      />
+      {/* Requirement 14: a configuration change is confirmed first (MKCA then rebuilds the month on screen) */}
+      <ConfirmDialog
+        open={confirmSave}
+        danger={false}
+        title="Save the engine settings?"
+        message={<ul className="list-disc ml-5 space-y-1">
+          <li>New placements and plans use them at once.</li>
+          <li>{monthLabel(screenMonth())} is built again with them if it is a draft. A published (locked) month is never rebuilt.</li>
+          <li>The change is audited.</li>
+        </ul>}
+        confirmLabel="Save and rebuild"
+        busy={busy}
+        onClose={() => setConfirmSave(false)}
+        onConfirm={save}
       />
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
       <EngineView state={state} reload={reload}>
@@ -198,12 +221,10 @@ const PriorityMatrix: React.FC = () => {
                   ))}
                 </ol>
                 <div className="flex gap-1 mt-2">
-                  <Select value={adding[lv.number] || ''} onChange={(e) => setAdding({ ...adding, [lv.number]: e.target.value })} aria-label={`Add coach to level ${lv.number}`}>
-                    <option value="">Add a coach…</option>
-                    {coaches.filter((c) => !ids.includes(c.profile_id)).map((c) => (
-                      <option key={c.profile_id} value={c.profile_id}>{displayCoachName(c.full_name, c.name_keep_exact)}</option>
-                    ))}
-                  </Select>
+                  <div className="flex-1">
+                    <PersonPicker kind="coach" value={adding[lv.number] || null} exclude={ids} placeholder="Add a coach…" aria-label={`Add coach to level ${lv.number}`}
+                      onChange={(id) => setAdding({ ...adding, [lv.number]: id || '' })} />
+                  </div>
                   <Button size="icon" aria-label="Add" disabled={!adding[lv.number]} onClick={() => save(lv.number, [...ids, adding[lv.number]]).then(() => setAdding({ ...adding, [lv.number]: '' }))}>
                     <Plus className="w-4 h-4" />
                   </Button>

@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { X } from 'lucide-react';
+import { PersonPicker } from './people/PersonPicker';
 import { Batch, BatchType, ClassStatus, Syllabus, WeekdayThemeConfig } from '../types';
 import { to12Hour, to24Hour, calculateEndTime } from '../lib/dateUtils';
 import { ClassTopic, Curriculum, fetchClassTopics, fetchCurriculum, topicSummary } from '../lib/curriculum';
 import { listStudents } from '../lib/students';
 import { StudentIndex, buildStudentIndex, splitStudentNames, tidyClassName } from '../lib/studentNames';
-import { StudentNameField } from './classForm/StudentNameField';
+import { ClassStudentsField } from './classForm/ClassStudentsField';
+import { apiFetch } from '../lib/api';
+import type { PersonOption } from '../features/people/api';
 import { TopicPicker } from './classForm/TopicPicker';
 
 /** What the form hands back on save: the class fields plus its "Syllabus Covered" topics. */
@@ -58,6 +61,12 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   const [classStatus, setClassStatus] = useState<ClassStatus>('scheduled');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string>('');
+  // Requirement 3: students by ID; names kept as typed (old logs, demo trial students); the text is rebuilt only when changed
+  const [studentIds, setStudentIds] = useState<string[]>([]);
+  const [picked, setPicked] = useState<Map<string, { name: string; level: number | null }>>(new Map());
+  const [others, setOthers] = useState<string[]>([]);
+  const [namesDirty, setNamesDirty] = useState(false);
+  const [linksReady, setLinksReady] = useState(true);
 
   useEffect(() => {
     if (editingBatch) {
@@ -65,6 +74,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
       setStartTime24(to24Hour(editingBatch.start_time));
       setEndTime24(to24Hour(editingBatch.end_time));
       setClassName(editingBatch.class_name);
+      setNamesDirty(false);
       setHomework(editingBatch.homework || '');
       setSyllabusId(editingBatch.syllabus_id || '');
       setClassStatus(editingBatch.class_status || 'scheduled');
@@ -77,12 +87,42 @@ export const BatchModal: React.FC<BatchModalProps> = ({
       setStartTime24(defaultStart);
       setEndTime24(calculateEndTime(defaultStart, 60));
       setClassName('');
+      setStudentIds([]);
+      setPicked(new Map());
+      setOthers([]);
+      setNamesDirty(false);
       setHomework('');
       setSyllabusId('');
       setClassStatus('scheduled');
     }
     setValidationError('');
   }, [editingBatch, isOpen, workDate]);
+
+  // An existing class: its linked students (IDs) and, for an older log, the typed names matched to the Students list;
+  // whatever does not match is kept exactly as typed.
+  useEffect(() => {
+    if (!isOpen || !editingBatch) return;
+    let cancelled = false;
+    setLinksReady(false);
+    const ids = editingBatch.id && /^[0-9a-f-]{36}$/i.test(editingBatch.id)
+      ? apiFetch<{ students: { student_id: string; typed_name: string | null }[] }>(`/api/class-logs/${editingBatch.id}/students`).then((r) => r.students).catch(() => [])
+      : Promise.resolve([] as { student_id: string; typed_name: string | null }[]);
+    ids.then((links) => {
+      if (cancelled) return;
+      const parsed = splitStudentNames(editingBatch.class_name, studentIndex);
+      const map = new Map<string, { name: string; level: number | null }>();
+      links.forEach((l) => map.set(l.student_id, { name: l.typed_name || '', level: null }));
+      parsed.forEach((p) => p.student && !map.has(p.student.id) && map.set(p.student.id, { name: p.student.full_name, level: p.student.level }));
+      const linkedNames = new Set([...map.values()].map((v) => v.name.toLowerCase()));
+      setStudentIds([...map.keys()]);
+      setPicked(map);
+      setOthers(parsed.filter((p) => !p.student && !linkedNames.has(p.name.toLowerCase())).map((p) => p.typed || p.name));
+      setLinksReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [editingBatch, isOpen, studentIndex]);
 
   // The latest official curriculum and the Students list (always fetched fresh when the form opens).
   const loadCurriculum = useCallback(() => {
@@ -134,12 +174,11 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   // If every recognised student in this class is on the same level, open that level first.
   const suggestedLevel = useMemo(() => {
     const levels = new Set(
-      splitStudentNames(className, studentIndex)
-        .filter((p) => p.student)
-        .map((p) => p.student!.level)
+      [...picked.values()].map((p) => p.level).filter((l): l is number => l !== null)
+        .concat(splitStudentNames(className, studentIndex).filter((p) => p.student).map((p) => p.student!.level))
     );
     return levels.size === 1 ? [...levels][0] : null;
-  }, [className, studentIndex]);
+  }, [picked, className, studentIndex]);
 
   // The syllabus list belongs to the selected instructor; drop a link that no longer applies.
   useEffect(() => {
@@ -164,9 +203,19 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
-    const cleanName = tidyClassName(className);
+    if (!linksReady) {
+      setValidationError('Please wait, the class\'s students are still loading.');
+      return;
+    }
+    // The readable name: the picked students (+ names kept as typed). An unchanged older class keeps its text exactly.
+    const built = [...studentIds.map((id) => picked.get(id)?.name).filter(Boolean), ...others].join(', ');
+    const cleanName = tidyClassName(editingBatch && !namesDirty ? className : built);
+    if (classType === 'general' && studentIds.length === 0 && (!editingBatch || namesDirty)) {
+      setValidationError('Pick at least one student from the Students list.');
+      return;
+    }
     if (!cleanName) {
-      setValidationError('Please enter a Class / Student name.');
+      setValidationError(classType === 'demo' ? 'Pick a student, or name the trial student.' : 'Pick at least one student from the Students list.');
       return;
     }
     if (cleanName.length > 200) {
@@ -206,6 +255,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
         class_type: classType,
         class_status: classStatus,
         syllabus_id: syllabusId || null,
+        student_ids: studentIds,
       });
       onClose();
     } catch (err: any) {
@@ -264,17 +314,8 @@ export const BatchModal: React.FC<BatchModalProps> = ({
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Coach / Instructor <span className="text-red-500">*</span>
                   </label>
-                  <select
-                    id="batch-instructor"
-                    value={instructor.value}
-                    onChange={(e) => instructor.onChange(e.target.value)}
-                    className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600"
-                  >
-                    <option value="">— Choose a coach —</option>
-                    {instructor.options.map((o) => (
-                      <option key={o.id} value={o.id}>{o.label}</option>
-                    ))}
-                  </select>
+                  <PersonPicker id="batch-instructor" kind="coach" value={instructor.value || null} placeholder="Choose a coach"
+                    exclude={[]} onChange={(id) => instructor.onChange(id || '')} />
                 </div>
               )}
               {allowDateChange && (
@@ -372,8 +413,26 @@ export const BatchModal: React.FC<BatchModalProps> = ({
             </div>
           </div>
 
-          {/* Class / Student (typed freely; several students separated by commas) */}
-          <StudentNameField value={className} onChange={setClassName} index={studentIndex} />
+          {/* Students by ID (the shared picker, requirement 3); names typed earlier stay as typed */}
+          <ClassStudentsField
+            ids={studentIds}
+            onIds={(ids: string[], people: PersonOption[]) => {
+              setStudentIds(ids);
+              setPicked((old) => {
+                const next = new Map<string, { name: string; level: number | null }>();
+                ids.forEach((id) => {
+                  const p = people.find((x) => x.id === id);
+                  next.set(id, p ? { name: p.full_name, level: p.level } : old.get(id) || { name: '', level: null });
+                });
+                return next;
+              });
+              setNamesDirty(true);
+            }}
+            others={others}
+            onOthers={(names) => (setOthers(names), setNamesDirty(true))}
+            allowTyped={isDemo}
+            invalid={Boolean(validationError) && studentIds.length === 0}
+          />
 
           {/* Syllabus Covered: official curriculum topics and/or manual topics */}
           <TopicPicker

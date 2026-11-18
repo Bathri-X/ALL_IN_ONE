@@ -10,18 +10,27 @@ import { CoachWorkload } from '../features/schedule/CoachWorkload';
 import { FullSchedule } from '../features/schedule/FullSchedule';
 import { CoachSchedule, StudentSchedule } from '../features/schedule/PersonSchedule';
 import { monthOf, todayISO } from '../features/schedule/shared';
+import { MonthBar } from '../features/schedule/MonthBar';
 import { HolidaysPanel } from '../features/absences/HolidaysPanel';
 import { TournamentsPanel } from '../features/absences/TournamentsPanel';
+import { rememberedMonth } from '../lib/scheduleMonth';
 
 type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'workload' | 'tournaments' | 'holidays';
 
-/** Schedule (NAVIGATION.md #3): Day Planner · Week · Month Plans · Action Center · Coach Workload. */
+/**
+ * Schedule (NAVIGATION.md #3): Day Planner · Week · Full schedule · Student / Coach schedule · Month Plans · Action Center ·
+ * Coach Workload · Tournaments · Holidays. One month for every tab (MKCA M0.02): the month bar on top, kept in the URL and
+ * when switching tabs; the Day Planner and Week follow it with their date.
+ */
 export const SchedulePage: React.FC = () => {
   const { tab = 'day' } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const date = params.get('date') || todayISO();
+  const remembered = rememberedMonth();
+  const today = todayISO();
+  const date = params.get('date') || (remembered && remembered !== monthOf(today) && !params.get('month') ? `${remembered}-01` : today);
   const month = params.get('month') || monthOf(date);
+  const dated = tab === 'day' || tab === 'week';
   const setDate = (d: string) => setParams((p) => {
     p.set('date', d);
     p.delete('month');
@@ -31,7 +40,10 @@ export const SchedulePage: React.FC = () => {
     p.set('month', m);
     return p;
   });
-  const go = (t: Tab, extra?: Record<string, string>) => navigate({ pathname: `/schedule/${t}`, search: new URLSearchParams({ date, ...(extra || {}) }).toString() });
+  /** The month bar on the Day Planner / Week moves the date into that month (today when it is this month). */
+  const pickMonth = (m: string) => (dated ? setDate(m === monthOf(today) ? today : `${m}-01`) : setMonth(m));
+  const go = (t: Tab, extra?: Record<string, string>) =>
+    navigate({ pathname: `/schedule/${t}`, search: new URLSearchParams({ date, ...(params.get('month') ? { month } : {}), ...(extra || {}) }).toString() });
 
   return (
     <>
@@ -52,6 +64,7 @@ export const SchedulePage: React.FC = () => {
           { id: 'holidays', label: 'Holidays' },
         ]}
       />
+      {tab !== 'holidays' && <MonthBar month={month} onMonth={pickMonth} />}
       {tab === 'day' && <DayPlanner date={date} onDate={setDate} />}
       {tab === 'week' && <WeekView date={date} onDate={setDate} onOpenDay={(d) => go('day', { date: d })} />}
       {tab === 'full' && <FullSchedule month={month} onMonth={setMonth} />}
