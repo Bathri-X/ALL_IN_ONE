@@ -32,7 +32,7 @@ before(async () => {
   // Group G: the reviewing Admins are chosen approvers (a Super Admin always approves)
   assert.equal((await rpc('attendance_set_approvers', [superA, `{${admin},${admin2}}`])).ok, true);
   const mk = async (name: string) =>
-    (await t.service(`insert into public.students (full_name, level, assigned_coach_id) values ($1, 3, $2) returning id`, [name, coach]))[0].id;
+    (await t.service(`insert into public.students (full_name, level, assigned_coach_id, joining_date) values ($1, 3, $2, '2026-01-01') returning id`, [name, coach]))[0].id;
   s1 = await mk('Student One');
   s2 = await mk('Student Two');
   s3 = await mk('Student Three');
@@ -166,7 +166,7 @@ test('over quota is allowed but flagged', async () => {
 });
 
 test('no quota row → "No quota set" (null), not 0/0', async () => {
-  const s4 = (await t.service(`insert into public.students (full_name, level) values ('Student Four', 1) returning id`))[0].id;
+  const s4 = (await t.service(`insert into public.students (full_name, level, joining_date) values ('Student Four', 1, '2026-01-01') returning id`))[0].id;
   const q = await remaining(s4);
   assert.equal(q.quota, null);
   assert.equal(q.remaining, null);
@@ -184,7 +184,7 @@ test('approve-all-matching approves only exact schedule matches', async () => {
 test('quota manual override survives scheduler seeding', async () => {
   await rpc('seed_monthly_quotas', [MONTH, JSON.stringify([{ student_id: s1, quota: 8 }])]);
   assert.equal((await remaining(s1)).quota, 12, 'manual quota kept');
-  const s5 = (await t.service(`insert into public.students (full_name, level) values ('Student Five', 1) returning id`))[0].id;
+  const s5 = (await t.service(`insert into public.students (full_name, level, joining_date) values ('Student Five', 1, '2026-01-01') returning id`))[0].id;
   await rpc('seed_monthly_quotas', [MONTH, JSON.stringify([{ student_id: s5, quota: 8 }])]);
   assert.equal((await remaining(s5)).quota, 8);
   assert.equal((await remaining(s5)).quota_source, 'scheduler');

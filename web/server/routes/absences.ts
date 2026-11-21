@@ -12,7 +12,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { applyChangeSet, discardChangeSet, enginePost, engineClock, identity, monthOf, optionOp, previewChangeSet, undoChangeSet } from '../core/changeSets';
-import { resyncPublishedMonths } from './schedule';
+import { queueResync } from '../core/resync';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -85,7 +85,10 @@ export async function rescheduleOps(items: { case: any; option: any }[]) {
   return { ops, cases, months: [...months] };
 }
 
-const resync = (months: string[]) => resyncPublishedMonths(months);
+/** Published months follow through the re-sync queue (Fix round 1, 1.1), never inside this request. */
+const resync = async (months: string[]) => {
+  await queueResync(months, 'Change set (absences, holidays, tournaments)');
+};
 
 export const absenceRoutes: RouteDef[] = [
   {

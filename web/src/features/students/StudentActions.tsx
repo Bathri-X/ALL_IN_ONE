@@ -4,7 +4,7 @@
  * calls the same server service. On break: Convert and Change preference time wait ("Resume first"); Break opens the
  * break dialog (Resume early, Extend, Cancel break, history). A past student has Reactivate.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Edit3, PauseCircle, PlayCircle, RotateCcw, UserMinus } from 'lucide-react';
 import { Alert, Badge, Button, ConfirmDialog, Field, Input, Modal, Select, Skeleton, StrictConfirm, Textarea, cx } from '../../components/ui';
 import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
@@ -13,7 +13,26 @@ import { displayStudentName } from '../../../shared/names';
 import { useAcademyConfig } from '../academy/api';
 import type { PlanOption } from '../schedule/engineApi';
 import { PLAN_TABS } from '../schedule/actionCenter/OptionSets';
-import { ConvertPreview, EngineBreak, LIFECYCLE_LABEL, Lifecycle, StudentLifecycleInfo, StudentStatus, addDaysISO, istToday, lifecycle, niceDate } from './lifecycle';
+import { ConvertPreview, EngineBreak, LIFECYCLE_LABEL, Lifecycle, SaveOptions, StudentLifecycleInfo, StudentStatus, addDaysISO, istToday, lifecycle, newRequestId, niceDate, resyncNote } from './lifecycle';
+
+/**
+ * Fix round 1 (1.1): one request id per action of an open dialog. Sent with every try, so the server never does a change
+ * twice and can finish one that a time-out cut short; after a success the next change gets a new id.
+ */
+function useSafeSave() {
+  const ids = useRef<Record<string, string>>({});
+  const [checking, setChecking] = useState('');
+  return {
+    checking,
+    opts: (kind: string): SaveOptions => ({ requestId: (ids.current[kind] ||= newRequestId()), onChecking: setChecking }),
+    saved: (kind: string, r?: { checked?: boolean } | null) => {
+      delete ids.current[kind];
+      setChecking('');
+      return r?.checked ? 'Saved. ' : '';
+    },
+    reset: () => setChecking(''),
+  };
+}
 
 export interface ActionStudent {
   id: string;
@@ -25,7 +44,12 @@ export interface ActionStudent {
   status: string;
   availability?: Availability | null;
   time_preference?: string | null;
+  /** Fix round 1 (1.3): every date of these dialogs is on or after it. */
+  joining_date?: string | null;
 }
+
+/** The later of two ISO dates (an empty one is ignored). */
+const later = (a: string, b?: string | null) => (b && b > a ? b : a);
 
 const BT_NAME: Record<string, string> = { I: 'Individual', S: 'Squad', L: 'Squad', G: 'Group' };
 const TIME_PREFS = [['none', 'No preference'], ['evening', 'Evening'], ['morning', 'Morning'], ['sunday', 'Sunday']] as const;
@@ -147,12 +171,14 @@ export const PlanChooser: React.FC<{ plans: PlanOption[]; recommended: string | 
 
 // ───────────────────────────── C1 Convert ─────────────────────────────
 const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () => void; onDone: (m: string) => void }> = ({ student, to, onClose, onDone }) => {
-  const [eff, setEff] = useState(istToday());
+  const firstDay = later(istToday(), student.joining_date);
+  const [eff, setEff] = useState(firstDay);
   const [prev, setPrev] = useState<ConvertPreview | null>(null);
   const [batch, setBatch] = useState('');
   const [plan, setPlan] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const safe = useSafeSave();
   const check = () => {
     setPrev(null);
     setErr('');
@@ -168,11 +194,12 @@ const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () 
     setBusy(true);
     setErr('');
     try {
-      const r = await lifecycle.convert(student.id, { to, effective_date: eff, batch_id: batch || null, plan_items: chosen?.items || [] });
-      onDone(`${name(student)} is now ${BT_NAME[to]}. ${r.released} class${r.released === 1 ? '' : 'es'} released from ${niceDate(eff)}.`
+      const r = await lifecycle.convert(student.id, { to, effective_date: eff, batch_id: batch || null, plan_items: chosen?.items || [] }, safe.opts('convert'));
+      onDone(`${safe.saved('convert', r)}${name(student)} is now ${BT_NAME[to]}. ${r.released} class${r.released === 1 ? '' : 'es'} released from ${niceDate(eff)}.`
         + (r.placed ? ' New classes booked.' : ' Conversion pending in the Action Center.')
-        + (r.batch_warning ? ` Batch not assigned: ${r.batch_warning}` : '') + (r.plan_error ? ` Plan not booked: ${r.plan_error}` : ''));
+        + (r.batch_warning ? ` Batch not assigned: ${r.batch_warning}` : '') + (r.plan_error ? ` Plan not booked: ${r.plan_error}` : '') + resyncNote(r));
     } catch (e: any) {
+      safe.reset();
       setErr(e.message);
     } finally {
       setBusy(false);
@@ -183,9 +210,10 @@ const ConvertDialog: React.FC<{ student: ActionStudent; to: string; onClose: () 
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!prev} onClick={confirm}>Confirm conversion</Button></>}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Effective date (IST)" htmlFor="cv-eff"><Input id="cv-eff" type="date" min={istToday()} value={eff} onChange={(e) => setEff(e.target.value)} /></Field>
+          <Field label="Effective date (IST)" htmlFor="cv-eff" hint={student.joining_date && student.joining_date > istToday() ? `Not before the joining date (${niceDate(student.joining_date)})` : undefined}><Input id="cv-eff" type="date" min={firstDay} value={eff} onChange={(e) => setEff(e.target.value)} /></Field>
           <Button onClick={check}>Check again</Button>
         </div>
+        {safe.checking && busy && <Alert tone="info">{safe.checking}</Alert>}
         {err && <Alert tone="danger">{err}</Alert>}
         {!prev && !err && <Skeleton lines={4} />}
         {prev && (
@@ -287,22 +315,26 @@ const BreakDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
   const [info, setInfo] = useState<StudentLifecycleInfo | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ start: istToday(), end: addDaysISO(istToday(), 14), reason: '' });
+  const firstStart = later(istToday(), student.joining_date);
+  const [f, setF] = useState({ start: firstStart, end: addDaysISO(firstStart, 14), reason: '' });
   const [back, setBack] = useState(istToday());
   const [ext, setExt] = useState('');
   const [cancelling, setCancelling] = useState<EngineBreak | null>(null);
+  const safe = useSafeSave();
   useEffect(() => {
     lifecycle.info(student.id).then(setInfo).catch((e) => setErr(e.message));
   }, [student.id]);
   const breaks = useMemo(() => [...(info?.breaks || [])].sort((a, b) => (b.start_date || '').localeCompare(a.start_date || '')), [info]);
+  const joined = info?.joining_date || student.joining_date || undefined;
   const active = breaks.find((b) => b.status === 'active');
-  const run = async (fn: () => Promise<unknown>, msg: string) => {
+  const run = async (kind: string, fn: (o: SaveOptions) => Promise<any>, msg: string) => {
     setBusy(true);
     setErr('');
     try {
-      await fn();
-      onDone(msg);
+      const r = await fn(safe.opts(kind));
+      onDone(`${safe.saved(kind, r)}${msg}${resyncNote(r)}`);
     } catch (e: any) {
+      safe.reset();
       setErr(e.message);
     } finally {
       setBusy(false);
@@ -313,6 +345,7 @@ const BreakDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
       description="During a break the student takes no classes and is left out of new schedules; their seat is freed and their schedule is kept as a paused reference. Past classes stay as they are. After the expected end they stay out until you confirm they are back — never automatically.">
       {!info && !err ? <Skeleton lines={5} /> : (
         <div className="space-y-4">
+          {safe.checking && busy && <Alert tone="info">{safe.checking}</Alert>}
           {err && <Alert tone="danger">{err}</Alert>}
           {active && (
             <div className="rounded-md border border-warning-200 bg-warning-50 p-3 space-y-3">
@@ -327,23 +360,23 @@ const BreakDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
               <div className="flex flex-wrap items-end gap-2">
                 <Field label="Back from" htmlFor="bk-back"><Input id="bk-back" type="date" min={active.start_date} value={back} onChange={(e) => setBack(e.target.value)} /></Field>
                 <Button variant="primary" icon={<PlayCircle className="w-4 h-4" />} loading={busy}
-                  onClick={() => run(() => lifecycle.resumeBreak(student.id, active.break_id, back), `${name(student)} is Active again from ${niceDate(back)}. A Resume — reassign ticket is in the Action Center.`)}>
+                  onClick={() => run('resume', (o) => lifecycle.resumeBreak(student.id, active.break_id, back, o), `${name(student)} is Active again from ${niceDate(back)}. A Resume — reassign ticket is in the Action Center.`)}>
                   {back <= istToday() ? 'Resume now' : 'Resume on this date'}
                 </Button>
               </div>
               <div className="flex flex-wrap items-end gap-2">
                 <Field label="New expected end" htmlFor="bk-ext"><Input id="bk-ext" type="date" min={active.start_date} value={ext} onChange={(e) => setExt(e.target.value)} /></Field>
-                <Button disabled={!ext} loading={busy} onClick={() => run(() => lifecycle.extendBreak(student.id, active.break_id, ext), `Break extended to ${niceDate(ext)}.`)}>Extend</Button>
+                <Button disabled={!ext} loading={busy} onClick={() => run('extend', (o) => lifecycle.extendBreak(student.id, active.break_id, ext, o), `Break extended to ${niceDate(ext)}.`)}>Extend</Button>
                 <Button variant="ghost" onClick={() => setCancelling(active)}>Cancel break</Button>
               </div>
             </div>
           )}
           {!active && (
-            <form className="grid sm:grid-cols-3 gap-2 items-end" onSubmit={(e) => { e.preventDefault(); run(() => lifecycle.startBreak(student.id, f.start, f.end, f.reason), `${name(student)} is On break from ${niceDate(f.start)} (expected back ${niceDate(f.end)}).`); }}>
-              <Field label="Start date (IST)" htmlFor="bk-from" required><Input id="bk-from" type="date" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field>
+            <form className="grid sm:grid-cols-3 gap-2 items-end" onSubmit={(e) => { e.preventDefault(); run('break', (o) => lifecycle.startBreak(student.id, f.start, f.end, f.reason, o), `${name(student)} is On break from ${niceDate(f.start)} (expected back ${niceDate(f.end)}).`); }}>
+              <Field label="Start date (IST)" htmlFor="bk-from" required hint={joined ? `Not before the joining date (${niceDate(joined)})` : undefined}><Input id="bk-from" type="date" min={joined} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field>
               <Field label="Expected end date" htmlFor="bk-to" required><Input id="bk-to" type="date" min={f.start} value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field>
               <Field label="Reason (optional)" htmlFor="bk-why"><Input id="bk-why" value={f.reason} maxLength={300} placeholder="e.g. exams, travel" onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
-              <div className="sm:col-span-3 flex justify-end"><Button type="submit" variant="primary" icon={<PauseCircle className="w-4 h-4" />} loading={busy} disabled={!f.start || !f.end || f.end < f.start}>Apply break</Button></div>
+              <div className="sm:col-span-3 flex justify-end"><Button type="submit" variant="primary" icon={<PauseCircle className="w-4 h-4" />} loading={busy} disabled={!f.start || !f.end || f.end < f.start || Boolean(joined && f.start < joined)}>Apply break</Button></div>
             </form>
           )}
           {breaks.length > 0 && (
@@ -363,17 +396,18 @@ const BreakDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
       )}
       <ConfirmDialog open={!!cancelling} busy={busy} title="Cancel this break?" message="As if it was never applied: the classes come back and the batch seat is given back if it is still free. It stays in the history as cancelled."
         confirmLabel="Cancel break" onClose={() => setCancelling(null)}
-        onConfirm={() => cancelling && run(() => lifecycle.cancelBreak(student.id, cancelling.break_id), `Break cancelled for ${name(student)}.`)} />
+        onConfirm={() => cancelling && run('cancel', (o) => lifecycle.cancelBreak(student.id, cancelling.break_id, o), `Break cancelled for ${name(student)}.`)} />
     </Modal>
   );
 };
 
 // ───────────────────────────── C4 Student left / Reactivate ─────────────────────────────
 const LeaveDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDone: (m: string) => void }> = ({ student, onClose, onDone }) => {
-  const [d, setD] = useState(istToday());
+  const [d, setD] = useState(later(istToday(), student.joining_date));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const safe = useSafeSave();
   return (
     <StrictConfirm open title={`Student left · ${name(student)} (${student.student_code})`} word="LEFT" confirmLabel="Confirm: student left" busy={busy}
       message="From the leaving date the student is out of every class, batch and future schedule, and their seat is free. Nothing is deleted: their profile, ID, FIDE history, tournaments and attendance stay in Past Students, and you can reactivate them."
@@ -383,18 +417,20 @@ const LeaveDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
         setBusy(true);
         setErr('');
         try {
-          await lifecycle.leave(student.id, d, reason.trim());
-          onDone(`${name(student)} left on ${niceDate(d)} and moved to Past Students. Their history is kept.`);
+          const r = await lifecycle.leave(student.id, d, reason.trim(), safe.opts('leave'));
+          onDone(`${safe.saved('leave', r)}${name(student)} left on ${niceDate(d)} and moved to Past Students. Their history is kept.${resyncNote(r)}`);
         } catch (e: any) {
+          safe.reset();
           setErr(e.message);
         } finally {
           setBusy(false);
         }
       }}>
       <div className="grid sm:grid-cols-2 gap-2 mt-3">
-        <Field label="Leaving date (IST)" htmlFor="lv-date" required><Input id="lv-date" type="date" value={d} onChange={(e) => setD(e.target.value)} /></Field>
+        <Field label="Leaving date (IST)" htmlFor="lv-date" required hint={student.joining_date ? `Not before the joining date (${niceDate(student.joining_date)})` : undefined}><Input id="lv-date" type="date" min={student.joining_date || undefined} value={d} onChange={(e) => setD(e.target.value)} /></Field>
         <Field label="Reason" htmlFor="lv-why" required><Textarea id="lv-why" rows={1} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
+      {safe.checking && busy && <Alert tone="info" className="mt-2">{safe.checking}</Alert>}
       {err && <Alert tone="danger" className="mt-2">{err}</Alert>}
     </StrictConfirm>
   );
@@ -403,6 +439,7 @@ const LeaveDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDon
 const ReactivateDialog: React.FC<{ student: ActionStudent; onClose: () => void; onDone: (m: string) => void }> = ({ student, onClose, onDone }) => {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const safe = useSafeSave();
   return (
     <ConfirmDialog open danger={false} busy={busy} title={`Reactivate ${name(student)} (${student.student_code})?`}
       message="They come back as the same record with the same Clevermate ID. A Resume — reassign ticket opens in the Action Center to give them their classes again."
@@ -410,14 +447,16 @@ const ReactivateDialog: React.FC<{ student: ActionStudent; onClose: () => void; 
       onConfirm={async () => {
         setBusy(true);
         try {
-          await lifecycle.reactivate(student.id);
-          onDone(`${name(student)} is Active again. Their classes are arranged from Action Center → Student changes.`);
+          const r = await lifecycle.reactivate(student.id, safe.opts('reactivate'));
+          onDone(`${safe.saved('reactivate', r)}${name(student)} is Active again. Their classes are arranged from Action Center → Student changes.${resyncNote(r)}`);
         } catch (e: any) {
+          safe.reset();
           setErr(e.message);
         } finally {
           setBusy(false);
         }
       }}>
+      {safe.checking && busy && <Alert tone="info">{safe.checking}</Alert>}
       {err && <Alert tone="danger">{err}</Alert>}
     </ConfirmDialog>
   );

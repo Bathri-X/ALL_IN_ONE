@@ -21,7 +21,7 @@ const rpc = async (fn: string, args: unknown[], casts: string[] = []) => {
 };
 const save = (id: string | null, fields: object) => rpc('student_save', [admin, id, JSON.stringify(fields)], ['', 'uuid', 'jsonb']);
 const create = async (name: string, extra: object = {}) => {
-  const r = await save(null, { full_name: name, level: 3, batch_type: 'G', availability: evening, ...extra });
+  const r = await save(null, { full_name: name, level: 3, batch_type: 'G', availability: evening, joining_date: '2026-01-01', ...extra });
   assert.equal(r.ok, true, JSON.stringify(r));
   return r.id as string;
 };

@@ -231,6 +231,18 @@ const RecordForm: React.FC<{
       }))))
       .catch(() => setTourneys([]));
   }, [f.student_id, f.tournament_date]);
+  // Fix round 1 (1.2): a record is never dated before the student joined (the database refuses it too)
+  const [joined, setJoined] = useState<string | null>(null);
+  useEffect(() => {
+    setJoined(null);
+    if (!f.student_id) return;
+    let alive = true;
+    getSupabase()!.from('students').select('joining_date').eq('id', f.student_id).maybeSingle()
+      .then(({ data }) => alive && setJoined((data as any)?.joining_date || null));
+    return () => {
+      alive = false;
+    };
+  }, [f.student_id]);
   const [students, setStudents] = useState<{ id: string; full_name: string }[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
@@ -337,8 +349,9 @@ const RecordForm: React.FC<{
               {Object.entries(CAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </Select>
           </Field>
-          <Field label="Date" htmlFor="rf-date" hint="For sorting and the timeline" error={errors.tournament_date}>
-            <Input id="rf-date" type="date" value={f.tournament_date} onChange={(e) => set('tournament_date', e.target.value)} />
+          <Field label="Date" htmlFor="rf-date" error={errors.tournament_date}
+            hint={joined ? `Not before the joining date (${new Date(`${joined}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })})` : 'For sorting and the timeline'}>
+            <Input id="rf-date" type="date" min={joined || undefined} value={f.tournament_date} onChange={(e) => set('tournament_date', e.target.value)} />
           </Field>
         </div>
         <Field label="Academy tournament (optional)" htmlFor="rf-session" hint="Link the record to the tournament class it came from (the student's tournaments in the record's month)">

@@ -84,7 +84,7 @@ export const StudentProfilePage: React.FC = () => {
   if (!p) return <Card><Skeleton lines={6} /></Card>;
   const t = tab as Tab;
   const actionStudent = { id: p.id, full_name: p.full_name, name_keep_exact: p.name_keep_exact, student_code: p.student_code, batch_type: p.batch_type,
-                          level: p.level, status: p.status, availability: p.availability, time_preference: p.time_preference };
+                          level: p.level, status: p.status, availability: p.availability, time_preference: p.time_preference, joining_date: p.joining_date };
   return (
     <>
       <PageHeader title={displayStudentName(p.full_name)} icon={<User className="w-5 h-5" />} description={[p.student_code, p.coach?.full_name ? `Coach ${p.coach.full_name}` : 'No coach assigned'].filter(Boolean).join(' · ')} />

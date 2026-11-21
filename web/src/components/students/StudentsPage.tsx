@@ -205,7 +205,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         <StudentActions
           compact={compact}
           student={{ id: s.id, full_name: s.full_name, name_keep_exact: s.name_keep_exact, student_code: s.student_code || null, batch_type: s.batch_type || null,
-                     level: s.level, status: s.status, availability: s.availability || null, time_preference: s.time_preference || 'none' }}
+                     level: s.level, status: s.status, availability: s.availability || null, time_preference: s.time_preference || 'none', joining_date: s.joining_date || null }}
           status={statuses.get(s.id) || null}
           onEdit={() => setEditing(s)}
           onChanged={changed}

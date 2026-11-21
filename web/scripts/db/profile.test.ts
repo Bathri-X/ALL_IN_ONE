@@ -16,7 +16,7 @@ before(async () => {
   // Group G: only a chosen approver (or a Super Admin) reviews attendance
   await t.service(`update public.profiles set can_approve_attendance = true where id = $1`, [admin]);
   coach = await t.createAccount({ role: 'coach' });
-  s1 = (await t.service(`insert into public.students (full_name, level) values ('Student One', 3) returning id`))[0].id;
+  s1 = (await t.service(`insert into public.students (full_name, level, joining_date) values ('Student One', 3, '2026-01-01') returning id`))[0].id;
 });
 after(async () => t.close());
 

@@ -43,6 +43,15 @@ The two old sites keep running untouched until go-live. Never point anything at 
 - The build writes the deployment's Supabase origin into the Content-Security-Policy (`scripts/write-headers.ts`) and
   fails in production if `VITE_SUPABASE_URL` is missing.
 - Only production builds run (preview / branch deploys are skipped so tests never use production keys).
+- **Re-sync worker (Fix round 1):** `netlify/functions/resync-background.mts` is deployed with the site — nothing to
+  set (it is woken by the API function with an HMAC of `SCHEDULER_TOKEN`). It re-publishes published months after a
+  change, up to 15 minutes per run. If the site's Netlify plan has no background functions, an open Month plans or
+  Today page finishes the queue itself (one month per call) — slower, still automatic; Month plans shows "Updating
+  classes…" and Retry re-sync either way.
+- After a deploy: `TEST_API_BASE=https://<site> npm run test:lifecycle-timing` (one temporary student, removed
+  afterwards) times Convert and Student left and checks the background re-sync; `npm run check:integrity` compares
+  every published month with the engine. `npm run repair:engine-sync` (dry run unless `--apply`) repairs what a
+  cut-off request left behind.
 
 ## 4. Import the old data (once, before go-live)
 

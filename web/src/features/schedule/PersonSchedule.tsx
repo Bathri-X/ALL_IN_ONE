@@ -21,6 +21,38 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { displayCoachName } from '../../../shared/names';
 import { useCoaches } from './lookups';
 import { absences, ClassStatus } from '../absences/api';
+import { lifecycle as studentLifecycle, niceDate, type PausedClass } from '../students/lifecycle';
+import { splitTimetables, timetableRows } from './timetables';
+
+/**
+ * Fix round 1 (4.1): the banner of a student on break — "On break from … — classes paused" and their paused schedule
+ * (kept with the break when it started; Resume tries it first).
+ */
+const BreakBanner: React.FC<{ rec: any; clevermateId: string | null }> = ({ rec, clevermateId }) => {
+  const [paused, setPaused] = useState<PausedClass[] | null>(null);
+  useEffect(() => {
+    setPaused(null);
+    if (!clevermateId || !rec.break_id) return;
+    let alive = true;
+    studentLifecycle.info(clevermateId)
+      .then((i) => alive && setPaused(i.breaks.find((b) => b.break_id === rec.break_id)?.details?.paused_pattern || []))
+      .catch(() => alive && setPaused([]));
+    return () => {
+      alive = false;
+    };
+  }, [clevermateId, rec.break_id]);
+  return (
+    <Alert tone="warning">
+      <b>On break from {niceDate(rec.break_start)}</b>{rec.break_end ? ` (expected back ${niceDate(rec.break_end)})` : ''} — classes paused.
+      {rec.break_note ? ` ${rec.break_note}.` : ''} The student takes no classes and owes none until you confirm they are back (Students → Break → Resume).
+      {paused && paused.length > 0 && (
+        <span className="block mt-1 text-xs">
+          <span className="font-medium">Paused schedule:</span> {paused.map((p) => `${p.day} ${p.start_time}${p.coach_name ? ` · ${displayCoachName(p.coach_name)}` : ''}`).join(' · ')}
+        </span>
+      )}
+    </Alert>
+  );
+};
 
 const STATUS_TONE: Record<string, 'success' | 'danger' | 'warning' | 'neutral' | 'primary'> = {
   attended: 'success', absent: 'danger', absent_compensated: 'warning', absent_pending: 'warning', pending: 'primary',
@@ -84,6 +116,7 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
           const need = rec.required_classes || 0;
           const holidayRows = statuses.filter((x) => x.status === 'holiday');
           const full = need > 0 && done >= need;
+          const onBreak = rec.lifecycle === 'on_break';
           return (
             <Card className="space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -92,7 +125,8 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
                   <div className="text-sm text-fg-muted">{rec.student_level} · {batchLabel(rec.batch_type)}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={full ? 'success' : 'warning'}>{full ? 'Full monthly quota scheduled' : `Shortfall of ${Math.max(need - done, 0)} class${need - done === 1 ? '' : 'es'}`}</Badge>
+                  {onBreak ? <Badge tone="warning">On break · paused schedule</Badge>
+                    : <Badge tone={full ? 'success' : 'warning'}>{full ? 'Full monthly quota scheduled' : `Shortfall of ${Math.max(need - done, 0)} class${need - done === 1 ? '' : 'es'}`}</Badge>}
                   {scheduleId && (
                     <Button size="sm" icon={full ? <Download className="w-4 h-4" /> : <Lock className="w-4 h-4" />} onClick={() => (full ? engineFiles.studentIcs(scheduleId, rec.student_id, month) : setLock(true))}>
                       Calendar (.ics)
@@ -100,6 +134,9 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
                   )}
                 </div>
               </div>
+              {onBreak && <BreakBanner rec={rec} clevermateId={rec.clevermate_student_id || person?.id || null} />}
+              {!onBreak && rec.upcoming_break_start && <Alert tone="info">Break from {niceDate(rec.upcoming_break_start)}{rec.upcoming_break_end ? ` (expected back ${niceDate(rec.upcoming_break_end)})` : ''}: no classes from that day, and this month owes fewer.</Alert>}
+              {!onBreak && rec.back_on && <Alert tone="info">Back from a break on {niceDate(rec.back_on)}: classes from that day.</Alert>}
               <div>
                 <div className="flex justify-between text-sm mb-1">
                   <span>{done} of {need} classes scheduled{comp ? <> · <Badge tone="success">{comp} C</Badge></> : null}{rec.tournament_classes ? <> · 🏆 {rec.tournament_classes}</> : null}
@@ -218,25 +255,16 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
   const [q, setQ] = useUrlState('q');
   const [level, setLevel] = useUrlState('level');
   const [copied, setCopied] = useState('');
-  const all = useMemo(() => ((sched.student_schedules || []) as any[]).map((r) => {
-    const comp = Number(r.compensation_classes || 0);
-    const owed = Number(r.holiday_cancelled || 0);
-    const done = (r.scheduled_classes_count ?? (r.classes || []).length) - comp + owed;
-    const need = Number(r.required_classes || 0);
-    return { id: String(r.student_id), name: String(r.student_name || ''), level: String(r.student_level || ''), type: String(r.batch_type || ''), done, need,
-             pct: need ? Math.min(100, Math.round((100 * done) / need)) : 100 };
-  }).sort((a, b) => a.pct - b.pct || a.name.localeCompare(b.name)), [sched]);
+  const all = useMemo(() => timetableRows(sched.student_schedules || []), [sched]);
   const levels = useMemo(() => [...new Set(all.map((r) => r.level))].sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true })), [all]);
-  const needle = q.trim().toLowerCase();
-  const rows = all.filter((r) => (!level || r.level === level) && (!needle || r.name.toLowerCase().includes(needle) || r.id.toLowerCase().includes(needle)));
-  const full = rows.filter((r) => r.need > 0 && r.done >= r.need).length;
-  const avg = rows.length ? Math.round(rows.reduce((n, r) => n + r.pct, 0) / rows.length) : 0;
+  // Fix round 1 (4.1): students on break are listed apart and left out of the figures
+  const { regular: rows, onBreak, full, avg } = splitTimetables(all, { q, level });
   return (
     <Card className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-base font-semibold">All students' timetables · {monthLabel(month)}</h3>
-          <p className="text-sm text-fg-muted">{full} of {rows.length} fully scheduled · average completion {avg}%</p>
+          <p className="text-sm text-fg-muted">{full} of {rows.length} fully scheduled · average completion {avg}%{onBreak.length ? ` · ${onBreak.length} on break (not counted)` : ''}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Input aria-label="Search students" placeholder="Search name or Clevermate ID" className="w-56" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -246,7 +274,7 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
           </Select>
         </div>
       </div>
-      {rows.length === 0 ? <EmptyState compact title={all.length ? 'No student matches' : 'No students in this month\'s plan'} /> : (
+      {rows.length === 0 ? <EmptyState compact title={all.length ? (onBreak.length && !q && !level ? 'Every student in this month is on break' : 'No student matches') : 'No students in this month\'s plan'} /> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-xs text-fg-muted text-left"><tr><th className="py-1 pr-3">Student</th><th className="pr-3">Level · batch</th><th className="pr-3 w-56">Classes</th><th><span className="sr-only">Open</span></th></tr></thead>
@@ -274,6 +302,25 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
           </table>
           {rows.length > 400 && <p className="text-xs text-fg-muted mt-2">Showing the first 400 — search to narrow the list.</p>}
         </div>
+      )}
+      {onBreak.length > 0 && (
+        <section aria-labelledby="tt-on-break" className="pt-2 border-t border-border">
+          <h4 id="tt-on-break" className="text-sm font-semibold">On break ({onBreak.length})</h4>
+          <p className="text-xs text-fg-muted mb-1">Classes paused: they take no classes and owe none this month, so they are not in the figures above.</p>
+          <ul className="divide-y divide-border">
+            {onBreak.map((r) => (
+              <li key={r.id} className="py-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0">
+                  <span className="font-medium">{displayStudentName(r.name)}</span> <span className="text-xs text-fg-muted">{r.id} · {r.level} · {batchLabel(r.type)}</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <Badge tone="warning" title={r.breakEnd ? `Expected back ${niceDate(r.breakEnd)}` : undefined}>On break since {niceDate(r.breakStart)} · paused schedule</Badge>
+                  <Button size="sm" variant="ghost" onClick={() => onOpen(r.id)}>Open</Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </Card>
   );

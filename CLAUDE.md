@@ -49,6 +49,8 @@ Start `web/` from a copy of `legacy/manager` (it already has auth, roles, RLS, a
 - Offline everything: `cd web && npm run test:offline` (security registry + unit + database tests on PGlite — no Supabase needed). DB tests: `npm run test:db`.
 - Scheduler on Postgres: `cd web && npm run db:test-server -- 55432` then `cd scheduler && SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres python -m pytest -q -p no:cacheprovider`
 - Permission matrix doc: `cd web && npm run docs:security-matrix` → `docs/SECURITY_MATRIX.md`
+- Engine ↔ Clevermate: `cd web && npm run check:integrity` (read-only; includes the published-month vs engine comparison) · `npm run repair:engine-sync` (dry run; `--apply` repairs, audited) · `TEST_API_BASE=<server> npm run test:lifecycle-timing` (Convert / Student left timing + background re-sync, one temporary zz_test_ student)
+- Published months are never re-published inside a request: call `queueResync()` (`web/server/core/resync.ts`); the worker publishes.
 - Deployment: `docs/DEPLOYMENT.md`
 
 ## Definition of done for any feature

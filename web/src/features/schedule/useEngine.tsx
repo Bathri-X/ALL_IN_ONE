@@ -16,22 +16,35 @@ export type EngineState<T> =
  */
 export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList) {
   const [state, setState] = useState<EngineState<T>>({ status: 'loading' });
+  // Fix round 1 (3.1): a reload keeps the old data on screen, so pages show that it is happening and when it last worked
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const alive = useRef(true);
 
   const run = useCallback(
     async (attempt = 0) => {
       window.clearTimeout(timer.current);
-      if (attempt === 0) setState((s) => (s.status === 'ready' ? s : { status: 'loading' }));
+      if (attempt === 0) {
+        setRefreshing(true);
+        setState((s) => (s.status === 'ready' ? s : { status: 'loading' }));
+      }
       try {
         const data = await load();
-        if (alive.current) setState({ status: 'ready', data });
+        if (alive.current) {
+          setState({ status: 'ready', data });
+          setUpdatedAt(Date.now());
+          setRefreshing(false);
+        }
       } catch (err) {
         if (!alive.current) return;
         if (isWaking(err) && attempt < 24) {
           setState({ status: 'waking', attempt: attempt + 1 });
           timer.current = window.setTimeout(() => run(attempt + 1), 5000);
-        } else if (isNotConfigured(err)) setState({ status: 'not_configured' });
+          return;
+        }
+        setRefreshing(false);
+        if (isNotConfigured(err)) setState({ status: 'not_configured' });
         else setState({ status: 'error', message: (err as Error).message });
       }
     },
@@ -48,7 +61,7 @@ export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList)
     };
   }, [run]);
 
-  return { state, reload: () => run(0), data: state.status === 'ready' ? state.data : undefined };
+  return { state, reload: () => run(0), data: state.status === 'ready' ? state.data : undefined, refreshing, updatedAt };
 }
 
 /** Renders the loading / waking / not-configured / error states; children only when data is ready. */

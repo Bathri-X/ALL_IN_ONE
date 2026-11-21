@@ -36,7 +36,7 @@ before(async () => {
   coach = await t.createAccount({ role: 'coach' });
   coach2 = await t.createAccount({ role: 'coach' });
   const mk = async (name: string, c = coach) =>
-    (await t.service(`insert into public.students (full_name, level, assigned_coach_id) values ($1, 3, $2) returning id`, [name, c]))[0].id;
+    (await t.service(`insert into public.students (full_name, level, assigned_coach_id, joining_date) values ($1, 3, $2, '2026-01-01') returning id`, [name, c]))[0].id;
   s1 = await mk('Absent One');
   s2 = await mk('Present Two');
   s3 = await mk('Present Three');

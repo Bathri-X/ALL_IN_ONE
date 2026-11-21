@@ -14,6 +14,7 @@ import { addMonths, monthLabel, monthOf, todayISO } from '../schedule/shared';
 import { BuildScheduleDialog } from '../schedule/BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useAcademyConfig } from '../academy/api';
+import { ResyncNotice } from '../schedule/ResyncNotice';
 
 interface Health {
   ac: any | null;
@@ -91,6 +92,7 @@ export const MonthHealthCards: React.FC = () => {
             <Link to={`/schedule/day?date=${todayISO()}`}><Button size="sm" icon={<Clock className="w-4 h-4" />}>Open Today</Button></Link>
           </div>
         </div>
+        <ResyncNotice className="mb-3" />
         {h?.error && (
           <Alert tone="danger" className="mb-3 flex items-center justify-between gap-2"><span>{h.error}</span><Button size="sm" onClick={reload}>Try again</Button></Alert>
         )}

@@ -6,7 +6,7 @@
  * Action Center's Deleted & restored).
  */
 import React, { useMemo, useState } from 'react';
-import { Layers, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Layers, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, Select, StatCard, Textarea } from '../components/ui';
 import { PersonPicker } from '../components/people/PersonPicker';
 import type { PersonOption } from '../features/people/api';
@@ -46,7 +46,7 @@ const TONE: Record<string, 'neutral' | 'danger' | 'warning' | 'success'> = { Emp
 
 export const BatchesPage: React.FC = () => {
   const { config } = useAcademyConfig();
-  const { state, reload } = useEngine(() => Promise.all([engine.batches(), engine.masterStudents()]), []);
+  const { state, reload, refreshing, updatedAt } = useEngine(() => Promise.all([engine.batches(), engine.masterStudents()]), []);
   useLiveVersion(reload);
   const [q, setQ] = useUrlState('q');
   const [type, setType] = useUrlState('type');
@@ -59,7 +59,16 @@ export const BatchesPage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Batches" icon={<Layers className="w-5 h-5" />} description="The master batches the engine joins students to. Over the maximum is blocked; under the minimum is allowed and flagged." actions={<div className="flex flex-wrap gap-2"><RebuildMonthButton size="md" /><Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing('new')}>New batch</Button></div>} />
+      <PageHeader title="Batches" icon={<Layers className="w-5 h-5" />} description="The master batches the engine joins students to. Over the maximum is blocked; under the minimum is allowed and flagged." actions={
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Fix round 1 (3.1): Refresh only reloads the list; Re-run engine rebuilds the month (and then reloads the list) */}
+          <span className="text-xs text-fg-muted" aria-live="polite">
+            {refreshing ? 'Updating…' : updatedAt ? `Updated ${new Date(updatedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}` : ''}
+          </span>
+          <Button size="md" icon={<RefreshCw className="w-4 h-4" />} loading={refreshing} onClick={() => void reload()} title="Load the batches and students again">Refresh</Button>
+          <RebuildMonthButton size="md" onDone={() => void reload()} />
+          <Button variant="primary" icon={<Plus className="w-4 h-4" />} onClick={() => setEditing('new')}>New batch</Button>
+        </div>} />
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
       <EngineView state={state} reload={reload}>
         {([braw, sraw]: [any, any]) => {
@@ -134,7 +143,6 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
   });
   const [roster, setRoster] = useState<{ id: string; name: string }[]>((batch?.student_ids || []).map((id) => ({ id, name: String(names.get(id) || id) })));
   const [picker, setPicker] = useState<string[]>([]);
-  const [removeOthers, setRemoveOthers] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const type = config?.batch_types.find((b) => b.engine_code === f.type);
@@ -153,7 +161,7 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
       await engine.saveBatch({
         batch_id: f.id.trim() || `B-${Date.now().toString(36).toUpperCase()}`, batch_name: f.name.trim(), batch_type: f.type, level: f.level,
         capacity_min: Number(f.min) || type?.min_size || 1, capacity_max: max, fixed_trainer: f.trainer || 'Unassigned',
-        weekly_slots: f.slots.split('\n').map((x) => x.trim()).filter(Boolean), student_ids: roster.map((r) => r.id), notes: f.notes, remove_from_other_batches: removeOthers,
+        weekly_slots: f.slots.split('\n').map((x) => x.trim()).filter(Boolean), student_ids: roster.map((r) => r.id), notes: f.notes, remove_from_other_batches: true,
       });
       onSaved(batch ? 'Batch saved.' : 'Batch created.');
     } catch (err: any) {
@@ -180,7 +188,7 @@ const BatchForm: React.FC<{ batch: Batch | null; names: Map<string, string>; onC
             <ul className="flex flex-wrap gap-1">{roster.map((r) => <li key={r.id} className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5">{displayStudentName(r.name)}<button type="button" aria-label={`Remove ${r.name}`} className="px-1 text-fg-muted hover:text-danger-700 cursor-pointer" onClick={() => setRoster((x) => x.filter((y) => y.id !== r.id))}>×</button></li>)}{roster.length === 0 && <li className="text-xs text-fg-muted">No students yet</li>}</ul>
             <PersonPicker kind="student" multiple level={levelNum} value={picker} placeholder="Enrol a student by name or Clevermate ID"
               onChange={(_ids, people: PersonOption[]) => { const have = new Set(roster.map((r) => r.id)); const fresh = people.filter((p) => p.code && !have.has(p.code)).map((p) => ({ id: p.code as string, name: p.full_name })); if (fresh.length) setRoster((x) => [...x, ...fresh]); setPicker([]); }} />
-            <label className="inline-flex items-center gap-1.5 text-xs"><input type="checkbox" checked={removeOthers} onChange={(e) => setRemoveOthers(e.target.checked)} /> Students who are in another batch leave it (confirm)</label>
+            <p className="text-xs text-fg-muted">One student, one batch: a student who is in another batch leaves it when you save.</p>
           </div>
         </Field>
         <Field label="Notes" htmlFor="bf-notes"><Textarea id="bf-notes" rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>

@@ -3,8 +3,11 @@ import path from 'path';
 import dotenv from 'dotenv';
 import { handleApiRequest } from './server/apiCore';
 import { securityHeaders } from './server/security';
+import { inProcessKicker, setResyncKicker } from './server/core/resync';
 
 dotenv.config();
+// Fix round 1 (1.1): this server runs as long as it likes, so the re-sync queue is worked here, right after the answer.
+setResyncKicker(inProcessKicker());
 
 const isProduction = process.env.NODE_ENV === 'production';
 const app = express();

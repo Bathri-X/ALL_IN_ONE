@@ -15,7 +15,7 @@ from app.storage.database import (
 )
 from app.config import canonical_coach_name, is_non_teaching_staff, tournament_eligibility, normalize_batch_type
 from app.config import is_isolated_level
-from app.engine.student_status import adjusted_quota, is_blocked_on, is_left, left_before, student_breaks
+from app.engine.student_status import adjusted_quota, is_blocked_on, is_left, left_before, student_breaks, timetable_lifecycle
 from app.engine.rule_engine import (
     ABSOLUTE_SCHEDULE_MONTH, get_active_config, get_coach_reference, is_coach_qualified,
     resolve_coach_canonical_name, parse_time_to_minutes, check_tournament_eligibility, classify_tournament
@@ -973,7 +973,10 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
             "compensation_classes": compensation_counts.get(sid, 0),
             "holiday_cancelled": holiday_cancelled.get(sid, 0),
             "tournament_classes": sum(1 for c in s_cls if c.get("is_tournament")),
-            "classes": s_cls
+            "classes": s_cls,
+            # Clevermate (Fix round 1, 4.1): Active / On break (+ the break's start and expected end) for this month
+            **timetable_lifecycle(s, month),
+            "clevermate_student_id": s.get("clevermate_student_id"),
         })
 
     # Executive Stats (Part A3 Vocabulary)

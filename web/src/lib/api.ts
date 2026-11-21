@@ -15,15 +15,21 @@ export async function apiFetch<T = any>(path: string, init: { method?: string; b
   const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
   const token = data.session?.access_token;
 
-  const res = await fetch(path, {
-    method: init.method || 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-    credentials: 'same-origin',
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: init.method || 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      credentials: 'same-origin',
+    });
+  } catch {
+    // Offline, or the connection dropped before any answer: the server may or may not have done it
+    throw new ApiError(0, 'The connection was lost before the server answered.', 'network');
+  }
 
   let payload: any = {};
   try {
@@ -36,9 +42,19 @@ export async function apiFetch<T = any>(path: string, init: { method?: string; b
     if (res.status === 423 && typeof window !== 'undefined' && payload?.details?.page) {
       window.dispatchEvent(new CustomEvent('cm:page-locked', { detail: payload.details.page }));
     }
+    // Fix round 1 (1.1): every answer of our own server carries its error text. A 502 / 503 / 504 without one came from
+    // the hosting platform (the function was stopped by its time limit) — the change may or may not have been saved.
+    if ([502, 503, 504].includes(res.status) && typeof payload?.error !== 'string') {
+      throw new ApiError(res.status, 'The server took too long to answer.', 'timeout');
+    }
     throw new ApiError(res.ok ? 400 : res.status, payload?.error || `Request failed (${res.status}).`, payload?.code, payload?.details);
   }
   return payload as T;
+}
+
+/** The server did not answer (time limit, lost connection): the request may or may not have been carried out. */
+export function isUnanswered(e: unknown): boolean {
+  return e instanceof ApiError && (e.code === 'timeout' || e.code === 'network');
 }
 
 export async function signInWithUsername(username: string, password: string, captchaToken?: string) {

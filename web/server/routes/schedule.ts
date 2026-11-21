@@ -7,8 +7,11 @@ import { ApiResponse, HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { schedulerConfigured, schedulerFetch } from '../core/scheduler';
-import { EngineClass, mapEngineClasses } from '../lib/sessions';
 import { audit } from '../core/audit';
+import { publishMonth } from '../core/publish';
+import { queueResync, runResyncQueue } from '../core/resync';
+
+export { publishMonth };
 
 const MONTH = /^\d{4}-\d{2}$/;
 /** Engine operations that wipe or rebuild everything: Super Admin only. */
@@ -37,7 +40,25 @@ const CLEVERMATE_OWNED: { re: RegExp; methods: string[]; where: string }[] = [
   // Group D: several changes at once only through Clevermate's change sets (they keep absences, holidays and
   // tournaments in step with the schedule and give one Undo)
   { re: /^exceptions\/(apply|revert)-many$/, methods: ['POST'], where: 'Action Center, Holidays or Tournaments' },
+  // Fix round 1 (1.1): the student actions only through Clevermate's services — straight to the engine they skip
+  // Clevermate's record (paused schedule, tickets, quotas, audit) and the engine and Clevermate disagree
+  { re: /^master\/students\/[^/]+\/(break|leave|reactivate)(\/.*)?$/, methods: ['POST'], where: 'Students → Break / Student left / Reactivate' },
+  { re: /^master\/student\/convert-batch$/, methods: ['POST'], where: 'Students → Convert' },
+  { re: /^master\/batches\/[^/]+\/members$/, methods: ['POST'], where: 'People → Batches (edit the batch), or Students → Convert / Break' },
 ];
+
+/**
+ * One student, one batch (Fix round 1, 1.1 — owner, 2026-11-21): a batch saved on People → Batches takes its students
+ * out of their other batch (the engine's own option, now always on), and Clevermate's record of each student's batch
+ * follows the engine seat after a save, an archive or a restore. Returns the batch whose students to follow
+ * ('*' = everyone), or null when the request does not change batch seats.
+ */
+function batchSeatsChanged(method: string, rest: string, body: any): string | null {
+  if (method === 'POST' && rest === 'master/batches') return String(body?.batch_id || '') || '*';
+  if (method === 'DELETE' && /^master\/batches\/.+/.test(rest)) return decodeURIComponent(rest.slice('master/batches/'.length));
+  if (method === 'POST' && (rest === 'master/batches/import-dataset' || /^deleted-records\/[^/]+\/restore$/.test(rest))) return '*';
+  return null;
+}
 
 /** The month(s) an engine change touches (date / month in the body or query, the class moved from). */
 function touchedMonths(ctx: RouteContext): string[] {
@@ -53,19 +74,11 @@ function touchedMonths(ctx: RouteContext): string[] {
   return [...out];
 }
 
-/** I17: a change to a published (locked) month reaches its class sessions at once (Today, Finish class, coach schedule). */
-export async function resyncPublishedMonths(months: string[]): Promise<void> {
-  if (!months.length) return;
-  const { data } = await getAdmin().from('schedule_months').select('month').eq('state', 'locked').in('month', months);
-  for (const row of data || []) {
-    try {
-      const r = await publishMonth(row.month, null);
-      await rpc('schedule_month_mark_synced', { p_month: row.month, p_sessions: r.sessions });
-    } catch (err: any) {
-      console.error(`[schedule] re-sync of ${row.month} failed:`, err?.message || err);
-    }
-  }
-}
+/*
+ * I17: a change to a published (locked) month reaches its class sessions (Today, Finish class, coach schedule) through the
+ * re-sync queue (core/resync.ts — Fix round 1, 1.1): the request only marks the month; a worker re-publishes it within
+ * about a minute. Re-publishing inside the request ran past the web function's time limit and answered 502.
+ */
 
 /** Engine POSTs that only check or preview (nothing is saved). */
 const READ_ONLY_POSTS = [/^action-center\/preview$/, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/, /^plans\//,
@@ -91,6 +104,8 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
       throw new HttpError(409, `Version ${draft.version} has ${blocking} blocking problem${blocking === 1 ? '' : 's'}. Fix them (see the validation report) before activating it.`, 'blocking_errors');
     }
   }
+  const seats = batchSeatsChanged(method, rest, ctx.body);
+  if (method === 'POST' && rest === 'master/batches' && ctx.body && typeof ctx.body === 'object') ctx.body.remove_from_other_batches = true;
   const r = await schedulerFetch(`/api/${rest}`, {
     method,
     query: ctx.req.query,
@@ -103,7 +118,11 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   // and re-published the month for nothing).
   if (method !== 'GET' && r.status < 400 && !READ_ONLY_POSTS.some((re) => re.test(rest))) {
     await audit(ctx.actor.id, 'scheduler.change', 'schedule', null, { method, path: `/${rest}`.slice(0, 200), status: r.status, source: 'scheduler', module: 'schedule' });
-    await resyncPublishedMonths(touchedMonths(ctx));
+    await queueResync(touchedMonths(ctx), `Schedule change (${method} /${rest})`.slice(0, 200));
+    if (seats) {
+      await rpc('students_batch_follow', { p_actor: ctx.actor.id, p_batch_id: seats === '*' ? null : seats })
+        .catch((e: any) => console.error('[schedule] batch seats not mirrored:', e?.message));
+    }
   }
   if (r.json !== undefined) {
     const body = Array.isArray(r.json) ? { success: r.status < 400, data: r.json } : { success: r.status < 400, ...r.json };
@@ -130,50 +149,6 @@ async function upload(ctx: RouteContext): Promise<ApiResponse> {
   const r = await schedulerFetch(path, { method: 'POST', form, actor: ctx.actor, query: ctx.req.query });
   await audit(ctx.actor.id, 'scheduler.upload', 'schedule', null, { target, filename, status: r.status, source: 'scheduler' });
   return { status: r.status, body: { success: r.status < 400, ...(r.json || {}), ...(r.status >= 400 && r.json?.detail ? { error: String(r.json.detail) } : {}) } };
-}
-
-/**
- * Publishes a month of the engine's effective schedule into public.class_sessions (+ rosters).
- * Today, Finish class, attendance and coach schedules all read these sessions.
- */
-export async function publishMonth(month: string, actorId: string | null) {
-  if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
-  // A cold engine on a remote database can need well over the default wait to compute a whole month.
-  const r = await schedulerFetch(`/api/effective-schedule/${month}`, { timeoutMs: 120_000 });
-  if (r.status >= 400) throw new HttpError(502, `The engine could not build ${month}.`);
-  const classes: EngineClass[] = r.json?.scheduled_classes || [];
-
-  const admin = getAdmin();
-  const [coachRows, studentRows, levelRows] = await Promise.all([
-    rpc<{ coach_name: string; profile_id: string | null }[]>('scheduler_coach_map', {}),
-    admin.from('students').select('id, student_code').not('student_code', 'is', null),
-    admin.from('level_names').select('name, level'),
-  ]);
-  if (studentRows.error || levelRows.error) throw new HttpError(500, 'Could not load students or levels.');
-  const mapped = mapEngineClasses(classes, {
-    coachIdByName: new Map((coachRows || []).map((c) => [c.coach_name.trim().toLowerCase(), c.profile_id])),
-    studentIdByCode: new Map((studentRows.data || []).map((s: any) => [String(s.student_code).toUpperCase(), s.id])),
-    levelByName: new Map((levelRows.data || []).map((l: any) => [String(l.name).toLowerCase(), l.level])),
-  });
-  const res = await rpc<{ sessions: number; cancelled: number }>('publish_class_sessions', { p_month: month, p_sessions: mapped.sessions });
-  // Classes a declared holiday cancelled keep their "holiday" tag (features/05): the engine lists them
-  const cancelled = ((r.json?.cancelled_classes || []) as any[])
-    .filter((c) => c?.class_id)
-    .map((c) => ({ session_key: String(c.class_id), reason: c.reason || 'holiday', holiday_id: c.holiday_id || null }));
-  if (cancelled.length) await rpc('sessions_mark_cancelled', { p_items: cancelled });
-  // Monthly quotas follow the engine's required classes for THIS month (manual overrides are kept).
-  const idByCode = new Map((studentRows.data || []).map((s: any) => [String(s.student_code).toUpperCase(), s.id]));
-  const quotaRows = ((r.json?.student_schedules || []) as any[])
-    .map((st) => ({ student_id: idByCode.get(String(st.student_id || '').toUpperCase()), quota: Number(st.required_classes) }))
-    .filter((q) => q.student_id && Number.isFinite(q.quota) && q.quota >= 0);
-  const quotas = await rpc<{ seeded: number }>('seed_monthly_quotas', { p_month: month, p_quotas: quotaRows });
-  if (actorId) {
-    await audit(actorId, 'scheduler.publish', 'class_sessions', month, {
-      month, sessions: res.sessions, cancelled: res.cancelled, quotas_seeded: quotas.seeded,
-      unmatched_students: mapped.unmatchedStudents.length, unmatched_coaches: mapped.unmatchedCoaches, source: 'scheduler',
-    });
-  }
-  return { ...res, quotasSeeded: quotas.seeded, unmatchedStudents: mapped.unmatchedStudents, unmatchedCoaches: mapped.unmatchedCoaches, badTimes: mapped.badTimes };
 }
 
 const MODES = ['straight', 'mixed'];
@@ -309,6 +284,36 @@ export const scheduleRoutes: RouteDef[] = [
         p_publish: { sessions: res.sessions, cancelled: res.cancelled, quotas_seeded: res.quotasSeeded, unmatched_students: res.unmatchedStudents.length },
       });
       return ok({ success: true, state: 'locked', ...res });
+    },
+  },
+  // ───────────── The re-sync queue (Fix round 1, 1.1) ─────────────
+  {
+    method: 'GET',
+    path: '/api/schedule/resync',
+    auth: 'staff',
+    summary: 'Re-sync state of every published month (Updating classes… / failed + why)',
+    handler: async (ctx) => ok({ success: true, months: await rpc('schedule_resync_status', { p_actor: ctx.actor.id }) }),
+  },
+  {
+    method: 'POST',
+    path: '/api/schedule/resync/run',
+    auth: 'staff',
+    summary: 'Work the re-sync queue for one month inside this request (the page drives it when no background worker runs)',
+    handler: async (ctx) => {
+      const run = await runResyncQueue({ worker: 'page', budgetMs: 20_000, engineTimeoutMs: 12_000, maxMonths: 1 });
+      return ok({ success: true, run, months: await rpc('schedule_resync_status', { p_actor: ctx.actor.id }) });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/schedule/resync/retry',
+    auth: 'staff',
+    summary: 'Retry re-sync: mark published months again (audited) and wake the worker',
+    handler: async (ctx) => {
+      const want = Array.isArray(ctx.body?.months) ? ctx.body.months.map(String).filter((m: string) => MONTH.test(m)) : [];
+      const all = want.length ? want : ((await rpc<any[]>('schedule_resync_status', { p_actor: ctx.actor.id })) || []).map((m) => String(m.month));
+      const months = await queueResync(all, 'Retry re-sync (Month plans)', ctx.actor.id);
+      return ok({ success: true, months });
     },
   },
   {

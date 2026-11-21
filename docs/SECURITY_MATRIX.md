@@ -107,6 +107,9 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (PUT) |
 | `GET` | `/api/schedule/months` | — | — | ✓ | ✓ | Month lifecycle: built / published (locked) per month |
 | `POST` | `/api/schedule/publish` | — | — | ✓ | ✓ | Publish a month: lock it (no rebuild; changes through exceptions) + class sessions + quotas |
+| `GET` | `/api/schedule/resync` | — | — | ✓ | ✓ | Re-sync state of every published month (Updating classes… / failed + why) |
+| `POST` | `/api/schedule/resync/retry` | — | — | ✓ | ✓ | Retry re-sync: mark published months again (audited) and wake the worker |
+| `POST` | `/api/schedule/resync/run` | — | — | ✓ | ✓ | Work the re-sync queue for one month inside this request (the page drives it when no background worker runs) |
 | `POST` | `/api/schedule/single/options` | — | — | ✓ | ✓ | One-class options for a student missing classes (engine; nothing saved) |
 | `POST` | `/api/schedule/single/preview` | — | — | ✓ | ✓ | Preview booking one class for a student (checked by the engine, nothing saved) |
 | `GET` | `/api/schedule/status` | — | — | ✓ | ✓ | Is the engine configured / awake |

@@ -484,6 +484,43 @@ def sync_active_schedule_master_data():
         )
         save_schedule_db(latest_sched)
 
+import threading as _threading
+_SYNC_SOON_LOCK = _threading.Lock()
+_SYNC_SOON = {"running": False, "again": False}
+
+
+def sync_active_schedule_master_data_soon():
+    """
+    Clevermate (Fix round 1, issue 1.1): the same refresh as sync_active_schedule_master_data(), run just after the
+    answer. The student actions (Break and its changes, Student left, Reactivate, Convert, one batch seat) answer a web
+    request that has a time limit, and the refresh of the latest DRAFT schedule's outputs (Output 1 / 3, ~5 s on the
+    hosted engine) is not part of what they return. One refresh at a time; a change during a refresh runs it once more.
+    Inline when background work is off (the tests: MK_BACKGROUND_PLANS=0), so nothing changes there.
+    """
+    from app.engine.plan_cache import background_enabled
+    if not background_enabled():
+        sync_active_schedule_master_data()
+        return
+    with _SYNC_SOON_LOCK:
+        if _SYNC_SOON["running"]:
+            _SYNC_SOON["again"] = True
+            return
+        _SYNC_SOON["running"] = True
+
+    def _work():
+        while True:
+            try:
+                sync_active_schedule_master_data()
+            except Exception as e:  # never lose the loop; the next change refreshes again
+                print(f"[sync] the refresh after a student action failed: {e}", flush=True)
+            with _SYNC_SOON_LOCK:
+                if not _SYNC_SOON["again"]:
+                    _SYNC_SOON["running"] = False
+                    return
+                _SYNC_SOON["again"] = False
+
+    _threading.Thread(target=_work, name="master-sync-soon", daemon=True).start()
+
 # ==============================================================================
 # PROTECTED SCHEDULES (spec §1): the active October absolute baseline and every Finalized schedule
 # are never regenerated or edited directly; changes go through the ⓒ exception flow.
@@ -786,7 +823,7 @@ def _save_student_status_change(s: Dict[str, Any], action: str, before: Dict[str
                        before=before, after={k: s.get(k) for k in ("status", "left_date", "breaks")},
                        violated_rules=[], source_page="Master Data Hub",
                        month=months[0] if months else ABSOLUTE_SCHEDULE_MONTH)
-    sync_active_schedule_master_data()
+    sync_active_schedule_master_data_soon()
     for m in sorted(set(months)) or [ABSOLUTE_SCHEDULE_MONTH]:
         ScheduleEventBus.emit_change(m, student_ids=[s["student_id"]])
 

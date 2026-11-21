@@ -8,6 +8,7 @@ import { EngineView, useEngine } from './useEngine';
 import { addMonths, monthLabel } from './shared';
 import { BuildScheduleDialog, BuildSummaryCard } from './BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { ResyncNotice } from './ResyncNotice';
 
 /**
  * Month plans: the protected (absolute) schedule of each month. Upload → draft → activate; generate next
@@ -55,6 +56,7 @@ export const MonthPlans: React.FC<{ month: string; onMonth: (m: string) => void 
   return (
     <>
       {msg && <Alert tone={msg.tone} className="mb-3">{msg.text}</Alert>}
+      <ResyncNotice className="mb-3" />
       <EngineView state={state} reload={reload}>
         {([status, eff]: [any, any]) => {
           const active = status?.active_baseline;

@@ -2,7 +2,8 @@
  * Step 7a (docs/features/06): the four student actions, the one lifecycle status, Past Students, the FIDE history and
  * Action Center → Student changes. Every call goes to web/server (staff routes); the database decides.
  */
-import { apiFetch } from '../../lib/api';
+import { apiFetch, ApiError, isUnanswered } from '../../lib/api';
+import { toast } from '../../components/ui';
 import type { Availability } from '../../../shared/academyConfig';
 import type { PlanOption } from '../schedule/engineApi';
 
@@ -52,6 +53,8 @@ export interface StudentLifecycleInfo {
   credit: string | number | null;
   breaks: EngineBreak[];
   left_reason: string | null;
+  /** Fix round 1 (1.3): the dialogs' first allowed date. */
+  joining_date?: string | null;
   preference_request: PreferenceRequest | null;
   tickets: { id: string; kind: TicketKind; status: string; due_on: string | null; opened_at: string }[];
 }
@@ -99,6 +102,72 @@ export interface TicketPlans {
 
 const post = <T = any>(path: string, body: unknown = {}) => apiFetch<T>(path, { method: 'POST', body });
 
+// ───────────── Fix round 1 (1.1): student actions that survive a time-out ─────────────
+/** One id per change: the server answers the same id with the same result, so asking again never does it twice. */
+export function newRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const h = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+export interface SaveOptions {
+  /** Keep one id per dialog (so a retry after an error can finish a change that half happened). */
+  requestId?: string;
+  /** Shown while the screen checks whether a change that got no answer was saved. */
+  onChecking?: (message: string) => void;
+}
+export type Saved<T> = T & { replayed?: boolean; checked?: boolean; resync?: string[] };
+export const CHECKING_MESSAGE = 'The server took too long. Checking whether the change was saved…';
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
+/**
+ * Sends a student action; when no answer comes back (the hosting platform's time limit, a dropped connection) it asks
+ * again with the SAME request id until the server says clearly: saved (its first answer, or it finished the change once),
+ * or not saved (with the reason). Never "Request failed (502)".
+ */
+export async function saveSafely<T>(send: () => Promise<T>, onChecking?: (message: string) => void, waitMs = 90_000): Promise<Saved<T>> {
+  try {
+    return (await send()) as Saved<T>;
+  } catch (e) {
+    if (!isUnanswered(e)) throw e;
+  }
+  if (onChecking) onChecking(CHECKING_MESSAGE);
+  else toast.show(CHECKING_MESSAGE, { tone: 'info' });
+  const until = Date.now() + waitMs;
+  let pause = 2_500;
+  while (Date.now() < until) {
+    await sleep(pause);
+    try {
+      return { ...((await send()) as object), checked: true } as Saved<T>;
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'in_progress') {
+        pause = 4_000; // the first try is still being worked on
+        continue;
+      }
+      if (isUnanswered(e)) {
+        pause = 6_000;
+        continue;
+      }
+      const why = e instanceof Error ? e.message : String(e);
+      throw new ApiError(e instanceof ApiError ? e.status : 400, `Not saved, nothing changed — ${why.replace(/\.$/, '')}. Try again.`, (e as any)?.code);
+    }
+  }
+  throw new ApiError(504, 'Still no answer from the server. Close this, wait a minute and open the student: if the change is not there, do it again.', 'unconfirmed');
+}
+
+const act = <T,>(path: string, body: object, o: SaveOptions = {}) => {
+  const request_id = o.requestId || newRequestId();
+  return saveSafely<T>(() => post<T>(path, { ...body, request_id }), o.onChecking).then((r) => {
+    // Month plans / Today show "Updating classes…" at once
+    if (r?.resync?.length && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('cm:resync-queued', { detail: r.resync }));
+    return r;
+  });
+};
+
+/** "Today, Finish class and the coach schedules follow …" — added to a success message when classes are re-synced. */
+export function resyncNote(r: { resync?: string[] } | null | undefined): string {
+  return r?.resync?.length ? ' Today, Finish class and the coach schedules follow within about a minute (Month plans shows the progress).' : '';
+}
+
 export const lifecycle = {
   statuses: () => apiFetch<{ rows: StudentStatus[] }>('/api/students/status').then((r) => r.rows),
   past: () => apiFetch<{ rows: PastStudent[] }>('/api/students/past').then((r) => r.rows),
@@ -107,18 +176,18 @@ export const lifecycle = {
     apiFetch<{ rows: FideHistoryRow[] }>(`/api/students/${id}/fide-history${withRecords ? '/records' : ''}`).then((r) => r.rows),
 
   convertPreview: (id: string, to: string, effective_date: string) => post<ConvertPreview>(`/api/students/${id}/convert/preview`, { to, effective_date }),
-  convert: (id: string, b: { to: string; effective_date: string; batch_id?: string | null; plan_items?: any[] }) =>
-    post<{ placed: boolean; ticket_id: string | null; released: number; batch: string | null; batch_warning: string | null; plan_error: string | null }>(`/api/students/${id}/convert/apply`, b),
+  convert: (id: string, b: { to: string; effective_date: string; batch_id?: string | null; plan_items?: any[] }, o?: SaveOptions) =>
+    act<{ placed: boolean; ticket_id: string | null; released: number; batch: string | null; batch_warning: string | null; plan_error: string | null }>(`/api/students/${id}/convert/apply`, b, o),
   preference: (id: string, availability: Availability, time_preference: string, reason: string) =>
     post<{ request_id: string }>(`/api/students/${id}/preference`, { availability, time_preference, reason }),
-  startBreak: (id: string, start_date: string, end_date: string, reason: string) =>
-    post<{ break: EngineBreak; batch_freed: string | null }>(`/api/students/${id}/break`, { start_date, end_date, reason }),
-  extendBreak: (id: string, breakId: string, end_date: string) => post(`/api/students/${id}/break/${encodeURIComponent(breakId)}/extend`, { end_date }),
-  resumeBreak: (id: string, breakId: string, return_date: string) =>
-    post<{ ticket_id: string | null }>(`/api/students/${id}/break/${encodeURIComponent(breakId)}/resume`, { return_date }),
-  cancelBreak: (id: string, breakId: string) => post<{ batch_restored: string | null }>(`/api/students/${id}/break/${encodeURIComponent(breakId)}/cancel`),
-  leave: (id: string, left_date: string, reason: string) => post(`/api/students/${id}/leave`, { left_date, reason }),
-  reactivate: (id: string) => post<{ ticket_id: string | null }>(`/api/students/${id}/reactivate`),
+  startBreak: (id: string, start_date: string, end_date: string, reason: string, o?: SaveOptions) =>
+    act<{ break: EngineBreak; batch_freed: string | null }>(`/api/students/${id}/break`, { start_date, end_date, reason }, o),
+  extendBreak: (id: string, breakId: string, end_date: string, o?: SaveOptions) => act(`/api/students/${id}/break/${encodeURIComponent(breakId)}/extend`, { end_date }, o),
+  resumeBreak: (id: string, breakId: string, return_date: string, o?: SaveOptions) =>
+    act<{ ticket_id: string | null }>(`/api/students/${id}/break/${encodeURIComponent(breakId)}/resume`, { return_date }, o),
+  cancelBreak: (id: string, breakId: string, o?: SaveOptions) => act<{ batch_restored: string | null }>(`/api/students/${id}/break/${encodeURIComponent(breakId)}/cancel`, {}, o),
+  leave: (id: string, left_date: string, reason: string, o?: SaveOptions) => act(`/api/students/${id}/leave`, { left_date, reason }, o),
+  reactivate: (id: string, o?: SaveOptions) => act<{ ticket_id: string | null }>(`/api/students/${id}/reactivate`, {}, o),
 
   tickets: (all = false) => apiFetch<{ rows: StudentTicket[]; counts: Record<string, number> & { total: number } }>(`/api/student-tickets${all ? '?status=all' : ''}`),
   ticketPlans: (id: string, month?: string) => post<TicketPlans>(`/api/student-tickets/${id}/plans`, month ? { month } : {}),

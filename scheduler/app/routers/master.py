@@ -670,7 +670,7 @@ def batch_members_api(batch_id: str, req: BatchMembersRequest):
     log_audit_event_db(user="Admin", action="BATCH_MEMBERS", entity_type="BATCH", entity_id=batch_id, before=before,
                        after={"student_ids": ids, "added": added, "removed": sorted(drop)}, violated_rules=[],
                        source_page="Clevermate", month=clock.today().strftime("%Y-%m"))
-    sync_active_schedule_master_data()
+    sync_active_schedule_master_data_soon()  # Clevermate (Fix round 1, 1.1): after the answer
     return {"status": "success", "batch_id": batch_id, "batch_name": b.get("batch_name"), "student_ids": ids, "capacity_max": cap}
 
 
@@ -777,7 +777,7 @@ def convert_student_batch_api(req: ConvertBatchRequest):
         raise HTTPException(status_code=400, detail=res.get("message"))
     if req.dry_run:
         return res
-    sync_active_schedule_master_data()
+    sync_active_schedule_master_data_soon()  # Clevermate (Fix round 1, 1.1): after the answer
     ScheduleEventBus.emit_change(req.month, student_ids=[req.student_id])
     return res
 

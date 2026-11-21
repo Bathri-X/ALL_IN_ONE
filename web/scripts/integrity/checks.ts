@@ -8,7 +8,9 @@
  * is a NOTICE (it was approved with a reason), never a silent pass.
  */
 
-export type Area = 'Schedule rules (MKCA)' | 'Quota & attendance' | 'People & IDs' | 'Security';
+import { ENGINE_SYNC_CHECKS } from './engineSync';
+
+export type Area = 'Schedule rules (MKCA)' | 'Quota & attendance' | 'People & IDs' | 'Engine ↔ Clevermate' | 'Security';
 export interface Check {
   id: string;
   area: Area;
@@ -232,6 +234,19 @@ export const CHECKS: Check[] = [
           where not exists (select 1 from public.students st where st.id = x.student_id)`,
   },
   {
+    // Fix round 1 (1.2): the database refuses new ones; this finds any older one (e.g. kept from the old systems' import)
+    id: 'dated_before_joining', area: 'People & IDs', severity: 'violation',
+    title: 'An entry about a student is dated before their joining date (attendance, absence, tournament record, fee month)',
+    sql: `select coalesce(s.student_code, s.id::text) || ' joined ' || s.joining_date || ' · ' || x.k || ' ' || x.d as row
+          from (select student_id, class_date d, 'attendance' k from public.attendance_records where status = 'active'
+                union all select student_id, class_date, 'absence' from public.absence_cases where status not in ('cancelled', 'undone')
+                union all select student_id, tournament_date, 'tournament' from public.tournament_records
+                          where deleted_at is null and student_id is not null and tournament_date is not null
+                union all select student_id, make_date(year, month, 1), 'fee month' from public.fee_payments where status = 'active') x
+          join public.students s on s.id = x.student_id
+          where (x.k <> 'fee month' and x.d < s.joining_date) or (x.k = 'fee month' and x.d < date_trunc('month', s.joining_date)::date)`,
+  },
+  {
     id: 'class_log_links', area: 'People & IDs', severity: 'notice',
     title: 'Class logs (last 60 days) with no linked student — older free-typed names, kept as typed',
     sql: `select count(*)::text || ' class logs' as row from public.batches b
@@ -239,6 +254,9 @@ export const CHECKS: Check[] = [
             and not exists (select 1 from public.batch_students bs where bs.batch_id = b.id)
           having count(*) > 0`,
   },
+
+  // ───────────────────────────── The engine and Clevermate agree (Fix round 1, issue 1.1) ─────────────────────────────
+  ...ENGINE_SYNC_CHECKS,
 
   // ───────────────────────────── Security invariants ─────────────────────────────
   {

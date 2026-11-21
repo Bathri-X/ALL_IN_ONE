@@ -16,6 +16,15 @@ Clevermate ID format (A1); Q49–Q54 = the defaults in brackets; Q55 = the ID ne
 > StudentChangesSection, FideHistoryCard, lifecycle.ts); engine `routers/master.py` (extend, batch seats, convert
 > effective date / dry run), `routers/clevermate.py` (student re-plan).
 
+> **Fix round 1 (2026-11-21, docs/fixes/ROUND_1_manual_testing.md).** The actions answer after the engine step +
+> Clevermate's record + audit; the published months follow through the re-sync queue (`server/core/resync.ts`, Month
+> plans shows "Updating classes…"), never inside the request. Each dialog sends a request id (a retry never converts or
+> leaves twice; a time-out says "Checking whether the change was saved…" → Saved / Not saved). Break start, leaving date
+> and Convert date are never before the joining date (Extend / Resume never before the break start), checked by the route
+> and the database; every dated entry about a student (attendance, absences, records, fee months) likewise, and the
+> joining date can't move past recorded history. Schedule → Students lists students on break apart ("On break").
+> Migrations `20261129000000`–`20261129020000`; decisions in DECISIONS.md (2026-11-21).
+
 **Extend, don't rebuild** (owner's critical directive). Most of this exists in part. Read the files below first and change
 them. Don't add a second student form, a second break list or a second Action Center.
 

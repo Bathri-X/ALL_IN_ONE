@@ -290,13 +290,16 @@ const Candidates: React.FC<{ date: string; level: string; btype: string; have: s
         const done = (s.scheduled_classes_count ?? (s.classes || []).length) - Number(s.compensation_classes || 0) + Number(s.holiday_cancelled || 0);
         const missing = Math.max(Number(s.required_classes || 0) - done, 0);
         const notes: string[] = [];
+        // Fix round 1 (4.1): the same "On break" the Students page shows; the engine refuses a class on a break day
+        const onBreak = s.lifecycle === 'on_break' || Boolean(s.upcoming_break_start && date >= s.upcoming_break_start);
+        if (onBreak) notes.push(s.break_start ? `On break since ${String(s.break_start).slice(5)}` : 'On break');
         if (busy.has(s.student_id)) notes.push('has a class this day');
         if (!s.student_level || s.student_level === 'Unassigned') notes.push('level unknown');
         else if (lvl && String(s.student_level).toLowerCase() !== lvl) notes.push('different level');
         if (['G', 'L', 'I'].includes(type) && String(s.batch_type || '').toUpperCase().charAt(0) !== type) notes.push('different batch type');
-        return { id: String(s.student_id), name: String(s.student_name || s.student_id), level: String(s.student_level || ''), type: String(s.batch_type || ''), missing, notes };
+        return { id: String(s.student_id), name: String(s.student_name || s.student_id), level: String(s.student_level || ''), type: String(s.batch_type || ''), missing, notes, onBreak };
       })
-      .sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0) || a.notes.length - b.notes.length || a.name.localeCompare(b.name))
+      .sort((a, b) => Number(a.onBreak) - Number(b.onBreak) || Number(b.missing > 0) - Number(a.missing > 0) || a.notes.length - b.notes.length || a.name.localeCompare(b.name))
       .slice(0, 30);
   }, [data, date, level, btype, q, have]);
   if (!data) return null;

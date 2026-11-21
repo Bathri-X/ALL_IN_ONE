@@ -16,6 +16,7 @@ import { listCoachProfiles, saveCoachProfile } from '../../lib/coaches';
 import { AdminClasses, AdminArchive } from './AdminClasses';
 import { SyllabusPanel } from '../SyllabusPanel';
 import { PinEntry } from '../DeletePinModal';
+import { CoachView, coachesInView, coachViewCounts } from './coachFilter';
 
 export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'audit' | 'settings';
 
@@ -73,8 +74,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const [roleChanging, setRoleChanging] = useState<UserProfile | null>(null);
   const [viewing, setViewing] = useState<UserProfile | null>(null);
   const [classesCoach, setClassesCoach] = useState<string | undefined>(undefined);
-  // Coaches tab: Current coaches / Past coaches (inactive; their classes and history stay). Super Admin may delete a past coach.
-  const [coachView, setCoachView] = useState<'current' | 'past'>('current');
+  // Coaches tab: Current coaches / Past coaches (inactive; their classes and history stay) / All coaches — one control
+  // (Fix round 1, 2.1: it replaced a status dropdown that showed nobody). Super Admin may delete a past coach.
+  const [coachView, setCoachView] = useState<CoachView>('current');
   const [deleting, setDeleting] = useState<UserProfile | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteErr, setDeleteErr] = useState('');
@@ -125,9 +127,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   // The coach list = Coach, Admin + Coach and Super Admin + Coach accounts only. A plain Admin / Super Admin (coaching paused
   // or never added) is not a coach and is not listed here; they are in the Admins tab.
   const coachingOn = (p: UserProfile) => coachById.get(p.id)?.coach_status === 'active';
-  const coaches = people.filter((p) => p.role === 'coach' || coachingOn(p));
+  // Fix round 1 (2.2): who is a Current / Past coach comes from the database (the same definition as the Overview
+  // cards); the rule below is only the fallback while the numbers load.
+  const coachState = (p: UserProfile): 'current' | 'past' | null => {
+    const s = perUser.get(p.id);
+    if (s && s.coach_state !== undefined) return s.coach_state ?? null;
+    return coachingOn(p) && p.account_status === 'active' ? 'current' : p.role === 'coach' || coachingOn(p) ? 'past' : null;
+  };
+  const coaches = people.filter((p) => coachState(p) !== null);
+  const coachCounts = coachViewCounts(people, coachState);
   const staff = people.filter((p) => p.role !== 'coach');
-  const coachActive = (p: UserProfile) => coachById.get(p.id)?.coach_status === 'active' && p.account_status === 'active';
+  const coachActive = (p: UserProfile) => coachState(p) === 'current';
 
   const filterPeople = (list: UserProfile[], statusOf: (p: UserProfile) => string = (p) => p.account_status) => {
     const q = query.trim().toLowerCase();
@@ -331,7 +341,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit account" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
                         {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
-                        {coachView === 'past' && isSuper && !isOwnerAcct(p) && p.id !== profile.id && (p.role === 'coach' || p.account_status === 'inactive') && (
+                        {coachState(p) === 'past' && isSuper && !isOwnerAcct(p) && p.id !== profile.id && (p.role === 'coach' || p.account_status === 'inactive') && (
                           <button onClick={() => { setDeleteErr(''); setDeleting(p); }} title="Delete this coach completely" className="p-1 rounded text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
                         )}
                         <button
@@ -365,7 +375,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     </details>
   );
 
-  const renderSearchBar = (createLabel: string, onCreate: () => void) => (
+  const renderSearchBar = (createLabel: string, onCreate: () => void, withStatus = true) => (
     <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-lg p-3">
       <div className="relative flex-1 min-w-[200px]">
         <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -378,11 +388,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
           className="w-full pl-8 pr-3 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-blue-600"
         />
       </div>
-      <select aria-label="Account status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-xs">
-        <option value="">All statuses</option>
-        <option value="active">Active</option>
-        <option value="inactive">Inactive</option>
-      </select>
+      {withStatus && (
+        <select aria-label="Account status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-xs">
+          <option value="">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      )}
       <button onClick={onCreate} className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
         <UserPlus className="w-3.5 h-3.5" /> {createLabel}
       </button>
@@ -475,18 +487,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
 
         {tab === 'coaches' && (
           <>
-            <div className="flex gap-1" role="tablist" aria-label="Coaches">
-              {([['current', 'Current coaches'], ['past', 'Past coaches']] as const).map(([v, label]) => (
+            <div className="flex flex-wrap gap-1" role="tablist" aria-label="Coaches: current, past or all">
+              {([['current', 'Current (active)'], ['past', 'Past (inactive)'], ['all', 'All coaches']] as const).map(([v, label]) => (
                 <button key={v} role="tab" aria-selected={coachView === v} onClick={() => setCoachView(v)}
                   className={`px-3 py-1.5 rounded-md text-xs font-bold ${coachView === v ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-                  {label} ({coaches.filter((p) => coachActive(p) === (v === 'current')).length})
+                  {label} ({coachCounts[v]})
                 </button>
               ))}
             </div>
             {coachView === 'past' && <p className="text-[11px] text-slate-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
             {roleLegend}
-            {renderSearchBar('Create Coach', () => openCreate('coach'))}
-            {renderCoachesTable(filterPeople(coaches.filter((p) => coachActive(p) === (coachView === 'current')), () => ''))}
+            {renderSearchBar('Create Coach', () => openCreate('coach'), false)}
+            {renderCoachesTable(coachesInView(people, coachState, coachView, query))}
             <p className="text-[11px] text-slate-500">
               Admins and Super Admins can also be coaches: use <b>Add Coach role</b> (🎓) in the Admins tab. They keep one account and one login.
             </p>

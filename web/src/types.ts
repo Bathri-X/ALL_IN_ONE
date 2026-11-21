@@ -138,7 +138,9 @@ export interface DashboardStats {
   total_syllabuses: number;
   today_classes: number;
   month_classes: number;
-  per_user: { user_id: string; class_count: number; month_count: number; upcoming_count?: number; syllabus_count: number }[];
+  per_user: { user_id: string; class_count: number; month_count: number; upcoming_count?: number; syllabus_count: number;
+              /** Fix round 1 (2.2): the ONE coach definition (database): Current · Past · null = not a coach. */
+              coach_state?: 'current' | 'past' | null }[];
 }
 
 export const isStaffRole = (role?: AppRole | null) => role === 'admin' || role === 'super_admin';

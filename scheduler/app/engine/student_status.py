@@ -158,6 +158,37 @@ def upcoming_break(student: Dict[str, Any], today: Optional[date] = None) -> Opt
     return min(later, key=lambda b: b["start_date"]) if later else None
 
 
+def timetable_lifecycle(student: Dict[str, Any], month: str) -> Dict[str, Any]:
+    """
+    Clevermate (Fix round 1, issue 4.1): the student's lifecycle in a month's timetable (Output 5, student_schedules), so
+    the Schedule pages can show a student on break as "On break" instead of a regular student with 0 classes owed.
+    "on_break" = a break blocks the student (started and not resumed or cancelled, whatever its expected end — breaks
+    never end by themselves): today, in the current month; on every day, in a future month (back partway = active); on
+    the last day, in a past month. break_end is the expected end the admin gave. An upcoming break inside the month is
+    reported too. Nothing here changes a class or a rule.
+    """
+    first, last = month_bounds(month)
+    today = clock.today()
+    days = [today] if first <= today <= last else ([first, last] if today < first else [last])
+    ref = days[0]
+    out: Dict[str, Any] = {"lifecycle": "active", "break_id": None, "break_start": None, "break_end": None, "break_note": None,
+                           "back_on": None, "upcoming_break_start": None, "upcoming_break_end": None}
+    if not student_breaks(student):
+        return out
+    brk = current_break(student, ref)
+    if brk and all(current_break(student, d) for d in days[1:]):
+        out.update(lifecycle="on_break", break_id=brk.get("break_id"), break_start=brk.get("start_date"),
+                   break_end=brk.get("end_date"), break_note=(brk.get("note") or None))
+        return out
+    if brk:  # a future month the student comes back in (the return is confirmed)
+        out["back_on"] = brk.get("resumed_on")
+        return out
+    nxt = upcoming_break(student, ref)
+    if nxt and (_parse(nxt.get("start_date")) or last) <= last:
+        out.update(upcoming_break_start=nxt.get("start_date"), upcoming_break_end=nxt.get("end_date"))
+    return out
+
+
 def break_notice_days() -> int:
     """MKCA: 2 days. Clevermate (owner, features/06 C3): 72 hours, i.e. 3 days before the expected end."""
     try:

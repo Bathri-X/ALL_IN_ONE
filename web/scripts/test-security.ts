@@ -625,12 +625,40 @@ async function main() {
     const coachRpc = await coachA.client.rpc('admin_dashboard_stats', { p_today: `${thisMonth}-01` });
     check('A Coach cannot read the admin dashboard stats', Boolean(coachRpc.error));
 
-    // Dashboard counts come from the database and count each person once per category
+    // Dashboard counts come from the database and count each person once per category. Fix round 1 (2.2): ONE coach
+    // definition — a Coach account, or anyone whose coaching is on; Current = coaching on + login active, Past = the rest;
+    // an Admin / Super Admin who stopped coaching is not a coach (the old "= every coach profile" counted them).
     const st = await admin1.client.rpc('admin_dashboard_stats', { p_today: `${thisMonth}-01` });
-    const { count: cpCount } = await service.from('coach_profiles').select('user_id', { count: 'exact', head: true });
+    const [{ data: allProfiles }, { data: allCoachProfiles }] = await Promise.all([
+      service.from('profiles').select('id, role, account_status'),
+      service.from('coach_profiles').select('user_id, coach_status'),
+    ]);
+    const coachingOf = new Map((allCoachProfiles || []).map((c: any) => [c.user_id, c.coach_status]));
+    const stateOf = (p: any) => (coachingOf.get(p.id) === 'active' && p.account_status === 'active' ? 'current'
+      : p.role === 'coach' || coachingOf.get(p.id) === 'active' ? 'past' : null);
+    const wantCurrent = (allProfiles || []).filter((p) => stateOf(p) === 'current').length;
+    const wantPast = (allProfiles || []).filter((p) => stateOf(p) === 'past').length;
     const { count: adminCount } = await service.from('profiles').select('id', { count: 'exact', head: true }).in('role', ['admin', 'super_admin']);
-    check('Dashboard Total Coaches = coach profiles (each person counted once)', st.data?.total_coaches === cpCount, `${st.data?.total_coaches} vs ${cpCount}`);
+    check('Dashboard Total Coaches = Current + Past coaches (Admins who stopped coaching are not counted)', st.data?.total_coaches === wantCurrent + wantPast,
+      `${st.data?.total_coaches} vs ${wantCurrent} + ${wantPast}`);
+    check('Dashboard Active / Inactive Coaches = the Coaches tab Current / Past', st.data?.active_coaches === wantCurrent && st.data?.inactive_coaches === wantPast,
+      `${st.data?.active_coaches}/${st.data?.inactive_coaches} vs ${wantCurrent}/${wantPast}`);
+    check('The Coaches tab files each person the same way (per_user.coach_state)', (st.data?.per_user || []).every((u: any) => {
+      const p = (allProfiles || []).find((x) => x.id === u.user_id);
+      return !p || (u.coach_state ?? null) === stateOf(p);
+    }));
     check('Dashboard Active + Inactive Coaches = Total Coaches', st.data?.active_coaches + st.data?.inactive_coaches === st.data?.total_coaches);
+
+    // Fix round 1 (1.1): the re-sync queue is staff-only; a coach can neither read it nor drive it
+    for (const [m, p] of [['GET', '/api/schedule/resync'], ['POST', '/api/schedule/resync/run'], ['POST', '/api/schedule/resync/retry']] as const) {
+      r = await api(m, p, coachA.token, m === 'GET' ? undefined : {});
+      check(`A Coach is refused ${m} ${p} (403)`, r.status === 403, String(r.status));
+    }
+    r = await api('GET', '/api/schedule/resync', admin1.token);
+    check('An Admin sees the re-sync state of every published month', r.status === 200 && Array.isArray(r.json?.months), String(r.status));
+    // …and the engine proxy no longer lets anyone skip Clevermate's student actions (409, says where to do it)
+    r = await api('POST', '/api/schedule/engine/master/students/CMXX/leave', admin1.token, { left_date: '2026-11-30', reason: 'x' });
+    check('The engine proxy refuses a direct Student left (409 managed in Clevermate)', r.status === 409 && r.json?.code === 'managed_in_clevermate', String(r.status));
     check('Dashboard Total Admins also counts Admin + Coach people', st.data?.total_admins === adminCount, `${st.data?.total_admins} vs ${adminCount}`);
 
     // Audit

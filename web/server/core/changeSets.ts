@@ -91,9 +91,14 @@ export async function engineRevertMany(actor: Actor, ids: string[], months: stri
   return enginePost<{ reverted: string[] }>('/api/exceptions/revert-many', { exception_ids: ids, months, user: actor.username || 'Admin' }, actor, 'undo the changes');
 }
 
-/** A previewed change set: every op checked by the engine (dry run) before anything can be applied. */
-export async function previewChangeSet(actor: Actor, kind: ChangeSetKind, title: string, months: string[], input: object, plan: { ops: EngineOp[]; [k: string]: unknown }) {
-  if (plan.ops.length) await engineApplyMany(actor, plan.ops, { kind }, true);
+/**
+ * A previewed change set: every op checked by the engine (dry run) before anything can be applied. `engineCheck: false`
+ * skips the dry run when the very next step is the apply (which checks every op again, all-or-nothing) — one engine
+ * round trip less inside a time-limited request (Fix round 1, 1.1: Convert).
+ */
+export async function previewChangeSet(actor: Actor, kind: ChangeSetKind, title: string, months: string[], input: object, plan: { ops: EngineOp[]; [k: string]: unknown },
+                                       opts: { engineCheck?: boolean } = {}) {
+  if (plan.ops.length && opts.engineCheck !== false) await engineApplyMany(actor, plan.ops, { kind }, true);
   const v = await rpc<{ schedule_version: number }>('live_version', {}).catch(() => ({ schedule_version: null as any }));
   const id = await rpc<string>('change_set_create', {
     p_actor: actor.id, p_kind: kind, p_title: title.slice(0, 300), p_months: [...new Set(months)].sort(),

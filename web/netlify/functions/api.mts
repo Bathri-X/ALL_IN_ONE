@@ -1,5 +1,6 @@
 import { handleApiRequest } from '../../server/apiCore';
 import { securityHeaders } from '../../server/security';
+import { resyncSignature, setResyncKicker } from '../../server/core/resync';
 
 // Same limit as the Express server (express.json limit).
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -27,6 +28,15 @@ export default async (req: Request, context: { ip?: string }): Promise<Response>
     }
   }
   const url = new URL(req.url);
+  // Fix round 1 (1.1): a change to a published month wakes the background function, which re-publishes the month
+  // (up to 15 minutes) — this function answers at once. If background functions are not available, the open page
+  // finishes the queue itself (POST /api/schedule/resync/run).
+  setResyncKicker(async () => {
+    const r = await fetch(new URL('/.netlify/functions/resync-background', url.origin), {
+      method: 'POST', headers: { 'x-clevermate-resync': resyncSignature() }, signal: AbortSignal.timeout(4_000),
+    });
+    if (r.status !== 202) console.warn(`[resync] the background function answered ${r.status}; the open page will finish the re-sync`);
+  });
   const result = await handleApiRequest({
     method: req.method,
     path: url.pathname,
