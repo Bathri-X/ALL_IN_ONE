@@ -241,8 +241,8 @@ export async function copyProject(oldDb: Db, newDb: Db, opt: CopyOptions): Promi
       // Every foreign key must hold
       const fks = await newDb.query(`
         SELECT con.conname, cn.nspname AS cs, cc.relname AS ct, pn.nspname AS ps, pc.relname AS pt,
-               (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord) JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum) AS ccols,
-               (SELECT array_agg(a.attname ORDER BY k.ord) FROM unnest(con.confkey) WITH ORDINALITY k(attnum, ord) JOIN pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.attnum) AS pcols
+               (SELECT array_agg(a.attname::text ORDER BY k.ord) FROM unnest(con.conkey) WITH ORDINALITY k(attnum, ord) JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum) AS ccols,
+               (SELECT array_agg(a.attname::text ORDER BY k.ord) FROM unnest(con.confkey) WITH ORDINALITY k(attnum, ord) JOIN pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.attnum) AS pcols
         FROM pg_constraint con
         JOIN pg_class cc ON cc.oid = con.conrelid JOIN pg_namespace cn ON cn.oid = cc.relnamespace
         JOIN pg_class pc ON pc.oid = con.confrelid JOIN pg_namespace pn ON pn.oid = pc.relnamespace
@@ -250,7 +250,9 @@ export async function copyProject(oldDb: Db, newDb: Db, opt: CopyOptions): Promi
       const copiedKeys = new Set(plan.map((p) => key(p.n)));
       for (const f of fks.rows) {
         if (!copiedKeys.has(`${f.cs}.${f.ct}`)) continue;
-        const cc: string[] = f.ccols, pcs: string[] = f.pcols;
+        // some drivers hand an array of names back as text ("{a,b}")
+        const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : String(v).replace(/^\{|\}$/g, '').split(',').map((x) => x.replace(/^"|"$/g, '')));
+        const cc = asList(f.ccols), pcs = asList(f.pcols);
         const notNull = cc.map((c) => `c.${q(c)} IS NOT NULL`).join(' AND ');
         const match = cc.map((c, i) => `p.${q(pcs[i])} = c.${q(c)}`).join(' AND ');
         const n = num((await newDb.query(`SELECT count(*) AS n FROM ${q(f.cs)}.${q(f.ct)} c WHERE ${notNull} AND NOT EXISTS (SELECT 1 FROM ${q(f.ps)}.${q(f.pt)} p WHERE ${match})`)).rows[0].n);

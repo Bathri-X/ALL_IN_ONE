@@ -17,3 +17,7 @@ scheduler/data/
 scripts/migrate-legacy/reports/
 scripts/migrate-legacy/input/
 *.tsbuildinfo
+
+# Claude Code personal settings
+.claude/settings.local.json
+web/scripts/migrate-legacy/reports/
