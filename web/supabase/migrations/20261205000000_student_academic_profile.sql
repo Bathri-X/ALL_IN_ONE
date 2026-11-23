@@ -211,7 +211,9 @@ begin
                else 'not_recorded'
              end as status,
              (select ac.class_date from public.absence_cases ac
-               where (s.compensation ->> 'case_id') ~* '^[0-9a-f-]{36}$' and ac.id = (s.compensation ->> 'case_id')::uuid) as for_date
+               where (s.compensation ->> 'case_id') ~* '^[0-9a-f-]{36}$' and ac.id = (s.compensation ->> 'case_id')::uuid) as for_date,
+             (select ac.kind from public.absence_cases ac
+               where (s.compensation ->> 'case_id') ~* '^[0-9a-f-]{36}$' and ac.id = (s.compensation ->> 'case_id')::uuid) as case_kind
       from keys k
       left join sess s on s.session_key = k.session_key
       left join rec r on r.session_key = k.session_key
@@ -219,6 +221,9 @@ begin
     ),
     shown as (
       select r.*,
+             -- counts in the attendance %: regular / extra classes, and a make-up of a holiday class (owner, Q82);
+             -- never a make-up of an absence (owner, Q84: the absence stays in the %)
+             ((r.kind in ('regular', 'extra') and r.case_kind is null) or r.case_kind = 'holiday') as in_pct,
              (select coalesce(jsonb_agg(jsonb_build_object(
                         'name', case when coalesce(ct.is_other, bt.kind = 'manual') then 'Other: ' || coalesce(bt.description, bt.name) else bt.name end,
                         'state', case r.status when 'present' then case when bt.finished then 'learned' else 'continuing' end
@@ -236,21 +241,21 @@ begin
                  'date', d, 'time', to_char(t, 'HH24:MI'), 'kind', kind, 'coach', coach, 'label', label, 'status', status,
                  'for_date', for_date, 'topics', topics) order by d, t nulls last), '[]'::jsonb) from shown),
       'counts', (select jsonb_build_object(
-                   'present', count(*) filter (where status = 'present' and kind in ('regular', 'extra')),
-                   'absent', count(*) filter (where status = 'absent' and kind in ('regular', 'extra')),
+                   'present', count(*) filter (where status = 'present' and kind in ('regular', 'extra') and case_kind is null),
+                   'absent', count(*) filter (where status = 'absent' and kind in ('regular', 'extra') and case_kind is null),
                    'compensatory', count(*) filter (where status = 'compensatory'),
                    'waiting', count(*) filter (where status = 'waiting'),
                    'holiday', count(*) filter (where status = 'holiday'),
                    'upcoming', count(*) filter (where status = 'upcoming'),
                    -- real attendance: regular classes present ÷ regular classes held so far (an absence stays in it,
                    -- even after it is made up; holidays, upcoming and not-yet-recorded classes are not in it)
-                   'attendance_pct', case when count(*) filter (where status in ('present', 'absent') and kind in ('regular', 'extra')) = 0 then null
-                                          else round(100.0 * count(*) filter (where status = 'present' and kind in ('regular', 'extra'))
-                                                     / count(*) filter (where status in ('present', 'absent') and kind in ('regular', 'extra'))) end,
+                   'attendance_pct', case when count(*) filter (where in_pct and status in ('present', 'compensatory', 'absent')) = 0 then null
+                                          else round(100.0 * count(*) filter (where in_pct and status in ('present', 'compensatory'))
+                                                     / count(*) filter (where in_pct and status in ('present', 'compensatory', 'absent'))) end,
                    'classes_given', (select count(*) from public.attendance_records r
                                      where r.student_id = p_student and r.status = 'active' and r.class_date between v_from and v_to),
                    'promised', (select quota from public.monthly_quotas mq where mq.student_id = p_student and mq.month = p_month))
-                 from cls_rows)
+                 from shown)
     ));
 end $$;
 

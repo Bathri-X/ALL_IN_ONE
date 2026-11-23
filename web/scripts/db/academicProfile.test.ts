@@ -118,7 +118,11 @@ test('A1–A3: the month from the records — present, absent, holiday, compensa
   const found = await t.service(`select id from public.absence_cases where student_id = $1 and session_key = $2`, [s, absent.key]);
   const caseId = found[0]?.id ?? (await t.service(`insert into public.absence_cases (kind, student_id, session_key, session_id, class_date, status, detected_from)
                                    values ('absence', $1, $2, $3, '2026-09-04', 'rescheduled', 'request') returning id`, [s, absent.key, absent.id]))[0].id;
-  await session(s, '2026-09-09', { status: 'cancelled', cancel: 'holiday' });
+  const holiday = await session(s, '2026-09-09', { status: 'cancelled', cancel: 'holiday' });
+  const holidayCase = (await t.service(`insert into public.absence_cases (kind, student_id, session_key, session_id, class_date, status, detected_from)
+                                        values ('holiday', $1, $2, $3, '2026-09-09', 'rescheduled', 'holiday') returning id`, [s, holiday.key, holiday.id]))[0].id;
+  const holidayMakeUp = await session(s, '2026-09-20', { caseId: holidayCase });
+  await request(holidayMakeUp, { [s]: 'approved' }, [{ topic_id: t1.id }]);
   const makeUp = await session(s, '2026-09-12', { caseId });
   await request(makeUp, { [s]: 'approved' }, [{ topic_id: t3.id }]);
   const present2 = await session(s, '2026-09-16');
@@ -131,17 +135,19 @@ test('A1–A3: the month from the records — present, absent, holiday, compensa
   const rows = p.month.rows.map((r: any) => [r.date, r.status, r.for_date]);
   assert.deepEqual(rows, [
     ['2026-09-02', 'present', null], ['2026-09-04', 'absent', null], ['2026-09-09', 'holiday', null], ['2026-09-12', 'compensatory', '2026-09-04'],
-    ['2026-09-16', 'present', null], ['2026-09-18', 'waiting', null], ['2026-09-23', 'not_recorded', null],
+    ['2026-09-16', 'present', null], ['2026-09-18', 'waiting', null], ['2026-09-20', 'compensatory', '2026-09-09'], ['2026-09-23', 'not_recorded', null],
   ]);
   const topics = (d: string) => p.month.rows.find((r: any) => r.date === d).topics.map((x: any) => `${x.name}:${x.state}`);
   assert.deepEqual(topics('2026-09-02'), [`${t1.name}:learned`, `${t2.name}:continuing`]);
   assert.deepEqual(topics('2026-09-04'), [`${t3.name}:missed`], 'an absent day shows the topics as missed');
   assert.deepEqual(topics('2026-09-18'), [`${t1.name}:waiting`]);
-  // Counts straight from the rows above: present 2 (regular), absent 1, compensatory 1, waiting 1, holiday 1
+  // Counts straight from the rows above: present 2 (regular), absent 1, compensatory 2, waiting 1, holiday 1
   const c = p.month.counts;
-  assert.deepEqual([c.present, c.absent, c.compensatory, c.waiting, c.holiday], [2, 1, 1, 1, 1]);
-  assert.equal(c.attendance_pct, 67, 'regular present ÷ regular held = 2 ÷ 3; the absence stays in it after the make-up');
-  assert.deepEqual([c.classes_given, c.promised], [3, 4], '"3 of 4": present + compensatory of the promised number');
+  assert.deepEqual([c.present, c.absent, c.compensatory, c.waiting, c.holiday], [2, 1, 2, 1, 1]);
+  // Owner Q82 / Q84: the make-up of a HOLIDAY class is still a class, so it counts (2 regular + the holiday make-up = 3
+  // present); the make-up of an ABSENCE does not, and the absence stays in the % → 3 ÷ (3 + 1 absent) = 75
+  assert.equal(c.attendance_pct, 75);
+  assert.deepEqual([c.classes_given, c.promised], [4, 4], '"4 of 4": present + compensatory of the promised number');
   // A future class is "Upcoming"
   const today = (await t.service(`select (public.att_today() + 3)::text d`))[0].d;
   await session(s, today);

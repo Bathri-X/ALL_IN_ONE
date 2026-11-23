@@ -230,14 +230,14 @@ with the default in brackets.**
     plan allows 500 MB). Published months, their baselines and the newest runs are never touched. [Keep everything for
     now; when the database passes 300 MB, keep the newest 3 draft runs and superseded baselines per month and remove older
     ones after showing you the list.]
-81. **Supabase plan.** The forecast after H1b is ~1.75 GB egress a month at 500 students / 20 coaches (free plan: 5 GB);
+81. ✅ ANSWERED 2026-11-23 (owner: free plan) — **Supabase plan.** The forecast after H1b is ~1.75 GB egress a month at 500 students / 20 coaches (free plan: 5 GB);
     Pro adds daily backups and no pausing. [Stay on the free plan; check Supabase → Usage → Egress two days after the
     deploy and at the end of the first full month; move to Pro before real data goes in if you want backups.]
 
 **Ninth round (2026-11-23) — Group I (Student Profile, syllabus, lock timer).** The owner answered every other question in
 chat; all answers are in `docs/features/08_student_profile_and_syllabus.md` §2. One default is still open:
 
-82. **Holiday-cancelled class in the profile's attendance %.** [Shown as "Holiday": not absent, not in the %; its make-up
+82. ✅ ANSWERED 2026-11-23 (owner: "we just rescheduled that; it comes under attendance because that is too a class") — **Holiday-cancelled class in the profile's attendance %.** The holiday class is shown as "Holiday" and is not counted itself, but its make-up counts in the % like a regular class (present or absent). Built. Earlier default: [Shown as "Holiday": not absent, not in the %; its make-up
     shows as Compensatory.]
 
 
@@ -251,4 +251,4 @@ chat; all answers are in `docs/features/08_student_profile_and_syllabus.md` §2.
 
 **Twelfth round (2026-11-23) — Group I, part I3a (profile attendance).**
 
-84. **Two class statuses beyond your list.** (a) A class cancelled for coach leave or by an Admin, which is not a holiday. (b) A past class the coach never submitted. [Shown as **"Cancelled"** and **"Not recorded yet"**. Neither counts in the real attendance %, and Academy tournament / demo classes are shown but not in it either.]
+84. ✅ ANSWERED 2026-11-23 (owner: yes; "attendance is only for the absolute schedule, not for the compensation") — **Two class statuses beyond your list.** "Cancelled" and "Not recorded yet" stay; the make-up of an *absence* is shown but not counted in the %, and the absence stays in it. Built. Original question: (a) A class cancelled for coach leave or by an Admin, which is not a holiday. (b) A past class the coach never submitted. [Shown as **"Cancelled"** and **"Not recorded yet"**. Neither counts in the real attendance %, and Academy tournament / demo classes are shown but not in it either.]
