@@ -11,6 +11,7 @@
     "clean": "node -e \"for (const d of ['dist','server-dist']) require('fs').rmSync(d,{recursive:true,force:true})\"",
     "lint": "tsc --noEmit",
     "db:migrate": "tsx scripts/migrate.ts",
+    "copy:project": "tsx scripts/copy-project.ts",
     "db:reissue-ids": "tsx scripts/reissue-ids.ts",
     "bootstrap": "tsx scripts/bootstrap.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",

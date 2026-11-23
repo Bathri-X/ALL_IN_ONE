@@ -64,6 +64,26 @@ The two old sites keep running untouched until go-live. Never point anything at 
   every published month with the engine. `npm run repair:engine-sync` (dry run unless `--apply`) repairs what a
   cut-off request left behind.
 
+## 3b. Moving to a new Supabase project (same data, e.g. a new region)
+
+1. Create the new project (Singapore), put its values in `web/.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL` = the **Session pooler** string), run `npm run db:migrate`. Do **not** run
+   `bootstrap`: the copy brings the existing accounts.
+2. Add the OLD project's session-pooler string as `OLD_SUPABASE_DB_URL` (and, for the photos, `OLD_SUPABASE_URL` +
+   `OLD_SUPABASE_SERVICE_ROLE_KEY`) to `web/.env`.
+3. `npm run copy:project` — **dry run**: reads both, writes nothing, saves a report of counts in
+   `scripts/migrate-legacy/reports/` (counts only).
+4. Ask everyone to stop saving changes for a few minutes, then `npm run copy:project -- --apply`. One transaction on the
+   new project (all or nothing); the old project is only read. It copies every table of `public` and `scheduler`, the
+   logins (`auth.users`, `auth.identities`: same passwords) and the photo files, and checks every row count and every
+   foreign key before it commits. Old unpublished schedule drafts and old superseded Month-plan versions are left
+   behind (owner Q80). People sign in again once (sessions are not copied).
+5. In the new project's SQL editor: `alter role scheduler_engine with login password '<strong password>';`
+6. Point Render (`SCHEDULER_DB_URL` = pooler string with user `scheduler_engine.<project letters>`) and Netlify (the three
+   Supabase variables; **Clear cache and deploy**) at the new project. Check `npm run check:integrity`.
+7. Keep the old project, untouched, until the new one is checked.
+`--rerun` replaces an earlier copy, and is refused if the new project was changed since. Tests: `scripts/db/copyProject.test.ts`.
+
 ## 4. Import the old data (once, before go-live)
 
 ```bash
