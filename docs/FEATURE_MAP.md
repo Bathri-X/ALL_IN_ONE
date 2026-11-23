@@ -575,16 +575,16 @@ Every Clevermate feature in 07 §1 "must keep" is ✅ today and stays the refere
 
 ## J. Student Profile, syllabus tracking & page-lock timer (owner request 2026-11-23, prompt.md requirement 18, `docs/features/08_student_profile_and_syllabus.md`) — Step 11 / Group I
 
-**Planned 2026-11-23. I1 built 2026-11-23.** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
+**Planned 2026-11-23. I1 and I2 built 2026-11-23.** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
 
 | # | Feature | In Clevermate today | Status | Part |
 |---|---|---|:-:|:-:|
 | J1 | Page-lock timer per page (15 s / 30 s / 1 min / Off), any kind of leaving, server-enforced | I1: Settings → Page locks & PINs → "Lock after leaving" per page (default 30 s, Super Admin, Settings PIN, audited); heartbeat while shown + "left" signal; `lock_check` / `lock_presence` refuse after the timer (423, audited `left_timeout`); two tabs count as left only when neither shows the page; 30 min idle / 8 h kept (`20261203000000_page_lock_timer.sql`, `shared/lockPresence.ts`, `LockGate.tsx`) | ✅ | I1 |
-| J2 | "Finished" tick per topic in Finish class | Topics recorded per class, no finished / continuing | ❌ | I2 |
-| J3 | "Other" in every level with a description shown in the profile | Coach's own manual topics (name only) | ⚠️ | I2 |
-| J4 | Per-student topic status in any order (done / continuing / missed / extra / other), repeat date, curriculum changes recalculate | `student_progress()`: done when approved + logged; % per level | ⚠️ | I2 |
-| J5 | Admin "Mark as learned" + Undo, on the Audit page with Student ID and concept | — | ❌ | I2 |
-| J6 | Level history (start date of the current level) | Level changes only in `audit_logs` | ❌ | I2 |
+| J2 | "Finished" tick per topic in Finish class | I2: tick on every chosen topic (on by default; unticked = "continuing", shown in the class summary); `batch_topics.finished` | ✅ | I2 |
+| J3 | "Other" in every level with a description shown in the profile | I2: fixed "Other" row per level (cannot be deleted / renamed, always last, never counted); Finish class "Other – describe it" (description required); shown under Other in the profile | ✅ | I2 |
+| J4 | Per-student topic status in any order (done / continuing / missed / extra / other), repeat date, curriculum changes recalculate | I2: `syllabus_evidence` / `student_syllabus` (done, waiting, continuing, missed, remaining; extra; Other; removed), computed from the records; `student_progress` follows the same rules | ✅ | I2 |
+| J5 | Admin "Mark as learned" + Undo, on the Audit page with Student ID and concept | I2: `student_topic_marks` + routes (staff; the database refuses coaches); Undo kept as a reversal; audit rows with Student ID, name, concept, level (Audit page → People); simple dialog in the profile until I3b | ✅ | I2 |
+| J6 | Level history (start date of the current level) | I2: `student_level_history`, back-filled from `audit_logs` (else the joining date), a trigger on every level change; `student_level_since()` | ✅ | I2 |
 | J7 | Student Profile open to coaches (academic sections only) + right-side panel from any name | Page for Admins only | ⚠️ | I3a / I3b |
 | J8 | Pie chart + Remaining box for the current level | Progress bar per level ± 1 | ⚠️ | I3b |
 | J9 | Attendance per month: present / absent / compensatory with topics learned and missed; real % and classes given | Class history (official records) | ⚠️ | I3a / I3b |

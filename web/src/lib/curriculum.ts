@@ -6,6 +6,8 @@ export interface CurriculumTopic {
   level_number: number;
   name: string;
   position: number;
+  /** Group I, I2: the fixed "Other" of the level (never counted; the coach describes what was taught). */
+  is_other?: boolean;
 }
 
 export interface CurriculumLevel {
@@ -23,8 +25,31 @@ export interface Curriculum {
 
 /** A topic chosen for a class ("Syllabus Covered"). */
 export type ClassTopic =
-  | { kind: 'curriculum'; topic_id: string | null; name: string; level_number: number; level_name: string }
+  | {
+      kind: 'curriculum'; topic_id: string | null; name: string; level_number: number; level_name: string;
+      /** Group I, I2: unticked = "continuing" (stays in the student's Remaining until a class finishes it). */
+      finished?: boolean;
+      /** Group I, I2: what was taught under "Other" (required for Other). */
+      description?: string | null;
+      is_other?: boolean;
+    }
   | { kind: 'manual'; name: string };
+
+/** How a class topic reads in reports and the one-line summary: "Other: …", "Pins (continuing)". */
+export function topicLabel(t: ClassTopic): string {
+  if (t.kind === 'curriculum' && (t.is_other || t.description)) return `Other: ${t.description || ''}`.trim();
+  if (t.kind === 'curriculum' && t.finished === false) return `${t.name} (continuing)`;
+  return t.name;
+}
+
+/** What set_class_topics / Finish class receive for these topics. */
+export function topicPayload(topics: ClassTopic[]) {
+  return topics.map((t) =>
+    t.kind === 'curriculum' && t.topic_id
+      ? { topic_id: t.topic_id, finished: t.finished !== false, ...(t.description ? { description: t.description } : {}) }
+      : { name: t.name }
+  );
+}
 
 /** A class as shown in reports (no private notes). */
 export interface ClassReport {
@@ -72,12 +97,17 @@ export async function fetchCurriculum(): Promise<Curriculum> {
   const supabase = db();
   const [levels, topics, state] = await Promise.all([
     supabase.from('curriculum_levels').select('level_number, name, updated_at').order('level_number'),
-    supabase.from('curriculum_topics').select('id, level_number, name, position').order('level_number').order('position'),
+    supabase.from('curriculum_topics').select('id, level_number, name, position, is_other').order('level_number').order('position'),
     supabase.from('curriculum_state').select('version, updated_at').eq('id', 1).maybeSingle(),
   ]);
-  for (const r of [levels, topics, state]) if (r.error) throw friendly(r.error);
+  // Before the I2 migration the column does not exist yet: load the curriculum without "Other"
+  let topicRows: { data: any; error: any } = topics;
+  if (topics.error && /is_other/.test(topics.error.message || '')) {
+    topicRows = await supabase.from('curriculum_topics').select('id, level_number, name, position').order('level_number').order('position');
+  }
+  for (const r of [levels, topicRows, state]) if (r.error) throw friendly(r.error);
   const byLevel = new Map<number, CurriculumTopic[]>();
-  for (const t of (topics.data || []) as CurriculumTopic[]) {
+  for (const t of (topicRows.data || []) as CurriculumTopic[]) {
     if (!byLevel.has(t.level_number)) byLevel.set(t.level_number, []);
     byLevel.get(t.level_number)!.push(t);
   }
@@ -122,23 +152,29 @@ export const reorderTopics = (level: number, topicIds: string[], version: number
 // ───────────────────────────── Class topics ─────────────────────────────
 /** Topics saved on one class (owner or Admin / Super Admin). */
 export async function fetchClassTopics(batchId: string): Promise<ClassTopic[]> {
-  const { data, error } = await db()
+  let res: { data: any; error: any } = await db()
     .from('batch_topics')
-    .select('topic_id, kind, name, level_number, level_name, position')
+    .select('topic_id, kind, name, level_number, level_name, position, finished, description')
     .eq('batch_id', batchId)
     .order('position');
-  if (error) throw friendly(error);
-  return ((data || []) as any[]).map((r) =>
+  if (res.error && /finished|description/.test(res.error.message || '')) {
+    // before the I2 migration
+    res = await db().from('batch_topics').select('topic_id, kind, name, level_number, level_name, position').eq('batch_id', batchId).order('position');
+  }
+  if (res.error) throw friendly(res.error);
+  return ((res.data || []) as any[]).map((r) =>
     r.kind === 'manual'
       ? { kind: 'manual', name: r.name }
-      : { kind: 'curriculum', topic_id: r.topic_id, name: r.name, level_number: r.level_number, level_name: r.level_name || '' }
+      : {
+          kind: 'curriculum', topic_id: r.topic_id, name: r.name, level_number: r.level_number, level_name: r.level_name || '',
+          finished: r.finished !== false, description: r.description ?? null, is_other: Boolean(r.description),
+        }
   );
 }
 
 /** Saves the "Syllabus Covered" topics of a class. Returns the summary text stored on the class. */
 export async function saveClassTopics(batchId: string, topics: ClassTopic[]): Promise<string | null> {
-  const payload = topics.map((t) => (t.kind === 'curriculum' && t.topic_id ? { topic_id: t.topic_id } : { name: t.name }));
-  const { data, error } = await db().rpc('set_class_topics', { p_batch_id: batchId, p_topics: payload });
+  const { data, error } = await db().rpc('set_class_topics', { p_batch_id: batchId, p_topics: topicPayload(topics) });
   if (error) throw friendly(error);
   return (data as any)?.topic ?? null;
 }
@@ -150,7 +186,7 @@ export async function copyClassTopics(fromId: string, toId: string): Promise<voi
 
 /** One-line summary stored in the class's Topic field (used by the WhatsApp report, history search…). */
 export function topicSummary(topics: ClassTopic[]): string {
-  const s = topics.map((t) => t.name.trim()).filter(Boolean).join(', ');
+  const s = topics.map((t) => topicLabel(t).trim()).filter(Boolean).join(', ');
   return s.length > 500 ? `${s.slice(0, 499)}…` : s;
 }
 

@@ -84,6 +84,21 @@ Build on all of this. **No second curriculum, attendance, tournament or audit sy
 | S9 | **"Mark as learned" (Admin / Super Admin only, never coaches)**, in the profile. It marks any official topic of any level, or a free concept (which goes to "Other" with its description), as learned without a class. Fields: date (default today, never before the joining date) and an optional note. It shows "Marked learned by <name>, <date>". **Undo** is always possible and is kept as a reversal; nothing is deleted. **Both appear on the Audit page**: Student ID, student name, concept, level, "marked learned" or "undone", who, when. |
 | S10 | **Missed lessons**: an absent day shows the topics that class covered as "missed". They stay in Remaining until learned, in a make-up class, a later class or by an Admin mark. |
 
+**Built (I2, 2026-11-23).**
+- **Migration:** `20261204000000_syllabus_groundwork.sql`:
+  - `curriculum_topics.is_other` (one fixed Other per level);
+  - `batch_topics.finished` and `batch_topics.description`;
+  - `student_level_history` (back-fill + trigger) with `student_level_on()` and `student_level_since()`;
+  - `student_topic_marks` with `syllabus_mark_learned()` and `syllabus_mark_undo()` (audited);
+  - `syllabus_evidence()` and `student_syllabus()`.
+  `set_class_topics`, `copy_class_topics`, `class_report_rows`, the curriculum functions and `student_progress` now
+  follow these rules.
+- **Server:** `GET /api/students/:id/syllabus`, `POST /api/students/:id/syllabus/marks` and
+  `POST /api/students/:id/syllabus/marks/:markId/undo`, all staff.
+- **Screens:** the Finished tick and "Other – describe it" in the topic picker; Other as a fixed row on Curriculum; the
+  Syllabus card with Mark as learned / Undo in the Admin profile; Student ID, concept and level on the Audit page.
+- **Why each choice:** DECISIONS 2026-11-23 (I2).
+
 ### Attendance in the profile (part I3)
 
 | # | Decision |

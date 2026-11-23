@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { Batch, CoachDirectoryEntry, Student, Syllabus, UserProfile, isStaffRole } from '../../types';
-import { ClassReport, fetchClassReports, searchClassReports } from '../../lib/curriculum';
+import { ClassReport, fetchClassReports, searchClassReports, topicLabel } from '../../lib/curriculum';
 import { listCoachDirectory, listStudentNames } from '../../lib/students';
 import { ParsedStudent, StudentIndex, buildStudentIndex, splitStudentNames, wordStartsWith } from '../../lib/studentNames';
 import { addDays, getTodayString, getWeekdayName, parseISODate, timeToMinutes } from '../../lib/dateUtils';
@@ -123,8 +123,8 @@ const StudentReportCard: React.FC<{
             <ul className="list-disc pl-5 space-y-0.5">
               {topics.map((t, i) => (
                 <li key={i} data-report-topic={t.name}>
-                  {t.name}
-                  {t.kind === 'curriculum' ? (
+                  {topicLabel(t)}
+                  {t.kind === 'curriculum' && !(t.is_other || t.description) ? (
                     <span className="ml-1.5 text-[10px] font-bold text-blue-600">L{t.level_number}</span>
                   ) : (
                     <span className="ml-1.5 text-[10px] font-bold text-amber-700">Other</span>
@@ -557,7 +557,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                               <li key={r.id} className="px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
                                 <span className="min-w-0">
                                   <b>{dmy(r.work_date)}</b> · {r.start_time} – {r.end_time} · {displayCoachName(r.coach_name)}
-                                  <span className="block text-slate-600 break-words">{r.topics.length ? r.topics.map((t) => t.name).join(', ') : r.topic}</span>
+                                  <span className="block text-slate-600 break-words">{r.topics.length ? r.topics.map((t) => topicLabel(t)).join(', ') : r.topic}</span>
                                 </span>
                                 <button type="button" onClick={() => setAnchor(r.work_date)} className="text-[11px] font-bold text-blue-700 whitespace-nowrap">Open week</button>
                               </li>

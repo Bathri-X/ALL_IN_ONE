@@ -66,6 +66,9 @@ const LevelCard: React.FC<{
   const [dragId, setDragId] = useState<string | null>(null);
   const [preview, setPreview] = useState<string[] | null>(null);
   const byId = useMemo(() => new Map(level.topics.map((t) => [t.id, t])), [level.topics]);
+  // Group I, I2: "Other" is fixed, always last, never dragged, renamed or deleted
+  const other = level.topics.find((t) => t.is_other);
+  const regularCount = level.topics.filter((t) => !t.is_other).length;
   const shown = (preview ?? order).map((id) => byId.get(id)).filter(Boolean) as CurriculumTopic[];
 
   const start = (e: React.PointerEvent<HTMLButtonElement>, id: string) => {
@@ -124,7 +127,7 @@ const LevelCard: React.FC<{
           <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-900 break-words" data-level-title={level.level_number}>
             Level {level.level_number} – {level.name}
           </h3>
-          <p className="text-[11px] text-slate-500">{level.topics.length} topic{level.topics.length === 1 ? '' : 's'}</p>
+          <p className="text-[11px] text-slate-500">{regularCount} topic{regularCount === 1 ? '' : 's'}{other ? ' + Other' : ''}</p>
         </div>
         {canEdit && (
           <button
@@ -180,6 +183,21 @@ const LevelCard: React.FC<{
             )}
           </li>
         ))}
+        {other && (
+          <li
+            key={other.id}
+            data-topic-id={other.id}
+            data-topic-name="Other"
+            data-topic-other
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm border border-dashed border-amber-300 bg-amber-50/50"
+          >
+            {canEdit && <span className="shrink-0 w-6" aria-hidden />}
+            <span className="shrink-0 w-6 text-right text-xs font-bold text-slate-400">·</span>
+            <span className="flex-1 min-w-0 break-words text-slate-800">
+              Other <span className="text-[11px] text-slate-500">— fixed in every level; the coach describes what was taught; never counted in the percentage</span>
+            </span>
+          </li>
+        )}
       </ol>
 
       {canEdit && (
@@ -249,7 +267,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
     if (!quietRef.current && curRef.current) load(true);
   }, ['curriculum']);
 
-  const orderOf = (l: CurriculumLevel) => localOrder[l.level_number] ?? l.topics.map((t) => t.id);
+  const orderOf = (l: CurriculumLevel) => localOrder[l.level_number] ?? l.topics.filter((t) => !t.is_other).map((t) => t.id);
 
   // ── Confirmation (every change is confirmed before it is published) ──
   const ask = (p: PendingChange) => {
@@ -390,7 +408,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
       .filter((x) => x.show);
   }, [cur, q]);
   const matchCount = q ? entire.reduce((n, x) => n + x.topics.length, 0) : 0;
-  const totalTopics = cur ? cur.levels.reduce((n, l) => n + l.topics.length, 0) : 0;
+  const totalTopics = cur ? cur.levels.reduce((n, l) => n + l.topics.filter((t) => !t.is_other).length, 0) : 0;
 
   return (
     <div className="flex flex-col">

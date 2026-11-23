@@ -4,7 +4,7 @@ import { displayStudentName } from '../../../shared/names';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { Alert, Button, Drawer, Field, Input, Select, Textarea } from '../../components/ui';
 import { TopicPicker } from '../../components/classForm/TopicPicker';
-import { ClassTopic, Curriculum, fetchCurriculum } from '../../lib/curriculum';
+import { ClassTopic, Curriculum, fetchCurriculum, topicPayload } from '../../lib/curriculum';
 import { getSupabase } from '../../lib/supabase';
 import { attendanceApi } from './api';
 import type { ClassSession } from '../sessions/api';
@@ -87,7 +87,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
           class_type: classType,
           homework,
           notes,
-          topics: topics.map((t) => (t.kind === 'curriculum' && t.topic_id ? { topic_id: t.topic_id } : { name: t.name })),
+          topics: topicPayload(topics),
         },
       });
       onDone(r.replaced ? 'Updated — your request is still waiting for approval.' : `Submitted for approval (${present.size} student${present.size > 1 ? 's' : ''}).`);

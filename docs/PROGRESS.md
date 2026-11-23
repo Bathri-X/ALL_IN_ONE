@@ -2,7 +2,101 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
-## Group I — part I1 (page-lock timer) · 2026-11-23 · **waiting for the owner** (1 migration + deploy)
+## Group I — part I2 (syllabus groundwork) · 2026-11-23 · **waiting for the owner** (1 migration + deploy)
+
+> Plan: `docs/features/08_student_profile_and_syllabus.md` §2 S1–S10, T4 · Model: Opus 5.5 (the table recommends Opus
+> 5.5 · xhigh). Local PGlite only. Why each choice: DECISIONS 2026-11-23 (I2). Nothing removed; old reports and class
+> logs unchanged.
+
+**What it does**
+- **Finish class:** each chosen topic has a **Finished** tick, on by default. Untick it when the topic continues next
+  class: the class log then says "Pins (continuing)".
+- **Other:** the tab "Others – Enter Manually" is now **Other – describe it**. Pick the level and write what was taught.
+  The description is required.
+- **Curriculum:** every level has a fixed **Other** row as its last row. It can't be deleted, renamed or dragged, and it
+  never counts.
+- **Per-student status, computed from the records** (any order):
+  - **done**: recorded Finished and the attendance approved, or marked by an Admin; a repeat moves the date to the latest
+    class;
+  - **waiting for approval**;
+  - **continuing**;
+  - **missed**: absent from a class that covered it; the topic stays in Remaining until it is learned;
+  - **remaining**.
+  Also: **extra** topics from other levels (not in the %), **Other** with descriptions, and topics learned and later
+  **removed** from the syllabus.
+- **Curriculum changes:**
+  - an added topic joins Remaining for students at that level only;
+  - a deleted topic leaves the % but stays in its learners' history;
+  - a renamed topic stays done;
+  - a reorder changes nothing.
+- **Mark as learned** (Admin / Super Admin): any official topic of any level, or something else, which goes to Other.
+  - The date is today by default, never before joining and never in the future; there is an optional note.
+  - It shows "marked learned by <name>, <date>". **Undo** keeps the row as undone.
+  - Both appear on the **Audit page** (People) with the Student ID, name, concept and level.
+- **Level history:** back-filled from the level changes in the audit log, otherwise the joining date. Every later level
+  change, by any path, writes a row in the same transaction. Nobody is ever promoted automatically.
+
+**Files**
+- Database: `supabase/migrations/20261204000000_syllabus_groundwork.sql`.
+- Server: `server/routes/overview.ts` (the syllabus, mark and undo routes, all staff).
+- Browser:
+  - `src/lib/curriculum.ts` (`topicLabel`, `topicPayload`; works before the migration too);
+  - `src/components/classForm/TopicPicker.tsx`, `src/features/attendance/FinishClassForm.tsx`,
+    `src/components/curriculum/CurriculumPage.tsx`, `src/components/reports/WeeklyReportsPage.tsx`;
+  - `src/features/students/SyllabusCard.tsx` (new) in `src/pages/StudentProfilePage.tsx`;
+  - `src/pages/AuditPage.tsx`.
+- Budgets: `shared/egressBudgets.ts` (`student_syllabus`, 16 KB).
+- Tests: `scripts/db/syllabus.test.ts` (new, 15).
+- Docs: 08 ("Built (I2)"), FEATURE_MAP J2–J6 ✅, DECISIONS (6), SECURITY_MATRIX (+3 routes), the STUDENT_PROFILE_PROMPT log.
+
+**Tests**
+- New, 15 database tests:
+  - S1 approval needed, waiting, and a rejected student gets nothing;
+  - S10 absent from a scheduled class: missed, then learned later;
+  - S2 any order (Remaining = total − done);
+  - S3 the Finished tick and "(continuing)";
+  - S4 a repeat moves the date;
+  - S5 Other: description required, several per class, never counted, can't be deleted or renamed, always last;
+  - S6 extra;
+  - S7 add, rename, reorder and delete;
+  - S8 + T4: a level change, the history written, the level on a past day;
+  - T4 back-fill: from audited changes with IST dates, otherwise the joining date, once only;
+  - S9: Mark as learned and Undo with the date rules, the audit rows, the Audit page (People), and a coach refused by
+    the database;
+  - browsers can't read the new tables or functions;
+  - old class logs and the old payload unchanged;
+  - egress.
+- **Totals:**
+  - `npm run lint` ✅ · `npm run build` ✅.
+  - `npm run test:offline` ✅: security **42 / 42**, unit **47 / 47**, database **203 / 203** (+15).
+  - Scheduler pytest **377 passed + 1 skipped**.
+  - `npm run test:security`: offline part only. The live part waits for your OK.
+  - `npm run check:integrity` (read-only): the same 3 live-data problems as in Fix round 1, unchanged. FEATURE_MAP J2–J6
+    are ✅. The deployed engine answered **503**, so the engine comparison could not run: Render has not deployed the
+    pushed engine yet, or it is failing.
+
+**Egress.** One student's syllabus is **5.9 KB** with 40 classes of history (budget 16 KB, failing test). It loads only
+when an Admin opens the profile's "Classes & curriculum" tab. Nothing polls. The month forecast is unchanged
+(1.79 GB); the coach profile views come with I3a.
+
+**What I checked in the running app.** I did not check it in a browser, because the migration isn't in the live project
+yet. Checked instead: every rule on a local copy of all migrations, plus `npm run build`.
+
+**What you need to do**
+1. In `web`, run `npm run db:migrate`. It applies I2 together with the waiting ones (H2 … I1). Until then, Finish class and
+   the curriculum work as before, without the tick or Other.
+2. Say "push", then the Netlify deploy. There's no engine change in I2.
+3. Click:
+   - Finish class: pick a topic and untick **Finished**, then use **Other – describe it**.
+   - Curriculum: each level ends with a fixed **Other**.
+   - A student's profile → **Classes & curriculum** → the Syllabus card: statuses, **Mark as learned**, **Undo**.
+   - Audit → People: the mark and the undo with Student ID, concept and level.
+
+**Questions:** none new.
+
+**Next:** stay on **Opus 5.5 · high**, then send `Group I: do part I3a`.
+
+## Group I — part I1 (page-lock timer) · 2026-11-23 · **pushed** (`2235b78`) · waiting for your migration + Render / Netlify deploy
 
 > Plan: `docs/features/08_student_profile_and_syllabus.md` §2 L1–L6 · Model: Opus 5.5 (the table recommends Opus 5.5 ·
 > high). Measured on local PGlite only. Why each choice: DECISIONS 2026-11-23 (I1).

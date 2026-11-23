@@ -47,4 +47,6 @@ export const EGRESS_BUDGETS: Record<string, EgressBudget> = {
   // Group I, I1 — the page-lock timer (08 §3: each heartbeat ≤ 1 KB, at most every third of the timer, only while shown)
   lock_heartbeat: { kb: 1, page: 'A visible locked page, every 5 / 10 / 20 s (server)', source: 'server/routes/locks.ts presence — rpc lock_presence()' },
   lock_status: { kb: 1, page: 'Each locked page opened, sidebar lock icons (server)', source: 'server/routes/locks.ts GET /api/locks — rpc lock_status()' },
+  // Group I, I2 — one student's current-level syllabus (part of the ≤ 50 KB profile answer of I3a)
+  student_syllabus: { kb: 16, page: 'Student Profile → Classes & curriculum (server)', source: 'server/routes/overview.ts GET /api/students/:id/syllabus — rpc student_syllabus()' },
 };

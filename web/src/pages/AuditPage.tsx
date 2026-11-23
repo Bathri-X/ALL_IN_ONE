@@ -201,6 +201,13 @@ export const AuditPage: React.FC = () => {
                         {r.result === 'refused' ? <Badge tone="danger">Refused</Badge> : null}
                         {r.source === 'scheduler' && <Badge tone="neutral">engine</Badge>}
                       </div>
+                      {/* Group I, I2: Mark as learned / Undo — Student ID, concept and level */}
+                      {/^student\.topic_(marked_learned|mark_undone)$/.test(r.action) && r.details && (
+                        <div className="text-xs text-fg mt-0.5">
+                          Student ID {String(r.details.student_code || '—')} · {r.details.other ? 'Other: ' : ''}{String(r.details.concept || '')} · Level {String(r.details.level ?? '')}
+                          {r.details.marked_on ? ` · learned on ${String(r.details.marked_on)}` : ''}{r.details.note ? ` · “${String(r.details.note)}”` : ''}
+                        </div>
+                      )}
                       {r.reason && <div className="text-xs text-fg mt-0.5">{r.result === 'refused' ? 'Why: ' : 'Reason: '}{r.reason}</div>}
                       <Changes c={r.changes} />
                     </div>

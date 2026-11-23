@@ -110,6 +110,51 @@ export const overviewRoutes: RouteDef[] = [
   },
   {
     method: 'GET',
+    path: '/api/students/:id/syllabus',
+    auth: 'staff',
+    summary: 'Group I, I2: the current level syllabus — done / waiting / continuing / missed / remaining (any order), extra, Other, removed, marks',
+    handler: async (ctx) => {
+      if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
+      return ok({ syllabus: await rpc('student_syllabus', { p_actor: ctx.actor.id, p_student: ctx.params.id }) });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/students/:id/syllabus/marks',
+    auth: 'staff',
+    summary: 'Group I, I2: Admin "Mark as learned" — an official topic of any level, or a free concept (goes to Other); audited',
+    handler: async (ctx) => {
+      if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
+      const b = ctx.body || {};
+      const topic = b.topic_id ? String(b.topic_id) : null;
+      if (topic && !UUID.test(topic)) throw new HttpError(400, 'Invalid topic.');
+      const date = b.date ? String(b.date) : null;
+      if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(400, 'The date must be YYYY-MM-DD.');
+      const concept = typeof b.concept === 'string' ? b.concept.slice(0, 400) : null;
+      const note = typeof b.note === 'string' ? b.note.slice(0, 600) : null;
+      if (!topic && !concept?.trim()) throw new HttpError(400, 'Pick a topic or describe what was learned.');
+      const r = await rpc<{ id: string; marked_on: string }>('syllabus_mark_learned', {
+        p_actor: ctx.actor.id, p_student: ctx.params.id, p_topic: topic, p_concept: concept, p_date: date, p_note: note,
+      });
+      return ok({ success: true, id: r.id, marked_on: r.marked_on });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/students/:id/syllabus/marks/:markId/undo',
+    auth: 'staff',
+    summary: 'Group I, I2: undo an Admin "Mark as learned" (kept as a reversal, never deleted); audited',
+    handler: async (ctx) => {
+      if (!UUID.test(ctx.params.id) || !UUID.test(ctx.params.markId)) throw new HttpError(400, 'Invalid id.');
+      const reason = typeof ctx.body?.reason === 'string' ? ctx.body.reason.slice(0, 600) : null;
+      const own = await getAdmin().from('student_topic_marks').select('student_id').eq('id', ctx.params.markId).maybeSingle();
+      if (!own.data || own.data.student_id !== ctx.params.id) throw new HttpError(404, 'This mark does not exist.');
+      await rpc('syllabus_mark_undo', { p_actor: ctx.actor.id, p_mark: ctx.params.markId, p_reason: reason });
+      return ok({ success: true });
+    },
+  },
+  {
+    method: 'GET',
     path: '/api/month-end',
     auth: 'staff',
     summary: 'Month-end close: live counts per step + saved progress',
