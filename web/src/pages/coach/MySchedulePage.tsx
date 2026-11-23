@@ -5,6 +5,7 @@ import { Alert, Badge, Button, Card, EmptyState, FilterBar, PageHeader, Skeleton
 import { ClassSession, clock, sessionsApi } from '../../features/sessions/api';
 import { MonthPicker, monthOf, todayISO } from '../../features/schedule/shared';
 import { downloadApiFile } from '../../lib/download';
+import { StudentName } from '../../features/students/StudentPanel';
 
 /** Coach: my published classes for a month, grouped by day, with a calendar (.ics) download. */
 export const MySchedulePage: React.FC = () => {
@@ -70,7 +71,7 @@ export const MySchedulePage: React.FC = () => {
                     <span className="font-medium text-fg w-20">{clock(s.start_time)}</span>
                     <span className="flex-1 min-w-0 text-fg">
                       {s.batch_label || s.level_name}
-                      <span className="block text-xs text-fg-muted truncate">{s.students.map((x) => `${displayStudentName(x.full_name)}${x.compensation ? ' (C)' : ''}`).join(', ') || 'No students listed'}</span>
+                      <span className="block text-xs text-fg-muted truncate">{s.students.length ? s.students.map((x, i) => <React.Fragment key={x.id}>{i ? ', ' : ''}<StudentName id={x.id}>{displayStudentName(x.full_name)}</StudentName>{x.compensation ? ' (C)' : ''}</React.Fragment>) : 'No students listed'}</span>
                     </span>
                     {s.kind === 'tournament' && <Badge tone="warning">Tournament</Badge>}
                     {s.level_name && <Badge>{s.level_name}</Badge>}

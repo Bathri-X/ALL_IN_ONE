@@ -13,6 +13,7 @@ import { EngineSettings } from '../features/settings/EngineSettings';
 import { AcademyConfigSettings } from '../features/settings/AcademyConfigSettings';
 import { HolidaysPanel } from '../features/absences/HolidaysPanel';
 import { LockGate } from '../features/locks/LockGate';
+import { TournamentTargetsSettings } from '../features/settings/TournamentTargetsSettings';
 
 type Tab = 'academy' | 'academy-config' | 'users' | 'holidays' | 'validation' | 'security' | 'deletion' | 'import' | 'engine';
 
@@ -49,7 +50,7 @@ export const SettingsPage: React.FC = () => {
           { id: 'engine', label: 'Engine rules' },
         ]}
       />
-      {t === 'academy' && <AcademySettings />}
+      {t === 'academy' && <div className="space-y-4"><AcademySettings /><TournamentTargetsSettings /></div>}
       {t === 'academy-config' && <AcademyConfigSettings />}
       {/* Group G: Users = the same account lists as People → Coaches (one component, not a second account system) */}
       {t === 'users' && profile && (

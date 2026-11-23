@@ -22,7 +22,7 @@ import { TIME_ZONES } from '../features/students/StudentForm';
 import { FIELD_LABELS } from '../features/contacts/validation';
 import { searchPeople } from '../features/people/api';
 import { useLockStatus } from '../features/locks/api';
-import { SyllabusCard } from '../features/students/SyllabusCard';
+import { AcademicProfileView } from '../features/students/AcademicProfileView';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -228,7 +228,7 @@ const ProgressTab: React.FC<{ id: string }> = ({ id }) => {
   if (!p) return <Card><Skeleton lines={5} /></Card>;
   return (
     <div className="space-y-4">
-      <SyllabusCard studentId={id} />
+      <AcademicProfileView studentId={id} showHeader={false} />
       <div className="grid md:grid-cols-3 gap-3">
         {p.levels.map((l: any) => {
           const pct = l.total ? Math.round((100 * l.covered) / l.total) : 0;

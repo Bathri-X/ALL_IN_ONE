@@ -108,6 +108,27 @@ Build on all of this. **No second curriculum, attendance, tournament or audit sy
 | A3 | **Holiday-cancelled class** [default, Q82]: shown as "Holiday". It is not absent and not in the percentage. Its make-up shows as Compensatory. |
 | A4 | Every missed class is still owed a make-up through the existing absence and holiday flow, which is unchanged. |
 
+**Built (I3a, 2026-11-23).**
+- **Migration:** `20261205000000_student_academic_profile.sql`:
+  - `student_academic_profile_for()` (server) and `student_academic_profile()` (the signed-in browser);
+  - `student_header_json`, `syllabus_json` (the I2 rules; the coach copy has no Admin notes), `student_month_json` and
+    `student_tournaments_json`;
+  - `level_tournament_targets` with `tournament_targets_get()` / `tournament_targets_save()`.
+- **Server:** `GET /api/students/:id/academic` (`auth: 'user'`), plus `GET` / `PUT /api/settings/tournament-targets`
+  (staff / Super Admin, Settings PIN).
+- **Browser:** `src/features/students/academicProfile.ts` (one shared copy) and Settings → Academy → targets.
+- **Egress (worst case, a busy student):** an open is 20.2 KB (budget 50) and a month change 9.7 KB (budget 15). The
+  month forecast goes from 1.79 to **2.08 GB**.
+- **Why each choice:** DECISIONS 2026-11-23 (I3a).
+
+**Built (I3b, 2026-11-23).** `AcademicProfileView` is the one view:
+- the right-side panel (`StudentPanel`, mounted in the app shell, opened by `StudentName` or `useStudentPanel().open(id)`);
+- the coaches' full page (`CoachStudentPage`: `StudentProfileRoute`);
+- the Admin page's Classes & curriculum tab.
+It shows the header (usernames, FIDE), the syllabus (donut, Remaining box, done, extra, Other, removed, marks, Mark as learned
+and Undo for Admins only), the month list (picker, counts, Compensatory links that jump to the missed class, topics learned /
+continuing / missed) and outside tournaments (list, totals, target bar). Loading, empty and error states; tokens only.
+
 ### Tournaments in the profile (part I3)
 
 | # | Decision |

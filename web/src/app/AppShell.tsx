@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { StudentPanelProvider } from '../features/students/StudentPanel';
 import { ArrowLeft, ChevronDown, KeyRound, Lock, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, X, Monitor } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { COACH_NAV, COLLAPSIBLE_GROUPS, NavItem, STAFF_GROUPS, STAFF_NAV } from './nav';
@@ -171,7 +172,9 @@ export const AppShell: React.FC = () => {
 
       <main className={cx('px-4 sm:px-6 py-5 max-w-7xl mx-auto', !isStaff && 'pb-safe md:pb-5')}>
         <BackBar />
-        <Outlet />
+        <StudentPanelProvider>
+          <Outlet />
+        </StudentPanelProvider>
       </main>
 
       {/* Coach bottom bar (phones) */}

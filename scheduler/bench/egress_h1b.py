@@ -221,6 +221,10 @@ WEB_USAGE = {
     "lock_web_signals": 60,
     "lock_status_loads": 60,
     "lock_identity_share": 0.25,
+    # Group I, I3a (Student Profile, straight to Supabase: no web function, no sign-in lookup): coaches open about 20
+    # profiles a day each (owner), staff 30 more; about 100 month changes a day; sizes = the busy student (worst case)
+    "profile_opens": 430,
+    "profile_month_changes": 100,
 }
 HEADER_KB = 0.6
 
@@ -253,6 +257,8 @@ def web_forecast(web: Dict[str, Any], u: Dict[str, Any] = WEB_USAGE) -> Dict[str
         "page-lock timer (I1)": (0.0, (u["lock_heartbeats"] + u["lock_direct_signals"] + u["lock_web_signals"]) * (kb.get("lock_heartbeat", 0.0) + h)
                                  + u["lock_web_signals"] * u["lock_identity_share"] * 2.9
                                  + u["lock_status_loads"] * (kb.get("lock_status", 0.0) + h)),
+        "Student Profile (I3a)": (0.0, u["profile_opens"] * (kb.get("student_profile_open", 0.0) + h)
+                                  + u["profile_month_changes"] * (kb.get("student_profile_month", 0.0) + h)),
     }
     month = {k: (round(b * 30 / 1024, 1), round(a * 30 / 1024, 1)) for k, (b, a) in rows.items()}
     return {"rows_mb_month": month, "before_mb": round(sum(b for b, _ in month.values()), 1),

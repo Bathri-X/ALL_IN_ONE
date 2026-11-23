@@ -9,6 +9,7 @@ import { DirectEntry } from '../features/attendance/DirectEntry';
 import { ChooseApprovers } from '../features/attendance/ChooseApprovers';
 import { clock } from '../features/sessions/api';
 import { addDays, todayISO } from '../features/schedule/shared';
+import { StudentName } from '../features/students/StudentPanel';
 
 type Tab = 'inbox' | 'direct' | 'reviewed';
 
@@ -223,7 +224,7 @@ const Inbox: React.FC = () => {
                                       })
                                     }
                                   />
-                                  <span className={cx('text-fg', rejected && 'line-through text-fg-muted')}>{displayStudentName(s.full_name)}</span>
+                                  <span className={cx('text-fg', rejected && 'line-through text-fg-muted')}><StudentName id={s.id}>{displayStudentName(s.full_name)}</StudentName></span>
                                 </label>
                                 {isExtra && <Badge tone="warning">not on the schedule</Badge>}
                                 {s.over_quota && <Badge tone="danger" title="This student has already used the month's quota. Approving is allowed; the class is counted as over quota.">over quota</Badge>}

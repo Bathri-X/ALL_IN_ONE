@@ -5,6 +5,7 @@ import { Alert, Badge, Card, EmptyState, FilterBar, PageHeader, ProgressBar, Sea
 import type { Column } from '../../components/ui';
 import { attendanceApi, QuotaRow } from '../../features/attendance/api';
 import { MonthPicker, monthOf, todayISO } from '../../features/schedule/shared';
+import { StudentName } from '../../features/students/StudentPanel';
 
 /** Coach: my students — level, quota remaining this month, last class. No contacts, fees or records. */
 export const MyStudentsPage: React.FC = () => {
@@ -25,7 +26,7 @@ export const MyStudentsPage: React.FC = () => {
 
   const filtered = (rows || []).filter((r) => !q.trim() || r.full_name.toLowerCase().includes(q.trim().toLowerCase()));
   const columns: Column<QuotaRow>[] = [
-    { key: 'name', header: 'Student', render: (r) => <span className="font-medium">{displayStudentName(r.full_name)}{r.student_code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{r.student_code}</span>}</span>, sortValue: (r) => r.full_name },
+    { key: 'name', header: 'Student', render: (r) => <span className="font-medium"><StudentName id={r.student_id}>{displayStudentName(r.full_name)}</StudentName>{r.student_code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{r.student_code}</span>}</span>, sortValue: (r) => r.full_name },
     { key: 'level', header: 'Level', render: (r) => <Badge tone="primary">Level {r.level}</Badge>, sortValue: (r) => r.level },
     {
       key: 'quota',

@@ -11,7 +11,7 @@ import { TodayPage } from './pages/TodayPage';
 import { ApprovalsPage } from './pages/ApprovalsPage';
 import { SchedulePage } from './pages/SchedulePage';
 import { MessagesPage } from './pages/MessagesPage';
-import { StudentProfilePage } from './pages/StudentProfilePage';
+import { StudentProfileRoute } from './pages/CoachStudentPage';
 import { AttendancePage } from './pages/AttendancePage';
 import { FeesPage } from './pages/FeesPage';
 import { AchievementsPage } from './pages/AchievementsPage';
@@ -108,8 +108,9 @@ const AppRoutes: React.FC = () => (
       <Route path="/messages" element={<RequireStaff><MessagesPage /></RequireStaff>} />
       {/* Coaches get the view-only list back (owner Q22): no contacts, fees or records */}
       <Route path="/students" element={<StudentsRoute />} />
-      <Route path="/students/:id" element={<RequireStaff><StudentProfilePage /></RequireStaff>} />
-      <Route path="/students/:id/:tab" element={<RequireStaff><StudentProfilePage /></RequireStaff>} />
+      {/* Group I, I3b: coaches get the academic profile (view only); Admins keep the full 360° page */}
+      <Route path="/students/:id" element={<StudentProfileRoute />} />
+      <Route path="/students/:id/:tab" element={<StudentProfileRoute />} />
       <Route path="/coaches" element={<RequireStaff><CoachesRoute /></RequireStaff>} />
       <Route path="/batches" element={<RequireStaff><BatchesPage /></RequireStaff>} />
       <Route path="/attendance" element={<RequireStaff><AttendancePage /></RequireStaff>} />

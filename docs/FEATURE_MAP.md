@@ -575,7 +575,7 @@ Every Clevermate feature in 07 §1 "must keep" is ✅ today and stays the refere
 
 ## J. Student Profile, syllabus tracking & page-lock timer (owner request 2026-11-23, prompt.md requirement 18, `docs/features/08_student_profile_and_syllabus.md`) — Step 11 / Group I
 
-**Planned 2026-11-23. I1 and I2 built 2026-11-23.** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
+**Planned 2026-11-23. I1, I2, I3a and I3b built 2026-11-23.** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
 
 | # | Feature | In Clevermate today | Status | Part |
 |---|---|---|:-:|:-:|
@@ -585,11 +585,11 @@ Every Clevermate feature in 07 §1 "must keep" is ✅ today and stays the refere
 | J4 | Per-student topic status in any order (done / continuing / missed / extra / other), repeat date, curriculum changes recalculate | I2: `syllabus_evidence` / `student_syllabus` (done, waiting, continuing, missed, remaining; extra; Other; removed), computed from the records; `student_progress` follows the same rules | ✅ | I2 |
 | J5 | Admin "Mark as learned" + Undo, on the Audit page with Student ID and concept | I2: `student_topic_marks` + routes (staff; the database refuses coaches); Undo kept as a reversal; audit rows with Student ID, name, concept, level (Audit page → People); simple dialog in the profile until I3b | ✅ | I2 |
 | J6 | Level history (start date of the current level) | I2: `student_level_history`, back-filled from `audit_logs` (else the joining date), a trigger on every level change; `student_level_since()` | ✅ | I2 |
-| J7 | Student Profile open to coaches (academic sections only) + right-side panel from any name | Page for Admins only | ⚠️ | I3a / I3b |
-| J8 | Pie chart + Remaining box for the current level | Progress bar per level ± 1 | ⚠️ | I3b |
-| J9 | Attendance per month: present / absent / compensatory with topics learned and missed; real % and classes given | Class history (official records) | ⚠️ | I3a / I3b |
-| J10 | Outside tournaments: list with position and award, totals, level target bar (editable targets) | Records page behind the Records PIN | ⚠️ | I3a / I3b |
-| J11 | chess.com / lichess usernames, FIDE IDs and ratings visible to coaches | Admin-only profile / Records | ⚠️ | I3a |
+| J7 | Student Profile open to coaches (academic sections only) + right-side panel from any name | I3a: one fixed-column database answer (`student_academic_profile`, browser → Supabase; route `GET /api/students/:id/academic`, `auth: 'user'`). I3b: right-side panel from names on 6 screens, "Open full page", coaches' full page | ✅ | I3a / I3b |
+| J8 | Pie chart + Remaining box for the current level | I3b: donut (done / remaining, legend, tooltips) + Remaining box in any order; both from one answer | ✅ | I3b |
+| J9 | Attendance per month: present / absent / compensatory with topics learned and missed; real % and classes given | I3a: `student_month_json` (Present, Absent, Compensatory for <date>, Waiting, Holiday, Upcoming; topics learned / continuing / missed; counts, real %, classes given of the promised); month list with Compensatory links, counts, real % and classes given | ✅ | I3a / I3b |
+| J10 | Outside tournaments: list with position and award, totals, level target bar (editable targets) | I3a: `student_tournaments_json` (outside only; totals; target since the level start) + Settings → Academy → targets (Super Admin, audited); I3b: tournaments list with position and award, totals, target bar ("4 of 3 ✓") | ✅ | I3a / I3b |
+| J11 | chess.com / lichess usernames, FIDE IDs and ratings visible to coaches | I3a: in the profile header for coaches and staff (no PIN), never with contacts, fees, notes or evidence | ✅ | I3a |
 | J12 | Performance timeline (month by month) | — | ❌ | I4 |
 
 ## Appendix 1 — MKCA API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)

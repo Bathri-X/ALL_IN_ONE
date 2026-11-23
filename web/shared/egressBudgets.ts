@@ -49,4 +49,7 @@ export const EGRESS_BUDGETS: Record<string, EgressBudget> = {
   lock_status: { kb: 1, page: 'Each locked page opened, sidebar lock icons (server)', source: 'server/routes/locks.ts GET /api/locks — rpc lock_status()' },
   // Group I, I2 — one student's current-level syllabus (part of the ≤ 50 KB profile answer of I3a)
   student_syllabus: { kb: 16, page: 'Student Profile → Classes & curriculum (server)', source: 'server/routes/overview.ts GET /api/students/:id/syllabus — rpc student_syllabus()' },
+  // Group I, I3a — the academic profile (08 §3: one call per open, the selected month only; a month change is one more)
+  student_profile_open: { kb: 50, page: 'Student Profile panel / page, any student name (coaches and staff)', source: 'rpc student_academic_profile() straight from the browser (or GET /api/students/:id/academic)' },
+  student_profile_month: { kb: 15, page: 'Student Profile, another month picked', source: "rpc student_academic_profile(p_parts = '{month}')" },
 };

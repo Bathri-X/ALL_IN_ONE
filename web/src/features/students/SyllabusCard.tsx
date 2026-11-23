@@ -153,7 +153,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 /** Admin "Mark as learned": an official topic of any level, or a free concept (goes to "Other" with its description). */
-const MarkDialog: React.FC<{ s: Syllabus; studentId: string; activeTopicIds: Set<string>; onClose: () => void; onSaved: (msg: string) => void }> = ({ s, studentId, activeTopicIds, onClose, onSaved }) => {
+export const MarkDialog: React.FC<{ s: Syllabus; studentId: string; activeTopicIds: Set<string>; onClose: () => void; onSaved: (msg: string) => void }> = ({ s, studentId, activeTopicIds, onClose, onSaved }) => {
   const [cur, setCur] = useState<Curriculum | null>(null);
   const [level, setLevel] = useState(s.current_level);
   const [topic, setTopic] = useState('');

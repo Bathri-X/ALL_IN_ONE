@@ -135,6 +135,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/settings/engine-policy` | — | — | 🔒 settings | 🔒 settings | Settings → Engine policy: the saved policy and the engine's defaults (golden hour, held seats, churn budget, weights) |
 | `PUT` | `/api/settings/engine-policy` | — | — | 🔒 settings | 🔒 settings | Settings → Engine policy: save (checked by the engine's policy model first; audited before → after) |
 | `PUT` | `/api/settings/fees-module` | — | — | — | 🔒 settings | Settings → Academy: Fees module on / off (hidden when off; no fee data is deleted) |
+| `GET` | `/api/settings/tournament-targets` | — | — | 🔒 settings | 🔒 settings | Group I, I3a: outside-tournament targets per level (T3); 0 / empty = no target |
+| `PUT` | `/api/settings/tournament-targets` | — | — | — | 🔒 settings | Group I, I3a: save the tournament targets per level (Super Admin only; audited before -> after) |
 | `PUT` | `/api/settings/validation` | — | — | 🔒 settings | 🔒 settings | Settings → Validation: the two "Enable Required Details" switches (changes no records; audited) |
 | `GET` | `/api/student-tickets` | — | — | ✓ | ✓ | Action Center → Student changes (date tickets synced first; never duplicated) |
 | `POST` | `/api/student-tickets/:id/decide` | — | — | ✓ | ✓ | Decide a ticket (applies its previewed change set first, if any); preference: apply now / next month / reject |
@@ -143,6 +145,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/student-tickets/:id/undo` | — | — | ✓ | ✓ | Undo a ticket decision (its classes come back; the ticket is open again) |
 | `POST` | `/api/students` | — | — | ✓ | ✓ | Create a student (name, level, batch type, weekly availability required; Clevermate ID given) |
 | `PATCH` | `/api/students/:id` | — | — | ✓ | ✓ | Edit a student (missing required details must be completed on edit) |
+| `GET` | `/api/students/:id/academic` | — | ✓ | ✓ | ✓ | Group I, I3a: the academic Student Profile for coaches and Admins (one database function, fixed columns: no contact, fee, note or evidence data); ?month=YYYY-MM&parts=header,syllabus,month,months,tournaments |
 | `POST` | `/api/students/:id/break` | — | — | ✓ | ✓ | Break: start, expected end, reason → On break, seat freed, schedule kept as the paused schedule |
 | `POST` | `/api/students/:id/break/:breakId/cancel` | — | — | ✓ | ✓ | Cancel a break that should not have been applied (kept in the history as cancelled; the seat comes back if free) |
 | `POST` | `/api/students/:id/break/:breakId/extend` | — | — | ✓ | ✓ | Break: a new expected end (audited) |

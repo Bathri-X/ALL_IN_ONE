@@ -6,6 +6,7 @@ import {
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { Batch, CoachDirectoryEntry, Student, Syllabus, UserProfile, isStaffRole } from '../../types';
 import { ClassReport, fetchClassReports, searchClassReports, topicLabel } from '../../lib/curriculum';
+import { StudentName } from '../../features/students/StudentPanel';
 import { listCoachDirectory, listStudentNames } from '../../lib/students';
 import { ParsedStudent, StudentIndex, buildStudentIndex, splitStudentNames, wordStartsWith } from '../../lib/studentNames';
 import { addDays, getTodayString, getWeekdayName, parseISODate, timeToMinutes } from '../../lib/dateUtils';
@@ -107,7 +108,7 @@ const StudentReportCard: React.FC<{
       </div>
       <dl>
         <Row label="Student Name">
-          <span className="font-bold">{student.student ? displayStudentName(student.student.full_name, student.student.name_keep_exact) : student.name}</span>
+          <span className="font-bold"><StudentName id={student.student?.id}>{student.student ? displayStudentName(student.student.full_name, student.student.name_keep_exact) : student.name}</StudentName></span>
           {student.student?.student_code && <span className="ml-1.5 font-mono text-[10px] text-slate-500">{student.student.student_code}</span>}
           {student.student && <span className="ml-2 text-[11px] font-bold text-slate-500">Level {student.student.level}</span>}
           {student.note && <span className="ml-2 text-[11px] text-slate-500">({student.note})</span>}

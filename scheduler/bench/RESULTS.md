@@ -284,3 +284,4 @@ H1b switched off (as H1 recorded).
   reuses H1b's measured engine numbers, because I1 changed no engine code.
 - 2026-11-23 · I1 / Q83 (Netlify is tight) · heartbeats straight to Supabase: no sign-in lookups and no web function. Timer row
   90 → 43 MB a month; **month total 1.79 GB** (twice the usage: 3.58 GB); ~1,800 extra Netlify calls a month instead of ~69,000.
+- 2026-11-23 · I3a Student Profile · straight to Supabase (no web function): 430 opens a day x 20.2 KB (busy student, worst case) + 100 month changes x 9.7 KB = 292 MB a month. **Month total 2.08 GB** (twice the usage: 4.15 GB).

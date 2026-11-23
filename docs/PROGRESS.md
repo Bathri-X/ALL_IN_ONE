@@ -2,7 +2,92 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
-## Group I — part I2 (syllabus groundwork) · 2026-11-23 · **waiting for the owner** (1 migration + deploy)
+## Group I — part I3 (I3a profile data + coach access, I3b profile screens) · 2026-11-23 · **waiting for the owner** (1 migration + deploy)
+
+> Plan: `docs/features/08_student_profile_and_syllabus.md` §2 P1–P6, A1–A4, T1–T3, §3, §4. I3a ran on Opus 5.5 and I3b on
+> Sonnet 5.5, as the table recommends; you asked for both in one go. Local PGlite only. Why each choice: DECISIONS 2026-11-23 (I3a, I3b).
+
+**What it does**
+- **Click any student's name** (Students list, My students, My schedule, Finish class, Approvals, Weekly reports): a
+  **right-side panel** opens with the student's academic profile. "Open full page" leads to the existing Student Profile page.
+  There is no new page.
+- **Coaches and Admins** both see, for any student:
+  - the header: name, Student ID, level, batch, coach, status, chess.com / lichess usernames, FIDE IDs and ratings;
+  - the **syllabus**: a donut (done vs remaining), the Remaining box (shrinks in any order), done, extra, Other with
+    descriptions, and topics removed later;
+  - the **month**: a picker, then each class as Present · Absent · Compensatory (for <date>, a link to the missed day) ·
+    Waiting for approval · Holiday · Upcoming, with the topics learned / continuing / missed. It also shows the counts, the
+    real attendance %, and classes given "n of promised";
+  - **outside tournaments**: a list with position and awards, totals, and the level target bar ("2 of 5", with ✓ when met).
+- **Coaches** get nothing else: no phones, e-mails, addresses, parents, fees, notes, evidence or action buttons. No PIN is needed.
+- **Admins** keep every tab. On the profile they also get **Mark as learned** and **Undo** (the dialog from I2).
+- **Settings → Academy → Outside-tournament targets** per level (Super Admin edits it; Admins see it; audited). Defaults: Level 3 → 3,
+  Levels 4–7 → 5, Levels 8–10 → 7, Levels 1–2 none.
+
+**Security (the part that matters)**
+- One `SECURITY DEFINER` function builds the answer from a **fixed list of columns**. It never reads contacts, fees,
+  `students.notes`, evidence or record notes, so no caller can receive them.
+- The coach copy also leaves out the joining date and the Admin's mark notes and undo reasons.
+- The tests plant a phone, e-mail, address, parent phones, a fee, an admin note, an evidence link, a record note, a mark
+  note and an undo reason. They check every field of the coach's answer and of the Admin's (no PIN) at any depth.
+- The one coach route, `GET /api/students/:id/academic`, is named in the offline security suite and checked to be
+  read-only with no page lock. Every other `/api/students/:id/*` route is still staff-only.
+- Mark as learned and Undo are refused for coaches by the database; the tables are server-only; the target save is
+  Super Admin only.
+
+**Files**
+- Database: `supabase/migrations/20261205000000_student_academic_profile.sql`.
+- Server: `server/routes/overview.ts` (`/academic`) and `server/routes/settings.ts` (targets).
+- Browser: `src/features/students/` — `academicProfile.ts`, `AcademicProfileView.tsx`, `StudentPanel.tsx` and the
+  `SyllabusCard.tsx` dialog; `src/pages/CoachStudentPage.tsx`; `TournamentTargetsSettings.tsx` in Settings; plus the shell,
+  `App.tsx`, the Admin profile tab and the six name links.
+- Budgets: `shared/egressBudgets.ts` (`student_profile_open` 50 KB, `student_profile_month` 15 KB).
+- Bench: `scheduler/bench/egress_h1b.py` (the profile row).
+- Tests: `scripts/db/academicProfile.test.ts` (new, 7), `scripts/security-offline.ts` (+1 check).
+- Docs: 08, FEATURE_MAP J7–J11 ✅, DECISIONS (6), OPEN_QUESTIONS Q84, SECURITY_MATRIX (+3 routes), RESULTS, the prompt log.
+
+**Tests**
+- New, 7 database tests:
+  - the month from the records: present, absent, holiday, compensatory with its "for" date, waiting, not recorded, upcoming;
+    the counts, the real %, "3 of 4", and the syllabus agreeing;
+  - outside tournaments only, no deleted or academy-tournament record, totals, and the target counted from the level start;
+  - targets: defaults, Super Admin only, audited before → after;
+  - the coach leak test; the Admin-without-Records-PIN test;
+  - who can call it; and the egress test.
+- **Totals:**
+  - `npm run lint` ✅ · `npm run build` ✅.
+  - `npm run test:offline` ✅: security **43 / 43** (+1), unit **47 / 47**, database **210 / 210** (+7).
+  - Scheduler pytest **377 passed + 1 skipped**.
+  - `npm run test:security`: offline part only. The live part waits for your OK.
+  - `npm run check:integrity` (read-only): the same 3 live-data problems as before, unchanged. The engine comparison could
+    not run: the deployed engine answered 503.
+
+**Egress.** Measured on a busy student (26 classes in a month and 50 tournaments):
+- a profile open is **20.2 KB** (budget 50) and a month change **9.7 KB** (budget 15), both with failing tests;
+- the browser calls Supabase directly, so no Netlify function is used (Netlify is tight);
+- with coaches opening about 20 profiles a day each, the **month forecast goes from 1.79 to 2.08 GB** (twice the usage:
+  4.15 GB, over the 4 GB line). Real students have far less history than this worst case.
+
+**What I checked in the running app.** I did not check the screens in a browser: the migrations aren't in the live project
+yet, and running the app locally would use the live database. Checked instead: every rule and number on a local copy of
+all migrations, the type-check, the production build and the security suites. **Please look at the screens on a phone and a
+desktop after the deploy.**
+
+**What you need to do**
+1. Run the migrations (see below). I could not.
+2. Say "push", then the Netlify deploy. Render needs no deploy for I3.
+3. Click, as a **coach**:
+   - My students → a name: the panel opens. Check the usernames, the donut and the Remaining box.
+   - Pick another month, and click a "for <date>" link.
+   - Check there is no phone, e-mail or fee anywhere.
+   As an **Admin**: Students → a name → panel → Mark as learned and Undo, and "Open full page". Then Settings → Academy →
+   the targets (change one as a Super Admin).
+
+**Questions:** Q84, which has a default: two statuses beyond your list ("Cancelled" and "Not recorded yet").
+
+**Next:** **I4** (the performance timeline), on **Sonnet 5.5 · medium**: send `Group I: do part I4`.
+
+## Group I — part I2 (syllabus groundwork) · 2026-11-23 · **pushed** (`10394bf`) · waiting for your migration
 
 > Plan: `docs/features/08_student_profile_and_syllabus.md` §2 S1–S10, T4 · Model: Opus 5.5 (the table recommends Opus
 > 5.5 · xhigh). Local PGlite only. Why each choice: DECISIONS 2026-11-23 (I2). Nothing removed; old reports and class

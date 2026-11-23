@@ -4,6 +4,7 @@ import { displayStudentName } from '../../../shared/names';
 import { PersonPicker } from '../../components/people/PersonPicker';
 import { Alert, Button, Drawer, Field, Input, Select, Textarea } from '../../components/ui';
 import { TopicPicker } from '../../components/classForm/TopicPicker';
+import { StudentName } from '../students/StudentPanel';
 import { ClassTopic, Curriculum, fetchCurriculum, topicPayload } from '../../lib/curriculum';
 import { getSupabase } from '../../lib/supabase';
 import { attendanceApi } from './api';
@@ -138,7 +139,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
               <li key={s.id}>
                 <label className="flex items-center gap-3 rounded-md border border-border px-3 py-2 cursor-pointer hover:bg-surface-muted">
                   <input type="checkbox" className="w-4 h-4 accent-[var(--cm-primary)]" checked={present.has(s.id)} onChange={() => toggle(s.id)} />
-                  <span className="flex-1 text-sm text-fg">{displayStudentName(s.full_name)}</span>
+                  <span className="flex-1 text-sm text-fg"><StudentName id={s.id}>{displayStudentName(s.full_name)}</StudentName></span>
                   {s.compensation && (
                     <span title={`Compensation for ${s.compensation.missed_label || 'a missed class'}`} className="text-xs font-bold rounded-full bg-success-100 text-success-800 px-1.5">C</span>
                   )}

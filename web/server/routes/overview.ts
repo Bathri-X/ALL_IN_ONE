@@ -8,6 +8,7 @@ import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { loadSessions } from './sessions';
 
+const ACADEMIC_PARTS = ['header', 'syllabus', 'month', 'months', 'tournaments'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -106,6 +107,24 @@ export const overviewRoutes: RouteDef[] = [
     handler: async (ctx) => {
       if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
       return ok({ progress: await rpc('student_progress', { p_actor: ctx.actor.id, p_student: ctx.params.id }) });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/students/:id/academic',
+    auth: 'user',
+    summary: 'Group I, I3a: the academic Student Profile for coaches and Admins (one database function, fixed columns: no contact, fee, note or evidence data); ?month=YYYY-MM&parts=header,syllabus,month,months,tournaments',
+    handler: async (ctx) => {
+      if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
+      const month = ctx.query.get('month');
+      if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
+      const raw = ctx.query.get('parts');
+      const parts = raw ? raw.split(',').map((x) => x.trim()).filter(Boolean) : null;
+      if (parts && parts.some((x) => !ACADEMIC_PARTS.includes(x))) throw new HttpError(400, `parts: ${ACADEMIC_PARTS.join(', ')}.`);
+      const profile = await rpc('student_academic_profile_for', {
+        p_actor: ctx.actor.id, p_student: ctx.params.id, p_month: month || null, p_parts: parts,
+      });
+      return ok({ success: true, profile });
     },
   },
   {

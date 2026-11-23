@@ -20,6 +20,27 @@ const optBool = (v: unknown, what: string): boolean | null => {
 
 export const settingsRoutes: RouteDef[] = [
   {
+    method: 'GET',
+    path: '/api/settings/tournament-targets',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Group I, I3a: outside-tournament targets per level (T3); 0 / empty = no target',
+    handler: async (ctx) => ok({ success: true, targets: await rpc('tournament_targets_get', { p_actor: ctx.actor.id }) }),
+  },
+  {
+    method: 'PUT',
+    path: '/api/settings/tournament-targets',
+    auth: 'super_admin',
+    page: 'settings',
+    summary: 'Group I, I3a: save the tournament targets per level (Super Admin only; audited before -> after)',
+    handler: async (ctx) => {
+      const t = ctx.body?.targets;
+      if (!t || typeof t !== 'object' || Array.isArray(t)) throw new HttpError(400, 'Send the targets per level.');
+      const r = await rpc<{ changed: boolean }>('tournament_targets_save', { p_actor: ctx.actor.id, p_targets: t });
+      return ok({ success: true, changed: !!r.changed });
+    },
+  },
+  {
     method: 'PUT',
     path: '/api/settings/academy',
     auth: 'staff',

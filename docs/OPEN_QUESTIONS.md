@@ -248,3 +248,7 @@ chat; all answers are in `docs/features/08_student_profile_and_syllabus.md` §2.
     (10 s at the default 30 s). Assume 3 staff × 2 h a day: about 69,000 extra function calls a month and ~90 MB of
     Supabase egress (already in the 1.84 GB forecast). [Keep 30 s. If the Netlify plan's function allowance is tight, set
     the pages to 1 min, which halves the calls.]
+
+**Twelfth round (2026-11-23) — Group I, part I3a (profile attendance).**
+
+84. **Two class statuses beyond your list.** (a) A class cancelled for coach leave or by an Admin, which is not a holiday. (b) A past class the coach never submitted. [Shown as **"Cancelled"** and **"Not recorded yet"**. Neither counts in the real attendance %, and Academy tournament / demo classes are shown but not in it either.]

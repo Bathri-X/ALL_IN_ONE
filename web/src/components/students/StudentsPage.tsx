@@ -17,6 +17,7 @@ import { LifecycleBadge, StudentActions } from '../../features/students/StudentA
 import { PastStudent, StudentStatus as LifeStatus, lifecycle } from '../../features/students/lifecycle';
 import { FIDE_FORMATS, FIDE_LABELS, formatFideRating } from '../../../shared/fide';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { StudentName } from '../../features/students/StudentPanel';
 import { batchTypeName } from '../../../shared/academyConfig';
 import { fetchLevelNames } from '../../lib/curriculum';
 import { RebuildMonthButton } from '../../features/schedule/RebuildMonthButton';
@@ -327,7 +328,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                 visible.map((s) => (
                   <tr key={s.id} data-student-row={s.full_name} className="border-t border-slate-100 hover:bg-slate-50/60">
                     <td className="px-3 py-2 font-semibold text-slate-900">
-                      {canEdit ? <Link to={`/students/${s.id}`} className="hover:underline">{displayStudentName(s.full_name, s.name_keep_exact)}</Link> : displayStudentName(s.full_name, s.name_keep_exact)}
+                      <StudentName id={s.id}>{displayStudentName(s.full_name, s.name_keep_exact)}</StudentName>
                       {s.student_code && <span className="ml-1.5 font-mono text-[10px] text-slate-500">{s.student_code}</span>}
                       {missingDetails(s).length > 0 && <span className="ml-1.5 text-[10px] rounded bg-amber-50 border border-amber-200 text-amber-800 px-1" title={`Missing: ${missingDetails(s).join(', ')}`}>missing details</span>}
                       {(s.previous_codes || []).length > 0 && <div className="text-[10px] text-slate-400 font-mono">was {(s.previous_codes || []).join(', ')}</div>}
