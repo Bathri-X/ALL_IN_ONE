@@ -9,6 +9,7 @@ import type { RouteContext, RouteDef } from '../core/router';
 import { hashIp, hashToken, isLockKey, LOCK_LABELS, LockKey, newToken } from '../core/locks';
 import { env, getAdmin, rpc, serverClient, supabaseUrl } from '../core/supabase';
 import { appUrl, sendMail } from '../mailer';
+import { LEAVE_TIMER_CHOICES, LeaveSeconds, leaveTimerLabel } from '../../shared/lockTimer';
 
 const pageParam = (ctx: RouteContext): LockKey => {
   if (!isLockKey(ctx.params.page)) throw new HttpError(404, 'Unknown page.');
@@ -67,6 +68,25 @@ export const securityRoutes: RouteDef[] = [
         p_actor: ctx.actor.id, p_page: page, p_new_pin: newPin, p_current_pin: current, p_password_verified: passwordOk, p_ip: ip(ctx), p_ua: ua(ctx),
       });
       return ok({ success: true, message: `${LOCK_LABELS[page]} PIN saved. Everyone must enter the new PIN.` });
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/api/security/locks/:page/timer',
+    auth: 'super_admin',
+    page: 'settings',
+    summary: 'Group I, I1: lock a page this long after leaving it (15 s / 30 s / 1 min / Off); audited before → after',
+    handler: async (ctx) => {
+      const page = pageParam(ctx);
+      const raw = ctx.body?.seconds;
+      const seconds = raw === null || raw === 'off' ? null : Number(raw);
+      if (seconds !== null && !LEAVE_TIMER_CHOICES.includes(seconds as LeaveSeconds)) {
+        throw new HttpError(400, 'Choose 15 seconds, 30 seconds, 1 minute or Off.');
+      }
+      const r = await rpc<{ leave_seconds: number | null; changed: boolean }>('lock_set_leave_timer', {
+        p_actor: ctx.actor.id, p_page: page, p_seconds: seconds, p_ip: ip(ctx), p_ua: ua(ctx),
+      });
+      return ok({ success: true, leave_seconds: r.leave_seconds ?? null, changed: !!r.changed, message: `${LOCK_LABELS[page]}: ${leaveTimerLabel(seconds)}.` });
     },
   },
   {

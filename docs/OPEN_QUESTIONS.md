@@ -240,3 +240,11 @@ chat; all answers are in `docs/features/08_student_profile_and_syllabus.md` §2.
 82. **Holiday-cancelled class in the profile's attendance %.** [Shown as "Holiday": not absent, not in the %; its make-up
     shows as Compensatory.]
 
+
+**Eleventh round (2026-11-23) — Group I, part I1 (page-lock timer).**
+
+83. ~~**Heartbeat calls and the Netlify plan.**~~ **Answered 2026-11-23: Netlify is tight.** Heartbeats now go straight
+    to Supabase (`lock_heartbeat`, ~1,800 Netlify calls a month instead of ~69,000; DECISIONS). Original question: While a locked page is visible it tells the server every third of its timer
+    (10 s at the default 30 s). Assume 3 staff × 2 h a day: about 69,000 extra function calls a month and ~90 MB of
+    Supabase egress (already in the 1.84 GB forecast). [Keep 30 s. If the Netlify plan's function allowance is tight, set
+    the pages to 1 min, which halves the calls.]

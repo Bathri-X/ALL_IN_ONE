@@ -10,6 +10,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createTestDb, TestDb } from './harness';
 import { EGRESS_BUDGETS, EGRESS_SCALE as S } from '../../shared/egressBudgets';
 import { BATCH_COLUMNS, STUDENT_COLUMNS, STUDENT_PICKER_COLUMNS } from '../../shared/readColumns';
@@ -190,4 +191,15 @@ test('H1b: refresh check, Coaches overview, curriculum, sign-in lookup stay with
            (select json_build_object('coach_status', cp.coach_status) from public.coach_profiles cp where cp.user_id = p.id) as coach_profiles
     from public.profiles p where p.id = '${coaches[0]}'`));
   void owner;
+});
+
+test('I1: a page-lock heartbeat and the lock status each stay under 1 KB', async () => {
+  const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+  await t.service(`select public.lock_set_pin($1, 'fees', '258036', null, true, null, null)`, [owner]);
+  await t.service(`select public.lock_set_enabled($1, 'fees', true, null, null)`, [owner]);
+  await t.service(`select public.lock_unlock($1, 'fees', '258036', $2, null, null)`, [admin, sha('egress-fees')]);
+  // PostgREST sends a scalar function's result as JSON ("ok"), a table function's as a JSON array
+  const beat = await t.service<{ n: number }>(`select octet_length(to_json(public.lock_presence($1, 'fees', $2))::text) as n`, [admin, sha('egress-fees')]);
+  check('lock_heartbeat', Number(beat[0].n));
+  check('lock_status', await jsonBytes(`select * from public.lock_status($1, $2::jsonb)`, [admin, JSON.stringify({ fees: sha('egress-fees') })]));
 });

@@ -9,11 +9,15 @@ export class ApiError extends Error {
   }
 }
 
+/** The access token of the last API call: lets a signal sent while the tab closes go out at once (see apiSignal). */
+let lastToken: string | null = null;
+
 /** Calls the server API with the signed-in user's access token (+ page-unlock cookies). */
 export async function apiFetch<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const supabase = getSupabase();
   const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
   const token = data.session?.access_token;
+  lastToken = token ?? null;
 
   let res: Response;
   try {
@@ -50,6 +54,24 @@ export async function apiFetch<T = any>(path: string, init: { method?: string; b
     throw new ApiError(res.ok ? 400 : res.status, payload?.error || `Request failed (${res.status}).`, payload?.code, payload?.details);
   }
   return payload as T;
+}
+
+/**
+ * A fire-and-forget POST that still goes out while the tab is closing or being hidden (fetch keepalive — the beacon
+ * API cannot carry the sign-in). Group I, I1: the "left" signal of a locked page. Nothing waits for the answer; if it
+ * is lost, the page still locks a timer's length after its last heartbeat.
+ */
+export function apiSignal(path: string): void {
+  try {
+    void fetch(path, {
+      method: 'POST',
+      keepalive: true,
+      credentials: 'same-origin',
+      headers: lastToken ? { Authorization: `Bearer ${lastToken}` } : {},
+    }).catch(() => undefined);
+  } catch {
+    /* the browser refused (page already gone): the heartbeat rule covers it */
+  }
 }
 
 /** The server did not answer (time limit, lost connection): the request may or may not have been carried out. */

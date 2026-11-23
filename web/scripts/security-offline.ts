@@ -143,6 +143,12 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   check('Only a Super Admin chooses the approvers', chooser?.auth === 'super_admin');
   const lockAdmin = all.filter((r) => /^\/api\/security\//.test(r.path));
   check('Every /api/security route is Super Admin only', lockAdmin.every((r) => r.auth === 'super_admin'), lockAdmin.filter((r) => r.auth !== 'super_admin').map((r) => r.path).join(', '));
+  // Group I, I1: the lock-after-leaving timer changes only by a Super Admin behind the Settings PIN; the heartbeat that
+  // keeps a shown page open is staff only (a coach or a signed-out browser can never keep a session alive)
+  const timer = all.filter((r) => r.path === '/api/security/locks/:page/timer');
+  check('The page-lock timer is Super Admin only, behind the Settings PIN', timer.length === 1 && timer[0].method === 'PUT' && timer[0].auth === 'super_admin' && timer[0].page === 'settings');
+  const presence = all.filter((r) => r.path === '/api/locks/:page/presence');
+  check('The page-lock heartbeat is staff only', presence.length === 1 && presence[0].auth === 'staff' && !presence[0].page);
   // [method or '*', path pattern] that must never be reachable by a coach.
   const STAFF_ONLY: [string, RegExp][] = [
     ['*', /^\/api\/admin\//],

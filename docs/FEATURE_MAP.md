@@ -565,7 +565,7 @@ Every Clevermate feature in 07 §1 "must keep" is ✅ today and stays the refere
 | I1 | Speed targets of 07 §2 | H1: pages, Action Center, plans after a change, Convert → Preview met (RESULTS.md H1); write steps ~3 s; build targets wait for H3 | ⚠️ | H1 / H3 |
 | I2 | One rule book, every hard rule once; manual edits can't break the never-override rules | H1: never-override list (Q73) on every edit path. H2: `engine_v2/rules` (30 rules), parity 108,566 + 7,960 candidates, 50 differences → Q78 / Q79; wired into the solver in H3 | ⚠️ | H2 / H3 |
 | I3 | Student preferences: ranked times, strictness, wishes, overrides, source | H2: `student_time_prefs` + form section + WhatsApp question + inference (dry run first); coach "classes in a row"; Settings → Engine policy | ✅ | H2 |
-| I4 | Global solver (CP-SAT), order-independent, shadow mode, Engine version switch | H3: `engine_v2/solver` (model, cpsat, place), rule-book check of every placement, Settings → Engine version v1 / shadow / v2, Compare v1 and v2, Build with v2; same answer in any order (tests + benchmark) | ✅ | H3 |
+| I4 | Global solver (CP-SAT), order-independent, shadow mode, Engine version switch | H3 (draft, not reported yet): `engine_v2/solver` (model, cpsat, place), rule-book check of every placement, Settings → Engine version v1 / shadow / v2, Compare v1 and v2, Build with v2. **Switched off** until the H3 report (`shared/features.ts`, DECISIONS 2026-11-23): hidden in Settings, refused by the server | ⚠️ | H3 |
 | I5 | Golden hour, waiting lists, swaps | "Waiting students" list only | ⚠️ | H4 |
 | I6 | Event log + neighbourhood repair | Per-feature change sets | ⚠️ | H5 |
 | I7 | Action Center v2 (global solve, root-cause cards, fix all safe + Undo) | Cards, Find a fix, three tabs, Preview → Save → Undo, levers | ⚠️ | H6 |
@@ -575,11 +575,11 @@ Every Clevermate feature in 07 §1 "must keep" is ✅ today and stays the refere
 
 ## J. Student Profile, syllabus tracking & page-lock timer (owner request 2026-11-23, prompt.md requirement 18, `docs/features/08_student_profile_and_syllabus.md`) — Step 11 / Group I
 
-**Planned 2026-11-23; nothing built yet.** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
+**Planned 2026-11-23. I1 built 2026-11-23.** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
 
 | # | Feature | In Clevermate today | Status | Part |
 |---|---|---|:-:|:-:|
-| J1 | Page-lock timer per page (15 s / 30 s / 1 min / Off), any kind of leaving, server-enforced | Unlock = 30 min idle / 8 h max per person and page | ❌ | I1 |
+| J1 | Page-lock timer per page (15 s / 30 s / 1 min / Off), any kind of leaving, server-enforced | I1: Settings → Page locks & PINs → "Lock after leaving" per page (default 30 s, Super Admin, Settings PIN, audited); heartbeat while shown + "left" signal; `lock_check` / `lock_presence` refuse after the timer (423, audited `left_timeout`); two tabs count as left only when neither shows the page; 30 min idle / 8 h kept (`20261203000000_page_lock_timer.sql`, `shared/lockPresence.ts`, `LockGate.tsx`) | ✅ | I1 |
 | J2 | "Finished" tick per topic in Finish class | Topics recorded per class, no finished / continuing | ❌ | I2 |
 | J3 | "Other" in every level with a description shown in the profile | Coach's own manual topics (name only) | ⚠️ | I2 |
 | J4 | Per-student topic status in any order (done / continuing / missed / extra / other), repeat date, curriculum changes recalculate | `student_progress()`: done when approved + logged; % per level | ⚠️ | I2 |

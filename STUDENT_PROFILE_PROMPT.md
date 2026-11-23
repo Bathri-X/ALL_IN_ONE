@@ -105,3 +105,4 @@ After I4, continue the engine: `Group H: do phase H3` (see `ENGINE_V2_PROMPT.md`
 
 ## Progress log
 - (Claude adds one line per part: date · part · model used · status · key numbers.)
+- 2026-11-23 · I1 page-lock timer · Opus 5.5 · built, waiting for the owner (migration + deploy) · 13 DB + 7 unit tests, offline security 42 / 42; heartbeat 4 B + headers, lock status 0.4 KB; heartbeats straight to Supabase (Q83: ~1,800 Netlify calls a month instead of ~69,000); month forecast 1.75 → 1.79 GB

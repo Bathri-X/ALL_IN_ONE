@@ -66,6 +66,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/contacts/students/:id` | — | — | 🔒 contacts | 🔒 contacts | Save a student's contact details |
 | `POST` | `/api/engine/preferences/infer` | — | — | ✓ | ✓ | Guess preferred times from current routines: dry run first (apply: false), then apply; never over a confirmed answer |
 | `GET` | `/api/engine/rule-book` | — | — | ✓ | ✓ | The rule book in plain words: every hard rule once, with who may override it |
+| `GET` | `/api/engine/shadow` | — | — | ✓ | ✓ | Engine v2 shadow mode: the latest v1 vs v2 comparisons of a month (numbers only; nothing applied) |
+| `POST` | `/api/engine/shadow/run` | — | — | ✓ | ✓ | Compare v1 and v2 for a month now (a queued engine task; poll GET /api/engine/shadow?task=…) |
 | `GET` | `/api/fees/grid` | — | — | 🔒 fees | 🔒 fees | Fee table January–December for a year |
 | `GET` | `/api/fees/history` | — | — | 🔒 fees | 🔒 fees | A student's fee plans and payments |
 | `POST` | `/api/fees/payments` | — | — | 🔒 fees | 🔒 fees | Mark a month paid (or add an instalment) |
@@ -81,6 +83,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/locks` | — | — | ✓ | ✓ | Lock status per page for me |
 | `POST` | `/api/locks/:page/forgot` | — | — | ✓ | ✓ | Forgot PIN: e-mail a reset link to the recovery-owner Super Admin only |
 | `POST` | `/api/locks/:page/lock` | — | — | ✓ | ✓ | Lock a page again now |
+| `POST` | `/api/locks/:page/presence` | — | — | ✓ | ✓ | Group I, I1: the page is shown until now (the moment of leaving; heartbeats go straight to Supabase with a proof); 423 once it was left longer than its timer |
 | `POST` | `/api/locks/:page/unlock` | — | — | ✓ | ✓ | Unlock a page with its PIN (sets an httpOnly per-page cookie) |
 | `POST` | `/api/locks/revoke-all` | — | ✓ | ✓ | ✓ | Sign-out: end all my unlock sessions |
 | `GET` | `/api/month-end` | — | — | ✓ | ✓ | Month-end close: live counts per step + saved progress |
@@ -120,6 +123,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/schedule/upload` | — | — | ✓ (🔒 settings: the master-data Excel) | ✓ (🔒 settings: the master-data Excel) | Excel upload to the engine |
 | `PUT` | `/api/security/locks/:page` | — | — | — | 🔒 settings | Turn a page lock on / off |
 | `POST` | `/api/security/locks/:page/pin` | — | — | — | 🔒 settings | Set / change a page PIN (current PIN or login password) |
+| `PUT` | `/api/security/locks/:page/timer` | — | — | — | 🔒 settings | Group I, I1: lock a page this long after leaving it (15 s / 30 s / 1 min / Off); audited before → after |
 | `GET` | `/api/security/overview` | — | — | — | 🔒 settings | Locks, PIN status, recent access, recovery set-up |
 | `POST` | `/api/security/recover` | — | — | — | ✓ | Reset a page PIN with the e-mailed token (owner signed in) |
 | `POST` | `/api/security/recovery-email` | — | — | — | 🔒 settings | Set the recovery e-mail (owner only) and send a verification link |

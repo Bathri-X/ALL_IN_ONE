@@ -212,6 +212,15 @@ WEB_USAGE = {
     "publishes": 40,                   # one re-sync publish per engine change of a published month
     "dashboard_and_curriculum_kb": 380,  # 10 × Coaches overview + 30 × curriculum
     "idle_reload_share_after": 0.75,   # reloads left once idle tabs check less often (assumption)
+    # Group I, I1 (page-lock timer): 3 staff x 2 h a day with a locked page visible at the default 30 s timer = one
+    # heartbeat every 10 s. Q83 (Netlify is tight): heartbeats, coming back and "another page" go straight to Supabase
+    # (no web function, no sign-in lookup); only "tab hidden / closed" signals (60 a day) go through the web server,
+    # a quarter of them with a sign-in lookup (2.9 KB); lock status when a locked page opens
+    "lock_heartbeats": 2160,
+    "lock_direct_signals": 60,
+    "lock_web_signals": 60,
+    "lock_status_loads": 60,
+    "lock_identity_share": 0.25,
 }
 HEADER_KB = 0.6
 
@@ -240,6 +249,10 @@ def web_forecast(web: Dict[str, Any], u: Dict[str, Any] = WEB_USAGE) -> Dict[str
         "identity lookups": (u["api_identity_lookups"] * 2.9,) * 2,
         "publish lookups": (u["publishes"] * (kb["publish_lookups"] + 3 * h),) * 2,
         "Coaches overview + curriculum": (u["dashboard_and_curriculum_kb"],) * 2,
+        # Group I, I1: did not exist before
+        "page-lock timer (I1)": (0.0, (u["lock_heartbeats"] + u["lock_direct_signals"] + u["lock_web_signals"]) * (kb.get("lock_heartbeat", 0.0) + h)
+                                 + u["lock_web_signals"] * u["lock_identity_share"] * 2.9
+                                 + u["lock_status_loads"] * (kb.get("lock_status", 0.0) + h)),
     }
     month = {k: (round(b * 30 / 1024, 1), round(a * 30 / 1024, 1)) for k, (b, a) in rows.items()}
     return {"rows_mb_month": month, "before_mb": round(sum(b for b, _ in month.values()), 1),
@@ -346,6 +359,8 @@ def main():
     ap.add_argument("--json", default=None)
     ap.add_argument("--calibrate-pg", default=None)
     ap.add_argument("--web-report", default=None, help="sizes from web: EGRESS_REPORT=<file> npx tsx --test scripts/db/egress.test.ts")
+    ap.add_argument("--engine-from", default=None,
+                    help="reuse the engine numbers of an earlier --json report (when only the web side changed) and redo the web forecast")
     ap.add_argument("--side", default=None, help=argparse.SUPPRESS)
     ap.add_argument("--built", default=None, help=argparse.SUPPRESS)
     ap.add_argument("--build-only", default=None, help=argparse.SUPPRESS)
@@ -360,6 +375,25 @@ def main():
     if args.side:
         emit(run_side(args))
         return
+
+    if args.engine_from:
+        with open(args.engine_from, encoding="utf-8") as fh:
+            earlier = json.load(fh)
+        with open(args.web_report, encoding="utf-8") as fh:
+            web = web_forecast(json.load(fh))
+        eng = {k: earlier[k]["forecast"]["engine_month_mb"] for k in ("before", "after")}
+        for k, (b, a) in web["rows_mb_month"].items():
+            print(f"  web - {k:<32} {b:>8} MB -> {a:>8} MB")
+        total = {"before": round((eng["before"] + web["before_mb"]) / 1024, 2), "after": round((eng["after"] + web["after_mb"]) / 1024, 2),
+                 "after_with_twice_the_usage": round(2 * (eng["after"] + web["after_mb"]) / 1024, 2)}
+        print(f"engine month (from {os.path.basename(args.engine_from)}): {eng} MB")
+        print(f"month total (engine + web): {total}")
+        report = {"env": env_info(), "students": args.students, "coaches": args.coaches, "now": NOW,
+                  "engine_from": os.path.basename(args.engine_from), "engine_month_mb": eng, "web_forecast": web, "month_total_gb": total}
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as fh:
+                json.dump(report, fh, indent=2)
+        return report
 
     os.makedirs(args.cache_dir, exist_ok=True)
     built = _built_path(args.cache_dir, args.students, args.coaches, args.seed)

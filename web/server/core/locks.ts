@@ -21,6 +21,12 @@ export const isLockKey = (v: unknown): v is LockKey => typeof v === 'string' && 
 export const cookieName = (page: LockKey) => `cm_unlock_${page}`;
 export const hashToken = (token: string) => createHash('sha256').update(token, 'utf8').digest('hex');
 export const newToken = () => randomBytes(32).toString('base64url');
+/**
+ * Group I, I1 (Q83): the proof a browser sends with its page-lock heartbeat straight to Supabase (lock_heartbeat).
+ * Derived from the unlock token's hash, which never leaves the server, so only the cookie's browser gets it; it can only
+ * keep that session "shown", never unlock. Same formula as public.lock_presence_proof() in the database.
+ */
+export const presenceProof = (tokenHash: string) => createHash('sha256').update(`cm-presence:${tokenHash}`, 'utf8').digest('hex');
 /** IPs are only ever stored hashed (with a server-side pepper), for rate limiting and audit. */
 export const hashIp = (ip?: string | null) =>
   ip ? createHash('sha256').update(`${process.env.IP_HASH_PEPPER || 'clevermate'}:${ip}`).digest('hex').slice(0, 32) : null;

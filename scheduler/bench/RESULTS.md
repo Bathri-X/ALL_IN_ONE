@@ -277,3 +277,10 @@ H1b switched off (as H1 recorded).
 
 ### Progress log
 - 2026-11-23 · H1b · per change 6.0 MB → 43 KB, engine month 7.4 GB → 0.32 GB, total forecast 10.5 GB → 1.75 GB.
+- 2026-11-23 · Group I, I1 (page-lock timer) · web only, engine unchanged. Heartbeat answer 4 B, lock status 0.4 KB (+ ~0.6 KB
+  headers each). New forecast row "page-lock timer (I1)" 0 → 90 MB a month: 2,160 heartbeats + 120 leave / return signals a
+  day, a quarter of them with a sign-in lookup, plus 60 lock-status loads. **Month total 1.75 → 1.84 GB** (twice the usage:
+  3.67 GB, under the 4 GB budget). Run: `python -m bench.egress_h1b --engine-from <H1b report>.json --web-report <EGRESS_REPORT>.json`
+  reuses H1b's measured engine numbers, because I1 changed no engine code.
+- 2026-11-23 · I1 / Q83 (Netlify is tight) · heartbeats straight to Supabase: no sign-in lookups and no web function. Timer row
+  90 → 43 MB a month; **month total 1.79 GB** (twice the usage: 3.58 GB); ~1,800 extra Netlify calls a month instead of ~69,000.

@@ -1,16 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { KeyRound, Lock, Mail, ShieldCheck, Unlock } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, Field, Input, Skeleton, Toggle } from '../../components/ui';
+import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Skeleton, Toggle } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { downloadApiFile } from '../../lib/download';
 import { LOCK_LABELS, notifyLocksChanged } from '../locks/api';
 import type { LockKey } from '../../app/nav';
+import { LEAVE_TIMER_CHOICES } from '../../../shared/lockTimer';
 
 interface LockInfo {
   page: LockKey;
   enabled: boolean;
   pin_set: boolean;
   pin_set_at: string | null;
+  /** Group I, I1: lock this many seconds after leaving the page; null = Off */
+  leave_seconds: number | null;
   updated_at: string;
   updated_by: string | null;
   active_sessions: number;
@@ -25,7 +28,10 @@ const ACTION_TEXT: Record<string, string> = {
   unlock_success: 'Unlocked', unlock_failed: 'Wrong PIN', rate_limited: 'Paused (too many wrong PINs)', lock_enabled: 'Lock turned on',
   lock_disabled: 'Lock turned off', pin_set: 'PIN set', pin_changed: 'PIN changed', pin_reset: 'PIN reset by e-mail',
   pin_change_failed: 'PIN change refused', recovery_requested: 'Reset link requested', recovery_completed: 'Reset completed', recovery_failed: 'Reset link refused',
+  leave_timer_changed: 'Lock-after-leaving time changed', left_timeout: 'Locked after leaving',
 };
+
+const TIMER_TEXT = (s: number) => (s === 60 ? '1 minute' : `${s} seconds`);
 
 /** What each lock covers (shown on its card). */
 const LOCK_SCOPE: Record<LockKey, string> = {
@@ -56,7 +62,7 @@ export const SecuritySettings: React.FC = () => {
   return (
     <div className="space-y-4">
       <Alert tone="info">
-        Each locked page asks for its own 6-digit PIN before showing anything — also for Super Admins. Unlocking lasts while someone keeps working (30 minutes idle, 8 hours at most). Changing a PIN or a lock signs everyone out of that page. The four PINs must all be different. Give a PIN only to the people who should open that page.
+        Each locked page asks for its own 6-digit PIN before showing anything — also for Super Admins. Once someone leaves an unlocked page (another page, another tab or app, minimised or closed), it locks again after its "Lock after leaving" time; coming back sooner keeps it open. Unlocking also ends after 30 minutes without use and 8 hours at most. Changing a PIN or a lock signs everyone out of that page. The four PINs must all be different. Give a PIN only to the people who should open that page.
       </Alert>
       <div className="grid md:grid-cols-2 2xl:grid-cols-4 gap-4">
         {data.locks.map((l) => (
@@ -81,7 +87,23 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const label = LOCK_LABELS[info.page];
+  const leave = info.leave_seconds ?? null;
 
+  const [timerBusy, setTimerBusy] = useState(false);
+  const setTimer = async (value: string) => {
+    setMsg(null);
+    setTimerBusy(true);
+    try {
+      const r = await apiFetch<{ message: string }>(`/api/security/locks/${info.page}/timer`, { method: 'PUT', body: { seconds: value === 'off' ? null : Number(value) } });
+      setMsg({ tone: 'success', text: r.message });
+      notifyLocksChanged();
+      onChanged();
+    } catch (e: any) {
+      setMsg({ tone: 'danger', text: e.message });
+    } finally {
+      setTimerBusy(false);
+    }
+  };
   const toggle = async (enabled: boolean) => {
     setMsg(null);
     if (info.page === 'settings' && enabled && !window.confirm('Turn on the Settings lock? Settings will ask for the Settings PIN straight away — also for you. Make sure you know the PIN.')) return;
@@ -128,6 +150,13 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
       />
       <p className="text-xs text-fg-muted mb-3">{LOCK_SCOPE[info.page]}</p>
       <Toggle checked={info.enabled} disabled={!info.pin_set} onChange={toggle} label={`Lock ${label}`} description={info.pin_set ? `${info.active_sessions} open unlock session(s)` : 'Set a PIN first'} />
+      <Field label="Lock after leaving" htmlFor={`timer-${info.page}`} className="mt-3"
+        hint={leave === null ? 'Off: the page stays open after leaving until 30 minutes without use.' : `Leaving the page (another page, tab or app, minimised or closed) locks it after ${TIMER_TEXT(leave)}. Coming back sooner keeps it open.`}>
+        <Select id={`timer-${info.page}`} value={leave === null ? 'off' : String(leave)} disabled={timerBusy} onChange={(e) => setTimer(e.target.value)}>
+          {LEAVE_TIMER_CHOICES.map((s) => <option key={s} value={String(s)}>{TIMER_TEXT(s)}</option>)}
+          <option value="off">Off</option>
+        </Select>
+      </Field>
       <form onSubmit={savePin} className="mt-4 space-y-2 border-t border-border pt-4">
         <div className="text-sm font-medium text-fg flex items-center gap-1.5">
           <KeyRound className="w-4 h-4" /> {info.pin_set ? 'Change PIN' : 'Set PIN'}

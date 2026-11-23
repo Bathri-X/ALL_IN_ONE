@@ -2,14 +2,112 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
-## Queued — Group I (Step 11: Student Profile, syllabus tracking, page-lock timer) · added 2026-11-23 · after H1b, before H3
+## Group I — part I1 (page-lock timer) · 2026-11-23 · **waiting for the owner** (1 migration + deploy)
 
-> Owner request 2026-11-23. Plan and every owner answer: `docs/features/08_student_profile_and_syllabus.md` · prompts and
-> model per part: `STUDENT_PROFILE_PROMPT.md` · prompt.md requirement 18 · CLAUDE.md rule 5 amended (coach academic
-> profile) · egress budget now 4 GB a month · Q82 open with a default. First part: **I1 (page-lock timer) — Opus 5.5 ·
-> high**, send `Group I: do part I1 from STUDENT_PROFILE_PROMPT.md`. Not multi-branch.
+> Plan: `docs/features/08_student_profile_and_syllabus.md` §2 L1–L6 · Model: Opus 5.5 (the table recommends Opus 5.5 ·
+> high). Measured on local PGlite only. Why each choice: DECISIONS 2026-11-23 (I1).
 
-## Group H — phase H1b (egress + ingress budget) · 2026-11-23 · **waiting for the owner** (deploy only, no migration)
+**What it does.** Each locked page (Contacts, Records, Fees, Settings) has **"Lock after leaving": 15 s / 30 s / 1 min /
+Off, default 30 s**, set by the Super Admin in Settings → Page locks & PINs (behind the Settings PIN, audited before →
+after). Any kind of leaving starts the countdown: another Clevermate page, another tab or app, minimised, or closed. Coming
+back in time keeps the page open, and other pages don't reset or pause it. Two tabs on the same page count as "left" only
+when neither shows it. After the time, the server refuses that page's data (423) and the next visit asks for the PIN. The
+30-minute idle and 8-hour limits stay.
+
+**How.** While a locked page is visible, it sends a heartbeat every third of its timer (5 / 10 / 20 s), plus one signal at
+the moment it is left. Each one sets the unlock session's `last_shown_at` to now. The database rule `lock_left_too_long()`
+sits inside `lock_check()`, which every request for locked data runs, and inside `lock_presence()`, `lock_status()` and the
+Super Admin overview. A session left too long is ended and audited once (`left_timeout`).
+- Coming back late, the page is hidden while the server is asked. The browser never locks on its own, because another tab
+  may have kept the page open.
+- The leave signal is a `fetch` with `keepalive` that carries the sign-in, not `sendBeacon`. sendBeacon cannot carry the
+  sign-in, and a sign-in-free route would be the only public write in the app.
+- **Q83 answered ("Netlify is tight"):** heartbeats, coming back and "another page" now go **straight to Supabase**
+  (`lock_heartbeat`), as the refresh check does. Only "tab hidden / closed" signals still use the web server.
+  - Proof: the server gives the browser a proof per unlocked page, a hash of the unlock token's hash. Only the browser
+    holding the cookie can get it.
+  - The proof works only with the same sign-in, for that page, while the session is live. It can only keep the page
+    shown: it never unlocks anything and never moves the idle timer.
+  - Right after a PIN unlock, the heartbeat waits for the fresh proof.
+  - Result: extra Netlify calls go from about **69,000 to about 1,800 a month**.
+
+**Files**
+- Database: `supabase/migrations/20261203000000_page_lock_timer.sql` and `20261203010000_lock_heartbeat_direct.sql` (Q83),
+  both new.
+- Server: `server/routes/locks.ts` (presence route; the timer and the heartbeat proof in `GET /api/locks` and in the
+  unlock answer), `server/core/locks.ts` (`presenceProof`) and `server/routes/security.ts`
+  (`PUT /api/security/locks/:page/timer`).
+- Shared: `shared/lockTimer.ts` and `shared/lockPresence.ts` (new).
+- Browser: `src/features/locks/LockGate.tsx`, `src/features/locks/api.ts`, `src/lib/api.ts` (`apiSignal`) and
+  `src/features/settings/SecuritySettings.tsx`.
+- Budgets: `shared/egressBudgets.ts` (`lock_heartbeat` and `lock_status`, 1 KB each).
+- Bench: `scheduler/bench/egress_h1b.py` (the I1 row; `--engine-from`).
+- Docs: 08 ("Built (I1)", I1 measured), FEATURE_MAP J1 and I4, DECISIONS (6), SECURITY_MATRIX (+2 routes), RESULTS.md, and
+  the STUDENT_PROFILE_PROMPT log.
+
+**Tests**
+- New, 13 database tests (`scripts/db/lockTimer.test.ts`):
+  - every page starts at 30 s;
+  - only a Super Admin changes a timer, with an audit row; coaches and Admins are refused, browsers can't call it;
+  - after leaving, the page locks: data requests are refused and the end is audited;
+  - coming back in time keeps it open;
+  - other pages don't reset the countdown;
+  - two tabs;
+  - 15 s, 1 min and Off;
+  - a heartbeat never moves the idle timer;
+  - another user's token never counts;
+  - an app from before this change keeps the old rules;
+  - `lock_status` and the overview report each timer;
+  - the server guard answers **423** after the timer, clears the cookie, and still refuses a coach with 403;
+  - Q83, the heartbeat straight from the browser: it needs this session's proof (refused with a wrong proof, the token
+    hash, another sign-in, a coach, another page or signed out), never moves the idle timer, never opens data without
+    the cookie, and finds a page left too long locked.
+- New, 7 unit tests (`server/lib/lockPresence.test.ts`, fake clock):
+  - the heartbeat pace, and only while visible;
+  - one leave signal;
+  - hidden once the time is up;
+  - back in time;
+  - back late: shown again if another tab kept the page open, the PIN screen on 423;
+  - another Clevermate page;
+  - a gate opening in a hidden tab; the back-forward cache; offline.
+- New, 1 egress test and 2 offline security checks.
+- **Totals:**
+  - `npm run lint` ✅ · `npm run build` ✅.
+  - `npm run test:offline` ✅: security **42 / 42** (+2), unit **47 / 47** (+7), database **188 / 188** (+14).
+  - Scheduler pytest **377 passed + 1 skipped** (unchanged).
+  - `npm run test:security`: offline part only (42 / 42). The live part writes test accounts to the live project and
+    waits for your OK.
+  - `npm run check:integrity` (read-only): every security rule ✅. The same 3 live-data problems as in Fix round 1 remain:
+    the 19 Nov manual add of CMS9003 into an Individual class, and CMG1001 (Q74). The engine comparison could not run,
+    because the deployed engine answered 503 / 429. FEATURE_MAP: J1 ✅. I4 (draft H3) is now ⚠️, switched off.
+
+**Egress.** A heartbeat answer is **4 bytes** and the lock status **0.4 KB**, plus about 0.6 KB of headers each (budgets
+1 KB each, failing test). The usage model is 3 staff × 2 h a day on a locked page at 30 s, which is 2,160 heartbeats a
+day. They go straight to Supabase with no sign-in lookups, about 43 MB a month. **Month forecast 1.75 → 1.79 GB** (twice
+the usage: 3.58 GB, under 4 GB). **Netlify: about 1,800 extra function calls a month** (tab hidden / closed only).
+
+**What I checked in the running app.** I did not check it in a browser: the new screens need this migration in the live
+project, and running the app locally uses the live Supabase. Checked instead:
+- every rule on a local copy of all migrations (PGlite);
+- the server's page guard against that database;
+- the browser timing with a fake clock;
+- `npm run build`.
+
+**What you need to do**
+1. In `web`, run `npm run db:migrate`. It applies this migration together with H1b's waiting ones. The tool refused to let
+   me touch the live database, so you run it, or allow it and tell me to. It is safe before the deploy: the app deployed
+   today ignores the new columns.
+2. Deploy: say "push", then Render → Manual Deploy and the Netlify deploy (see H1b below).
+3. Click: Settings → Page locks & PINs. Each card now has "Lock after leaving" (30 s). Unlock Contacts, then open Today
+   for 40 s and come back: it asks for the PIN. Unlock again, switch to another browser tab for 10 s and come back: it
+   stays open. Then open Contacts in two tabs, hide one for a minute while the other stays in front, and come back: it is
+   still open. Recent access on the card shows "Locked after leaving" and "Lock-after-leaving time changed".
+
+**Questions** — Q83 answered (Netlify is tight): heartbeats moved off Netlify, see above. No new questions.
+
+**Next:** switch to **Opus 5.5 · xhigh**, then send `Group I: do part I2`.
+
+## Group H — phase H1b (egress + ingress budget) · 2026-11-23 · **OK by the owner** · committed `8b6f93e` (not pushed: the migrations come first)
 
 > Plan and result: `docs/features/07_engine_v2.md` §4b · numbers: **`scheduler/bench/RESULTS.md` → "H1b"** · Model: Opus 5.5
 > (H1b is not in the phase table's model list; H1's Opus 5.5 · xhigh was used). Synthetic data and local Postgres only —
@@ -46,7 +144,11 @@ reads as SQL on PGlite. **Not checked in a browser**: the Workspace sync, the sl
 deploy (running the app locally would use the live Supabase).
 
 **What you need to do**
-1. Say "commit and push", then Render → Manual Deploy (engine) and the Netlify deploy (web). No migration; either order.
+1. ~~Say "commit and push"~~ — **owner OK 2026-11-23; committed locally as `8b6f93e` (not pushed yet).** H1b itself has no
+   migration, but the commit carries the work waiting before it, and its migrations must be applied **before** the web
+   deploy: `cd web && npm run db:migrate` applies H2's `20261130000000`, the optimisation pass's `20261202000000` and
+   `20261202010000`, the phone rule `20261202020000`, the switched-off H3 table `20261201000000` (empty) and I1's
+   `20261203000000`. Then push, Render → Manual Deploy (engine **before** web), then Netlify.
 2. Two days later: Supabase → Usage → Egress (compare with the 12.5 GB). Render logs: "slow request … KB read" lines;
    Netlify function logs: `{"type":"egress",…}` lines for any web request over 256 KB.
 3. Click: Workspace (coach) → open it twice: the second open is instant. Class log form → Add Batch: students still found by
@@ -96,7 +198,7 @@ phone rule in the database) · scheduler suite 369 passed ✓.
 falls back to the old route by itself); (2) "commit and push", Render Manual Deploy, Netlify deploys; (3) two days later,
 check Supabase → Usage → Egress.
 
-## Group H — phase H2 (preferences, one rule book, parity test) · 2026-11-22 · **waiting for the owner**
+## Group H — phase H2 (preferences, one rule book, parity test) · 2026-11-22 · **OK by the owner 2026-11-23** · in commit `8b6f93e`
 
 > Plan: `docs/features/07_engine_v2.md` §5 H2 · parity report: **`docs/features/07_H2_parity.md`** · Model: Opus 5.5.
 > **Today's engine answers nothing differently** (the rule book is not wired into v1 yet — DECISIONS).

@@ -5,7 +5,7 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import {
-  clearUnlockCookie, cookieName, hashIp, hashToken, isLockKey, LOCK_KEYS, LOCK_LABELS, LockCheck, LockKey, LockStore, newToken, unlockCookie,
+  clearUnlockCookie, cookieName, hashIp, hashToken, isLockKey, LOCK_KEYS, LOCK_LABELS, LockCheck, LockKey, LockStore, newToken, presenceProof, unlockCookie,
 } from '../core/locks';
 import { rpc } from '../core/supabase';
 import { appUrl, sendMail } from '../mailer';
@@ -37,8 +37,15 @@ export const lockRoutes: RouteDef[] = [
         const tok = ctx.cookies[cookieName(p)];
         if (tok) tokens[p] = hashToken(tok);
       }
-      const rows = await rpc<{ page_key: LockKey; enabled: boolean; unlocked: boolean; expires_at: string | null }[]>('lock_status', { p_user: ctx.actor.id, p_tokens: tokens });
-      return ok({ locks: (rows || []).map((r) => ({ page: r.page_key, enabled: r.enabled, unlocked: r.unlocked, expires_at: r.unlocked && r.enabled ? r.expires_at : null })) });
+      const rows = await rpc<{ page_key: LockKey; enabled: boolean; unlocked: boolean; expires_at: string | null; leave_seconds: number | null }[]>('lock_status', { p_user: ctx.actor.id, p_tokens: tokens });
+      return ok({
+        locks: (rows || []).map((r) => ({
+          page: r.page_key, enabled: r.enabled, unlocked: r.unlocked, expires_at: r.unlocked && r.enabled ? r.expires_at : null,
+          leave_seconds: r.leave_seconds ?? null,
+          // Q83: the heartbeat goes straight to Supabase with this proof (only for an unlocked page with a timer)
+          proof: r.unlocked && r.enabled && r.leave_seconds && tokens[r.page_key] ? presenceProof(tokens[r.page_key]) : null,
+        })),
+      });
     },
   },
   {
@@ -56,7 +63,22 @@ export const lockRoutes: RouteDef[] = [
       });
       if (r.open) return ok({ success: true, open: true });
       ctx.setCookies.push(unlockCookie(page, token));
-      return ok({ success: true, expires_at: r.expires_at });
+      return ok({ success: true, expires_at: r.expires_at, proof: presenceProof(hashToken(token)) });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/locks/:page/presence',
+    auth: 'staff',
+    summary: 'Group I, I1: the page is shown until now (the moment of leaving; heartbeats go straight to Supabase with a proof); 423 once it was left longer than its timer',
+    handler: async (ctx) => {
+      const page = pageParam(ctx);
+      const tok = ctx.cookies[cookieName(page)];
+      const r = await rpc<string>('lock_presence', { p_user: ctx.actor.id, p_page: page, p_token_hash: tok ? hashToken(tok) : null });
+      if (r === 'open') return ok({ success: true, open: true });
+      if (r === 'ok') return ok({ success: true });
+      if (tok) ctx.setCookies.push(clearUnlockCookie(page));
+      throw new HttpError(423, `${LOCK_LABELS[page]} is locked. Enter the PIN to continue.`, 'page_locked', { page });
     },
   },
   {

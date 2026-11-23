@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
+import { ApiError, apiFetch, apiSignal } from '../../lib/api';
+import { getSupabase } from '../../lib/supabase';
 import type { LockKey } from '../../app/nav';
 
 export interface LockStatus {
@@ -8,6 +9,10 @@ export interface LockStatus {
   /** True when the current user has a valid unlock session for this page (or the lock is off). */
   unlocked: boolean;
   expires_at: string | null;
+  /** Group I, I1: lock this many seconds after leaving the page (15 / 30 / 60); null = Off. */
+  leave_seconds: number | null;
+  /** Q83: proof for the heartbeat straight to Supabase (unlocked pages with a timer only). */
+  proof?: string | null;
 }
 
 export const LOCK_LABELS: Record<LockKey, string> = {
@@ -28,6 +33,30 @@ export async function unlockPage(page: LockKey, pin: string): Promise<{ expires_
 
 export async function relockPage(page: LockKey): Promise<void> {
   await apiFetch(`/api/locks/${page}/lock`, { method: 'POST' });
+}
+
+/**
+ * Group I, I1: the page is shown now (heartbeat / coming back). Rejects with ApiError 423 once it was left too long.
+ * Q83 (Netlify is tight): with a proof it goes straight to Supabase (lock_heartbeat), no web function involved; the
+ * server route is the fallback (no proof yet, e.g. a page unlocked before this change).
+ */
+export async function sendPresence(page: LockKey, proof?: string | null): Promise<void> {
+  const supabase = getSupabase();
+  if (proof && supabase) {
+    const { data, error } = await supabase.rpc('lock_heartbeat', { p_page: page, p_proof: proof });
+    if (error) throw new ApiError(0, error.message || 'The heartbeat did not go through.', 'network');
+    if (data === 'locked') {
+      window.dispatchEvent(new CustomEvent('cm:page-locked', { detail: page }));
+      throw new ApiError(423, `${LOCK_LABELS[page]} is locked. Enter the PIN to continue.`, 'page_locked', { page });
+    }
+    return;
+  }
+  await apiFetch(`/api/locks/${page}/presence`, { method: 'POST' });
+}
+
+/** Group I, I1: the page is being left (another page, tab hidden, closed) — the countdown starts now. Fire-and-forget. */
+export function sendLeft(page: LockKey): void {
+  apiSignal(`/api/locks/${page}/presence`);
 }
 
 export async function requestPinRecovery(page: LockKey): Promise<{ message: string }> {

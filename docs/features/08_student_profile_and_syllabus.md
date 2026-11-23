@@ -46,6 +46,18 @@ Build on all of this. **No second curriculum, attendance, tournament or audit sy
 | L5 | When the countdown ends, the page is locked for that person, and the next visit asks for its PIN. The existing 30-minute idle and 8-hour limits stay. |
 | L6 | **The server enforces it**, not only the browser: a request for that page's data after the time is refused with 423 and the PIN screen. |
 
+**Built (I1, 2026-11-23).**
+- **Database:** `page_locks.leave_seconds` (15 / 30 / 60 / null = Off, default 30) and `page_unlock_sessions.last_shown_at`.
+  `lock_left_too_long()` holds the rule, and `lock_check()`, `lock_presence()`, `lock_status()` and `security_overview()`
+  all use it. `lock_set_leave_timer()` is Super Admin only and audited (migration `20261203000000_page_lock_timer.sql`).
+- **Server:** `POST /api/locks/:page/presence` (staff) and `PUT /api/security/locks/:page/timer` (Super Admin + Settings
+  PIN). `GET /api/locks` now carries each page's timer.
+- **Browser:** `shared/lockPresence.ts` (timing, unit-tested), wired by `features/locks/LockGate.tsx`. Settings → Page
+  locks & PINs → "Lock after leaving".
+- **Q83 (Netlify is tight):** heartbeats go straight to Supabase (`lock_heartbeat(page, proof)`,
+  `20261203010000_lock_heartbeat_direct.sql`). Only "tab hidden / closed" uses the web server.
+- **Why each choice:** DECISIONS 2026-11-23 (I1).
+
 ### Student Profile (parts I3 and I4)
 
 | # | Decision |
@@ -120,6 +132,10 @@ and this group must keep the total under 4 GB.
   on local Postgres only.
 - Re-run the H1b forecast with coaches opening about 20 profiles a day each, and report the new month total, which must
   stay **under 4 GB**.
+- **I1 measured (local PGlite):** a heartbeat answer is 4 bytes and the lock status 0.4 KB, plus about 0.6 KB of headers
+  per call. Budgets: `lock_heartbeat` 1 KB, `lock_status` 1 KB. The month forecast goes from 1.75 to **1.79 GB** (heartbeats
+  straight to Supabase, Q83). Usage model: 3 staff × 2 h a day on a locked page at the default 30 s timer, which is
+  2,160 heartbeats a day. Twice the usage gives 3.58 GB. Netlify: about 1,800 extra calls a month. Source: `scheduler/bench/egress_h1b.py --engine-from`.
 
 ---
 
