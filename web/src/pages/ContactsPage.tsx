@@ -7,7 +7,7 @@ import type { Column } from '../components/ui';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch, ApiError } from '../lib/api';
 import { getSupabase } from '../lib/supabase';
-import { contactErrors, ContactKind, EmergencyContact, FIELD_LABELS, REQUIRED, resizeImage } from '../features/contacts/validation';
+import { contactErrors, ContactKind, EmergencyContact, emailSuggestion, FIELD_LABELS, REQUIRED, resizeImage } from '../features/contacts/validation';
 
 type Tab = 'students' | 'coaches';
 
@@ -237,9 +237,16 @@ const ContactForm: React.FC<{ kind: ContactKind; row: Row; required: boolean; on
     }
   };
 
+  // a field is checked as soon as you leave it (it used to wait for Save)
   const input = (k: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <Field label={label} htmlFor={`cf-${k}`} required={isReq(k)} error={err(k)}>
-      <Input id={`cf-${k}`} value={f[k] ?? ''} onChange={(e) => set(k, e.target.value)} invalid={Boolean(err(k))} {...props} />
+      <Input id={`cf-${k}`} value={f[k] ?? ''} onChange={(e) => set(k, e.target.value)} onBlur={() => setTouched(true)} invalid={Boolean(err(k))} {...props} />
+      {k === 'email' && !err(k) && emailSuggestion(f.email) && (
+        <p className="mt-1 text-xs text-warning-800">
+          Did you mean <span className="font-medium">{emailSuggestion(f.email)}</span>?{' '}
+          <button type="button" className="underline font-medium" onClick={() => set('email', emailSuggestion(f.email))}>Use it</button>
+        </p>
+      )}
     </Field>
   );
 

@@ -7,6 +7,7 @@ import { apiFetch } from '../../lib/api';
 import { displayCoachName } from '../../../shared/names';
 import { useAcademyConfig } from '../academy/api';
 import { EngineExplained } from './EngineExplained';
+import { EnginePolicySettings } from './EnginePolicySettings';
 import { engine } from '../schedule/engineApi';
 import { EngineView, useEngine } from '../schedule/useEngine';
 import { rebuildMonth } from '../schedule/rebuild';
@@ -22,6 +23,7 @@ export const EngineSettings: React.FC = () => (
   <div className="space-y-4">
     <SettingsEditor />
     <PriorityMatrix />
+    <EnginePolicySettings />
     <EngineExplained />
   </div>
 );

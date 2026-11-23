@@ -48,6 +48,41 @@ test('publish_class_sessions: service role only, upsert, roster, cancel missing'
   assert.equal((await t.service(`select count(*)::int n from public.class_sessions where session_key = 'K9'`))[0].n, 0);
 });
 
+test('a re-publish writes only what changed (unchanged classes and student lists are left as they are)', async () => {
+  const pub = async (json: string) => (await t.service(`select public.publish_class_sessions('2026-10', $1::jsonb) r`, [json]))[0].r;
+  const row = async () => (await t.service(`select status, start_time::text st, published_at::text pat, xmin::text x from public.class_sessions where session_key = 'K20'`))[0];
+  const roster = async () => (await t.service(`select string_agg(css.student_id::text || ':' || css.xmin::text, ',' order by css.student_id) r from public.class_session_students css join public.class_sessions cs on cs.id = css.session_id where cs.session_key = 'K20'`))[0].r;
+  let r = await pub(sessions('K20', coachA, [s1, s2], '2026-10-06'));
+  assert.equal(r.changed, 1);
+  assert.equal(r.rosters_changed, 1);
+  const first = await row();
+  const firstRoster = await roster();
+  // the same month again: nothing is rewritten, the counts are the same as before
+  r = await pub(sessions('K20', coachA, [s1, s2], '2026-10-06'));
+  assert.equal(r.sessions, 1);
+  assert.equal(r.changed, 0);
+  assert.equal(r.rosters_changed, 0);
+  assert.deepEqual(await row(), first, 'the class row is untouched (same version, same published_at)');
+  assert.equal(await roster(), firstRoster, 'the student list is untouched');
+  // one student moved out: only the list changes
+  r = await pub(sessions('K20', coachA, [s1], '2026-10-06'));
+  assert.equal(r.changed, 0);
+  assert.equal(r.rosters_changed, 1);
+  assert.equal((await roster())!.split(',').length, 1);
+  // a new time: the class changes
+  r = await pub(JSON.stringify(JSON.parse(sessions('K20', coachA, [s1], '2026-10-06')).map((x: any) => ({ ...x, start_time: '18:00' }))));
+  assert.equal(r.changed, 1);
+  assert.equal((await row()).st, '18:00:00');
+  // gone from the engine → cancelled; back again → scheduled again
+  await pub(sessions('K21', coachA, [s2], '2026-10-07'));
+  assert.equal((await row()).status, 'cancelled');
+  r = await pub(JSON.stringify(JSON.parse(sessions('K20', coachA, [s1], '2026-10-06')).map((x: any) => ({ ...x, start_time: '18:00' }))));
+  assert.equal(r.changed, 1);
+  assert.equal((await row()).status, 'scheduled');
+  // clean up so the other tests see only their own months
+  await t.service(`delete from public.class_sessions where session_key in ('K20', 'K21')`);
+});
+
 test('class_sessions RLS: coach sees only own sessions and rosters, cannot write', async () => {
   const mine = await t.as(coachA, `select session_key from public.class_sessions`);
   assert.deepEqual(mine.map((r) => r.session_key), ['K1']);

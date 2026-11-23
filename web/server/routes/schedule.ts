@@ -10,6 +10,7 @@ import { schedulerConfigured, schedulerFetch } from '../core/scheduler';
 import { audit } from '../core/audit';
 import { publishMonth } from '../core/publish';
 import { queueResync, runResyncQueue } from '../core/resync';
+import { ENGINE_V2_OFF_MESSAGE, ENGINE_V2_SWITCHABLE } from '../../shared/features';
 
 export { publishMonth };
 
@@ -201,6 +202,11 @@ export const scheduleRoutes: RouteDef[] = [
       if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
       const mode = ctx.body?.mode ? String(ctx.body.mode) : null;
       if (mode && !MODES.includes(mode)) throw new HttpError(400, 'Mode must be Straight or Mixed.');
+      // Group H, H3: build this month with Engine v2 once (Settings → Engine rules → Compare → "Build with v2"); empty = the
+      // Engine version setting. The build writes the same records whichever engine places the students.
+      const engine = ctx.body?.engine ? String(ctx.body.engine) : null;
+      if (engine && !['v1', 'v2'].includes(engine)) throw new HttpError(400, 'Engine must be v1 or v2.');
+      if (engine === 'v2' && !ENGINE_V2_SWITCHABLE) throw new HttpError(409, ENGINE_V2_OFF_MESSAGE, 'not_enabled');
       const row = await monthRow(month);
       if (row?.state === 'locked') {
         throw new HttpError(409, `${month} is published, so it is locked and was not rebuilt. Nothing was changed. Unlock it on Month plans first if you really want to rebuild it.`, 'locked');
@@ -210,7 +216,7 @@ export const scheduleRoutes: RouteDef[] = [
       const [y, m] = month.split('-').map(Number);
       const q = await schedulerFetch('/api/engine/tasks/enqueue', {
         method: 'POST', actor: ctx.actor,
-        body: { task_type: 'month_build', payload: { month, year: y, month_num: m, level_mixing: mode } },
+        body: { task_type: 'month_build', payload: { month, year: y, month_num: m, level_mixing: mode, ...(engine ? { engine } : {}) } },
       });
       if (q.status >= 400) throw new HttpError(502, 'The engine did not accept the build.', 'scheduler_error');
       const taskId = String(q.json?.task?.task_id || '');

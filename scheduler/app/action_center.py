@@ -46,6 +46,9 @@ GROUP_ORDER = {"fix_now": 0, "decision": 1, "fyi": 2}
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
+from app.engine.effective_schedule_service import get_effective_schedule_shared  # noqa: E402
+
+
 def _m():
     from app import main as m
     return m
@@ -88,9 +91,18 @@ def _record_done(month: str, entry: Dict[str, Any]) -> Dict[str, Any]:
 
 def compute_all_plans(month: str) -> int:
     """Computes (and caches) the plans of every student missing classes in the month. Used by the warmer."""
+    from app.storage.database import version_snapshot
+    with version_snapshot():  # one data-version read for the whole run (background thread: its own snapshot)
+        return _compute_all_plans(month)
+
+
+def _compute_all_plans(month: str) -> int:
+    import threading
+    import time as _t
+    polite = threading.current_thread().name.startswith("plan-warmer")
     m = _m()
     m.ensure_active_data()
-    eff = m.get_effective_schedule(month)
+    eff = get_effective_schedule_shared(month)  # read only: no 2 MB copy
     n = 0
     for r in eff.get("attention_records", []):
         need = int(r.get("remaining_classes") or 0)
@@ -98,6 +110,11 @@ def compute_all_plans(month: str) -> int:
             continue
         s_obj = m.student_for_planning(r["student_id"])
         if s_obj:
+            # Background warm-up gives way: while a click is being answered, wait (at most 5 s per student)
+            waited = 0.0
+            while polite and waited < 5.0 and getattr(m, "requests_in_flight", lambda: 0)() > 0:
+                _t.sleep(0.05)
+                waited += 0.05
             m.plans_for_student(s_obj, need, month, eff)
             n += 1
     return n
@@ -348,7 +365,7 @@ def _action_center(month: Optional[str], compute: bool = False):
     m = _m()
     month = m._validate_issue_month(month)
     m.ensure_active_data()
-    eff = m.get_effective_schedule(month)
+    eff = get_effective_schedule_shared(month)  # read only: no 2 MB copy
     students = {s["student_id"]: s for s in m.ACTIVE_DATA["students"]}
     resolved = set(get_resolved_attention_issue_ids_db(month))
     snoozed = set(get_metadata_json_db(_snooze_key(month), []) or [])
@@ -368,7 +385,8 @@ def _action_center(month: Optional[str], compute: bool = False):
         missing_ids.add(sid)
         missing_records.append(r)
         s_obj = m.student_for_planning(sid) or dict(r)
-        plans = plan_cache.peek(month, sid, need) if sid in students else None
+        plans = plan_cache.peek(month, sid, need, student=s_obj, all_classes=eff.get("scheduled_classes", []),
+                                waiting=m.waiting_students_for(eff, sid)) if sid in students else None
         if plans is None and compute and sid in students:
             plans = m.plans_for_student(s_obj, need, month, eff)
         if plans is None and sid in students:
@@ -743,7 +761,8 @@ def student_week_api(student_id: str, month: str = Query(...), week_start: Optio
     classes = eff.get("scheduled_classes", [])
     ctx = _PlanContext(s_obj, classes, month)
     rec = next((r for r in eff.get("attention_records", []) if r.get("student_id") == student_id), None)
-    plans = plan_cache.peek(month, student_id, int(rec.get("remaining_classes") or 0)) if rec else None
+    plans = plan_cache.peek(month, student_id, int(rec.get("remaining_classes") or 0), student=s_obj, all_classes=classes,
+                            waiting=m.waiting_students_for(eff, student_id)) if rec else None
     best = next((o for o in (plans or {}).get("option_sets", []) if o.get("set_id") == (plans or {}).get("recommended_set_id")), None)
     suggested = defaultdict(list)
     for it in (best or {}).get("items", []):

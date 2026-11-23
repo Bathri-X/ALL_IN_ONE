@@ -3,8 +3,11 @@ import re
 import datetime
 from typing import List, Dict, Tuple, Any, Union, Optional
 from collections import defaultdict, Counter
-import pandas as pd
-import openpyxl
+from app.lazy import LazyModule
+
+# loaded on first use (start-up speed): only uploads read Excel files
+pd = LazyModule("pandas")
+openpyxl = LazyModule("openpyxl")
 
 from app.models.student import StudentModel
 from app.models.coach import CoachModel

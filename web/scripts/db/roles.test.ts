@@ -277,8 +277,39 @@ test('every account change moves the accounts counter that open screens poll (li
   await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [x]);
   assert.ok((await v()) > before, 'deactivated');
   const keys = Object.keys((await t.service(`select public.live_version() j`))[0].j).sort();
-  assert.deepEqual(keys, ['accounts_version', 'config_version', 'schedule_version']);
+  assert.deepEqual(keys, ['accounts_version', 'attendance_version', 'audit_version', 'class_logs_version', 'config_version',
+                          'curriculum_version', 'schedule_version']);
   await assert.rejects(t.as(x, `select * from public.live_counters`), /permission denied/);
+});
+
+test('one shared refresh check: browsers of ACTIVE accounts read the counters directly; each area has its own counter', async () => {
+  const lv = async () => (await t.service(`select public.live_version() j`))[0].j as Record<string, number>;
+  const coach = await t.createAccount({ role: 'coach' });
+  // signed in and active: allowed (version numbers only); signed out or deactivated: refused
+  const mine = (await t.as(coach, `select public.live_version() j`))[0].j;
+  assert.equal(typeof mine.schedule_version, 'number');
+  await assert.rejects(t.anon(`select public.live_version()`), /permission denied/);
+  const gone = await t.createAccount({ role: 'coach' });
+  await t.service(`update public.profiles set account_status = 'inactive' where id = $1`, [gone]);
+  await assert.rejects(t.as(gone, `select public.live_version()`), /inactive/);
+
+  let before = await lv();
+  await t.service(`update public.attendance_requests set status = status where false`);
+  assert.ok((await lv()).attendance_version > before.attendance_version, 'attendance requests');
+  before = await lv();
+  await t.service(`update public.attendance_records set status = status where false`);
+  assert.ok((await lv()).attendance_version > before.attendance_version, 'attendance records');
+  before = await lv();
+  await t.service(`update public.batches set notes = notes where false`);
+  const afterLogs = await lv();
+  assert.ok(afterLogs.class_logs_version > before.class_logs_version, 'class logs (Weekly reports)');
+  assert.equal(afterLogs.attendance_version, before.attendance_version, 'a class log does not reload attendance screens');
+  before = await lv();
+  await t.service(`select public.write_audit($1, 'test.refresh', 'test', null, '{}'::jsonb)`, [coach]);
+  assert.ok((await lv()).audit_version > before.audit_version, 'a new audit line (Recent changes)');
+  before = await lv();
+  await t.service(`update public.curriculum_state set version = version + 1 where id = 1`);
+  assert.ok((await lv()).curriculum_version > before.curriculum_version, 'curriculum');
 });
 
 test('delete any inactive account (Admin, Super Admin too); never active ones, the owner or yourself', async () => {

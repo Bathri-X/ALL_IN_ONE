@@ -135,9 +135,134 @@ class CompatRow(tuple):
         return list(self._cols)
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Round trips (Group H, H1). The engine (Singapore) and the database (Tokyo) are in different regions, so every
+# message pair costs ~70 ms. Counted per request (a context variable the HTTP middleware opens) and in total.
+# ─────────────────────────────────────────────────────────────────────────────
+import contextvars as _contextvars
+
+
+class RoundTrips:
+    __slots__ = ("n", "bytes_in", "bytes_out")
+
+    def __init__(self):
+        self.n = 0
+        self.bytes_in = 0   # database -> engine (Supabase "egress", the billed direction)
+        self.bytes_out = 0  # engine -> database (ingress: statements and their values)
+
+
+_RT_REQUEST: "_contextvars.ContextVar[Optional[RoundTrips]]" = _contextvars.ContextVar("pg_round_trips", default=None)
+_RT_TOTAL = [0]
+# Bytes in total since start-up (Group H, H1b): [database -> engine, engine -> database]
+_BYTES_TOTAL = [0, 0]
+
+
+def _count(n: int = 1) -> None:
+    _RT_TOTAL[0] += n
+    rt = _RT_REQUEST.get()
+    if rt is not None:
+        rt.n += n
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Bytes (Group H, H1b). Supabase bills the bytes that LEAVE the database (egress); what the engine sends is ingress.
+# Estimated from the values, the way Postgres' wire protocol frames them: a row costs 7 bytes + 4 per column + the
+# value's text; a statement costs its text + 4 per parameter + the parameter's text + ~30 bytes of framing. The SQLite
+# mode (tests, benchmarks) counts the same way, so a budget measured there is what Postgres would send.
+# ─────────────────────────────────────────────────────────────────────────────
+ROW_OVERHEAD = 7
+COLUMN_OVERHEAD = 4
+STATEMENT_OVERHEAD = 30
+RESULT_OVERHEAD = 30  # row description + command complete + ready for query (per result, plus 20 per column)
+
+
+def value_bytes(v: Any) -> int:
+    if v is None:
+        return 0
+    if isinstance(v, str):
+        return len(v) if v.isascii() else len(v.encode("utf-8"))
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return len(v)
+    if isinstance(v, bool):
+        return 1
+    if isinstance(v, (int, float)):
+        return len(str(v))
+    if isinstance(v, (dict, list)):
+        import json as _json
+        return len(_json.dumps(v, separators=(",", ":"), default=str))
+    return len(str(v))
+
+
+def row_bytes(values: Sequence[Any]) -> int:
+    return ROW_OVERHEAD + sum(COLUMN_OVERHEAD + value_bytes(v) for v in values)
+
+
+def count_bytes(bytes_in: int = 0, bytes_out: int = 0) -> None:
+    _BYTES_TOTAL[0] += bytes_in
+    _BYTES_TOTAL[1] += bytes_out
+    rt = _RT_REQUEST.get()
+    if rt is not None:
+        rt.bytes_in += bytes_in
+        rt.bytes_out += bytes_out
+
+
+def count_statement(sql: str, params: Sequence[Any] = ()) -> None:
+    count_bytes(bytes_out=STATEMENT_OVERHEAD + len(sql) + sum(4 + value_bytes(p) for p in params))
+
+
+def count_result(n_cols: int, rows: Iterable[Sequence[Any]]) -> None:
+    count_bytes(bytes_in=RESULT_OVERHEAD + 20 * n_cols + sum(row_bytes(r) for r in rows))
+
+
+def bytes_now() -> tuple:
+    """(database -> engine, engine -> database) of the current request so far."""
+    rt = _RT_REQUEST.get()
+    return (rt.bytes_in, rt.bytes_out) if rt is not None else (0, 0)
+
+
+def total_bytes() -> tuple:
+    return (_BYTES_TOTAL[0], _BYTES_TOTAL[1])
+
+
+def start_round_trip_count() -> "_contextvars.Token":
+    return _RT_REQUEST.set(RoundTrips())
+
+
+def round_trips_now() -> int:
+    rt = _RT_REQUEST.get()
+    return rt.n if rt is not None else 0
+
+
+def stop_round_trip_count(token) -> int:
+    n = round_trips_now()
+    _RT_REQUEST.reset(token)
+    return n
+
+
+def current_counter() -> Optional[RoundTrips]:
+    """The current request's counter (round trips + bytes), or None outside a request."""
+    return _RT_REQUEST.get()
+
+
+def total_round_trips() -> int:
+    return _RT_TOTAL[0]
+
+
+# Statements that only read: they run outside a transaction (no BEGIN before them, no ROLLBACK after).
+_READ_SQL = re.compile(r"^\s*(SELECT|SHOW|VALUES|EXPLAIN)\b", re.I)
+_WITH_WRITE = re.compile(r"\b(INSERT|UPDATE|DELETE|MERGE)\b", re.I)
+
+
+def _is_read(sql: str) -> bool:
+    if _READ_SQL.match(sql):
+        return True
+    return bool(re.match(r"^\s*WITH\b", sql, re.I)) and not _WITH_WRITE.search(sql)
+
+
 class CompatCursor:
-    def __init__(self, raw_cursor):
+    def __init__(self, raw_cursor, conn: Optional["CompatConnection"] = None):
         self._cur = raw_cursor
+        self._conn = conn
         self.lastrowid: Optional[int] = None
         self._noop = False
 
@@ -147,18 +272,44 @@ class CompatCursor:
         self.lastrowid = None
         if pg_sql is None:
             return self
+        if self._conn is not None and not _is_read(pg_sql):
+            self._conn._begin_write()
         if params:
-            self._cur.execute(_replace_placeholders(pg_sql), tuple(_adapt(p) for p in params))
+            adapted = tuple(_adapt(p) for p in params)
+            self._cur.execute(_replace_placeholders(pg_sql), adapted)
+            count_statement(pg_sql, adapted)
         else:
             self._cur.execute(pg_sql)
+            count_statement(pg_sql)
+        _count()
         if wants_id:
             row = self._cur.fetchone()
+            self._counted([row] if row else [])
             self.lastrowid = row[0] if row else None
         return self
 
+    def _counted(self, rows):
+        """Rows as fetched from Postgres, counted as bytes that left the database (H1b)."""
+        if rows:
+            count_result(len(self._cur.description or ()), rows)
+        return rows
+
     def executemany(self, sql: str, seq_of_params):
-        for p in seq_of_params:
-            self.execute(sql, p)
+        pg_sql, wants_id = translate(sql)
+        rows = [tuple(_adapt(p) for p in params) for params in seq_of_params]
+        if pg_sql is None or wants_id or not rows:
+            for p in rows:
+                self.execute(sql, p)
+            return self
+        # One pipelined batch instead of one round trip per row (bulk saves: baselines, publish)
+        if self._conn is not None and not _is_read(pg_sql):
+            self._conn._begin_write()
+        self._cur.executemany(_replace_placeholders(pg_sql), rows)
+        # pipelined: the statement is parsed once, each row adds its values
+        count_bytes(bytes_out=STATEMENT_OVERHEAD + len(pg_sql) + sum(sum(4 + value_bytes(p) for p in r) + 20 for r in rows))
+        _count()
+        self.lastrowid = None
+        self._noop = False
         return self
 
     def _wrap(self, row):
@@ -170,19 +321,21 @@ class CompatCursor:
     def fetchone(self):
         if self._noop or self._cur.description is None:
             return None
-        return self._wrap(self._cur.fetchone())
+        row = self._cur.fetchone()
+        self._counted([row] if row is not None else [])
+        return self._wrap(row)
 
     def fetchall(self):
         if self._noop or self._cur.description is None:
             return []
         cols = [d.name for d in self._cur.description]
-        return [CompatRow(cols, r) for r in self._cur.fetchall()]
+        return [CompatRow(cols, r) for r in self._counted(self._cur.fetchall())]
 
     def fetchmany(self, size: int = 100):
         if self._noop or self._cur.description is None:
             return []
         cols = [d.name for d in self._cur.description]
-        return [CompatRow(cols, r) for r in self._cur.fetchmany(size)]
+        return [CompatRow(cols, r) for r in self._counted(self._cur.fetchmany(size))]
 
     def __iter__(self):
         return iter(self.fetchall())
@@ -220,9 +373,17 @@ class CompatConnection:
         self._raw = raw
         self._pool = pool
         self._closed = False
+        self._wrote = False
+
+    def _begin_write(self):
+        """The first writing statement opens the transaction (reads before it ran on their own, like any read)."""
+        if self._raw.autocommit:
+            self._raw.autocommit = False
+            _count()  # BEGIN
+        self._wrote = True
 
     def cursor(self) -> CompatCursor:
-        return CompatCursor(self._raw.cursor())
+        return CompatCursor(self._raw.cursor(), self)
 
     def execute(self, sql: str, params: Sequence[Any] = ()) -> CompatCursor:
         return self.cursor().execute(sql, params)
@@ -231,10 +392,21 @@ class CompatConnection:
         return self.cursor().executemany(sql, seq)
 
     def commit(self):
-        self._raw.commit()
+        if not self._raw.autocommit:
+            self._raw.commit()
+            _count()
+            self._raw.autocommit = True
+        if self._wrote:
+            self._wrote = False
+            from app.storage.database import note_local_write
+            note_local_write()
 
     def rollback(self):
-        self._raw.rollback()
+        if not self._raw.autocommit:
+            self._raw.rollback()
+            _count()
+            self._raw.autocommit = True
+        self._wrote = False
 
     def close(self):
         if self._closed:
@@ -266,15 +438,20 @@ class _Pool:
         import os
         from psycopg import sql as _sql
 
-        raw = psycopg.connect(self.url, autocommit=False, connect_timeout=15, prepare_threshold=None)
+        # autocommit: reads run without BEGIN / ROLLBACK (one round trip each); CompatConnection opens a transaction at
+        # the first writing statement and commit() / rollback() / release end it
+        raw = psycopg.connect(self.url, autocommit=True, connect_timeout=15, prepare_threshold=None)
+        _count(2)  # connect + start-up
         with raw.cursor() as c:
             role = os.environ.get("SCHEDULER_DB_ROLE", "").strip()
+            sets = []
             if role:
                 # Least privilege when the URL's user is broader (e.g. a pooler user): act as scheduler_engine.
-                c.execute(_sql.SQL("set role {}").format(_sql.Identifier(role)))
-            c.execute("set search_path = scheduler, public")
-            c.execute("set application_name = 'clevermate-scheduler'")
-        raw.commit()
+                sets.append(_sql.SQL("set role {}").format(_sql.Identifier(role)))
+            sets.append(_sql.SQL("set search_path = scheduler, public"))
+            sets.append(_sql.SQL("set application_name = 'clevermate-scheduler'"))
+            c.execute(_sql.SQL("; ").join(sets))  # one round trip for the session settings
+            _count()
         return raw
 
     def acquire(self):
@@ -290,7 +467,10 @@ class _Pool:
         try:
             if raw.closed:
                 return
-            raw.rollback()  # anything not committed is discarded, exactly like sqlite3.close()
+            if not raw.autocommit:
+                raw.rollback()  # anything not committed is discarded, exactly like sqlite3.close()
+                _count()
+                raw.autocommit = True
             self._q.put_nowait(raw)
         except queue.Full:
             raw.close()

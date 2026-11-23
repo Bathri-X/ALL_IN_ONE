@@ -26,6 +26,7 @@ interface Coach {
   engine_key: string;
   monthly_min: number | null;
   monthly_max: number | null;
+  max_in_a_row?: number | null;
   daily_caps: number[];
   general_availability: Availability;
   preferred_availability: Availability;
@@ -110,6 +111,7 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
     engine_key: coach.engine_key,
     monthly_min: coach.monthly_min != null ? String(coach.monthly_min) : '',
     monthly_max: coach.monthly_max != null ? String(coach.monthly_max) : '',
+    in_a_row: coach.max_in_a_row != null ? String(coach.max_in_a_row) : '',
     caps: (coach.daily_caps?.length === 7 ? coach.daily_caps : [4, 4, 4, 4, 4, 5, 2]).map(String),
     role: coach.tournament_role,
     flex: coach.is_flex,
@@ -167,6 +169,10 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
           fide_blitz: num(f.fide_blitz),
         },
       });
+      const inRow = f.in_a_row.trim() === '' ? null : Number(f.in_a_row);
+      if (inRow !== (coach.max_in_a_row ?? null)) {
+        await apiFetch(`/api/coaches/${coach.profile_id}/max-in-a-row`, { method: 'PUT', body: { max_in_a_row: inRow } });
+      }
       onSaved(`${coach.full_name}'s scheduling rules were saved.`);
     } catch (err) {
       if (err instanceof ApiError && err.details && typeof err.details === 'object') {
@@ -203,6 +209,9 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
           <Field label="Monthly minimum" htmlFor="cr-min" hint="Preferred workload target"><Input id="cr-min" inputMode="numeric" value={f.monthly_min} onChange={(e) => set('monthly_min', e.target.value.replace(/\D/g, ''))} /></Field>
           <Field label="Monthly maximum" htmlFor="cr-max" hint="Empty = no limit"><Input id="cr-max" inputMode="numeric" value={f.monthly_max} onChange={(e) => set('monthly_max', e.target.value.replace(/\D/g, ''))} /></Field>
         </div>
+        <Field label="Most classes in a row" htmlFor="cr-row" error={errors.max_in_a_row} hint="Empty = no limit (1–12). The new engine spreads classes to keep this">
+          <Input id="cr-row" inputMode="numeric" className="max-w-[8rem]" value={f.in_a_row} onChange={(e) => set('in_a_row', e.target.value.replace(/\D/g, '').slice(0, 2))} />
+        </Field>
         <Field label="Classes a day (most)" error={errors.daily_caps}>
           <div className="grid grid-cols-7 gap-1.5">
             {WEEKDAYS_SHORT.map((d, i) => (

@@ -36,11 +36,10 @@ interface WorkspaceProps {
   coachProfile?: CoachProfile | null;
   onProfileChanged?: () => void;
   settings: AppSettings | null;
-  renderNavbar?: (theme: WeekdayThemeConfig, goToToday: () => void) => React.ReactNode;
   onOpenStatus: () => void;
 }
 
-export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = null, onProfileChanged, settings, renderNavbar, onOpenStatus }) => {
+export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = null, onProfileChanged, settings, onOpenStatus }) => {
   const userId = profile.id;
 
   // 1. Timezone-aware date state (defaults to device today)
@@ -181,7 +180,6 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
 
   return (
     <div className="flex flex-col">
-      {renderNavbar?.(theme, () => setCurrentDateStr(getTodayString()))}
 
       <StatsTracker
         period={trackingPeriod}

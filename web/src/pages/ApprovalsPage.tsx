@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveVersion } from '../lib/useLiveVersion';
 import { useSearchParams } from 'react-router-dom';
 import { displayCoachName, displayStudentName } from '../../shared/names';
-import { Check, CheckCheck, CheckSquare, Keyboard, X } from 'lucide-react';
+import { Check, CheckCheck, CheckSquare, Keyboard, MessageSquare, X } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Skeleton, Tabs, Textarea, cx } from '../components/ui';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../features/attendance/api';
 import { DirectEntry } from '../features/attendance/DirectEntry';
@@ -51,6 +52,8 @@ const Inbox: React.FC = () => {
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   // per request: set of student ids to REJECT, with reasons
   const [rejectSel, setRejectSel] = useState<Record<string, Record<string, string>>>({});
+  // per request: the approver's note to the coach (optional; the coach reads it on My requests)
+  const [replyNote, setReplyNote] = useState<Record<string, string>>({});
 
   const load = useCallback(() => {
     attendanceApi
@@ -63,9 +66,9 @@ const Inbox: React.FC = () => {
   }, []);
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 30_000); // keep the inbox fresh (other admins review too)
-    return () => window.clearInterval(t);
   }, [load]);
+  // other approvers review too: the inbox follows the shared refresh check (it used to ask every 30 s)
+  useLiveVersion(load, ['attendance', 'schedule']);
 
   const matching = useMemo(() => (rows || []).filter((r) => r.matches_schedule), [rows]);
 
@@ -83,7 +86,8 @@ const Inbox: React.FC = () => {
         const res = await attendanceApi.review(
           r.id,
           r.students.filter((s) => !(s.id in rej)).map((s) => s.id),
-          Object.entries(rej).map(([student_id, reason]) => ({ student_id, reason }))
+          Object.entries(rej).map(([student_id, reason]) => ({ student_id, reason })),
+          replyNote[r.id]?.trim() || undefined
         );
         setNotice(`${displayCoachName(r.coach_name)} · ${clock(r.start_time)}: ${STATUS_LABEL[res.status as keyof typeof STATUS_LABEL] || res.status}.${res.already_counted?.length ? ` ${res.already_counted.length} already counted (no second deduction).` : ''}`);
         load();
@@ -94,7 +98,7 @@ const Inbox: React.FC = () => {
         setBusy(false);
       }
     },
-    [rejectSel, load]
+    [rejectSel, replyNote, load]
   );
 
   // Keyboard: J / K move, A approve, R reject.
@@ -241,6 +245,18 @@ const Inbox: React.FC = () => {
                             </li>
                           ))}
                         </ul>
+                        <CoachNote note={r.coach_note} />
+                        <div className="mt-3">
+                          <label htmlFor={`reply-${r.id}`} className="block text-xs font-medium text-fg-muted mb-1">Note to the coach (optional, shown on their My requests)</label>
+                          <Input
+                            id={`reply-${r.id}`}
+                            className="h-8 py-1"
+                            maxLength={1000}
+                            placeholder="Enter a note for the coach"
+                            value={replyNote[r.id] || ''}
+                            onChange={(e) => setReplyNote((all) => ({ ...all, [r.id]: e.target.value }))}
+                          />
+                        </div>
                       </Card>
                     </div>
                   );
@@ -264,6 +280,15 @@ const Inbox: React.FC = () => {
     </>
   );
 };
+
+/** The coach's note for the admin, written with the class (Finish class → Notes). */
+const CoachNote: React.FC<{ note: string | null }> = ({ note }) =>
+  note ? (
+    <p className="mt-3 flex items-start gap-2 rounded-md bg-surface-muted px-3 py-2 text-sm text-fg">
+      <MessageSquare className="w-4 h-4 mt-0.5 shrink-0 text-fg-muted" aria-hidden />
+      <span><span className="font-medium">Coach's note:</span> {note}</span>
+    </p>
+  ) : null;
 
 const RejectAll: React.FC<{ req: AttendanceRequest; onClose: () => void; onDone: (msg: string) => void }> = ({ req, onClose, onDone }) => {
   const [reason, setReason] = useState('');
@@ -333,9 +358,11 @@ const Reviewed: React.FC = () => {
       <ul className="divide-y divide-border">
         {rows.map((r) => (
           <li key={r.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span>
+            <span className="min-w-0">
               <span className="font-medium text-fg">{displayCoachName(r.coach_name)}</span> · {fmtDay(r.class_date)} · {clock(r.start_time)} · {r.batch_label || 'Class'}
-              <span className="block text-xs text-fg-muted">{r.students.map((s) => `${displayStudentName(s.full_name)}${s.decision === 'rejected' ? ' ✗' : ''}`).join(', ')}</span>
+              <span className="block text-xs text-fg-muted">{r.students.map((s) => `${displayStudentName(s.full_name)}${s.decision === 'rejected' ? ` ✗ ${s.reject_reason || ''}` : ''}`).join(', ')}</span>
+              {r.coach_note && <span className="block text-xs text-fg-muted mt-1">Coach's note: {r.coach_note}</span>}
+              {r.review_note && <span className="block text-xs text-fg-muted mt-0.5">Note to the coach: {r.review_note}</span>}
             </span>
             <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>
           </li>

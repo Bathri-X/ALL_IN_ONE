@@ -6,7 +6,7 @@ because main replaces those objects.
 """
 from fastapi import APIRouter
 
-from app.storage.database import read_only_request
+from app.storage.database import load_clevermate_config_db, read_only_request
 from app import main as _m
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
@@ -48,6 +48,35 @@ def trigger_scheduling_run(req: ScheduleRequest):
     if protected is not None:
         return protected
 
+    students = engine_students(s_date, e_date)
+    coaches = [CoachModel(**c) for c in _m.ACTIVE_DATA.get("coaches", [])]
+
+    # Clevermate: the Build dialog's two buttons choose the engine mode for this run (Straight / Mixed)
+    run_cfg = _m.CURRENT_CONFIG
+    mode = (getattr(req, "level_mixing", None) or "").strip().lower()
+    if mode:
+        if mode not in ("straight", "mixed"):
+            raise HTTPException(status_code=400, detail="level_mixing must be 'straight' or 'mixed'.")
+        run_cfg = _m.CURRENT_CONFIG.model_copy(update={"level_mixing": mode})
+
+    # Group H, H3: which engine places the new students — Settings → Engine version (v1 | shadow | v2), or this build's
+    # own choice (Build with v2 once). Shadow: v1 builds; v2 works out the same month beside it (applies nothing).
+    from app.engine_v2.api import load_policy
+    version = (getattr(req, "engine", None) or load_policy().engine_version or "v1").strip().lower()
+    if version not in ("v1", "v2", "shadow"):
+        raise HTTPException(status_code=400, detail="engine must be v1, shadow or v2.")
+    engine = "v2" if version == "v2" else "v1"
+    collector: Dict[str, Any] = {}
+    try:
+        result = run_scheduler(students, coaches, s_date, e_date, run_cfg,
+                               reschedule_student_ids=req.reschedule_student_ids or None, engine=engine, collector=collector)
+    except ScheduleIntegrityError as e:
+        raise HTTPException(status_code=422, detail=f"Schedule rejected: {e}")
+    return _finish_run(req, result, s_date, e_date, mode, engine, version, collector)
+
+
+def engine_students(s_date: date, e_date: date) -> List[StudentModel]:
+    """The students a build places, as the Build schedule button prepares them (also used by Engine v2's shadow runs)."""
     # Students on break for the whole period are left out; a student back mid-period is placed from their return
     from app.engine.student_status import blocked_days_in_range, student_breaks
     students = []
@@ -67,23 +96,16 @@ def trigger_scheduling_run(req: ScheduleRequest):
             fit = mid_month_fit_quota if getattr(_m.CURRENT_CONFIG, "profile", "") == "clevermate" else mid_month_quota
             s = dict(s, required_classes=fit(s, s_date.strftime("%Y-%m"), s.get("required_classes") or 0))
         students.append(StudentModel(**s))
-    coaches = [CoachModel(**c) for c in _m.ACTIVE_DATA.get("coaches", [])]
+    return students
 
-    # Clevermate: the Build dialog's two buttons choose the engine mode for this run (Straight / Mixed)
-    run_cfg = _m.CURRENT_CONFIG
-    mode = (getattr(req, "level_mixing", None) or "").strip().lower()
-    if mode:
-        if mode not in ("straight", "mixed"):
-            raise HTTPException(status_code=400, detail="level_mixing must be 'straight' or 'mixed'.")
-        run_cfg = _m.CURRENT_CONFIG.model_copy(update={"level_mixing": mode})
 
-    # October 2026 is an exact replay of the active absolute baseline (run_scheduler); the baseline itself is never written
-    try:
-        result = run_scheduler(students, coaches, s_date, e_date, run_cfg,
-                               reschedule_student_ids=req.reschedule_student_ids or None)
-    except ScheduleIntegrityError as e:
-        raise HTTPException(status_code=422, detail=f"Schedule rejected: {e}")
+def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str, version: str, collector: Dict[str, Any]):
     res_dict = result.model_dump()
+    res_dict["engine_version"] = engine           # every month carries the engine that built it
+    if collector.get("v2"):
+        res_dict["engine_v2"] = {"status": "/".join(sorted({i.get("status", "") for i in collector["v2"]})),
+                                 "seconds": round(sum(i.get("seconds", 0) for i in collector["v2"]), 2),
+                                 "removed_by_check": sum(len(i.get("removed_by_check") or []) for i in collector["v2"])}
     is_oct_2026 = (s_date.year == 2026 and s_date.month == 10 and e_date.year == 2026 and e_date.month == 10)
     if is_oct_2026:
         res_dict["status"] = "Finalized"
@@ -100,6 +122,9 @@ def trigger_scheduling_run(req: ScheduleRequest):
         if saved:
             res_dict["baseline_version"] = saved["version"]
     ScheduleEventBus.emit_change(s_date.strftime("%Y-%m"))
+    if version == "shadow" and s_date.day == 1 and s_date.strftime("%Y-%m") == e_date.strftime("%Y-%m"):
+        from app.engine_v2.shadow import schedule_shadow
+        schedule_shadow(s_date.strftime("%Y-%m"), mode or None)
 
     return res_dict
 
@@ -117,7 +142,8 @@ def get_active_or_latest_schedule(month: str = Query(default="2026-10")):
     # This month's own run (its status and staleness are what the header shows), not the last run of any month
     latest = get_latest_schedule_for_month_db(month)
 
-    if not latest and month == ABSOLUTE_SCHEDULE_MONTH and _m.ACTIVE_DATA.get("students"):
+    # MKCA legacy only: an October 2026 run built on first view. Clevermate never builds (or writes) from a read.
+    if not latest and month == ABSOLUTE_SCHEDULE_MONTH and _m.ACTIVE_DATA.get("students") and not load_clevermate_config_db():
         s_date = date(2026, 10, 1)
         e_date = date(2026, 10, 31)
         students = [StudentModel(**s) for s in _m.ACTIVE_DATA.get("students", [])]
@@ -143,12 +169,13 @@ def get_active_or_latest_schedule(month: str = Query(default="2026-10")):
                 is_stale = True
                 stale_reason = "Schedule is stale: master student/coach data or configuration changed after finalization."
             else:
-                # Drafts are invalidated by master-data or config changes (config.py RULE_FINGERPRINT_INVALIDATION)
+                # Drafts are invalidated by master-data or config changes (config.py RULE_FINGERPRINT_INVALIDATION).
+                # Reported only, never saved from this read: saving rewrote the whole run (~1 MB) and bumped the data
+                # version on EVERY view of a stale draft, so every open screen reloaded and called this again — a
+                # refresh loop that also threw away every version-keyed cache. Readers compare the fingerprint
+                # themselves (compute_attention_issues), and the next build stores a fresh run.
                 is_stale = True
                 stale_reason = "Draft is out of date: master data or configuration changed. Re-run the engine."
-                latest["is_stale"] = True
-                latest["stale_reason"] = stale_reason
-                save_schedule_db(latest)
         else:
             is_stale = latest.get("is_stale", False)
             stale_reason = latest.get("stale_reason", "")
@@ -168,7 +195,13 @@ def get_active_or_latest_schedule(month: str = Query(default="2026-10")):
         "total_classes": eff["total_classes"],
         "student_seats": eff["student_seats"],
         "quotas_completed": eff["quotas_completed"],
-        "compensation_count": eff["compensation_count"]
+        "compensation_count": eff["compensation_count"],
+        # Today's Month health needs only this count: before, it downloaded the whole month (~2 MB) to work it out
+        "one_student_groups": sum(
+            1 for c in eff.get("scheduled_classes") or []
+            if str(c.get("batch_type") or "").upper() == "G" and not c.get("is_tournament") and not c.get("tournament")
+            and len(c.get("student_ids") or []) == 1
+        ),
     }
 
 
@@ -901,8 +934,10 @@ def get_effective_schedule_api(month: str = Query(default="2026-10")):
 
 @router.get("/api/effective-schedule/{month}")
 def get_effective_schedule_by_path_api(month: str):
-    """Returns the single-source-of-truth computed Effective Schedule for specified month."""
-    return get_effective_schedule(month)
+    """Returns the single-source-of-truth computed Effective Schedule for specified month (encoded once per version)."""
+    from fastapi.responses import Response
+    from app.engine.effective_schedule_service import effective_schedule_json
+    return Response(content=effective_schedule_json(month), media_type="application/json")
 
 
 @router.post("/api/schedule/exception/validate")

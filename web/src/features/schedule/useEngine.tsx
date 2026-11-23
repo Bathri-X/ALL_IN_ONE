@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CloudOff, Loader2, RefreshCw } from 'lucide-react';
 import { Alert, Button, Card, EmptyState, Skeleton } from '../../components/ui';
 import { isNotConfigured, isWaking } from './engineApi';
+import { invalidateShared } from '../../lib/sharedCache';
 
 export type EngineState<T> =
   | { status: 'loading' }
@@ -61,7 +62,12 @@ export function useEngine<T>(load: () => Promise<T>, deps: React.DependencyList)
     };
   }, [run]);
 
-  return { state, reload: () => run(0), data: state.status === 'ready' ? state.data : undefined, refreshing, updatedAt };
+  // Reload (a button, an own save) always fetches fresh; inside the shared refresh round all screens share one fetch
+  const reload = () => {
+    invalidateShared();
+    return run(0);
+  };
+  return { state, reload, data: state.status === 'ready' ? state.data : undefined, refreshing, updatedAt };
 }
 
 /** Renders the loading / waking / not-configured / error states; children only when data is ready. */

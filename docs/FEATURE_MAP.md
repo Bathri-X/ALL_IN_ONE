@@ -554,6 +554,44 @@ unit `roles.test.ts`.
 | H10 | Lock ON → the whole Settings page and every settings API need the PIN (423, no data); free movement inside Settings while unlocked | `LockGate page="settings"` around every tab (incl. new Users tab); `page: 'settings'` / `pageIf` on 18 routes + engine settings paths; browser Settings functions moved behind the server | ✅ | 9 |
 | H11 | Offline + live security tests for every role × route and the Settings lock | Offline 40 / 40, DB 128 / 128, live suite 294 passed (section 28: 24 / 24) after the migration was applied to the live project 2026-11-18; the 4 live failures are the deletion PIN that was never set | ✅ | 9 |
 
+## I. Engine v2 (owner request 2026-11-22, prompt.md requirement 17, `docs/features/07_engine_v2.md`) — Step 10 / Group H
+
+**H0 (audit, 2026-11-22): nothing built.** Full capability table (blueprint A3–A10, Part B, Clevermate's must-keep list):
+`docs/features/07_H0_audit.md` §2; v1 baseline: `scheduler/bench/RESULTS.md`. Summary of the 25 A3–A10 rows: ✅ 4 · ⚠️ 11 · ❌ 9 · 1 not built by design (14-day break hold, Q68).
+Every Clevermate feature in 07 §1 "must keep" is ✅ today and stays the reference for v2.
+
+| # | Feature | In Clevermate (H0) | Status | Phase |
+|---|---|---|:-:|:-:|
+| I1 | Speed targets of 07 §2 | H1: pages, Action Center, plans after a change, Convert → Preview met (RESULTS.md H1); write steps ~3 s; build targets wait for H3 | ⚠️ | H1 / H3 |
+| I2 | One rule book, every hard rule once; manual edits can't break the never-override rules | H1: never-override list (Q73) on every edit path. H2: `engine_v2/rules` (30 rules), parity 108,566 + 7,960 candidates, 50 differences → Q78 / Q79; wired into the solver in H3 | ⚠️ | H2 / H3 |
+| I3 | Student preferences: ranked times, strictness, wishes, overrides, source | H2: `student_time_prefs` + form section + WhatsApp question + inference (dry run first); coach "classes in a row"; Settings → Engine policy | ✅ | H2 |
+| I4 | Global solver (CP-SAT), order-independent, shadow mode, Engine version switch | H3: `engine_v2/solver` (model, cpsat, place), rule-book check of every placement, Settings → Engine version v1 / shadow / v2, Compare v1 and v2, Build with v2; same answer in any order (tests + benchmark) | ✅ | H3 |
+| I5 | Golden hour, waiting lists, swaps | "Waiting students" list only | ⚠️ | H4 |
+| I6 | Event log + neighbourhood repair | Per-feature change sets | ⚠️ | H5 |
+| I7 | Action Center v2 (global solve, root-cause cards, fix all safe + Undo) | Cards, Find a fix, three tabs, Preview → Save → Undo, levers | ⚠️ | H6 |
+| I8 | Capacity, "No coach available", hiring, what-if | Per-student reasons and levers | ⚠️ | H7 |
+| I9 | Shadow comparison and switch | — | ❌ | H8 |
+| IE1 | Egress / ingress budget (Supabase bills the bytes it sends) | H1b: changed-rows-only engine reads (fingerprints), write-through, no-op saves skipped, compact JSON; slim shared student pickers, Workspace changed-rows sync, idle back-off; byte meters on every answer; 14 page budgets + engine budgets in tests; forecast 10.5 GB → 1.75 GB a month at 500 students / 20 coaches | ✅ | H1b |
+
+## J. Student Profile, syllabus tracking & page-lock timer (owner request 2026-11-23, prompt.md requirement 18, `docs/features/08_student_profile_and_syllabus.md`) — Step 11 / Group I
+
+**Planned 2026-11-23; nothing built yet.** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
+
+| # | Feature | In Clevermate today | Status | Part |
+|---|---|---|:-:|:-:|
+| J1 | Page-lock timer per page (15 s / 30 s / 1 min / Off), any kind of leaving, server-enforced | Unlock = 30 min idle / 8 h max per person and page | ❌ | I1 |
+| J2 | "Finished" tick per topic in Finish class | Topics recorded per class, no finished / continuing | ❌ | I2 |
+| J3 | "Other" in every level with a description shown in the profile | Coach's own manual topics (name only) | ⚠️ | I2 |
+| J4 | Per-student topic status in any order (done / continuing / missed / extra / other), repeat date, curriculum changes recalculate | `student_progress()`: done when approved + logged; % per level | ⚠️ | I2 |
+| J5 | Admin "Mark as learned" + Undo, on the Audit page with Student ID and concept | — | ❌ | I2 |
+| J6 | Level history (start date of the current level) | Level changes only in `audit_logs` | ❌ | I2 |
+| J7 | Student Profile open to coaches (academic sections only) + right-side panel from any name | Page for Admins only | ⚠️ | I3a / I3b |
+| J8 | Pie chart + Remaining box for the current level | Progress bar per level ± 1 | ⚠️ | I3b |
+| J9 | Attendance per month: present / absent / compensatory with topics learned and missed; real % and classes given | Class history (official records) | ⚠️ | I3a / I3b |
+| J10 | Outside tournaments: list with position and award, totals, level target bar (editable targets) | Records page behind the Records PIN | ⚠️ | I3a / I3b |
+| J11 | chess.com / lichess usernames, FIDE IDs and ratings visible to coaches | Admin-only profile / Records | ⚠️ | I3a |
+| J12 | Performance timeline (month by month) | — | ❌ | I4 |
+
 ## Appendix 1 — MKCA API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
 
 | Area | Endpoints (UI ✓ / not yet —) |

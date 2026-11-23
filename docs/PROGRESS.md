@@ -2,6 +2,285 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Queued — Group I (Step 11: Student Profile, syllabus tracking, page-lock timer) · added 2026-11-23 · after H1b, before H3
+
+> Owner request 2026-11-23. Plan and every owner answer: `docs/features/08_student_profile_and_syllabus.md` · prompts and
+> model per part: `STUDENT_PROFILE_PROMPT.md` · prompt.md requirement 18 · CLAUDE.md rule 5 amended (coach academic
+> profile) · egress budget now 4 GB a month · Q82 open with a default. First part: **I1 (page-lock timer) — Opus 5.5 ·
+> high**, send `Group I: do part I1 from STUDENT_PROFILE_PROMPT.md`. Not multi-branch.
+
+## Group H — phase H1b (egress + ingress budget) · 2026-11-23 · **waiting for the owner** (deploy only, no migration)
+
+> Plan and result: `docs/features/07_engine_v2.md` §4b · numbers: **`scheduler/bench/RESULTS.md` → "H1b"** · Model: Opus 5.5
+> (H1b is not in the phase table's model list; H1's Opus 5.5 · xhigh was used). Synthetic data and local Postgres only —
+> nothing was measured against the live project. **No answer changes** (tests compare with and without every lever).
+
+**Files** — engine: `app/storage/row_cache.py` (new), `app/storage/database.py` (loaders, compact JSON, no-op saves,
+md5 + byte counting for SQLite), `app/storage/pg_compat.py` (bytes per request), `app/main.py` (headers, log line),
+`app/routers/settings.py` (`GET /api/system/egress`). Bench: `bench/egress_h1b.py` (new). Tests: `tests/test_h1b_egress.py`
+(new, 9). Web: `server/core/egress.ts` (new), `server/core/supabase.ts`, `server/apiCore.ts`, `shared/egressBudgets.ts`
+(new), `shared/readColumns.ts` (new), `src/lib/students.ts` (`listStudentNames`), `src/lib/storage.ts` (Workspace sync),
+`src/lib/useLiveVersion.ts` (idle back-off), `src/components/BatchModal.tsx`, `src/components/reports/WeeklyReportsPage.tsx`.
+Tests: `server/lib/egress.test.ts` (new, 1), `scripts/db/egress.test.ts` (new, 8). Docs: this section, 07 §4b, RESULTS.md,
+DECISIONS (5), OPEN_QUESTIONS (Q80, Q81), FEATURE_MAP IE1, ENGINE_V2_PROMPT.
+
+**Numbers (500 students, 20 coaches; before → after)**
+| What | Before | After |
+|---|---|---|
+| Engine reads after one change (student / coach edit, card snoozed, break) | 5.9–6.2 MB | **43 KB** |
+| A re-save with nothing new | 774 KB written, 2 MB read again, every cache dropped | **2 KB, nothing dropped** |
+| Class log form / Weekly reports student list | 594 KB per open | **117 KB**, shared |
+| Coach Workspace, each later open | 520 KB (and growing) | **1.7 KB** |
+| Estimate vs bytes on the wire (local Postgres) | | 527,747 vs 527,743 |
+| **Month forecast** (engine + web, usage model in the bench) | **10.5 GB** | **1.75 GB** (twice the usage: 3.5 GB) |
+
+**Tests** — scheduler SQLite **377 passed + 1 skipped** (the Postgres-only fingerprint test; 369 old + 9 new) · Postgres mode (local PGlite) 377 / 378: the one failure
+(`test_absolute_schedule_loads_correct_month[2026-09]`) fails the same way with H1b switched off (H1 recorded it too) ·
+`npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline`: security 40 / 40, unit 40 / 40 (+1), database 174 / 174 (+8) ✅ ·
+**not run**: the live security suite (it writes test accounts to the live project) and `check:integrity` (it reads the live
+project — egress — and compares the deployed engine, which doesn't have this code yet).
+
+**What I checked in the running app** — the engine through its HTTP API (FastAPI test client) on the synthetic academy:
+every page read, external edits, an engine change, a break, re-saves, the new headers and `/api/system/egress`; the web
+reads as SQL on PGlite. **Not checked in a browser**: the Workspace sync, the slim picker and the idle back-off need the
+deploy (running the app locally would use the live Supabase).
+
+**What you need to do**
+1. Say "commit and push", then Render → Manual Deploy (engine) and the Netlify deploy (web). No migration; either order.
+2. Two days later: Supabase → Usage → Egress (compare with the 12.5 GB). Render logs: "slow request … KB read" lines;
+   Netlify function logs: `{"type":"egress",…}` lines for any web request over 256 KB.
+3. Click: Workspace (coach) → open it twice: the second open is instant. Class log form → Add Batch: students still found by
+   name. Leave a tab idle 5 minutes, come back: it refreshes at once.
+
+**Questions** — Q80 (keep every old draft run?), Q81 (Supabase plan). Defaults in brackets; work does not wait.
+
+**Next:** H3 — its code is already in the working tree from an earlier session, but `docs/PROGRESS.md` has no H3 report
+yet. Switch to **Opus 5.5 · max**, then send `Group H: do phase H3`.
+
+## Manual testing report 2026-11-23 + engine start-up · 2026-11-23 · **waiting for the owner**
+
+| # | Report | Cause | Fix |
+|---|---|---|---|
+| 1 | Class Reports: the batch is not added | The form's refusal ("pick a student from the list", "add a topic", "choose an active coach") was shown only at the top of the long form, out of sight of **Add Batch**; a date picked outside the week on screen also "disappeared" | the message is shown next to the button and scrolled to; after adding, the page opens the class's week; a paused coach gets a clear message (`BatchModal.tsx`, `WeeklyReportsPage.tsx`, `lib/storage.ts`) |
+| 2 | Approvals: where are the messages? | the coach's "note for the admin" was saved in the class log but never shown on Approvals; approvers could not reply | Approvals shows **Coach's note** on each request and in Recently reviewed; an optional **Note to the coach** is saved with the decision; My requests shows the coach's note and the **Admin's reply** (`routes/attendance.ts`, `ApprovalsPage.tsx`, `MyRequestsPage.tsx`, `FinishClassForm.tsx`) |
+| 3 | Contacts: a 9-digit phone is accepted | the only rule was "7–15 digits" | 10 digits (or 0 + 10, 91 + 10, +91 + 10), any other country with + and 8–15 digits; checked in the database (migration `20261202020000_contact_phone_rule.sql`) and in the form as soon as you leave the field (`shared/contactRules.ts`) |
+| 4 | E-mail domain typos (gmal.com) | — (valid format) | "Did you mean …@gmail.com? **Use it**" under the field; never blocks saving |
+
+**Engine start-up** — imports at start-up ~12 s → ~1.5 s (pandas / the v2 solver load on first use, `app/lazy.py`); server
+image without test packages and compiled at build time; `render.yaml` = free plan, Singapore, kept awake; the web app
+wakes the engine when a staff member signs in. Deployment: `docs/DEPLOYMENT.md` §2.
+
+**Checks** — lint ✓ · build ✓ · offline: security 40/40, unit 39/39, database 166/166 ✓ (new tests: phone / e-mail rules,
+phone rule in the database) · scheduler suite 369 passed ✓.
+
+## Optimisation pass — remove the work that keeps repeating · 2026-11-23 · **waiting for the owner** (deploy + 2 migrations)
+
+> Owner (2026-11-22): "it's not optimised, remove the things that keep repeating unwanted" — Supabase showed 12.5 GB of
+> 5 GB egress. Nothing is removed from what people can do; only repeated work is gone.
+
+| What repeated | Before | Now |
+|---|---|---|
+| Engine: viewing an out-of-date draft month | rewrote the whole run (~1 MB) **and bumped the data version on every view** → every open screen reloaded and viewed it again: a loop per open tab every 20 s that also emptied every engine cache | the read only reports "out of date" (`routers/schedule.py`; test `tests/test_reads_never_write.py`) |
+| Refresh timers per open tab | up to 10 (live version 20 s, recent changes 20 s, nav badges 60 s, re-sync 60 s, approvals 30 s, attendance 30 s, Today 60 s, curriculum 30 s, weekly reports 60 s) — each a web-function call with 2 login lookups in Supabase | **one** check every 30 s, visible tabs only, straight to Supabase (`live_version()`); each screen reloads only when *its* counter moved (`lib/useLiveVersion.ts`, migration `20261202000000_shared_refresh.sql`) |
+| The month's schedule (~2 MB) | downloaded again by every schedule screen on each visit and each refresh (up to 4× at once); Today downloaded it for one number | one shared copy per month until something changes (`lib/sharedCache.ts`); Today gets the count from the engine's stats (`one_student_groups`) |
+| API answers | sent uncompressed | gzip for answers ≥ 1 KB (`server/core/compress.ts`, Netlify function + Express) |
+| Login check | 2 Supabase calls on every API request | kept 30 s per token on a warm server, emptied at once by any account / role / approver change (`server/core/actor.ts`) |
+| Re-publishing a published month | rewrote every class (~2,000 rows) and every student list after any change | writes only the classes / lists that changed (migration `20261202010000_publish_only_changes.sql`) |
+| Sidebar badges + Today | fetched separately | one shared copy |
+| Dead code | old top navigation bar, "coming soon" page, unused curriculum version check | removed |
+
+**Checks** — `npm run lint` ✓ · `npm run build` ✓ · `npm run test:offline`: security 40/40, unit 37/37, database 165/165 ✓
+(new: shared refresh counters + who may read them; a re-publish leaves unchanged rows untouched) · scheduler suite ✓.
+
+**Owner** — (1) apply the two migrations (`cd web && npm run db:migrate`) **before** the web deploy (until then the app
+falls back to the old route by itself); (2) "commit and push", Render Manual Deploy, Netlify deploys; (3) two days later,
+check Supabase → Usage → Egress.
+
+## Group H — phase H2 (preferences, one rule book, parity test) · 2026-11-22 · **waiting for the owner**
+
+> Plan: `docs/features/07_engine_v2.md` §5 H2 · parity report: **`docs/features/07_H2_parity.md`** · Model: Opus 5.5.
+> **Today's engine answers nothing differently** (the rule book is not wired into v1 yet — DECISIONS).
+
+**Files** — engine: `app/engine_v2/` (new: `rules/base.py`, `rules/families.py`, `rules/__init__.py`, `prefs/models.py`,
+`prefs/infer.py`, `api.py`), `app/main.py` (router), `app/storage/database.py` (`load_engine_policy_db`). Bench:
+`bench/rule_parity.py`. Web: migration `supabase/migrations/20261130000000_engine_v2_preferences.sql`, routes
+`server/routes/enginePrefs.ts` (+ `index.ts`), `src/features/students/PreferredTimes.tsx` (+ StudentForm),
+`src/features/settings/EnginePolicySettings.tsx` (+ EngineSettings), `src/features/coaches/CoachRules.tsx`. Tests:
+`scheduler/tests/test_h2_rule_book.py` (12), `web/scripts/db/timeprefs.test.ts` (5). Docs: this section, the parity report,
+DECISIONS (3), OPEN_QUESTIONS (Q78, Q79), FEATURE_MAP I2 / I3.
+
+**Built**
+1. **Preferences** (extends Step 1 — one place for days and times): under the weekly availability in the student form,
+   "Preferred times": 1st / 2nd / 3rd choice start, how firm (flexible / ranked / strict), days the family prefers, no two
+   days in a row, keep the current routine, temporary changes (dates with other weekly times), where it came from
+   (confirmed by the parent / guessed) + a note, and **Copy WhatsApp question** for the parent. Coaches: "Most classes in a
+   row". Settings → Engine rules: **New engine policy** (golden hour 7 PM Mon–Sat, flexible order, held seats, release
+   rules, make-ups, churn budget 3 a month / once in 3 months, break hold 0, the weights with plain labels).
+2. **Inference** (Settings → Engine rules → "Guess preferred times"): Preview saves nothing; Save writes guesses only for
+   students without a parent's answer (the database refuses to touch a confirmed one). A guess is never a limit.
+3. **Rule book**: 30 rules in 8 families (batch, level, coach, student, slot, academy, tournament, history), each with a
+   plain sentence and "never" / "with a reason". Shown in Settings → Engine rules; `POST /api/v2/rules/check` answers for
+   one class. Reads Clevermate's configuration (sizes, isolated levels, Straight / Mixed, hours, morning starts, Sunday
+   tournaments and their batch types, breaks, joining dates, holidays, coach leave, locked months).
+4. **Parity test** on a read-only data copy: **108,566** plan candidates (**16** differ) and **7,960** manual-edit
+   candidates (**34** differ). Both kinds are listed for you (Q78, Q79) with a default.
+
+**Security** — tables server-only (RLS on, nothing granted to browsers; the DB test proves a coach and an anonymous
+browser get "permission denied"); every route `auth: 'staff'` (offline registry ✅), the engine policy also behind the
+Settings PIN (`page: 'settings'`); every database function refuses a coach itself ("Admins only") and audits each write
+in the same transaction (`student.time_prefs_saved`, `student.time_prefs_inferred`, `coach.max_in_a_row_saved`,
+`settings.engine_policy_saved`). No route returns fee, contact or record data.
+
+**Tests** — scheduler pytest **362 / 362** ✅ (+12) · DB **163 / 163** ✅ (+5) · unit **37 / 37** ✅ · offline security
+**40 / 40** ✅ · lint ✅ · build ✅ · `check:integrity` (read-only): unchanged · live security suite not run (it writes test
+accounts to the live project; the migration isn't applied there yet).
+
+**Numbers** — parity above. Speed: no v1 code path changed (only a router and a policy loader were added), so H1's numbers
+stand; nothing to re-measure.
+
+**What I checked in the running app** — the engine endpoints (`/api/v2/rules`, `/api/v2/rules/check`, `/api/v2/prefs/infer`,
+`/api/v2/policy/*`) through the test client; the database functions and views on a local copy of every migration. **Not
+checked in a browser**: the new screens need the migration on the live project first (your OK).
+
+**What you need to do**
+1. Say "apply the H2 migration" (or run `cd web && npm run db:migrate`): `20261130000000_engine_v2_preferences.sql` is
+   additive and keeps every existing view column.
+2. Deploy the engine (Render) **before** the web app (Netlify): the new screens call the engine's `/api/v2/*`.
+3. Click: Students → edit a student → "Preferred times" under the weekly availability → pick 7 PM / 6 PM, "Ranked",
+   Save, open again. "Copy WhatsApp question". Coaches → Scheduling rules → a coach → "Most classes in a row". Settings
+   (PIN) → Engine rules → New engine policy · Guess preferred times → Preview (nothing saved) · The rule book.
+
+**Questions** — Q78 (joining a regular Sunday class), Q79 (manual add outside the weekly times); defaults in the parity
+report.
+
+**Next:** switch to **Opus 5.5 · max**, then send `Group H: do phase H3`.
+
+## Group H — phase H1 (today's engine made fast + 3 bugs) · 2026-11-22 · done
+
+> Plan: `docs/features/07_engine_v2.md` §4 · numbers: **`scheduler/bench/RESULTS.md` → "H1"** · owner answers Q73–Q77
+> (DECISIONS 2026-11-22). Model: Opus 5.5. **Engine only** — no web code, no database migration.
+
+**Files changed** — engine: `app/storage/database.py`, `app/storage/pg_compat.py`, `app/main.py`, `app/action_center.py`,
+`app/routers/schedule.py`, `app/engine/{suggestion_engine, plan_cache, effective_schedule_service, coach_availability_service,
+rule_engine, time_utils, validator, student_status}.py`, `requirements.txt` (starlette ≥ 0.46 for gzip). Tests:
+`tests/test_h1_speed_and_rules.py` (new, 14), `tests/test_part_g_acceptance.py` (test_10 now adds its class on a day the
+student is free — a double booking can no longer be saved). Bench: `bench/equivalence_h1.py` (new), `_common.py`.
+Docs: this section, RESULTS.md, DECISIONS (6 entries), OPEN_QUESTIONS (Q73–Q77 answered), FEATURE_MAP I1 / I2.
+
+**Tests** — scheduler pytest **350 / 350** ✅ (336 old + 14 new) · Postgres mode (local throw-away PGlite): **348 / 350**,
+then the fixed test and the H1 tests **15 / 15** ✅; the one remaining failure (`test_absolute_schedule_loads_correct_month[2026-09]`)
+fails the same way on the unchanged code (checked side by side) · lint ✅ · build ✅ · offline security **40 / 40** ✅ ·
+unit **37 / 37** ✅ · DB **158 / 158** ✅ · `check:integrity` (read-only, live engine still the old code): unchanged from H0 ·
+**live security suite not run** (no web change; it writes test accounts to the live project).
+
+**Same answers, proven** — `bench/equivalence_h1.py`: 121 answers recorded with the old code on a data copy, compared
+with the new code: identical except the 23 the owner's Q74 fix asks for (CMG1001 November quota **0 → 3** + totals).
+After each of 6 changes (Break, Left, Reactivate, Convert, change set, revert) reused plans = plans from scratch (12 / 12).
+
+**Numbers (same machine, back to back; roughly Render's CPU)**
+| What | Before | After | Target |
+|---|---|---|---|
+| Page reads (schedule from memory) | 0.35–0.39 s, 2 MB copied each time | **0.04 s**, gzip | < 1 s ✅ |
+| Action Center open | 0.32–0.40 s + 174–186 round trips (~13 s on Render) | **0.14–0.22 s + 1 round trip** | < 1 s ✅ |
+| Action Center with every plan | 2.9–5.1 s + ~300 round trips | **0.6–1.2 s + 1** | ✅ |
+| Plans ready after a change | 5.2 s + 442 round trips (~100 s on Render) | **0.4 s + 21** (~2 s) | < 10 s ✅ |
+| Convert → Preview | 1.2 s + ~140 round trips (up to 120 s cold) | **0.7 s + 28**, warm start-up | < 3 s ✅ |
+| Break / Left / Convert engine step | 0.2–0.3 s + 40–57 round trips | 0.2–0.3 s + 35–41 | < 3 s ⚠️ ~3 s |
+| January build / synthetic 200 | 1.7–2.0 s / 74–75 s | 1.5 s / 68 s, same classes | build targets are H3's |
+
+**Bugs fixed**
+1. **Manual edits that break hard rules** (Q73): two classes a day, a coach double-booked, mixed batch types and break
+   days can never be saved, whatever the reason, on every path. Over the size limit stays possible only as a manual
+   edit by an admin with a reason. The 19 Nov case is refused now; the existing class stays as it is (Q77).
+2. **"Reactivate quota" = back-dated break** (Q74 / Q75): the quota is the count without the break minus the student's own
+   classes the break takes out (a back-dated break from the day it was entered). CMG1001: 0 → 3.
+3. **Convert → Preview**: 0.7 s on a warm engine; the engine now warms both months and their plans at start-up.
+Also: the validator agrees with the Sunday tournaments the engine builds (January's 35 false findings → 0).
+
+**What I checked in the running app** — the engine (FastAPI test client) on copies of the live data: every call in the
+table, the writes, the 19 Nov case refused, the published months unchanged. No page changed, so no browser check.
+
+**What you can click (after the Render deploy)**
+1. Render → Manual Deploy of the engine (no Netlify deploy, no migration).
+2. Schedule → Month plans → November → **Re-sync** (or wait for the next change): CMG1001's November quota becomes 3, so
+   `check:integrity` no longer lists "3 planned, quota 0".
+3. Open the Action Center twice: the second open should be under a second. On Render, the engine's log prints
+   "slow request …: N ms, M database round trips" for any request over 1 s or 30 round trips (that is the real count).
+4. Try to add a student to a second class on the same day in the Day Planner: refused with "This rule can never be overridden."
+
+**Questions** — none new. The write steps (Break / Left / Convert) still make 35–41 database round trips; I propose to
+batch them into one transaction per action in H5 (one write path for every event). Say if you want it sooner.
+
+**Next:** switch to **Opus 5.5 · xhigh**, then send `Group H: do phase H2`.
+
+## Group H — phase H0 (audit + v1 baseline) · 2026-11-22 · done (owner answered Q73–Q77)
+
+> Plan: `docs/features/07_engine_v2.md` · prompts: `ENGINE_V2_PROMPT.md` · audit: **`docs/features/07_H0_audit.md`** ·
+> numbers: **`scheduler/bench/RESULTS.md`**. Model: Opus 5.5 (the table's choice for H0). **Nothing in the engine, the
+> web app or the database was changed.** Started on the owner's "do phase H0" while Fix round 1 still shows "waiting
+> for the owner" (its deploys / browser checks are not confirmed here).
+
+**Files changed**
+- New: `scheduler/bench/_common.py` (safety: refuses the engine's own DB and `legacy/`, throw-away copies, one-core
+  pinning, peak memory, database-work counter), `scheduler/bench/bench_v1.py` (the benchmark), `scheduler/bench/repros_h0.py`
+  (R1–R6), `scheduler/bench/RESULTS.md`, `docs/features/07_H0_audit.md`.
+- Used as is: `scheduler/bench/data_copy.py` (from the planning session; read-only copy of the engine data).
+- Docs: this section, `DECISIONS.md` (2 entries), `OPEN_QUESTIONS.md` (Q73–Q77), `FEATURE_MAP.md` (new section I),
+  `ENGINE_V2_PROMPT.md` progress log.
+
+**Tests added and suite totals** — no tests added (H0 changes no behaviour). Scheduler pytest **336 / 336** ✅ · lint ✅ ·
+build ✅ · offline security **40 / 40** ✅ · unit **37 / 37** ✅ · DB **158 / 158** ✅ · `check:integrity` (read-only):
+engine ↔ Clevermate ✅, Nov + Dec in step ✅, security ✅, the same 3 rules broken as in Fix round 1 (the 19 Nov class,
+CMG1001 — explained by R2a / R3 below) · **live security suite not run**: H0 changed no web code and the live run
+creates temporary accounts in the live project — run `npm run test:security` if you want it anyway.
+
+**Numbers (v1 baseline, one local core, data copy; Render Starter will be slower)**
+| What | v1 today | Target |
+|---|---|---|
+| January 2027 build, real academy | 97.4 % of classes, 179 / 198 students full, **0.72 s**, same answer twice | < 10 s, same answer |
+| Same students, IDs renumbered only | different classes, 2 students get another count | same answer in any order |
+| Golden hour (7 PM), Level 1: strict students | **112 / 180** (flexible registered first) vs **180 / 180** (strict first) | same answer, the better row |
+| Synthetic 200 / 500 / 1,000 students, 30 coaches | 29.9 s / 80.3 s / 176.2 s · 98.9 % / 85.2 % / 67.1 % placed | 200 < 10 s, 1,000 < 60 s |
+| Action Center open (warm) · with every plan | 0.13–0.17 s · 1.2–2.2 s CPU, but **60–516 database round trips** | < 1 s |
+| Plans after a change | 2.2 s CPU + ~440 round trips, every short student re-planned | < 10 s |
+| Convert → Preview · Break / Left / Convert step | 0.55 s · 0.10–0.15 s CPU + 40–155 round trips | < 3 s |
+| Effective schedule answer | 1.9–2.1 MB, no gzip, rebuilt from 115–157 exception records | < 1 s |
+
+**Main findings** (each reproduced on a copy — audit §3)
+1. **Speed:** the engine's CPU is small; Render's slow numbers come from **database round trips** (the same rows read
+   again per helper / per student, Singapore ↔ Tokyo), 2 MB answers, and **every plan thrown away after any change**.
+   CPU hot spots: time parsing with `strptime` (~30 %), coach-name normalising (~20 %), month indexes rebuilt per student.
+2. **Order dependence** (R1): student ID decides who gets scarce seats; the golden test shows 62 % vs 100 %.
+3. **Manual edits break hard rules** (R2a): every hard rule except "Student On Break" can be overridden with a reason —
+   that is how the 19 Nov Individual class got 2 students. The change-set path refuses the same change.
+4. **Validator vs tournaments** (R2c): a fresh January build gets 35 "violations" that are all Sunday tournaments
+   (allowed by design) — the validator would hide a real break in that noise.
+5. **"Reactivate quota" is a back-dated break** (R3): CMG1001's break starts 10 Nov but was entered 21 Nov; the quota
+   counts it from the 10th (→ 0), the class list from the 21st (→ 3). Plain Left → Reactivate is fine. H1's bug (2) is
+   re-labelled accordingly (DECISIONS).
+6. **Break quota is a calendar-day guess** (R5): differs from the student's real routine in 325 of 567 cases (−2 … +4).
+7. Latent: time-preference text matched by substring (R6, 6 / 6 cases wrong; not hit by today's numeric windows);
+   coach-name aliases written in `validator.py` (R7).
+
+**Phases that can be smaller:** H2 (windows, coach timing, priority, caps already exist), H4 (waiting students list
+exists; no held seats on break — Q68), H5 (no 14-day hold / seat lending / clash card — Q68; events sit on top of the
+existing change-set paths), H6 (most of today's Action Center stays), H7 (per-student reasons and levers exist).
+H1, H3, the rule book and H8 cannot shrink.
+
+**What I checked in the running app** — the engine (FastAPI, in-process test client) on copies of the live data: every
+call of the table, Convert / Break / Left / Reactivate on throw-away copies, the 19 Nov case replayed. No browser check:
+no page changed.
+
+**What you can click to see it** — nothing new in the app. Read `docs/features/07_H0_audit.md` (one page + tables) and
+`scheduler/bench/RESULTS.md`. To re-run: `cd scheduler && python -m bench.data_copy --env-file ../web/.env --out <folder
+outside the repo>/copy.db`, then `python -m bench.bench_v1 --db <that copy>` and `python -m bench.repros_h0 --db <that copy>`;
+delete the copy afterwards (it holds real data).
+
+**Questions** — Q73–Q77 in `OPEN_QUESTIONS.md` (defaults used until you answer): which rules can never be overridden;
+back-dated breaks; break quota by routine; who wins the last seat; what to do with the 19 Nov class.
+
+**Next:** switch to **Opus 5.5 · xhigh**, then send `Group H: do phase H1`.
+
 ## Fix round 1 — manual testing report of 2026-11-21 · 2026-11-21 · **waiting for the owner**
 
 > Brief: `docs/fixes/ROUND_1_manual_testing.md`. Owner answers: R1–R4 = the defaults; the seat repair = "latest batch

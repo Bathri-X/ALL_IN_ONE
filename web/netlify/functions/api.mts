@@ -1,14 +1,18 @@
 import { handleApiRequest } from '../../server/apiCore';
 import { securityHeaders } from '../../server/security';
 import { resyncSignature, setResyncKicker } from '../../server/core/resync';
+import { gzipJson } from '../../server/core/compress';
 
 // Same limit as the Express server (express.json limit).
 const MAX_BODY_BYTES = 1024 * 1024;
 
-const json = (status: number, body: unknown, extra: Record<string, string | string[]> = {}): Response => {
-  const headers = new Headers({ ...securityHeaders(true), 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+const json = (status: number, body: unknown, extra: Record<string, string | string[]> = {}, acceptEncoding: string | null = null): Response => {
+  const headers = new Headers({ ...securityHeaders(true), 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' });
   for (const [k, v] of Object.entries(extra)) for (const one of Array.isArray(v) ? v : [v]) headers.append(k, one);
-  return new Response(JSON.stringify(body), { status, headers });
+  // Big answers (the month's schedule is ~2 MB of JSON) travel gzipped: Lambda functions are not compressed for us
+  const out = gzipJson(JSON.stringify(body), acceptEncoding);
+  if (out.gzip) headers.set('Content-Encoding', 'gzip');
+  return new Response(out.body as any, { status, headers });
 };
 
 // Single Netlify function serving every /api/* route via the shared API core.
@@ -53,7 +57,7 @@ export default async (req: Request, context: { ip?: string }): Promise<Response>
     for (const [k, v] of Object.entries(result.headers || {})) for (const one of Array.isArray(v) ? v : [v]) headers.append(k, one);
     return new Response(result.raw.data as any, { status: result.status, headers });
   }
-  return json(result.status, result.body, result.headers || {});
+  return json(result.status, result.body, result.headers || {}, req.headers.get('accept-encoding'));
 };
 
 export const config = {

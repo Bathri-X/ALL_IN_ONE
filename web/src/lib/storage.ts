@@ -3,6 +3,7 @@ import { getSupabase, isValidUuid, generateUuid } from './supabase';
 import { parseISODate } from './dateUtils';
 import { apiFetch, unwrapRpcResult } from './api';
 import { ClassTopic, saveClassTopics } from './curriculum';
+import { BATCH_COLUMNS } from '../../shared/readColumns';
 
 export const TRACKING_PREFERENCE_KEY = 'clevermate_tracking_view_pref';
 
@@ -16,8 +17,6 @@ try {
   /* storage unavailable */
 }
 
-const BATCH_COLUMNS =
-  'id, user_id, syllabus_id, work_date, start_time, end_time, class_name, topic, homework, class_type, class_status, notes, created_at, updated_at';
 
 /**
  * Get stored tracking period preference (defaults to 'MONTHLY')
@@ -60,6 +59,7 @@ export function setLocalCachedBatches(userId: string, batches: Batch[]): void {
 export function clearLocalCachedBatches(userId: string): void {
   try {
     localStorage.removeItem(cacheKey(userId));
+    localStorage.removeItem(`clevermate_batches_sync_${userId}`);
   } catch {
     /* ignore */
   }
@@ -87,6 +87,69 @@ function formatBatch(item: any): Batch {
 }
 
 /**
+ * Changed-rows-only sync of a coach's class logs (Group H, H1b). The list grows with every class ever logged (~45 KB a
+ * month per coach); downloading all of it on every open of the Workspace was one of the largest repeated reads. Now the
+ * device keeps the list (it already did, for offline use) and asks only for the rows changed since the last sync
+ * (the database stamps every edit and archive with its own clock), plus the number of live rows. If the numbers do not
+ * add up — a class moved to another coach, a class added with a device's clock behind — everything is read again, as
+ * it also is once a week and whenever this device has no sync mark yet.
+ */
+const syncKey = (userId: string) => `clevermate_batches_sync_${userId}`;
+const SYNC_OVERLAP_MS = 2 * 60_000;
+const FULL_READ_EVERY_MS = 7 * 24 * 3600_000;
+
+interface SyncMark {
+  v: 1;
+  /** newest updated_at the server sent (server clock) */
+  since: string;
+  /** when the list was last read in full (this device's clock) */
+  fullAt: number;
+}
+
+function readSyncMark(userId: string): SyncMark | null {
+  try {
+    const m = JSON.parse(localStorage.getItem(syncKey(userId)) || 'null');
+    return m && m.v === 1 && typeof m.since === 'string' && Number.isFinite(m.fullAt) ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSyncMark(userId: string, mark: SyncMark | null): void {
+  try {
+    if (mark) localStorage.setItem(syncKey(userId), JSON.stringify(mark));
+    else localStorage.removeItem(syncKey(userId));
+  } catch {
+    /* storage unavailable: the next open reads everything */
+  }
+}
+
+const newest = (rows: { updated_at?: string | null }[], start = ''): string =>
+  rows.reduce((max, r) => (r.updated_at && Date.parse(r.updated_at) > (Date.parse(max) || 0) ? r.updated_at : max), start);
+
+const byDateDesc = (a: Batch, b: Batch) => (a.work_date < b.work_date ? 1 : a.work_date > b.work_date ? -1 : 0);
+
+/** The changed rows merged into the device's list, or null when only a full read can be trusted. */
+async function syncChangedBatches(supabase: NonNullable<ReturnType<typeof getSupabase>>, userId: string, cached: Batch[], mark: SyncMark) {
+  const since = new Date((Date.parse(mark.since) || 0) - SYNC_OVERLAP_MS).toISOString();
+  const [changed, live] = await Promise.all([
+    supabase.from('batches').select(`${BATCH_COLUMNS}, deleted_at`).eq('user_id', userId).gt('updated_at', since),
+    supabase.from('batches').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('deleted_at', null),
+  ]);
+  if (changed.error || live.error || live.count == null) return null;
+  const byId = new Map(cached.map((b) => [b.id, b]));
+  for (const row of changed.data || []) {
+    if ((row as any).deleted_at) byId.delete((row as any).id);
+    else byId.set((row as any).id, formatBatch({ ...(row as any), deleted_at: null }));
+  }
+  if (byId.size !== live.count) return null;
+  const list = [...byId.values()].sort(byDateDesc);
+  setLocalCachedBatches(userId, list);
+  writeSyncMark(userId, { ...mark, since: newest((changed.data || []) as any[], mark.since) });
+  return list;
+}
+
+/**
  * Fetch the signed-in user's own (non-deleted) classes. Falls back to the
  * per-user offline cache when the network is unavailable.
  */
@@ -96,6 +159,11 @@ export async function fetchAllBatches(userId: string): Promise<Batch[]> {
   if (!supabase || !isValidUuid(userId)) return cached;
 
   try {
+    const mark = readSyncMark(userId);
+    if (mark && cached.length && Date.now() - mark.fullAt < FULL_READ_EVERY_MS) {
+      const synced = await syncChangedBatches(supabase, userId, cached, mark);
+      if (synced) return synced;
+    }
     const { data, error } = await supabase
       .from('batches')
       .select(BATCH_COLUMNS)
@@ -109,6 +177,7 @@ export async function fetchAllBatches(userId: string): Promise<Batch[]> {
     }
     const formatted = (data || []).map(formatBatch);
     setLocalCachedBatches(userId, formatted);
+    writeSyncMark(userId, { v: 1, since: newest(formatted), fullAt: Date.now() });
     return formatted;
   } catch (err) {
     console.warn('Network error while fetching classes, using cached data:', err);
@@ -181,7 +250,9 @@ export async function upsertBatch(
     if (error) {
       console.error('[Supabase] Upsert error:', error.message, error.code);
       throw new Error(
-        error.code === '42501' ? 'You do not have permission to change this class.' : `Could not save: ${error.message}`
+        /active coach/i.test(error.message)
+          ? 'This coach is not an active coach any more. Choose an active coach for the class.'
+          : error.code === '42501' ? 'You do not have permission to change this class.' : `Could not save: ${error.message}`
       );
     }
     // Requirement 3: the students by ID (the class name text stays as the readable history)

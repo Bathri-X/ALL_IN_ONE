@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNavCounts } from '../../app/useNavCounts';
 import { Link } from 'react-router-dom';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { AlertTriangle, BadgeIndianRupee, CakeSlice, CalendarClock, CalendarDays, CheckCheck, CheckCircle2, CheckSquare, ClipboardCheck, Gauge, Lock, Trophy, UserPlus } from 'lucide-react';
@@ -50,7 +51,7 @@ function useLocked<T>(url: string | null): Locked<T> {
 export const StaffToday: React.FC = () => {
   const { settings, profile, canApprove } = useAuth();
   const [d, setD] = useState<TodayData | null>(null);
-  const [attention, setAttention] = useState<number | undefined>(undefined);
+  const attention = useNavCounts(true).attention;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,15 +61,12 @@ export const StaffToday: React.FC = () => {
 
   const load = useCallback(() => {
     apiFetch<TodayData>('/api/today/staff').then(setD).catch((e) => setError(e.message));
-    apiFetch<{ counts: { attention?: number } }>('/api/nav-counts').then((r) => setAttention(r.counts.attention)).catch(() => undefined);
   }, []);
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 60_000);
-    return () => window.clearInterval(t);
   }, [load]);
-  // MKCA M1.06: refresh when anyone changes the schedule
-  useLiveVersion(load);
+  // MKCA M1.06: refresh when anyone changes the schedule, the configuration or attendance (no timer of its own)
+  useLiveVersion(load, ['schedule', 'config', 'attendance']);
 
   const fees = useLocked<{ summary: { paid_students: number; pending_students: number; collected: number; pending_amount: number } }>(settings?.fees_module_enabled === false ? null : `/api/fees/summary?year=${ym.y}&month=${ym.m}`);
   const records = useLocked<{ rows: { id: string; student_name: string | null; tournament_name: string | null; tournament_date: string | null; position: number | null }[] }>('/api/records');

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { HttpError } from './http';
 import { getAdmin } from './supabase';
 import { usernameToAuthEmail } from '../../shared/accounts';
@@ -23,11 +24,48 @@ export interface Actor {
 
 export const isStaff = (a: Pick<Actor, 'role'>) => a.role === 'admin' || a.role === 'super_admin';
 
+/**
+ * Optimisation pass (2026-11-22): every API request used to ask Supabase twice (is the login valid? which profile?) —
+ * a page opening fires several requests at once, and the same person asks again seconds later. A warm server instance
+ * now keeps the answer for one token for up to ACTOR_TTL_MS (never past the token's own expiry). Any account, role or
+ * approver change made through this server empties it at once (forgetActors); a change made elsewhere reaches the
+ * other instances within ACTOR_TTL_MS. Every database function still re-checks the actor (p_actor) on writes.
+ */
+const ACTOR_TTL_MS = 30_000;
+const MAX_ACTORS = 500;
+const actorCache = new Map<string, { until: number; actor: Actor }>();
+const tokenKey = (token: string) => createHash('sha256').update(token).digest('base64url');
+function tokenExpiryMs(token: string): number {
+  try {
+    const exp = JSON.parse(Buffer.from(token.split('.')[1] || '', 'base64url').toString('utf8'))?.exp;
+    return typeof exp === 'number' ? exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
+/** An account, its role or its approver switch changed: nobody's cached identity may be reused. */
+export function forgetActors() {
+  actorCache.clear();
+}
+
 /** Resolves the signed-in user from the Supabase JWT. Inactive or profile-less accounts get 403. */
 export async function resolveActor(authorization?: string | null): Promise<Actor> {
   const token = (authorization || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) throw new HttpError(401, 'Not signed in.', 'unauthenticated');
+  const key = tokenKey(token);
+  const hit = actorCache.get(key);
+  if (hit && Date.now() < hit.until) return { ...hit.actor };
+  if (hit) actorCache.delete(key);
+  const actor = await lookUpActor(token);
+  const exp = tokenExpiryMs(token);
+  if (exp > Date.now()) {
+    actorCache.set(key, { until: Math.min(Date.now() + ACTOR_TTL_MS, exp), actor });
+    while (actorCache.size > MAX_ACTORS) actorCache.delete(actorCache.keys().next().value as string);
+  }
+  return { ...actor };
+}
 
+async function lookUpActor(token: string): Promise<Actor> {
   const admin = getAdmin();
   const { data: userData, error: userErr } = await admin.auth.getUser(token);
   if (userErr || !userData?.user) throw new HttpError(401, 'Session expired. Please sign in again.', 'unauthenticated');

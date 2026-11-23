@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { handleApiRequest } from './server/apiCore';
 import { securityHeaders } from './server/security';
 import { inProcessKicker, setResyncKicker } from './server/core/resync';
+import { gzipJson } from './server/core/compress';
 
 dotenv.config();
 // Fix round 1 (1.1): this server runs as long as it likes, so the re-sync queue is worked here, right after the answer.
@@ -57,7 +58,12 @@ app.all(/^\/api\/.*/, async (req, res) => {
     res.send(typeof result.raw.data === 'string' ? result.raw.data : Buffer.from(result.raw.data));
     return;
   }
-  res.json(result.body);
+  // Same as the Netlify function: big JSON answers travel gzipped
+  const out = gzipJson(JSON.stringify(result.body), req.headers['accept-encoding'] as string | undefined);
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.type('application/json');
+  if (out.gzip) res.setHeader('Content-Encoding', 'gzip');
+  res.send(typeof out.body === 'string' ? out.body : Buffer.from(out.body));
 });
 
 // Malformed JSON bodies → clean 400 instead of a stack trace.

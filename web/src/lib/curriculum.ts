@@ -101,12 +101,6 @@ export async function fetchLevelNames(): Promise<Record<number, string>> {
 }
 
 /** Just the current version number (cheap check for "has anything changed?"). */
-export async function fetchCurriculumVersion(): Promise<number> {
-  const { data, error } = await db().from('curriculum_state').select('version').eq('id', 1).maybeSingle();
-  if (error) throw friendly(error);
-  return (data as any)?.version ?? 0;
-}
-
 // ───────────────────────────── Change (Admin / Super Admin; checked by the database) ─────────────────────────────
 async function rpc(fn: string, args: Record<string, unknown>) {
   const { data, error } = await db().rpc(fn, args);

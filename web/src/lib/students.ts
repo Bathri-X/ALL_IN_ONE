@@ -1,8 +1,7 @@
 import { getSupabase } from './supabase';
 import type { CoachDirectoryEntry, Student, StudentStatus } from '../types';
-
-const STUDENT_COLUMNS =
-  'id, full_name, chesscom_username, lichess_username, joining_date, level, assigned_coach_id, status, left_at, left_by, created_by, created_at, updated_by, updated_at, student_code, batch_type, availability, time_preference, preferred_coach_id, batch_id, fide_classical_id, fide_classical, fide_rapid_id, fide_rapid, fide_blitz_id, fide_blitz, region_timezone, previous_codes, left_on, name_keep_exact, start_date, standing_exceptions, linked_student_id, level_unresolved';
+import { STUDENT_COLUMNS, STUDENT_PICKER_COLUMNS } from '../../shared/readColumns';
+import { shared } from './sharedCache';
 
 export const USERNAME_PATTERN = /^[A-Za-z0-9_-]{2,30}$/;
 
@@ -66,6 +65,22 @@ export async function listStudents(): Promise<Student[]> {
   const { data, error } = await supabase.from('students').select(STUDENT_COLUMNS).order('full_name');
   if (error) throw friendlyError(error);
   return (data || []) as Student[];
+}
+
+/**
+ * Students for name matching and pickers (class log form, Weekly reports): who each student is, nothing more, and one
+ * copy shared by every screen until something changes (Group H, H1b: the full list is ~600 KB at 500 students and
+ * was downloaded on every open of the class log form; this one is ~5× smaller and downloaded once).
+ * The objects are shared: never change them in place.
+ */
+export function listStudentNames(): Promise<Student[]> {
+  return shared('students:names', async () => {
+    const supabase = getSupabase();
+    if (!supabase) throw new Error('Not connected to the database.');
+    const { data, error } = await supabase.from('students').select(STUDENT_PICKER_COLUMNS).order('full_name');
+    if (error) throw friendlyError(error);
+    return (data || []) as unknown as Student[];
+  });
 }
 
 /** Names of everyone with the Coach role (for "Assigned coach"). */

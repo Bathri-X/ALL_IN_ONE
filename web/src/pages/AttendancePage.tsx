@@ -1,4 +1,5 @@
 import { useAuth } from '../app/AuthContext';
+import { useLiveVersion } from '../lib/useLiveVersion';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, RotateCcw, Save } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../shared/names';
@@ -29,9 +30,9 @@ export const AttendancePage: React.FC = () => {
   useEffect(() => {
     setRows(null);
     load();
-    const t = window.setInterval(load, 30_000);
-    return () => window.clearInterval(t);
   }, [load]);
+  // approvals, direct entries and schedule changes move the quota: follow the shared refresh check (was every 30 s)
+  useLiveVersion(load, ['attendance', 'schedule']);
 
   const all = rows || [];
   const shown = all.filter((r) => {

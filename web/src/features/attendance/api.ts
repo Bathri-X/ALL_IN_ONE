@@ -16,6 +16,8 @@ export interface AttendanceRequest {
   reviewed_at: string | null;
   review_note: string | null;
   class_log_id: string | null;
+  /** The coach's note for the admin, written with the class (Finish class → Notes). */
+  coach_note: string | null;
   students: { id: string; full_name: string; level: number | null; decision: 'pending' | 'approved' | 'rejected'; reject_reason: string | null; over_quota?: boolean }[];
   roster: { id: string; full_name: string }[] | null;
   flags: { unscheduled: boolean; extra: string[]; absent: { id: string; full_name: string }[]; wrong_coach: boolean; wrong_date: boolean };

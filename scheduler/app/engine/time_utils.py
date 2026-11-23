@@ -2,8 +2,25 @@ import re
 from datetime import datetime, date, timedelta
 from typing import Any, List, Tuple, Optional
 
+_PARSE_CACHE: dict = {}
+
+
 def parse_time_to_minutes(time_str: str) -> Optional[int]:
-    """Converts strings like '6:00 AM', '5:00 PM', '17:00', '9 PM' into minutes from midnight."""
+    """Converts strings like '6:00 AM', '5:00 PM', '17:00', '9 PM' into minutes from midnight (pure: cached per text)."""
+    if not time_str:
+        return None
+    if isinstance(time_str, str):
+        hit = _PARSE_CACHE.get(time_str, -1)
+        if hit != -1:
+            return hit
+        val = _parse_time_to_minutes(time_str)
+        if len(_PARSE_CACHE) < 20000:
+            _PARSE_CACHE[time_str] = val
+        return val
+    return _parse_time_to_minutes(time_str)
+
+
+def _parse_time_to_minutes(time_str: str) -> Optional[int]:
     if not time_str:
         return None
     s = time_str.strip().upper()

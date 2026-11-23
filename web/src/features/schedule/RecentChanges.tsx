@@ -1,8 +1,9 @@
 /**
  * MKCA "Recent changes" (M0.11 pop-ups on every page, M0.12 feed with NEW marks): every schedule, student / coach /
  * batch, Action Center or configuration change — saved or refused, by anyone — read from the one audit history
- * (GET /api/recent-changes over audit_events(), engine lines included). One shared poller for the whole app: every
- * 20 s while the tab is visible, on focus, and when the schedule's live version changes.
+ * (GET /api/recent-changes over audit_events(), engine lines included). One store for the whole app, fetched once and
+ * then only when the shared refresh check (useLiveVersion) sees a new audit line or a schedule change — no timer of
+ * its own (it used to ask every 20 s even when nothing had happened).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, History, XCircle } from 'lucide-react';
@@ -39,7 +40,6 @@ export function toRecentChange(r: AuditEvent): RecentChange {
 // ── One store for the app ────────────────────────────────────────────────────────────────────────────────────────
 let items: RecentChange[] = [];
 let loaded = false;
-let timer: number | undefined;
 let inflight = false;
 const subscribers = new Set<(list: RecentChange[]) => void>();
 const newListeners = new Set<(fresh: RecentChange[]) => void>();
@@ -66,20 +66,6 @@ async function poll() {
   }
 }
 
-function start() {
-  if (timer !== undefined) return;
-  timer = window.setInterval(poll, 20_000);
-  window.addEventListener('focus', poll);
-  document.addEventListener('visibilitychange', poll);
-  void poll();
-}
-function stop() {
-  if (subscribers.size) return;
-  window.clearInterval(timer);
-  timer = undefined;
-  window.removeEventListener('focus', poll);
-  document.removeEventListener('visibilitychange', poll);
-}
 
 /** The latest changes (newest first); `onNew` gets the ones that arrived after the first load. */
 export function useRecentChanges(onNew?: (fresh: RecentChange[]) => void) {
@@ -90,14 +76,13 @@ export function useRecentChanges(onNew?: (fresh: RecentChange[]) => void) {
     subscribers.add(setList);
     const l = (fresh: RecentChange[]) => ref.current?.(fresh);
     newListeners.add(l);
-    start();
+    if (!loaded) void poll();
     return () => {
       subscribers.delete(setList);
       newListeners.delete(l);
-      stop();
     };
   }, []);
-  useLiveVersion(() => void poll());
+  useLiveVersion(() => void poll(), ['audit', 'schedule']);
   return { items: list, refresh: () => void poll() };
 }
 

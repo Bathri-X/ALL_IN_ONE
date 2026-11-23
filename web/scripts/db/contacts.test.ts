@@ -90,3 +90,12 @@ test('photo path must belong to the same person', async () => {
   assert.equal(r.ok, false);
   assert.equal((await rpc('contacts_save_student', [admin, s1, JSON.stringify({ photo_path: `students/${s1}/abcdefgh12.jpg` })])).ok, true);
 });
+
+test('phone numbers: 10 digits (or 0 / 91 / + country code); a 9-digit number is refused (manual test 2026-11-23)', async () => {
+  const okp = async (p: string) => (await t.service(`select public.contact_phone_ok($1) ok`, [p]))[0].ok;
+  for (const p of ['9876543210', '98765 43210', '09876543210', '919876543210', '+91 98765 43210', '+44 20 7946 0958']) assert.equal(await okp(p), true, p);
+  for (const p of ['987654321', '98765432101', '+91 9876543', '+12 3456', '98765-4321x']) assert.equal(await okp(p), false, p);
+  const r = await rpc('contacts_save_student', [admin, s1, JSON.stringify({ parent_phone: '987654321' })]);
+  assert.equal(r.ok, false);
+  assert.match(r.details.parent_phone, /10-digit/);
+});

@@ -18,9 +18,12 @@
 import { randomUUID } from 'node:crypto';
 import { ApiRequest, ApiResponse, HttpError, parseCookies, parseQuery } from './http';
 import type { Actor } from './actor';
-import { isStaff } from './actor';
+import { forgetActors, isStaff } from './actor';
 import type { LockKey } from './locks';
 import { rateLimit, limitFor } from '../security';
+
+/** Requests that change an account, its role or coaching, or the approver choice: cached identities are dropped. */
+const ACCOUNT_CHANGE = /^\/api\/(admin\/users|account\/|attendance\/approvers)/;
 
 export type AuthLevel = 'public' | 'user' | 'staff' | 'approver' | 'super_admin';
 
@@ -143,6 +146,7 @@ export class Router {
         else if (r.pageIf && r.pageIf.when(ctx)) await this.guards.requirePageAccess(ctx, r.pageIf.page);
       }
       const res = await r.handler(ctx);
+      if (r.method !== 'GET' && ACCOUNT_CHANGE.test(r.path)) forgetActors();
       return withCookies(res, ctx.setCookies);
     } catch (err: any) {
       if (err instanceof HttpError) {

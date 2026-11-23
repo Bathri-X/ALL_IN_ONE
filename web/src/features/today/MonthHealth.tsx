@@ -1,7 +1,8 @@
 /**
  * MKCA Home on Today (M1.01–M1.06): the month's status line and three next steps (Build next month · Send this week's
  * coach messages · Open Today), the health score 0–100 with its band, the month's counts (each opens the right page),
- * and "Needs you" — the top 5 Action Center items. Asks the engine once and again whenever the schedule changes.
+ * and "Needs you" — the top 5 Action Center items. Two small engine reads (shared with the schedule screens), again
+ * whenever the schedule changes.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -39,13 +40,10 @@ function useMonthHealth(month: string) {
   const [h, setH] = useState<Health | null>(null);
   const load = useCallback(async (attempt = 0) => {
     try {
-      const [ac, active, eff] = await Promise.all([
-        engine.actionCenter(month),
-        engine.activeSchedule(month).catch(() => null),
-        engine.effective(month).catch(() => null),
-      ]);
-      // Group classes with a single student — a soft notice, never a block (tournaments are not batches)
-      const solo = eff ? (eff.scheduled_classes || []).filter((c: any) => !c.is_tournament && !c.tournament && c.batch_type === 'G' && (c.student_ids?.length || 0) === 1).length : null;
+      const [ac, active] = await Promise.all([engine.actionCenter(month), engine.activeSchedule(month).catch(() => null)]);
+      // Group classes with a single student — a soft notice, never a block (tournaments are not batches). The engine
+      // counts them in its month stats; this card no longer downloads the whole month (~2 MB) for one number.
+      const solo = typeof active?.one_student_groups === 'number' ? active.one_student_groups : null;
       setH({ ac, active, soloGroups: solo, error: '' });
     } catch (e: any) {
       if (isWaking(e) && attempt < 12) {

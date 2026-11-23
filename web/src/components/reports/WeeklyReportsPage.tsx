@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import {
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Edit3, Plus, RefreshCw, Search, Trash2, X, History,
 } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { Batch, CoachDirectoryEntry, Student, Syllabus, UserProfile, isStaffRole } from '../../types';
 import { ClassReport, fetchClassReports, searchClassReports } from '../../lib/curriculum';
-import { listCoachDirectory, listStudents } from '../../lib/students';
+import { listCoachDirectory, listStudentNames } from '../../lib/students';
 import { ParsedStudent, StudentIndex, buildStudentIndex, splitStudentNames, wordStartsWith } from '../../lib/studentNames';
 import { addDays, getTodayString, getWeekdayName, parseISODate, timeToMinutes } from '../../lib/dateUtils';
 import { getThemeForWeekday } from '../../lib/themes';
@@ -226,24 +227,13 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
   }, [load]);
 
   useEffect(() => {
-    listStudents().then(setStudents).catch(() => setStudents([]));
+    listStudentNames().then(setStudents).catch(() => setStudents([]));
     listCoachDirectory().then(setCoaches).catch(() => setCoaches([]));
   }, []);
 
-  // New or edited reports appear automatically (every minute, and when you come back to the tab).
-  useEffect(() => {
-    const refresh = () => {
-      if (!document.hidden) load(true);
-    };
-    const id = window.setInterval(refresh, 60000);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, [load]);
+  // New or edited reports appear automatically: the shared refresh check reports a class-log change (it used to
+  // reload the whole week every minute even when nobody had written anything).
+  useLiveVersion(() => load(true), ['class_logs']);
 
   const index: StudentIndex = useMemo(() => buildStudentIndex(students), [students]);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(start, i)), [start]);
@@ -670,7 +660,10 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
             data.topics
           );
           flash(`Class report added for ${coachName(instructorId)} on ${dmy(data.work_date)}.`);
-          load(true);
+          // a date outside the week on screen: go to that week so the new class is visible (else reload this week)
+          if (data.work_date < start || data.work_date > end) setAnchor(data.work_date);
+          else load(true);
+          setCollapsed((c) => ({ ...c, [data.work_date]: false }));
         }}
       />
 

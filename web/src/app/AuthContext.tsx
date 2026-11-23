@@ -5,6 +5,8 @@ import { fetchMyProfile, apiFetch } from '../lib/api';
 import { fetchMyCoachProfile } from '../lib/coaches';
 import { clearLocalCachedBatches } from '../lib/storage';
 import { useLiveVersion } from '../lib/useLiveVersion';
+import { invalidateShared } from '../lib/sharedCache';
+import { resetNavCounts } from './useNavCounts';
 
 export interface AuthState {
   authUserId: string | null;
@@ -85,6 +87,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, ['accounts'], Boolean(authUserId));
 
   useEffect(() => {
+    // another account (or none): nothing the previous account loaded may be shown again
+    invalidateShared();
+    resetNavCounts();
     if (authUserId) loadProfile(authUserId);
     else {
       setProfile(null);

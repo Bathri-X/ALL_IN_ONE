@@ -1,6 +1,8 @@
 from app.branding import ACADEMY_NAME
 import io
-import pandas as pd
+from app.lazy import LazyModule
+
+pd = LazyModule("pandas")  # loaded on first export (start-up speed)
 from typing import Dict, Any, List
 from app.utils.time_utils import parse_time_slot_sort_key
 

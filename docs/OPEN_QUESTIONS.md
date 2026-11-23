@@ -171,3 +171,72 @@ work that doesn't depend on an answer continues with the default.
 34. **Demo quota**: use 12 for all 200 demo students (Individual, Squad and Group)?
 
 28. **The two Super Admin accounts.** One may be a leftover `zz_test_` account from the live security suite. — *see the hand-over in PROGRESS.md for what the read-only check found; nothing is deleted without your OK.*
+
+**Eighth round (ANSWERED 2026-11-22: owner "yes for all" — every default in brackets below is the decision) — Engine v2
+(Group H, `docs/features/07_engine_v2.md`).**
+
+65. ✅ ANSWERED (owner: yes, the default) — **Golden hour.** Which start time(s) do most parents want, per weekday? [7 PM on every weekday, as in MKCA, editable in
+    Settings → Engine; the policy can be switched off.]
+66. ✅ ANSWERED (owner: yes, the default) — **Engine server size.** The new solver needs more CPU and memory than today's engine. [Measure on Render Starter first
+    (H1 / H3); if the 07 §2 targets aren't met there, I show you the numbers and you decide whether to move to the next
+    Render plan.]
+67. ✅ ANSWERED (owner: yes, the default) — **Shadow period before switching to v2.** [Two built months compared side by side, as in MKCA; you switch in Settings
+    → Engine; v1 stays one click away.]
+68. ✅ ANSWERED (owner: yes, the default) — **Seat on a break.** Clevermate frees the seat as soon as a break starts (requirement 15). MKCA v2 holds it up to 14
+    days. [Keep Clevermate's rule: free at once, never auto-resume; the returning student gets their old time first if it
+    is free.]
+69. ✅ ANSWERED (owner: yes, the default) — **Moving existing students to better times (07 §6 item 2).** [At most 3 moves a month, each student at most once in 3
+    months, every move approved by an Admin, parents told by WhatsApp text.]
+70. ✅ ANSWERED (owner: yes, the default) — **Parent self-service link (07 §6 item 6).** A link parents open to give their times. [Not built until you say yes
+    after the security review; until then Admins enter the answers, with a copyable WhatsApp question.]
+71. ✅ ANSWERED (owner: yes, the default) — **Who sees hiring advice and what-if.** [Admins and Super Admins; coaches never.]
+72. ✅ ANSWERED (owner: yes, the default) — **Engine and database in different regions** (engine Singapore, database Tokyo). [Keep them; H1 cuts the number of
+    round trips first. If it is still slow, I show you the numbers before anything moves.]
+
+
+**Ninth round (Group H phase H0, 2026-11-22) — engine rules found by the audit (`docs/features/07_H0_audit.md` §3 / §5).
+Work continues with the default in brackets.**
+
+73. ✅ ANSWERED 2026-11-22 (owner: "nothing should happen"; over the size limit only by a manual edit) — **Rules that can never be overridden.** Today every hard rule except "Student On Break" can be saved with a reason
+    (that is how the 19 Nov Individual class got 2 students). [Never: one student in two classes on a day; a coach in two
+    classes at once; batch types mixed; over the batch type's maximum; a class on a break day. With a reason (logged):
+    one level apart, permission-only (morning) slot, outside a coach's hours, coach over the daily cap.]
+74. ✅ ANSWERED 2026-11-22 (owner: yes, keep Fix round 1's rules) — **A break entered after its start date (back-dated).** CMG1001: break from 10 Nov entered on 21 Nov → quota 0 but 3
+    classes kept. [Classes already given before the entry day stay and count; nothing new after the break start; the
+    month's quota = those classes + the classes before the start.]
+75. ✅ ANSWERED 2026-11-22 (owner: yes) — **Month quota with a finished break.** Today: 12 × calendar days not on break ÷ days in the month (differs from the
+    student's routine in 325 of 567 checked cases). [12 minus the routine classes inside the break; make-ups only when
+    the admin chooses them.]
+76. ✅ ANSWERED 2026-11-22 (owner: "the most reasonable and perfect matching" — the best overall match, built in H3) — **Who goes first when two new students want the last seat?** Today: the lower student ID. [Strict-time students
+    first, then the student with the fewest workable times, then the earlier joining date; from H3 the solver decides
+    globally.]
+77. ✅ ANSWERED 2026-11-22 (owner: yes — left as it is) — **The 19 Nov class** (Individual class with 2 students, one student twice that day — still in November). [Left as it
+    is until you decide: undo the change, or keep it as an approved exception.]
+
+**Tenth round (Group H phase H2, 2026-11-22) — rule book parity (`docs/features/07_H2_parity.md`). Work continues with
+the default in brackets.**
+
+78. ✅ ANSWERED 2026-11-22 (owner: both allowed; "Sunday we use only tournaments; if a student wants a class we create it manually") — **A tournament-eligible student joining a regular Sunday class.** Today's plan check refuses joining one but allows
+    opening a new one (16 cases in the copy). [Allowed, as Clevermate's rule says: the Sunday tournament is a class of
+    its own; one class a day still applies.]
+79. ✅ ANSWERED 2026-11-22 (owner: yes — ask for a reason, then save) — **A manual add outside the student's weekly times.** Today's manual-edit check doesn't look at the times at all (34
+    cases). [The rule book asks for a reason (logged), then saves.]
+
+**Tenth round (Group H phase H1b, 2026-11-23) — egress budget (`docs/features/07_engine_v2.md` §4b). Work continues
+with the default in brackets.**
+
+80. **Keep every old draft run?** Each month build stores the whole run and a baseline (~2.4 MB at 500 students) and none
+    is ever removed: ~12 MB a month with 6 builds, the largest share of the database's growth (~30 MB a month; the free
+    plan allows 500 MB). Published months, their baselines and the newest runs are never touched. [Keep everything for
+    now; when the database passes 300 MB, keep the newest 3 draft runs and superseded baselines per month and remove older
+    ones after showing you the list.]
+81. **Supabase plan.** The forecast after H1b is ~1.75 GB egress a month at 500 students / 20 coaches (free plan: 5 GB);
+    Pro adds daily backups and no pausing. [Stay on the free plan; check Supabase → Usage → Egress two days after the
+    deploy and at the end of the first full month; move to Pro before real data goes in if you want backups.]
+
+**Ninth round (2026-11-23) — Group I (Student Profile, syllabus, lock timer).** The owner answered every other question in
+chat; all answers are in `docs/features/08_student_profile_and_syllabus.md` §2. One default is still open:
+
+82. **Holiday-cancelled class in the profile's attendance %.** [Shown as "Holiday": not absent, not in the %; its make-up
+    shows as Compensatory.]
+

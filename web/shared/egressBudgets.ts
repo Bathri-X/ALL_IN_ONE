@@ -1,0 +1,47 @@
+/**
+ * Group H, H1b — egress budgets: the most each page's database read may send (KB of JSON, as PostgREST sends it),
+ * measured at the go-live size below on a synthetic academy. Supabase bills every byte that leaves the database
+ * (egress); writes are ingress and are not billed. `npm run test:db` (scripts/db/egress.test.ts) fails when a read
+ * goes over its budget, so a page cannot quietly start downloading more.
+ *
+ * Changing a budget is a decision: write the reason in docs/DECISIONS.md and update docs/features/07_engine_v2.md §4b.
+ */
+export const EGRESS_SCALE = {
+  students: 500,
+  pastStudents: 100,
+  coaches: 20,
+  /** classes per coach per teaching day (Mon–Sat), one month published */
+  classesPerCoachDay: 4,
+  /** months of class logs already written (the coach Workspace grows with them) */
+  historyMonths: 12,
+};
+
+export interface EgressBudget {
+  kb: number;
+  /** where the read happens (file:line) and who triggers it */
+  source: string;
+  page: string;
+}
+
+export const EGRESS_BUDGETS: Record<string, EgressBudget> = {
+  students_full_list: {
+    kb: 720, page: 'Students page',
+    source: 'src/lib/students.ts listStudents() — every student, every column the Students page edits',
+  },
+  students_names_for_pickers: {
+    kb: 140, page: 'Weekly reports, Class log form (student pickers)',
+    source: 'src/lib/students.ts listStudentNames() — id, name, status, level, code, chess.com / lichess IDs; one shared copy',
+  },
+  student_directory: { kb: 4, page: 'Students page, search', source: 'rpc student_coach_directory()' },
+  publish_lookups: { kb: 56, page: 'Publish / re-sync (server)', source: 'server/core/publish.ts — student codes + level names' },
+  sessions_coach_week: { kb: 24, page: 'Coach: My classes / Today (server)', source: 'server/routes/sessions.ts loadSessions — one coach, 7 days' },
+  sessions_all_one_day: { kb: 76, page: 'Staff Today (server)', source: 'server/routes/sessions.ts loadSessions — every coach, one day' },
+  attendance_pending: { kb: 300, page: 'Approvals (server)', source: 'server/routes/attendance.ts list — pending, up to 200, with rosters' },
+  class_reports_week: { kb: 250, page: 'Weekly reports', source: 'rpc class_reports(week) — every coach, 7 days' },
+  workspace_first_open: { kb: 640, page: 'Coach Workspace, first open on a device', source: 'src/lib/storage.ts fetchAllBatches — all of one coach’s class logs' },
+  workspace_reopen: { kb: 8, page: 'Coach Workspace, every later open', source: 'src/lib/storage.ts fetchAllBatches — changed rows only + a count' },
+  live_version: { kb: 1, page: 'Every open tab (refresh check)', source: 'rpc live_version()' },
+  admin_dashboard: { kb: 24, page: 'Coaches overview', source: 'src/components/admin/AdminDashboard.tsx — profiles + admin_dashboard_stats' },
+  curriculum: { kb: 12, page: 'Curriculum, class topics', source: 'src/lib/curriculum.ts — levels + topics + version' },
+  actor_lookup: { kb: 1, page: 'Every API request not cached (server)', source: 'server/core/actor.ts — the signed-in profile' },
+};

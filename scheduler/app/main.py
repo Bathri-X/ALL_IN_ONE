@@ -109,6 +109,64 @@ async def normalize_serverless_routing(request, call_next):
 install_security(app)
 
 # ==============================================================================
+# REQUEST CONTEXT (Group H, H1): one data-version read per page read, database round trips counted per request
+# (X-DB-Round-Trips header, Server-Timing, a log line for slow requests), requests in flight (the background plan
+# warmer waits while a click is being answered), gzip for large answers.
+# ==============================================================================
+import logging as _logging
+import time as _time_mod
+from fastapi.middleware.gzip import GZipMiddleware
+
+_REQ_LOG = _logging.getLogger("clevermate.requests")
+_IN_FLIGHT = [0]
+
+
+def requests_in_flight() -> int:
+    return _IN_FLIGHT[0]
+
+
+@app.middleware("http")
+async def request_context(request, call_next):
+    from app.storage.database import version_snapshot
+    from app.storage import pg_compat
+    path = request.scope.get("path", "")
+    streaming = path.startswith("/api/events")
+    # Every request reads the data version once; a write inside it drops the snapshot (database.note_local_write)
+    snapshot = not streaming
+    rt_token = pg_compat.start_round_trip_count()
+    t0 = _time_mod.perf_counter()
+    if not streaming:
+        _IN_FLIGHT[0] += 1
+    counter = pg_compat.current_counter()
+    try:
+        if snapshot:
+            with version_snapshot():
+                response = await call_next(request)
+        else:
+            response = await call_next(request)
+    finally:
+        if not streaming:
+            _IN_FLIGHT[0] -= 1
+        trips = pg_compat.stop_round_trip_count(rt_token)
+    ms = round((_time_mod.perf_counter() - t0) * 1000)
+    if not streaming:
+        b_in, b_out = (counter.bytes_in, counter.bytes_out) if counter is not None else (0, 0)
+        response.headers["X-DB-Round-Trips"] = str(trips)
+        # Group H, H1b: bytes read from the database (Supabase egress) and sent to it (ingress) by this request
+        response.headers["X-DB-Bytes-Read"] = str(b_in)
+        response.headers["X-DB-Bytes-Written"] = str(b_out)
+        response.headers["Server-Timing"] = f"app;dur={ms}"
+        if ms >= 1000 or trips >= 30 or b_in >= _BIG_READ_BYTES:
+            _REQ_LOG.info("slow request %s %s: %d ms, %d database round trips, %d KB read, %d KB written",
+                          request.method, path, ms, trips, b_in // 1024, b_out // 1024)
+    return response
+
+
+# A request that reads more than this from the database is logged (H1b: egress is billed per byte).
+_BIG_READ_BYTES = 256 * 1024
+
+
+# ==============================================================================
 # RECENT CHANGES FEED (Attention > General)
 # Every successful change request writes one plain-language line; a refused one writes what was refused and why.
 # ==============================================================================
@@ -619,6 +677,31 @@ def finalized_schedule_guard(s_date: date, e_date: date) -> Optional[Dict[str, A
     return finalized
 
 @app.on_event("startup")
+def _warm_start():
+    """
+    Group H, H1: after start-up, build this month's and next month's schedules and their Action Center plans in the
+    background, so the first click never waits on a cold engine. MK_BACKGROUND_PLANS=0 (tests) switches it off.
+    """
+    from app.engine import plan_cache
+    if not plan_cache.background_enabled():
+        return
+
+    def work():
+        try:
+            today = clock.today()
+            months = [today.strftime("%Y-%m"), (today.replace(day=1) + timedelta(days=32)).strftime("%Y-%m")]
+            from app.action_center import compute_all_plans
+            for mo in months:
+                get_effective_schedule(mo)
+            for mo in months:
+                plan_cache.warm_month(mo, compute_all_plans, delay=0.0)
+        except Exception as e:  # warming is best effort; requests still work without it
+            print(f"[STARTUP] Warm-up skipped: {e}", flush=True)
+
+    import threading as _th
+    _th.Thread(target=work, name="engine-warm-start", daemon=True).start()
+
+
 def startup_event():
     ensure_active_data()
     saved_engine = load_engine_settings_db()
@@ -632,6 +715,7 @@ def startup_event():
     except Exception as e:  # a repair problem must never stop the app
         print(f"[STARTUP] Priority repair skipped: {e}", flush=True)
     log_db_status("STARTUP")
+    _warm_start()
     # Hosted on Render: ping our own /api/health every 10 minutes so the free plan never puts the site to sleep
     from app.keep_awake import start_keep_awake
     start_keep_awake()
@@ -1188,6 +1272,8 @@ class ScheduleRequest(BaseModel):
     reschedule_student_ids: Optional[List[str]] = None
     # Clevermate: the engine mode chosen in the Build dialog ("straight" / "mixed"); empty = the academy default
     level_mixing: Optional[str] = None
+    # Group H, H3: "v1" | "v2" for this build only; empty = Settings → Engine version
+    engine: Optional[str] = None
 
 def engine_run_reasons(month: str) -> List[Dict[str, Any]]:
     """
@@ -1562,7 +1648,8 @@ class ApplyExceptionRequest(BaseModel):
     created_by: Optional[str] = "Admin"
     schedule_version: Optional[int] = None
 
-# Breaks no reason can justify: they would corrupt the class itself or double-book a person
+# Breaks no reason can justify (they would corrupt the class itself or double-book a person) are listed in
+# rule_engine.NON_OVERRIDABLE_RULE_PREFIXES (owner, Q73): refused below whatever reason is given.
 
 def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional[List[Dict[str, Any]]] = None):
     """
@@ -1570,7 +1657,8 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
     The change is dry-run on the effective schedule and the resulting class is validated against every other
     class. Only hard breaks the change introduces count, so a class that already broke a rule in the Absolute
     schedule can still be edited. A hard break is refused with 400 unless the admin acknowledged it
-    (violated_rules) and gave a reason; a coach overlap or a student booked twice is always refused.
+    (violated_rules) and gave a reason; the never-overridable rules (rule_engine.NON_OVERRIDABLE_RULE_PREFIXES: two
+    classes a day, a coach double-booked, batch types mixed, a break day) are always refused.
     prior: changes checked earlier in the same request (not saved yet), applied before this one.
     """
     if rec["action_type"] not in ("add", "edit", "move", "reschedule", "add_student"):
@@ -1713,7 +1801,8 @@ def build_summary(res: Dict[str, Any]) -> Dict[str, Any]:
 def _handle_month_build(payload: Dict[str, Any]):
     """Clevermate's Build schedule (queued so a long build never hits a web-function time limit)."""
     from app.routers.schedule import trigger_scheduling_run
-    req = ScheduleRequest(year=int(payload["year"]), month=int(payload["month_num"]), level_mixing=payload.get("level_mixing") or None)
+    req = ScheduleRequest(year=int(payload["year"]), month=int(payload["month_num"]), level_mixing=payload.get("level_mixing") or None,
+                          engine=payload.get("engine") or None)
     return build_summary(trigger_scheduling_run(req))
 
 engine_queue.register_handler("month_build", _handle_month_build)
@@ -1741,6 +1830,11 @@ register_background_plans()
 # Clevermate (Group D): make-up / holiday / tournament plans and atomic apply-many / revert-many
 from app.routers.clevermate import router as clevermate_router  # noqa: E402
 app.include_router(clevermate_router)
+# Engine v2 (Group H, H2): the rule book and preference inference (read-only)
+from app.engine_v2.api import router as engine_v2_router  # noqa: E402
+app.include_router(engine_v2_router)
+from app.engine_v2.api import register_tasks as _register_v2_tasks  # noqa: E402
+_register_v2_tasks()
 
 # ----------------------------------------------------
 # Unified Production Deployment: Serve Built React App
@@ -1785,4 +1879,6 @@ async def serve_spa_fallback(full_path: str):
 
     raise HTTPException(status_code=404, detail="Resource not found")
 
-
+# Gzip for large answers (Group H, H1). Added last so it is the outermost layer: every other middleware (e.g. the
+# recent-changes feed, which reads answers) sees the plain answer.
+app.add_middleware(GZipMiddleware, minimum_size=2048)

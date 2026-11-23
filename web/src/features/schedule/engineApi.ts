@@ -5,6 +5,7 @@
  */
 import { apiFetch, ApiError } from '../../lib/api';
 import { getSupabase } from '../../lib/supabase';
+import { invalidateShared, shared } from '../../lib/sharedCache';
 
 const E = '/api/schedule/engine';
 const q = (params: Record<string, string | number | boolean | null | undefined>) => {
@@ -14,8 +15,13 @@ const q = (params: Record<string, string | number | boolean | null | undefined>)
   return s ? `?${s}` : '';
 };
 const get = <T = any>(path: string) => apiFetch<T>(`${E}${path}`);
-const post = <T = any>(path: string, body: unknown = {}) => apiFetch<T>(`${E}${path}`, { method: 'POST', body });
-const del = <T = any>(path: string) => apiFetch<T>(`${E}${path}`, { method: 'DELETE' });
+/** A big read every schedule screen needs: one shared copy until something changes (lib/sharedCache). */
+const getShared = <T = any>(path: string) => shared<T>(`engine:${path}`, () => get<T>(path));
+/** Writes (and anything that may write) drop the shared copies, so the next read is fresh. */
+const post = <T = any>(path: string, body: unknown = {}) => apiFetch<T>(`${E}${path}`, { method: 'POST', body }).finally(invalidateShared);
+const del = <T = any>(path: string) => apiFetch<T>(`${E}${path}`, { method: 'DELETE' }).finally(invalidateShared);
+/** A POST that only checks or previews (never writes): keeps the shared copies. */
+const check = <T = any>(path: string, body: unknown = {}) => apiFetch<T>(`${E}${path}`, { method: 'POST', body });
 
 export const isWaking = (err: unknown) => err instanceof ApiError && err.code === 'scheduler_waking';
 export const isNotConfigured = (err: unknown) => err instanceof ApiError && err.code === 'scheduler_not_configured';
@@ -96,11 +102,11 @@ export const engine = {
   config: () => get('/config'),
   updateConfig: (c: unknown) => post('/config', c),
   runSchedule: (start_date: string, end_date: string) => post('/schedule/run', { start_date, end_date }),
-  effective: (month: string) => get<EffectiveSchedule>(`/effective-schedule${q({ month })}`),
-  activeSchedule: (month: string) => get(`/schedule/latest/active${q({ month })}`),
+  effective: (month: string) => getShared<EffectiveSchedule>(`/effective-schedule${q({ month })}`),
+  activeSchedule: (month: string) => getShared(`/schedule/latest/active${q({ month })}`),
   output: (scheduleId: string, n: 1 | 2 | 3 | 5, month: string) => get(`/schedule/${encodeURIComponent(scheduleId)}/output${n}${q({ month })}`),
   setStatus: (scheduleId: string, status: string) => post(`/schedule/${encodeURIComponent(scheduleId)}/status`, { status }),
-  validateOverride: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/validate-override`, data),
+  validateOverride: (scheduleId: string, data: unknown) => check(`/schedule/${encodeURIComponent(scheduleId)}/validate-override`, data),
   manualEdit: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/manual-edit`, data),
   assignStudent: (scheduleId: string, student_id: string, class_id: string) => post(`/schedule/${encodeURIComponent(scheduleId)}/assign-student`, { student_id, class_id }),
   createClassForStudent: (scheduleId: string, data: unknown) => post(`/schedule/${encodeURIComponent(scheduleId)}/create-class-for-student`, data),
@@ -111,7 +117,7 @@ export const engine = {
   reassignBatchCoach: (data: unknown) => post('/schedule/reassign-batch-coach', data),
 
   // ── Exceptions (ⓒ overlay) ──
-  validateException: (data: unknown) => post('/schedule/exception/validate', data),
+  validateException: (data: unknown) => check('/schedule/exception/validate', data),
   applyException: (data: unknown) => post('/schedule/exception/apply', data),
   revertException: (id: string, month: string) => post(`/schedule/exception/${encodeURIComponent(id)}/revert${q({ month })}`),
   exceptions: (month: string, status = 'active') => get(`/schedule/exceptions${q({ month, status })}`),
@@ -127,7 +133,7 @@ export const engine = {
 
   // ── Master data ──
   masterData: () => get('/master/data'),
-  masterStudents: () => get('/master/students'),
+  masterStudents: () => getShared('/master/students'),
   masterStats: () => get('/master/stats'),
   saveStudent: (s: unknown) => post('/master/students', s),
   studentBreak: (id: string, data: unknown) => post(`/master/students/${encodeURIComponent(id)}/break`, data),
@@ -139,7 +145,7 @@ export const engine = {
   deleteStudent: (id: string, scope = 'remove_from_schedule') => del(`/master/students/${encodeURIComponent(id)}${q({ scope })}`),
   saveCoach: (c: unknown) => post('/master/coaches', c),
   deleteCoach: (name: string, scope = 'remove_from_schedule') => del(`/master/coaches/${encodeURIComponent(name)}${q({ scope })}`),
-  batches: () => get('/master/batches'),
+  batches: () => getShared('/master/batches'),
   saveBatch: (b: unknown) => post('/master/batches', b),
   deleteBatch: (id: string, scope = 'remove_from_schedule') => del(`/master/batches/${encodeURIComponent(id)}${q({ scope })}`),
   convertBatchType: (student_id: string, new_batch_type: string, month: string) => post('/master/student/convert-batch', { student_id, new_batch_type, month }),
@@ -178,8 +184,8 @@ export const engine = {
   engineAudit: (month?: string | null, limit = 100) => get(`/audit-logs${q({ month, limit })}`),
 
   // ── Action Center ──
-  actionCenter: (month: string, compute = false) => get(`/action-center${q({ month, compute: compute ? 1 : 0 })}`),
-  previewFix: (p: unknown) => post('/action-center/preview', p),
+  actionCenter: (month: string, compute = false) => (compute ? get : getShared)(`/action-center${q({ month, compute: compute ? 1 : 0 })}`),
+  previewFix: (p: unknown) => check('/action-center/preview', p),
   acceptFix: (p: unknown) => post('/action-center/accept', p),
   acceptFixesBulk: (month: string, accepts: unknown[]) => post('/action-center/accept-bulk', { month, accepts }),
   undo: (month: string, done_id: string) => post('/action-center/undo', { month, done_id }),

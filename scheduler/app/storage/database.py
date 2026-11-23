@@ -5,7 +5,7 @@ from app.data_paths import data_file
 import uuid
 import hashlib
 from datetime import datetime
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Sequence
 
 # Local SQLite Database Path inside backend/data/. realpath, not abspath: the project root's `app` is a symlink
 # to backend/app, and when the app is started from the root (old local launcher) abspath would point at
@@ -86,31 +86,57 @@ def using_postgres() -> bool:
     return bool(os.environ.get("SCHEDULER_DB_URL", "").strip())
 
 
+import contextvars as _contextvars
+import copy as _copy
+import functools as _functools
 import threading as _threading
 from contextlib import contextmanager as _contextmanager
 
-_VERSION_SNAPSHOT = _threading.local()
+
+class _Snapshot:
+    """One request's view of the data version (read once; dropped again after this request writes)."""
+    __slots__ = ("value",)
+
+    def __init__(self):
+        self.value = None
+
+
+# A context variable, not a thread-local: Starlette copies the request's context into the worker thread that runs a
+# sync endpoint, so the snapshot a middleware opens is the one the endpoint sees. Background threads start without it.
+_SNAPSHOT: "_contextvars.ContextVar[Optional[_Snapshot]]" = _contextvars.ContextVar("scheduler_version_snapshot", default=None)
+# Commits made through this process (Group H, H1): part of every cache key, so a write here is seen at once even when
+# the file's modification time does not move (SQLite) and before another request reads the version again (Postgres).
+_LOCAL_WRITES = [0]
+_LOCAL_WRITES_LOCK = _threading.Lock()
+
+
+def note_local_write() -> None:
+    """Called after every commit that wrote something: caches keyed by the data version move on."""
+    with _LOCAL_WRITES_LOCK:
+        _LOCAL_WRITES[0] += 1
+    snap = _SNAPSHOT.get()
+    if snap is not None:
+        snap.value = None  # this request wrote: read the version again next time
 
 
 @_contextmanager
 def version_snapshot():
     """
-    Inside a read-only request: read the data version once and reuse it (the Action Center asks for it once per
-    student, each a database round trip). Per thread, so the background plan warmer is not affected.
+    Read the data version once for the whole request and reuse it (Postgres: one round trip instead of one per
+    helper / per student). A write inside the request drops the snapshot (note_local_write). Nested use is a no-op.
     """
-    outer = getattr(_VERSION_SNAPSHOT, "active", False)
-    if not outer:
-        _VERSION_SNAPSHOT.active, _VERSION_SNAPSHOT.value, _VERSION_SNAPSHOT.memo = True, None, {}
+    if _SNAPSHOT.get() is not None:
+        yield
+        return
+    token = _SNAPSHOT.set(_Snapshot())
     try:
         yield
     finally:
-        if not outer:
-            _VERSION_SNAPSHOT.active, _VERSION_SNAPSHOT.value, _VERSION_SNAPSHOT.memo = False, None, {}
+        _SNAPSHOT.reset(token)
 
 
 def read_only_request(fn):
     """Decorator for an endpoint that saves nothing: runs it inside version_snapshot() (same thread)."""
-    import functools as _functools
 
     @_functools.wraps(fn)
     def wrapper(*args, **kwargs):
@@ -119,33 +145,88 @@ def read_only_request(fn):
     return wrapper
 
 
-def _snapshot_memo(fn):
-    """Inside a read-only version_snapshot(), a loader runs once per arguments; every caller gets its own copy."""
-    import copy as _copy
-    import functools as _functools
-
-    @_functools.wraps(fn)
-    def wrapper(*args, **kwargs):
-        if not getattr(_VERSION_SNAPSHOT, "active", False) or not using_postgres():
-            return fn(*args, **kwargs)
-        key = (fn.__name__, args, tuple(sorted(kwargs.items())))
-        memo = _VERSION_SNAPSHOT.memo
-        if key not in memo:
-            memo[key] = fn(*args, **kwargs)
-        return _copy.deepcopy(memo[key])
-    return wrapper
-
-
 def data_version_token(db_path: Optional[str] = None) -> Optional[tuple]:
     """
     Changes whenever stored data changes; used to key in-memory caches.
     SQLite: the file's mtime + size. Postgres: scheduler.data_version (bumped by triggers on every write).
     """
-    if getattr(_VERSION_SNAPSHOT, "active", False) and using_postgres():
-        if _VERSION_SNAPSHOT.value is None:
-            _VERSION_SNAPSHOT.value = _read_data_version_token(db_path)
-        return _VERSION_SNAPSHOT.value
+    snap = _SNAPSHOT.get()
+    if snap is not None and db_path is None:
+        if snap.value is None:
+            snap.value = _read_data_version_token(db_path)
+        return snap.value
     return _read_data_version_token(db_path)
+
+
+def cache_token(db_path: Optional[str] = None) -> Optional[tuple]:
+    """The key every in-memory cache of stored data uses: (database, data version, this process's commits)."""
+    v = data_version_token(db_path)
+    if v is None:
+        return None
+    where = "pg" if using_postgres() else os.path.abspath(db_path or get_db_path())
+    return (where, v, _LOCAL_WRITES[0])
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Read cache (Group H, H1): a loader's answer is kept until the data version changes. Every caller gets its own copy.
+# SCHEDULER_READ_CACHE=0 switches it off (every call reads the database, as before).
+# ─────────────────────────────────────────────────────────────────────────────
+_READ_CACHE: Dict[tuple, Any] = {}
+_READ_CACHE_KEY: List[Any] = [None]
+_READ_CACHE_LOCK = _threading.Lock()
+_MISSING = object()
+
+
+def read_cache_enabled() -> bool:
+    return os.environ.get("SCHEDULER_READ_CACHE", "1") != "0"
+
+
+def clear_read_cache() -> None:
+    with _READ_CACHE_LOCK:
+        _READ_CACHE.clear()
+        _READ_CACHE_KEY[0] = None
+    from app.storage import row_cache
+    row_cache.clear()
+
+
+def _version_cached(fn):
+    """Caches a read-only loader by data version. A db_path other than the default bypasses the cache."""
+    import inspect as _inspect
+    params = list(_inspect.signature(fn).parameters)
+    db_index = params.index("db_path") if "db_path" in params else None
+
+    @_functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not read_cache_enabled():
+            return fn(*args, **kwargs)
+        explicit = kwargs.get("db_path")
+        if explicit is None and db_index is not None and len(args) > db_index:
+            explicit = args[db_index]
+        if explicit is not None and (using_postgres() or os.path.abspath(explicit) != os.path.abspath(get_db_path())):
+            return fn(*args, **kwargs)
+        token = cache_token()
+        if token is None:
+            return fn(*args, **kwargs)
+        rest = tuple(a for i, a in enumerate(args) if i != db_index)
+        key = (fn.__name__, rest, tuple(sorted((k, v) for k, v in kwargs.items() if k != "db_path")))
+        try:
+            hash(key)
+        except TypeError:  # e.g. a list default: key by its text instead
+            key = (fn.__name__, json.dumps([rest, sorted((k, v) for k, v in kwargs.items() if k != "db_path")], default=str))
+        with _READ_CACHE_LOCK:
+            if _READ_CACHE_KEY[0] != token:
+                _READ_CACHE.clear()
+                _READ_CACHE_KEY[0] = token
+            hit = _READ_CACHE.get(key, _MISSING)
+        if hit is not _MISSING:
+            return _copy.deepcopy(hit)
+        value = fn(*args, **kwargs)
+        with _READ_CACHE_LOCK:
+            if _READ_CACHE_KEY[0] == token:  # nothing was written meanwhile
+                _READ_CACHE[key] = _copy.deepcopy(value)
+        return value
+    wrapper.__wrapped_loader__ = fn
+    return wrapper
 
 
 def _read_data_version_token(db_path: Optional[str] = None) -> Optional[tuple]:
@@ -171,9 +252,85 @@ def get_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
         return pg_compat.connect(os.environ["SCHEDULER_DB_URL"].strip())  # type: ignore[return-value]
     target_path = db_path or get_db_path()
     os.makedirs(os.path.dirname(target_path), exist_ok=True)
-    conn = sqlite3.connect(target_path)
-    conn.row_factory = sqlite3.Row
+    conn = sqlite3.connect(target_path, factory=_NotingConnection)
+    conn.row_factory = _counting_row
+    # md5() as Postgres has it, so the changed-rows-only reads (row_cache) run the same SQL in both modes
+    conn.create_function("md5", 1, _sqlite_md5, deterministic=True)
     return conn
+
+
+def _sqlite_md5(value):
+    if value is None:
+        return None
+    if not isinstance(value, (bytes, bytearray)):
+        value = str(value).encode("utf-8")
+    return hashlib.md5(value).hexdigest()
+
+
+def _counting_row(cursor, row):
+    """sqlite3.Row, counted as the bytes Postgres would send for it (Group H, H1b) while a request is being measured."""
+    from app.storage import pg_compat as _pgc
+    if _pgc.current_counter() is not None:
+        _pgc.count_bytes(bytes_in=_pgc.row_bytes(row))
+    return sqlite3.Row(cursor, row)
+
+
+class _CountingCursor(sqlite3.Cursor):
+    """Counts each statement (and its result framing) like pg_compat does, only while a request is being measured."""
+
+    def execute(self, sql, params=()):
+        cur = super().execute(sql, params)
+        _count_sqlite_statement(self, sql, params)
+        return cur
+
+    def executemany(self, sql, seq_of_params):
+        rows = [tuple(p) for p in seq_of_params]
+        cur = super().executemany(sql, rows)
+        from app.storage import pg_compat as _pgc
+        if _pgc.current_counter() is not None:
+            _pgc.count_bytes(bytes_out=_pgc.STATEMENT_OVERHEAD + len(sql)
+                             + sum(sum(4 + _pgc.value_bytes(p) for p in r) + 20 for r in rows))
+        return cur
+
+
+def _count_sqlite_statement(cur, sql, params):
+    from app.storage import pg_compat as _pgc
+    if _pgc.current_counter() is None:
+        return
+    _pgc.count_statement(sql, params if isinstance(params, (tuple, list)) else tuple((params or {}).values()))
+    if cur.description is not None:
+        _pgc.count_bytes(bytes_in=_pgc.RESULT_OVERHEAD + 20 * len(cur.description))
+
+
+class _NotingConnection(sqlite3.Connection):
+    """sqlite3 connection that tells the read cache when a commit wrote something (and counts bytes, H1b)."""
+
+    def cursor(self, factory=None):
+        return super().cursor(factory or _CountingCursor)
+
+    def execute(self, sql, params=()):
+        return self.cursor().execute(sql, params)
+
+    def executemany(self, sql, seq_of_params):
+        return self.cursor().executemany(sql, seq_of_params)
+
+    def commit(self):
+        wrote = self.in_transaction
+        super().commit()
+        if wrote:
+            note_local_write()
+
+    def __exit__(self, exc_type, exc, tb):
+        wrote = self.in_transaction and exc_type is None
+        result = super().__exit__(exc_type, exc, tb)
+        if wrote:
+            note_local_write()
+        return result
+
+    def executescript(self, script):
+        cur = super().executescript(script)
+        note_local_write()
+        return cur
 
 # Database files whose tables are already set up in this process ({path: file identity}). init_db runs before
 # almost every read; the CREATE ... IF NOT EXISTS statements only need to run once per file (a replaced or
@@ -633,6 +790,55 @@ def is_batch_listed(batch: Dict[str, Any]) -> bool:
     """A deleted batch (removed from schedule / archived) keeps its row as history but is no longer listed."""
     return str(batch.get("status") or "").upper() not in ("REMOVED_FROM_SCHEDULE", "ARCHIVED")
 
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Changed-rows-only reads (Group H, H1b, app/storage/row_cache.py). One column list per table, shared by every
+# loader, so a row downloaded for one of them is reused by all the others.
+# ─────────────────────────────────────────────────────────────────────────────
+from app.storage import row_cache as _row_cache
+
+STUDENT_COLS = ["student_id", "student_level", "batch_type", "required_classes", "data_json"]
+COACH_COLS = ["coach_name", "levels_handled_json", "monthly_capacity_min", "monthly_capacity_max", "data_json"]
+BATCH_COLS = ["batch_id", "level", "batch_type", "fixed_trainer", "schedule_timings", "student_ids_json", "data_json"]
+BASELINE_COLS = ["id", "month", "version", "status", "file_name", "uploaded_by", "uploaded_at", "student_count",
+                 "class_count", "student_class_count", "students_data_json", "classes_data_json",
+                 "baseline_exceptions_json", "validation_report_json", "created_at"]
+EXCEPTION_COLS = ["id", "month", "date", "start_time", "coach_id", "class_key", "action_type", "affected_student_ids_json",
+                  "before_json", "after_json", "subtype", "violated_rules_json", "reason", "created_by", "created_at",
+                  "status", "version"]
+
+
+def _student_rows(conn, order: str = "") -> List[Dict[str, Any]]:
+    return _row_cache.fetch_rows(conn, "students", "students", "student_id", STUDENT_COLS, order=order)
+
+
+def _coach_rows(conn, order: str = "") -> List[Dict[str, Any]]:
+    return _row_cache.fetch_rows(conn, "coaches", "coaches", "coach_name", COACH_COLS, order=order)
+
+
+def _batch_rows(conn, order: str = "") -> List[Dict[str, Any]]:
+    return _row_cache.fetch_rows(conn, "batches", "batches", "batch_id", BATCH_COLS, order=order)
+
+
+def _metadata_value(conn, key: str) -> Optional[str]:
+    """One active_metadata value (None when missing), downloaded only when it changed."""
+    rows = _row_cache.fetch_rows(conn, "active_metadata", "active_metadata", "key", ["key", "value"], where="key = ?", params=(key,))
+    return rows[0]["value"] if rows else None
+
+
+def _schedule_text(conn, where: str, params: Sequence[Any] = (), order: str = "") -> Optional[str]:
+    """The stored JSON of the first schedule run matching `where` (None when there is none)."""
+    rows = _row_cache.fetch_rows(conn, "schedules", "schedules", "schedule_id", ["data_json"], where=where, params=params,
+                                 order=order, limit=1)
+    return rows[0]["data_json"] if rows else None
+
+
+def _baseline_row(conn, where: str, params: Sequence[Any], order: str = "") -> Optional[Dict[str, Any]]:
+    rows = _row_cache.fetch_rows(conn, "baselines", "absolute_baselines", "id", BASELINE_COLS, where=where, params=params,
+                                 order=order, limit=1)
+    return rows[0] if rows else None
+
+
 def get_master_statistics_db(db_path: Optional[str] = None) -> Dict[str, int]:
     """
     Computes real-time master data statistics directly from SQLite.
@@ -641,11 +847,9 @@ def get_master_statistics_db(db_path: Optional[str] = None) -> Dict[str, int]:
     init_db(target_path)
     conn = get_connection(target_path)
     cursor = conn.cursor()
-    cursor.execute("SELECT data_json FROM batches")
-    listed = [b for b in (json.loads(row["data_json"]) for row in cursor.fetchall()) if is_batch_listed(b)]
+    listed = [b for b in (json.loads(row["data_json"]) for row in _batch_rows(conn)) if is_batch_listed(b)]
     total_batches = len(listed)
-    cursor.execute("SELECT data_json FROM students")
-    total_students = sum(1 for row in cursor.fetchall() if is_student_active(json.loads(row["data_json"])))
+    total_students = sum(1 for row in _student_rows(conn) if is_student_active(json.loads(row["data_json"])))
     cursor.execute("SELECT COUNT(*) FROM coaches")
     total_coaches = cursor.fetchone()[0]
     group_batches = sum(1 for b in listed if b.get("batch_type") == "G")
@@ -697,9 +901,7 @@ def load_master_batches_db(db_path: Optional[str] = None) -> List[Dict[str, Any]
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT data_json FROM batches")
-    rows = cursor.fetchall()
+    rows = _batch_rows(conn)
     batches = [b for b in (json.loads(row["data_json"]) for row in rows) if is_batch_listed(b)]
     conn.close()
     return batches
@@ -745,19 +947,13 @@ def load_master_data_db(db_path: Optional[str] = None, include_inactive: bool = 
     conn = get_connection(target_path)
     cursor = conn.cursor()
 
-    cursor.execute("SELECT data_json FROM students")
-    student_rows = cursor.fetchall()
-    students = [json.loads(row["data_json"]) for row in student_rows]
+    students = [json.loads(row["data_json"]) for row in _student_rows(conn)]
     if not include_inactive:
         students = [s for s in students if is_student_active(s)]
 
-    cursor.execute("SELECT data_json FROM coaches")
-    coach_rows = cursor.fetchall()
-    coaches = [json.loads(row["data_json"]) for row in coach_rows]
+    coaches = [json.loads(row["data_json"]) for row in _coach_rows(conn)]
 
-    cursor.execute("SELECT data_json FROM batches")
-    batch_rows = cursor.fetchall()
-    batches = [json.loads(row["data_json"]) for row in batch_rows]
+    batches = [json.loads(row["data_json"]) for row in _batch_rows(conn)]
     if not include_inactive:
         batches = [b for b in batches if is_batch_listed(b)]
 
@@ -807,10 +1003,8 @@ def compute_master_data_fingerprint(config_dict: Optional[Dict[str, Any]] = None
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
 
-    cursor.execute("SELECT student_id, student_level, batch_type, required_classes, data_json FROM students ORDER BY student_id ASC")
-    student_rows = cursor.fetchall()
+    student_rows = _student_rows(conn, order="student_id ASC")
     stu_repr = []
     for r in student_rows:
         row_repr = [r["student_id"], r["student_level"], r["batch_type"], r["required_classes"]]
@@ -820,19 +1014,16 @@ def compute_master_data_fingerprint(config_dict: Optional[Dict[str, Any]] = None
             row_repr.append(status)
         stu_repr.append(tuple(row_repr))
 
-    cursor.execute("SELECT coach_name, levels_handled_json, monthly_capacity_min, monthly_capacity_max FROM coaches ORDER BY coach_name ASC")
-    coach_rows = cursor.fetchall()
+    coach_rows = _coach_rows(conn, order="coach_name ASC")
     coach_repr = [(r["coach_name"], r["levels_handled_json"], r["monthly_capacity_min"], r["monthly_capacity_max"]) for r in coach_rows]
 
-    cursor.execute("SELECT batch_id, level, batch_type, fixed_trainer, schedule_timings, student_ids_json FROM batches ORDER BY batch_id ASC")
-    batch_rows = cursor.fetchall()
+    batch_rows = _batch_rows(conn, order="batch_id ASC")
     batch_repr = [(r["batch_id"], r["level"], r["batch_type"], r["fixed_trainer"], r["schedule_timings"], r["student_ids_json"]) for r in batch_rows]
 
     cfg_val = config_dict
     if cfg_val is None:
-        cursor.execute("SELECT value FROM active_metadata WHERE key = 'system_config'")
-        cfg_row = cursor.fetchone()
-        cfg_val = json.loads(cfg_row["value"]) if cfg_row else {}
+        cfg_text = _metadata_value(conn, "system_config")
+        cfg_val = json.loads(cfg_text) if cfg_text else {}
 
     conn.close()
 
@@ -856,15 +1047,22 @@ def save_schedule_db(schedule_dict: Dict[str, Any], db_path: Optional[str] = Non
     if not schedule_dict.get("master_data_fingerprint"):
         schedule_dict["master_data_fingerprint"] = compute_master_data_fingerprint(db_path=target_path)
 
+    schedule_id = schedule_dict["schedule_id"]
+    # Compact JSON (no spaces after , and :): the same run when read back, ~10 % fewer bytes each way (H1b)
+    text = json.dumps(schedule_dict, separators=(",", ":"))
     conn = get_connection(target_path)
     cursor = conn.cursor()
     try:
+        # A save that changes nothing writes nothing (H1b): no bytes sent, and the data version stays where it is, so
+        # no cache anywhere (engine, every open screen) is thrown away for it.
+        if skip_same_writes_enabled() and _schedule_save_is_noop(conn, schedule_id, text, schedule_dict["master_data_fingerprint"]):
+            return
         cursor.execute("""
-            INSERT OR REPLACE INTO schedules 
+            INSERT OR REPLACE INTO schedules
             (schedule_id, status, start_date, end_date, total_students, scheduled_students, unscheduled_students, accountability_passed, data_json, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
-            schedule_dict["schedule_id"],
+            schedule_id,
             schedule_dict.get("status", "Draft"),
             schedule_dict["start_date"],
             schedule_dict["end_date"],
@@ -872,17 +1070,35 @@ def save_schedule_db(schedule_dict: Dict[str, Any], db_path: Optional[str] = Non
             schedule_dict["successfully_scheduled_students"],
             schedule_dict["unscheduled_students_count"],
             1 if schedule_dict["accountability_passed"] else 0,
-            json.dumps(schedule_dict),
+            text,
             schedule_dict["created_at"]
         ))
-        cursor.execute("INSERT OR REPLACE INTO active_metadata (key, value) VALUES ('latest_schedule_id', ?)", (schedule_dict["schedule_id"],))
+        cursor.execute("INSERT OR REPLACE INTO active_metadata (key, value) VALUES ('latest_schedule_id', ?)", (schedule_id,))
         cursor.execute("INSERT OR REPLACE INTO active_metadata (key, value) VALUES ('latest_schedule_fingerprint', ?)", (schedule_dict["master_data_fingerprint"],))
         conn.commit()
+        # Kept in memory exactly as written: the next read checks the fingerprint and downloads nothing
+        _row_cache.write_through("schedules", schedule_id, ["data_json"], [text])
+        _row_cache.write_through("active_metadata", "latest_schedule_id", ["key", "value"], ["latest_schedule_id", schedule_id])
     except Exception:
         conn.rollback()
         raise
     finally:
         conn.close()
+
+
+def skip_same_writes_enabled() -> bool:
+    """SCHEDULER_SKIP_SAME_WRITES=0: every save writes again, as before H1b."""
+    return os.environ.get("SCHEDULER_SKIP_SAME_WRITES", "1") != "0"
+
+
+def _schedule_save_is_noop(conn, schedule_id: str, text: str, fingerprint: Any) -> bool:
+    """True when the stored run is this exact text and both 'latest' pointers already say the same (fingerprints only)."""
+    stored = _row_cache.stored_digest(conn, "schedules", "schedule_id", schedule_id, ["data_json"])
+    if stored is None or stored != _row_cache.digest_values([text]):
+        return False
+    rows = conn.execute("SELECT key, value FROM active_metadata WHERE key IN ('latest_schedule_id', 'latest_schedule_fingerprint')").fetchall()
+    have = {r[0]: r[1] for r in rows}
+    return have.get("latest_schedule_id") == schedule_id and have.get("latest_schedule_fingerprint") == fingerprint
 
 def get_schedule_db(schedule_id: str, db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
@@ -891,13 +1107,11 @@ def get_schedule_db(schedule_id: str, db_path: Optional[str] = None) -> Optional
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT data_json FROM schedules WHERE schedule_id = ?", (schedule_id,))
-    row = cursor.fetchone()
-    conn.close()
-    if row:
-        return json.loads(row["data_json"])
-    return None
+    try:
+        text = _schedule_text(conn, "schedule_id = ?", (schedule_id,))
+    finally:
+        conn.close()
+    return json.loads(text) if text else None
 
 def get_latest_schedule_db(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
@@ -906,22 +1120,15 @@ def get_latest_schedule_db(db_path: Optional[str] = None) -> Optional[Dict[str, 
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-
-    cursor.execute("SELECT value FROM active_metadata WHERE key = 'latest_schedule_id'")
-    row = cursor.fetchone()
-    if row:
-        sched_id = row["value"]
+    try:
+        sched_id = _metadata_value(conn, "latest_schedule_id")
+        if sched_id is not None:
+            text = _schedule_text(conn, "schedule_id = ?", (sched_id,))
+        else:
+            text = _schedule_text(conn, "", order="created_at DESC")
+    finally:
         conn.close()
-        return get_schedule_db(sched_id, target_path)
-
-    cursor.execute("SELECT schedule_id FROM schedules ORDER BY created_at DESC LIMIT 1")
-    row = cursor.fetchone()
-    conn.close()
-    if row:
-        return get_schedule_db(row["schedule_id"], target_path)
-
-    return None
+    return json.loads(text) if text else None
 
 def get_latest_schedule_for_month_db(month: str, db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
@@ -931,15 +1138,13 @@ def get_latest_schedule_for_month_db(month: str, db_path: Optional[str] = None) 
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT schedule_id FROM schedules
-        WHERE substr(start_date, 1, 7) = ? AND substr(end_date, 1, 7) = ?
-        ORDER BY CASE WHEN status = 'Finalized' THEN 0 ELSE 1 END, created_at DESC LIMIT 1
-    """, (month, month))
-    row = cursor.fetchone()
-    conn.close()
-    return get_schedule_db(row["schedule_id"], target_path) if row else None
+    try:
+        # one statement: the run's id + fingerprint; its JSON is downloaded only when it is not in memory yet (H1b)
+        text = _schedule_text(conn, "substr(start_date, 1, 7) = ? AND substr(end_date, 1, 7) = ?", (month, month),
+                              order="CASE WHEN status = 'Finalized' THEN 0 ELSE 1 END, created_at DESC")
+    finally:
+        conn.close()
+    return json.loads(text) if text else None
 
 def list_locked_months_db(db_path: Optional[str] = None) -> List[str]:
     """Months (YYYY-MM) with a Finalized schedule run, newest first (Clevermate: published = locked)."""
@@ -985,17 +1190,12 @@ def get_finalized_schedule_for_range_db(start_date: str, end_date: str, db_path:
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT schedule_id FROM schedules
-        WHERE status = 'Finalized' AND start_date <= ? AND end_date >= ?
-        ORDER BY created_at DESC LIMIT 1
-    """, (end_date, start_date))
-    row = cursor.fetchone()
-    conn.close()
-    if not row:
-        return None
-    return get_schedule_db(row["schedule_id"], target_path)
+    try:
+        text = _schedule_text(conn, "status = 'Finalized' AND start_date <= ? AND end_date >= ?", (end_date, start_date),
+                              order="created_at DESC")
+    finally:
+        conn.close()
+    return json.loads(text) if text else None
 
 def save_system_config_db(config_dict: Dict[str, Any], db_path: Optional[str] = None):
     """
@@ -1019,16 +1219,17 @@ def load_clevermate_config_db(db_path: Optional[str] = None) -> Optional[Dict[st
     init_db(target_path)
     conn = get_connection(target_path)
     try:
-        row = conn.execute("SELECT value FROM active_metadata WHERE key = 'clevermate_config'").fetchone()
-        if row and row[0]:
-            return json.loads(row[0])
+        value = _metadata_value(conn, "clevermate_config")
+        if value:
+            return json.loads(value)
         if using_postgres():
             try:
-                row = conn.execute("SELECT config FROM clevermate_config").fetchone()
+                # the view computes the configuration; its text is downloaded only when it changed (H1b)
+                rows = _row_cache.fetch_rows(conn, "clevermate_config", "clevermate_config", "1", ["config"])
             except Exception:
                 return None
-            if row and row[0]:
-                return json.loads(row[0])
+            if rows and rows[0]["config"]:
+                return json.loads(rows[0]["config"])
         return None
     except Exception as e:
         print(f"[CONFIG] Could not read the Clevermate configuration: {e}", flush=True)
@@ -1043,13 +1244,13 @@ def load_system_config_db(db_path: Optional[str] = None) -> Optional[Dict[str, A
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT value FROM active_metadata WHERE key = 'system_config'")
-    row = cursor.fetchone()
-    conn.close()
-    if row:
+    try:
+        value = _metadata_value(conn, "system_config")
+    finally:
+        conn.close()
+    if value is not None:
         try:
-            return json.loads(row["value"])
+            return json.loads(value)
         except Exception:
             return None
     return None
@@ -1159,10 +1360,11 @@ def save_baseline_db(baseline_dict: Dict[str, Any], db_path: Optional[str] = Non
         baseline_dict.get("student_count", 0),
         baseline_dict.get("class_count", 0),
         baseline_dict.get("student_class_count", 0),
-        json.dumps(baseline_dict.get("students_data", [])),
-        json.dumps(baseline_dict.get("classes_data", [])),
-        json.dumps(baseline_dict.get("baseline_exceptions", [])),
-        json.dumps(baseline_dict.get("validation_report", {})),
+        # compact JSON (H1b): read back as the same lists, ~10 % fewer bytes each way
+        json.dumps(baseline_dict.get("students_data", []), separators=(",", ":")),
+        json.dumps(baseline_dict.get("classes_data", []), separators=(",", ":")),
+        json.dumps(baseline_dict.get("baseline_exceptions", []), separators=(",", ":")),
+        json.dumps(baseline_dict.get("validation_report", {}), separators=(",", ":")),
         baseline_dict.get("created_at", "")
     ))
     new_id = cursor.lastrowid
@@ -1175,14 +1377,10 @@ def get_active_baseline_db(month: str, db_path: Optional[str] = None) -> Optiona
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT * FROM absolute_baselines
-        WHERE month = ? AND status = 'Active'
-        ORDER BY version DESC LIMIT 1
-    """, (month,))
-    row = cursor.fetchone()
-    conn.close()
+    try:
+        row = _baseline_row(conn, "month = ? AND status = 'Active'", (month,), order="version DESC")
+    finally:
+        conn.close()
     if not row:
         return None
     return _hydrate_baseline_row(row)
@@ -1192,14 +1390,10 @@ def get_draft_baseline_db(month: str, db_path: Optional[str] = None) -> Optional
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT * FROM absolute_baselines
-        WHERE month = ? AND status = 'Draft'
-        ORDER BY version DESC LIMIT 1
-    """, (month,))
-    row = cursor.fetchone()
-    conn.close()
+    try:
+        row = _baseline_row(conn, "month = ? AND status = 'Draft'", (month,), order="version DESC")
+    finally:
+        conn.close()
     if not row:
         return None
     return _hydrate_baseline_row(row)
@@ -1209,10 +1403,10 @@ def get_baseline_by_version_db(month: str, version: int, db_path: Optional[str] 
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM absolute_baselines WHERE month = ? AND version = ?", (month, version))
-    row = cursor.fetchone()
-    conn.close()
+    try:
+        row = _baseline_row(conn, "month = ? AND version = ?", (month, version))
+    finally:
+        conn.close()
     if not row:
         return None
     return _hydrate_baseline_row(row)
@@ -1338,13 +1532,15 @@ def get_exception_records_db(month: str, status: Optional[str] = "active", db_pa
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    cursor = conn.cursor()
-    if status:
-        cursor.execute("SELECT * FROM exception_records WHERE month = ? AND status = ? ORDER BY rowid ASC", (month, status))
-    else:
-        cursor.execute("SELECT * FROM exception_records WHERE month = ? ORDER BY rowid ASC", (month,))
-    rows = cursor.fetchall()
-    conn.close()
+    try:
+        if status:
+            rows = _row_cache.fetch_rows(conn, "exceptions", "exception_records", "id", EXCEPTION_COLS,
+                                         where="month = ? AND status = ?", params=(month, status), order="rowid ASC")
+        else:
+            rows = _row_cache.fetch_rows(conn, "exceptions", "exception_records", "id", EXCEPTION_COLS,
+                                         where="month = ?", params=(month,), order="rowid ASC")
+    finally:
+        conn.close()
     results = []
     for r in rows:
         results.append({
@@ -1422,6 +1618,18 @@ def log_audit_event_db(
     ))
     conn.commit()
     conn.close()
+
+def _ensure_shadow_table(cursor):
+    """Group H, H3: Engine v2 shadow comparisons (v1 vs v2 for a month). Not part of the data version."""
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS engine_shadow_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            month TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            summary_json TEXT NOT NULL
+        )
+    """)
+
 
 def _ensure_activity_table(cursor):
     cursor.execute("""
@@ -1979,12 +2187,14 @@ def get_metadata_json_db(key: str, default: Any = None, db_path: Optional[str] =
     target_path = db_path or get_db_path()
     init_db(target_path)
     conn = get_connection(target_path)
-    row = conn.execute("SELECT value FROM active_metadata WHERE key = ?", (key,)).fetchone()
-    conn.close()
-    if not row:
+    try:
+        value = _metadata_value(conn, key)
+    finally:
+        conn.close()
+    if value is None:
         return default
     try:
-        return json.loads(row["value"])
+        return json.loads(value)
     except Exception:
         return default
 
@@ -1998,10 +2208,40 @@ def set_metadata_json_db(key: str, value: Any, db_path: Optional[str] = None) ->
     conn.close()
 
 
+def load_engine_policy_db(db_path: Optional[str] = None) -> Dict[str, Any]:
+    """Group H, H2: the academy's engine policy (Postgres: scheduler.engine_policy; SQLite: active_metadata)."""
+    target_path = db_path or get_db_path()
+    if using_postgres():
+        conn = get_connection(target_path)
+        try:
+            row = conn.execute("SELECT policy FROM engine_policy").fetchone()
+        except Exception:
+            return {}
+        finally:
+            conn.close()
+        val = row[0] if row else None
+        return (json.loads(val) if isinstance(val, str) else val) or {}
+    return get_metadata_json_db("engine_policy", {}, target_path) or {}
+
+
 get_db_connection = get_connection
 
 
-# Read-only requests (Preview, Action Center) load these once per request; see version_snapshot().
-load_master_data_db = _snapshot_memo(load_master_data_db)
-load_master_batches_db = _snapshot_memo(load_master_batches_db)
-get_active_baseline_db = _snapshot_memo(get_active_baseline_db)
+# Read-only loaders, kept in memory until the data version changes (Group H, H1; was: once per read-only request).
+# Each is a pure read: none of them writes, migrates or seeds anything.
+load_master_data_db = _version_cached(load_master_data_db)
+load_master_batches_db = _version_cached(load_master_batches_db)
+get_active_baseline_db = _version_cached(get_active_baseline_db)
+get_exception_records_db = _version_cached(get_exception_records_db)
+get_deleted_records_db = _version_cached(get_deleted_records_db)
+load_system_config_db = _version_cached(load_system_config_db)
+is_master_cleared_db = _version_cached(is_master_cleared_db)
+load_clevermate_config_db = _version_cached(load_clevermate_config_db)
+get_metadata_json_db = _version_cached(get_metadata_json_db)
+get_resolved_attention_issue_ids_db = _version_cached(get_resolved_attention_issue_ids_db)
+load_engine_settings_db = _version_cached(load_engine_settings_db)
+get_latest_schedule_db = _version_cached(get_latest_schedule_db)
+get_latest_schedule_for_month_db = _version_cached(get_latest_schedule_for_month_db)
+compute_master_data_fingerprint = _version_cached(compute_master_data_fingerprint)
+list_active_baselines_db = _version_cached(list_active_baselines_db)
+get_master_statistics_db = _version_cached(get_master_statistics_db)  # H1b: was read in full on every call

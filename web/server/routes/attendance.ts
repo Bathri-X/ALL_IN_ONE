@@ -106,6 +106,14 @@ async function listRequests(ctx: RouteContext) {
       });
     }
   }
+  // The coach's "note for the admin" is written in the class log of the request (Finish class): approvers read it on
+  // the request, the coach sees it on My requests (manual test 2026-11-23: "where are the messages?")
+  const logIds = [...new Set(rows.map((r: any) => r.class_log_id).filter(Boolean))];
+  const notes = new Map<string, string>();
+  if (logIds.length) {
+    const { data: logs } = await admin.from('batches').select('id, notes').in('id', logIds);
+    for (const l of logs || []) if ((l as any).notes?.trim()) notes.set((l as any).id, String((l as any).notes).trim());
+  }
   return rows.map((r: any) => {
     const students = (r.attendance_request_students || []).map((x: any) => ({
       id: x.student_id,
@@ -134,7 +142,8 @@ async function listRequests(ctx: RouteContext) {
     return {
       id: r.id, session_id: r.session_id, session_key: r.session_key, coach_id: r.coach_id, coach_name: r.coach?.full_name || '',
       class_date: r.class_date, start_time: r.start_time, batch_label: r.batch_label, status: r.status, submitted_at: r.submitted_at,
-      reviewed_at: r.reviewed_at, review_note: r.review_note, class_log_id: r.class_log_id, students,
+      reviewed_at: r.reviewed_at, review_note: r.review_note, class_log_id: r.class_log_id,
+      coach_note: (r.class_log_id && notes.get(r.class_log_id)) || null, students,
       roster: roster?.students || null, flags, matches_schedule: matches,
     };
   });

@@ -76,7 +76,8 @@ export const MyRequestsPage: React.FC = () => {
                     </li>
                   ))}
                 </ul>
-                {r.review_note && <p className="text-xs text-fg-muted mt-2">Admin note: {r.review_note}</p>}
+                {r.coach_note && <p className="text-xs text-fg-muted mt-2">Your note: {r.coach_note}</p>}
+                {r.review_note && <p className="text-xs text-fg mt-1"><span className="font-medium">Admin's reply:</span> {r.review_note}</p>}
               </Card>
             </li>
           ))}

@@ -197,6 +197,99 @@ def build_coach_availability_mask(coach_name: str, coach_master: Dict[str, Any],
     return mask & hours_mask
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Month index (Group H, H1): built once per schedule list and shared by every student's plans
+# ─────────────────────────────────────────────────────────────────────────────
+import threading as _threading
+from collections import OrderedDict as _OrderedDict
+
+
+class MonthIndex:
+    """Read-only lookups over one effective schedule for one month. Never change what it holds."""
+
+    def __init__(self, all_classes: List[Dict[str, Any]], target_month: str):
+        from app.engine.coach_availability_service import get_derived_coach_availability, unified_coaches_shared
+        self.classes = [c for c in all_classes if str(c.get("date", "")).startswith(target_month)]
+        self.by_student: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for c in all_classes:
+            for sid in dict.fromkeys(c.get("student_ids") or []):
+                self.by_student[sid].append(c)
+        self.coach_day_starts = defaultdict(list)    # (coach, date) -> [start_min]
+        self.coach_day_classes = defaultdict(list)   # (coach, date) -> [(class_id, start_min)]
+        self.coach_month_count = defaultdict(int)
+        for c in self.classes:
+            coach = resolve_coach_canonical_name(c.get("coach_name", ""))
+            s_min = parse_time_to_minutes(c.get("time_slot", ""))
+            if coach and s_min is not None:
+                self.coach_day_starts[(coach, c.get("date"))].append(s_min)
+                self.coach_day_classes[(coach, c.get("date"))].append((c.get("class_id"), s_min))
+                self.coach_month_count[coach] += 1
+        self.vacancies = build_vacancy_index(self.classes, {})
+        self._digests: Dict[Any, str] = {}
+        self.unified = unified_coaches_shared()
+        self.registered = {k for k, v in self.unified.items() if v.get("is_registered")}
+        self.derived = {}
+        for key, ref in self.unified.items():
+            if not ref.get("has_schedule_limits") and ref.get("derived_from_absolute_schedule"):
+                self.derived[key] = get_derived_coach_availability(key)
+
+
+    def _digest(self, key, classes) -> str:
+        d = self._digests.get(key)
+        if d is None:
+            import hashlib as _hl
+            import json as _json
+            d = self._digests[key] = _hl.sha1(_json.dumps(classes, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:20]
+        return d
+
+    def coach_digest(self, coach: str) -> str:
+        """The month's classes of one coach (any level): their times, rosters, levels and types."""
+        if ("coach", coach) not in self._digests:
+            mine = [c for c in self.classes if resolve_coach_canonical_name(c.get("coach_name", "")) == coach]
+            return self._digest(("coach", coach), mine)
+        return self._digests[("coach", coach)]
+
+    def level_type_digest(self, level: str, btype: str) -> str:
+        if ("lt", level, btype) not in self._digests:
+            mine = [c for c in self.classes if str(c.get("student_level") or "") == level and normalize_batch_type(c.get("batch_type")) == btype]
+            return self._digest(("lt", level, btype), mine)
+        return self._digests[("lt", level, btype)]
+
+    def vacancy_digest(self) -> str:
+        """Every class of the month with a free seat, as the join pass sees it."""
+        if ("vac",) not in self._digests:
+            return self._digest(("vac",), self.vacancies)
+        return self._digests[("vac",)]
+
+    def student_digest(self, sid: str) -> str:
+        if ("s", sid) not in self._digests:
+            return self._digest(("s", sid), self.by_student.get(sid, []))
+        return self._digests[("s", sid)]
+
+
+_MONTH_INDEX: "_OrderedDict[tuple, tuple]" = _OrderedDict()
+_MONTH_INDEX_LOCK = _threading.Lock()
+
+
+def month_index(all_classes: List[Dict[str, Any]], target_month: str) -> MonthIndex:
+    """The shared index for this exact list of classes (same list object, unchanged) and month."""
+    from app.storage.database import cache_token
+    guard = (len(all_classes), id(all_classes[0]) if all_classes else 0, id(all_classes[-1]) if all_classes else 0,
+             target_month, cache_token(), id(get_active_config()))
+    key = (id(all_classes), target_month)
+    with _MONTH_INDEX_LOCK:
+        hit = _MONTH_INDEX.get(key)
+        if hit is not None and hit[0] is all_classes and hit[1] == guard:
+            _MONTH_INDEX.move_to_end(key)
+            return hit[2]
+    idx = MonthIndex(all_classes, target_month)
+    with _MONTH_INDEX_LOCK:
+        _MONTH_INDEX[key] = (all_classes, guard, idx)  # the list is held, so its id is never reused meanwhile
+        while len(_MONTH_INDEX) > 8:
+            _MONTH_INDEX.popitem(last=False)
+    return idx
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # 0. SHARED PLANNING CONTEXT
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -236,23 +329,16 @@ class _PlanContext:
                 continue  # on break that day
             self.dates.append((d_str, dt.strftime("%A")))
 
-        self.classes = [c for c in all_classes if str(c.get("date", "")).startswith(target_month)]
-        self.student_dates = {c.get("date") for c in all_classes if self.sid in (c.get("student_ids") or [])}
-        self.coach_day_starts = defaultdict(list)   # (coach, date) -> [start_min]
-        self.coach_month_count = defaultdict(int)
-        for c in self.classes:
-            coach = resolve_coach_canonical_name(c.get("coach_name", ""))
-            s_min = parse_time_to_minutes(c.get("time_slot", ""))
-            if coach and s_min is not None:
-                self.coach_day_starts[(coach, c.get("date"))].append(s_min)
-                self.coach_month_count[coach] += 1
-
-        self.unified = get_unified_coaches_dict()
-        self.registered = {k for k, v in self.unified.items() if v.get("is_registered")}
-        self.derived = {}
-        for key, ref in self.unified.items():
-            if not ref.get("has_schedule_limits") and ref.get("derived_from_absolute_schedule"):
-                self.derived[key] = get_derived_coach_availability(key)
+        # The month's indexes are shared by every student planned on the same schedule (Group H, H1): built once
+        idx = month_index(all_classes, target_month)
+        self._idx = idx
+        self.classes = idx.classes
+        self.student_dates = {c.get("date") for c in idx.by_student.get(self.sid, [])}
+        self.coach_day_starts = idx.coach_day_starts   # (coach, date) -> [start_min]  (read-only, shared)
+        self.coach_month_count = idx.coach_month_count
+        self.unified = idx.unified
+        self.registered = idx.registered
+        self.derived = idx.derived
 
         t_ok, t_day, _ = tournament_eligibility(self.level, self.btype, self.cfg)
         # MKCA keeps Sunday free for the tournament. Clevermate: the Sunday tournament is a class of its own (the
@@ -264,8 +350,8 @@ class _PlanContext:
     def _existing_coach(self, all_classes: List[Dict[str, Any]]) -> Optional[str]:
         """The student's current trainer: most of their regular classes, else their recurring slots, else preferred."""
         counts = defaultdict(int)
-        for c in all_classes:
-            if self.sid in (c.get("student_ids") or []) and not c.get("is_tournament"):
+        for c in self._idx.by_student.get(self.sid, []):
+            if not c.get("is_tournament"):
                 counts[resolve_coach_canonical_name(c.get("coach_name", ""))] += 1
         if counts:
             return max(sorted(counts), key=lambda k: counts[k])
@@ -508,7 +594,14 @@ def evaluate_hard_feasibility(
 
     # Coach overlap on same date/time
     duration = cfg.class_duration_minutes
-    for other_c in (ctx.classes if ctx else all_classes):
+    if ctx is not None:
+        for other_id, other_min in ctx._idx.coach_day_classes.get((coach_name, c_date), ()):
+            if other_id == candidate.get("class_id"):
+                continue
+            if check_intervals_overlap(start_min, other_min, duration):
+                return False, "coach_unavailable"
+        return True, ""
+    for other_c in all_classes:
         if other_c.get("class_id") == candidate.get("class_id"):
             continue
         if other_c.get("date") == c_date:
@@ -681,7 +774,7 @@ def _collect_existing_options(
 ) -> List[Dict[str, Any]]:
     options = []
     usable_dates = {d for d, _ in ctx.dates}  # not in the past, not before a start date, not on a break day
-    for vac in build_vacancy_index(ctx.classes, {}, settings):
+    for vac in ctx._idx.vacancies:
         if vac.get("date") not in usable_dates or ctx.started(vac.get("date"), vac.get("time_slot", "")):
             if rejection_reasons is not None:
                 rejection_reasons["DATE_NOT_AVAILABLE"] += 1

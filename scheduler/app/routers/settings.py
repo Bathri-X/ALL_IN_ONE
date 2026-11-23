@@ -32,6 +32,21 @@ def health_check():
     return {"status": "ok", "app": "Clevermate scheduling engine"}
 
 
+_STARTED_AT = __import__("datetime").datetime.now().isoformat(timespec="seconds")
+
+
+@router.get("/api/system/egress")
+def egress_totals():
+    """
+    Group H, H1b: database bytes since this engine started. `bytes_read` is what Supabase bills as egress for the
+    engine; `row_cache` shows how many rows were reused instead of downloaded. Numbers only, no data.
+    """
+    from app.storage import pg_compat, row_cache
+    b_in, b_out = pg_compat.total_bytes()
+    return {"since": _STARTED_AT, "bytes_read": b_in, "bytes_written": b_out,
+            "round_trips": pg_compat.total_round_trips(), "row_cache": row_cache.stats()}
+
+
 @router.get("/api/config")
 def get_system_config():
     _m.CURRENT_CONFIG.sync_to_rules_registry()

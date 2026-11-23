@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Alert, Button, Spinner } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import { monthLabel } from './shared';
 
 export interface ResyncMonth {
@@ -26,7 +27,11 @@ export interface ResyncMonth {
   gave_up: boolean;
 }
 
-/** Polls every 5 s while a month is waiting (once a minute otherwise) and drives the queue when no worker does. */
+/**
+ * Asks every 5 s only while a month is waiting (30 s in a hidden tab) and drives the queue when no worker does.
+ * Otherwise it has no timer: a re-sync is only ever queued by a schedule change, which the shared refresh check
+ * (useLiveVersion) reports — so it looks again then (it used to ask once a minute for ever).
+ */
 export function useResync(enabled = true) {
   const [months, setMonths] = useState<ResyncMonth[] | null>(null);
   const firstSeen = useRef<Record<string, number>>({});
@@ -63,6 +68,7 @@ export function useResync(enabled = true) {
     }
   }, []);
 
+  const tickRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     if (!enabled) return;
     let stopped = false;
@@ -73,17 +79,20 @@ export function useResync(enabled = true) {
       if (stopped) return;
       const busy = (list || []).some((m) => m.pending);
       if (busy && list) void drive(list);
-      timer = window.setTimeout(tick, busy ? 5_000 : 60_000);
+      if (busy) timer = window.setTimeout(tick, document.visibilityState === 'visible' ? 5_000 : 30_000);
     };
+    tickRef.current = () => void tick();
     void tick();
     const now = () => void tick();
     window.addEventListener('cm:resync-queued', now);
     return () => {
       stopped = true;
       window.clearTimeout(timer);
+      tickRef.current = () => undefined;
       window.removeEventListener('cm:resync-queued', now);
     };
   }, [enabled, load, drive]);
+  useLiveVersion(() => tickRef.current(), ['schedule'], enabled);
 
   const retry = useCallback(async (list?: string[]) => {
     await apiFetch('/api/schedule/resync/retry', { method: 'POST', body: { months: list || [] } });

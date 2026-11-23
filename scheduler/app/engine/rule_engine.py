@@ -176,10 +176,32 @@ def get_coach_reference(config=None) -> CaseInsensitiveDict:
 # engine code calls get_coach_reference() so that edits to the active config are honoured.
 COACH_REFERENCE = build_coach_reference(DEFAULT_CONFIG)
 
+_RESOLVE_CACHE: Dict[Any, str] = {}
+_RESOLVE_CACHE_KEY: List[Any] = [None]
+
+
 def resolve_coach_canonical_name(coach_name: str) -> str:
-    """Resolves coach name or alias to authoritative canonical name in CAPITAL."""
+    """Resolves coach name or alias to authoritative canonical name in CAPITAL (cached per alias table, Group H H1)."""
     if not coach_name:
         return ""
+    from app import config as _cfgmod
+    cfg = getattr(_cfgmod, "CURRENT_CONFIG", None)
+    aliases = getattr(cfg, "coach_name_aliases", None)
+    ck = (id(aliases), len(aliases) if aliases is not None else -1)
+    if _RESOLVE_CACHE_KEY[0] != ck or len(_RESOLVE_CACHE) > 20000:
+        _RESOLVE_CACHE.clear()
+        _RESOLVE_CACHE_KEY[0] = ck
+        _RESOLVE_CACHE["__aliases__"] = aliases  # keeps the table alive so its id is never reused
+    try:
+        hit = _RESOLVE_CACHE.get(coach_name)
+    except TypeError:
+        return _resolve_coach_canonical_name(coach_name)
+    if hit is None:
+        hit = _RESOLVE_CACHE[coach_name] = _resolve_coach_canonical_name(coach_name)
+    return hit
+
+
+def _resolve_coach_canonical_name(coach_name: str) -> str:
     clean = str(coach_name or "").strip().lower()
     for canon, data in COACH_REFERENCE.items():
         if clean == canon.lower() or clean in [a.lower() for a in data["aliases"]]:
@@ -190,10 +212,25 @@ def resolve_coach_canonical_name(coach_name: str) -> str:
         return "GURU"
     return canonical_coach_name(coach_name)
 
+_PARSE_CACHE: Dict[Any, Optional[int]] = {}
+
+
 def parse_time_to_minutes(time_str: str) -> Optional[int]:
-    """Parses '4:30 PM', '16:30', '7:00 PM', '7 pm' into minutes from midnight (0..1439)."""
+    """Parses '4:30 PM', '16:30', '7:00 PM', '7 pm' into minutes from midnight (0..1439). Pure: cached per text."""
     if not time_str:
         return None
+    if isinstance(time_str, str):
+        hit = _PARSE_CACHE.get(time_str, -1)
+        if hit != -1:
+            return hit
+        val = _parse_time_to_minutes(time_str)
+        if len(_PARSE_CACHE) < 20000:
+            _PARSE_CACHE[time_str] = val
+        return val
+    return _parse_time_to_minutes(time_str)
+
+
+def _parse_time_to_minutes(time_str: str) -> Optional[int]:
     s = str(time_str).strip()
     if "-" in s:
         s = s.split("-")[0].strip()
@@ -426,7 +463,11 @@ def is_established_slot(student: Dict[str, Any], day_name: str, start: str) -> b
 # The owner decides: every rule, hard ones included, can be approved by an admin as a rule exception with a
 # reason, except a student on break (end the break in Master Data first). The flag is shared by the UI
 # rule window and the save check.
-NON_OVERRIDABLE_RULE_PREFIXES: tuple = ("Student On Break",)
+# Breaks no reason can justify (owner, Q73, 2026-11-22): a student in two classes on one day, a coach in two classes at
+# once, batch types mixed in one class, a class on a break day. Everything else (e.g. more students than the batch type's
+# maximum, one level apart, a permission-only slot) may be saved by an admin with a reason, and is logged.
+NON_OVERRIDABLE_RULE_PREFIXES: tuple = ("Student On Break", "One Class Per Student Per Day", "Coach Schedule Overlap",
+                                        "Batch Type Incompatibility", "Conflict Warning: Duplicate Student Assignment")
 
 def is_overridable(violation: Dict[str, Any]) -> bool:
     """False for a hard rule that can never be saved, whatever the reason."""

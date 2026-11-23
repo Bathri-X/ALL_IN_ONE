@@ -33,7 +33,18 @@ The two old sites keep running untouched until go-live. Never point anything at 
 - New Web Service from this repo, **root directory `scheduler`**, Docker (`scheduler/Dockerfile`), or use `scheduler/render.yaml`.
 - Env: `SCHEDULER_DB_URL`, `SCHEDULER_DB_ROLE=scheduler_engine`, `SCHEDULER_TOKEN` (≥ 20 chars, same value as the web app),
   optional `ACADEMY_NAME`. No disk is needed.
-- Free plan sleeps; the web app shows "Scheduler is waking up…" and retries. A paid plan avoids the wait (OPEN_QUESTIONS #15).
+- **Same region as the database (2026-11-23).** Every engine request reads Postgres many times; a distant database
+  multiplies that wait. Render has no Mumbai region, so put **both** in Singapore: Supabase region *Southeast Asia
+  (Singapore)* = ap-southeast-1, Render region *Singapore* (`render.yaml` sets it). The region of a Render service is
+  fixed: to move it, create a new service in Singapore with the same env vars, then delete the old one.
+- **Never asleep, fast to wake.** On Render the engine pings its own `/api/health` every 10 min (`app/keep_awake.py`,
+  `KEEP_AWAKE_MINUTES`), so the free plan does not sleep. One always-on free service uses ~744 of the workspace's 750
+  free hours a month: keep it the only free service in that Render workspace (otherwise all of them stop when the hours
+  run out). Optional safety net: a free external monitor (e.g. cron-job.org or UptimeRobot) opening
+  `https://<service>.onrender.com/api/health` every 10 min. If it does wake from sleep, start-up is short: pandas and the
+  v2 solver load on first use (~12 s → ~1.5 s of imports measured), the image has no test packages and is compiled at
+  build time, and the web app sends a wake-up call the moment a staff member signs in.
+- The web app shows "Scheduler is waking up…" and retries if it ever is asleep.
 - Health: `GET /api/health` (open). Everything else needs `Authorization: Bearer <SCHEDULER_TOKEN>`.
 
 ## 3. Web (Netlify)

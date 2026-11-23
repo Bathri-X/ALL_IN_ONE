@@ -11,6 +11,7 @@ import { makeRequirePageAccess } from './core/locks';
 import { dbLockStore } from './routes/locks';
 import { buildRoutes } from './routes';
 import { logRefusedRequest } from './routes/audit';
+import { BIG_REQUEST_BYTES, withEgressMeter } from './core/egress';
 
 export type { ApiRequest, ApiResponse } from './core/http';
 export { generateTempPassword } from './routes/accounts';
@@ -29,10 +30,14 @@ export function getRouter(): Router {
 }
 
 export async function handleApiRequest(req: ApiRequest): Promise<ApiResponse> {
-  const result = await getRouter().handle(req);
+  const { result, bytes, calls } = await withEgressMeter(() => getRouter().handle(req));
   // Refused requests show up in the server logs (no tokens, cookies or bodies).
   if ([401, 403, 423, 429].includes(result.status)) {
     securityLog(`api.${result.status}`, { method: req.method, path: req.path, ip: req.clientIp || null });
   }
-  return result;
+  // Group H, H1b: what this request downloaded from Supabase (billed egress), on the answer and in the log when large
+  if (bytes >= BIG_REQUEST_BYTES) {
+    console.warn(JSON.stringify({ type: 'egress', method: req.method, path: req.path, kb: Math.round(bytes / 1024), supabase_calls: calls }));
+  }
+  return { ...result, headers: { ...(result.headers || {}), 'X-Supabase-Bytes': String(bytes) } };
 }

@@ -718,10 +718,16 @@ def test_10_delete_coach():
     if original_row is None:
         save_single_coach_db({"coach_name": test_coach_name, "levels_handled": [stored_level], "is_active": True})
 
-    # 1. Add a class assigned to this coach
+    # 1. Add a class assigned to this coach, on a Wednesday the student has no other class (one class a day can never
+    #    be overridden — owner Q73, Group H H1)
+    busy = {c["date"] for c in client.get(f"/api/effective-schedule/{month}").json()["scheduled_classes"] if student_id in c["student_ids"]}
+    import datetime as _dt
+    days = [_dt.date(2026, 10, 28) - _dt.timedelta(days=i) for i in range(27)]
+    free = next((d for d in days if d.isoformat() not in busy and d.weekday() < 6), _dt.date(2026, 10, 28))
+    free_day, free_weekday = free.isoformat(), free.strftime("%A")
     exc_cls = client.post("/api/schedule/exception/apply", json={
         "month": month,
-        "date": "2026-10-28",
+        "date": free_day,
         "time_slot": "05:00 PM",
         "coach_name": test_coach_name,
         "action_type": "add",
@@ -730,7 +736,7 @@ def test_10_delete_coach():
             "student_level": stored_level,
             "batch_type": "G",
             "student_ids": [student_id],
-            "day": "Wednesday"
+            "day": free_weekday
         },
         # Deliberately outside the student's slots, so it is saved as an acknowledged rule exception
         "subtype": "rule_exception",

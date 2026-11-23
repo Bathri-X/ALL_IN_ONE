@@ -3,7 +3,8 @@ services:
     name: clevermate-scheduler
     runtime: docker
     rootDir: scheduler
-    plan: starter            # free plan sleeps; the web app shows "Scheduler is waking up…" (OPEN_QUESTIONS #15)
+    plan: free               # kept awake by its own ping (app/keep_awake.py): one always-on free service fits the 750 h/month
+    region: singapore        # the same region as the Supabase project (ap-southeast-1): engine <-> database in ~1-2 ms
     healthCheckPath: /api/health
     envVars:
       - key: PORT
@@ -17,3 +18,6 @@ services:
       # Shared secret; the same value goes into the web app's SCHEDULER_TOKEN. 20+ random characters.
       - key: SCHEDULER_TOKEN
         sync: false
+      # Ping our own /api/health every 10 minutes so the free plan never sleeps (must stay under 15).
+      - key: KEEP_AWAKE_MINUTES
+        value: 10

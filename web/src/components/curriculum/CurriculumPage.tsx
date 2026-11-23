@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveVersion } from '../../lib/useLiveVersion';
 import {
   BookOpenCheck, ChevronDown, ChevronRight, Edit3, GripVertical, ListTree, Plus, RefreshCw, Search, Trash2, Layers,
 } from 'lucide-react';
 import { UserProfile, isStaffRole } from '../../types';
 import {
   Curriculum, CurriculumConflictError, CurriculumLevel, CurriculumTopic,
-  addTopic, deleteTopic, editTopic, fetchCurriculum, fetchCurriculumVersion, renameLevel, reorderTopics,
+  addTopic, deleteTopic, editTopic, fetchCurriculum, renameLevel, reorderTopics,
 } from '../../lib/curriculum';
 import { useFlash } from '../../lib/useFlash';
 import { ModalShell } from '../admin/AccountModals';
@@ -242,26 +243,11 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
     load();
   }, [load]);
 
-  // Keep every screen on the latest published version: check on focus and every 30 seconds.
-  useEffect(() => {
-    const check = async () => {
-      if (document.hidden || quietRef.current || !curRef.current) return;
-      try {
-        const v = await fetchCurriculumVersion();
-        if (curRef.current && v !== curRef.current.version) load(true);
-      } catch {
-        /* offline: try again later */
-      }
-    };
-    const id = window.setInterval(check, 30000);
-    window.addEventListener('focus', check);
-    document.addEventListener('visibilitychange', check);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener('focus', check);
-      document.removeEventListener('visibilitychange', check);
-    };
-  }, [load]);
+  // Keep every screen on the latest published version: the shared refresh check reports a new curriculum version
+  // (it used to run its own 30 s check). Not while this screen is in the middle of its own change.
+  useLiveVersion(() => {
+    if (!quietRef.current && curRef.current) load(true);
+  }, ['curriculum']);
 
   const orderOf = (l: CurriculumLevel) => localOrder[l.level_number] ?? l.topics.map((t) => t.id);
 

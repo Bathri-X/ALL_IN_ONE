@@ -175,7 +175,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
           <Field label="Homework" htmlFor="fc-hw">
             <Textarea id="fc-hw" rows={2} value={homework} onChange={(e) => setHomework(e.target.value)} placeholder="Enter homework" />
           </Field>
-          <Field label="Notes" htmlFor="fc-notes">
+          <Field label="Note for the admin" htmlFor="fc-notes" hint="Shown to the approver with this request (Approvals). Their reply appears on My requests.">
             <Textarea id="fc-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Enter notes for the admin" />
           </Field>
         </section>

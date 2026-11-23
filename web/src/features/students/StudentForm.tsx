@@ -19,6 +19,8 @@ import { useAcademyConfig } from '../academy/api';
 import { createStudent, saveStudent, StudentFields } from '../people/api';
 import { FIDE_FORMATS, FIDE_LABELS, fideFieldErrors, formatFideRating } from '../../../shared/fide';
 import { lifecycle } from './lifecycle';
+import { apiFetch } from '../../lib/api';
+import { EMPTY_PREFS, PreferredTimes, TimePrefs } from './PreferredTimes';
 
 /** Time zones for the Clevermate details (IST first; every date of the student actions is an IST date). */
 export const TIME_ZONES: [string, string][] = [
@@ -69,6 +71,16 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
   const [busy, setBusy] = useState(false);
   const [creditLoaded, setCreditLoaded] = useState(!editing);
   const [creditOriginal, setCreditOriginal] = useState('');
+  // Preferred times (Group H, H2): saved after the student, only when changed
+  const [prefs, setPrefs] = useState<TimePrefs>(EMPTY_PREFS);
+  const [prefsDirty, setPrefsDirty] = useState(false);
+  const [prefErrors, setPrefErrors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!editing) return;
+    apiFetch<{ prefs: TimePrefs }>(`/api/students/${editing.id}/time-preferences`)
+      .then((r) => setPrefs({ ...EMPTY_PREFS, ...r.prefs, temporary_overrides: (r.prefs.temporary_overrides || []).map((o) => ({ ...o, availability: normalizeAvailability(o.availability) })) }))
+      .catch(() => undefined);
+  }, [editing]);
   useEffect(() => {
     if (!editing) return;
     lifecycle.info(editing.id).then((i) => {
@@ -146,6 +158,17 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     setBusy(true);
     try {
       const r = editing ? await saveStudent(editing.id, fields) : await createStudent(fields);
+      if (prefsDirty) {
+        try {
+          await apiFetch(`/api/students/${r.id || editing?.id}/time-preferences`, { method: 'PUT', body: { ...prefs, source: prefs.source || 'confirmed' } });
+        } catch (perr) {
+          // the student is saved; only the preferred times need fixing
+          if (perr instanceof ApiError && perr.details && typeof perr.details === 'object') setPrefErrors(perr.details as Record<string, string>);
+          setMessage(`${name} was saved, but the preferred times were not: ${(perr as Error).message}`);
+          setBusy(false);
+          return;
+        }
+      }
       onSaved(editing ? `${name}’s details were saved.` : `${name} was added (${r.student_code}).`);
     } catch (err) {
       if (err instanceof ApiError && err.details && typeof err.details === 'object') {
@@ -227,6 +250,10 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
               onNoPreference={() => set('time_preference', 'none')} />
           ) : <p className="text-sm text-fg-muted">Loading the academy hours…</p>}
         </Field>
+        {config && (
+          <PreferredTimes config={config} value={prefs} childName={f.full_name} errors={prefErrors} allowMorning={f.time_preference === 'morning'}
+            onChange={(v) => { setPrefs(v); setPrefsDirty(true); setPrefErrors({}); }} />
+        )}
         <div className="grid sm:grid-cols-2 gap-3">
           <Field label="Preferred coach" hint="Optional">
             <PersonPicker kind="coach" value={f.preferred_coach_id} level={f.level ? Number(f.level) : null} onChange={(id) => set('preferred_coach_id', id)} placeholder="No preference" />

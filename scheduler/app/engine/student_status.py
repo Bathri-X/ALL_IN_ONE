@@ -142,6 +142,29 @@ def mid_month_fit_quota(student: Dict[str, Any], month: str, required: int) -> i
     return min(required or 0, dates)
 
 
+def open_dates_in_month(student: Dict[str, Any], month: str) -> int:
+    """
+    Dates of the month the student can come: from the start date, on their available weekdays, not on a break day as
+    their classes see it (a back-dated break counts from the day it was entered — owner Q74).
+    """
+    from datetime import timedelta
+    first, last = month_bounds(month)
+    start = _parse(student.get("start_date"))
+    d = max(first, start) if start else first
+    prefs = {"Monday": "mon_pref", "Tuesday": "tue_pref", "Wednesday": "wed_pref", "Thursday": "thu_pref",
+             "Friday": "fri_pref", "Saturday": "sat_pref", "Sunday": "sun_pref"}
+    avail = student.get("availability") or {}
+    dates = 0
+    while d <= last:
+        day = d.strftime("%A")
+        pref = str(student.get(prefs[day]) or "No Preference").strip().lower()
+        available = bool(avail.get(day)) if avail else pref not in ("not available", "na", "no", "off", "unavailable", "false", "0")
+        if available and not is_blocked_on(student, d, respect_history=True):
+            dates += 1
+        d += timedelta(days=1)
+    return dates
+
+
 def current_break(student: Dict[str, Any], today: Optional[date] = None) -> Optional[Dict[str, Any]]:
     """The break the student is in today (an unconfirmed break that has ended still counts), else None."""
     today = today or clock.today()

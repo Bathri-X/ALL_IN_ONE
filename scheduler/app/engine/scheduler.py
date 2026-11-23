@@ -380,8 +380,14 @@ def _run_engine(
     config: SystemConfig = DEFAULT_CONFIG,
     schedule_id: Optional[str] = None,
     place_new: bool = True,
-    reschedule_student_ids: Optional[Iterable[str]] = None
+    reschedule_student_ids: Optional[Iterable[str]] = None,
+    engine: str = "v1",
+    collector: Optional[Dict[str, Any]] = None,
+    v2_time_limit: float = 10.0
 ) -> ScheduleResult:
+    """engine: 'v1' (today's placer) or 'v2' (Group H, H3: the CP-SAT solver places the same students in the same
+    months; everything else — replay, recurring routines, tournaments, accountability — is shared). collector receives
+    v2's run information."""
     from app.engine.dynamic_scheduler import place_new_students, derive_all_coach_availability, build_coach_schedule
 
     if not schedule_id:
@@ -491,7 +497,14 @@ def _run_engine(
             m_place.append(s_obj.model_copy(update={"preferred_coach": pat_coach[0][0]}) if pat_coach and not s_obj.preferred_coach else s_obj)
             m_quotas[sid] = missing
             m_allowed[sid] = {d.strftime("%Y-%m-%d") for d in m_dates}
-        state, m_placement = place_new_students(m_place, coaches, m_dates, config, running, derived, m_quotas, m_allowed)
+        if engine == "v2":
+            from app.engine_v2.solver.place import solve_new_students
+            state, m_placement, v2_info = solve_new_students(m_place, coaches, m_dates, config, running, derived, m_quotas, m_allowed,
+                                                             time_limit=v2_time_limit)
+            if collector is not None:
+                collector.setdefault("v2", []).append(v2_info)
+        else:
+            state, m_placement = place_new_students(m_place, coaches, m_dates, config, running, derived, m_quotas, m_allowed)
         running = state.classes
         for sid, res in m_placement.items():
             agg = placement.setdefault(sid, {"placed": 0, "quota": 0, "coach": res.get("coach"), "reason": None, "notes": []})
@@ -600,10 +613,12 @@ def run_scheduler(
     end_date: datetime.date,
     config: SystemConfig = DEFAULT_CONFIG,
     schedule_id: Optional[str] = None,
-    reschedule_student_ids: Optional[Iterable[str]] = None
+    reschedule_student_ids: Optional[Iterable[str]] = None,
+    engine: str = "v1",
+    collector: Optional[Dict[str, Any]] = None
 ) -> ScheduleResult:
     """
-    Main entry point for Clevermate scheduler.
+    Main entry point for Clevermate scheduler. engine 'v1' (default) or 'v2' (Group H: the solver places new students).
     - Protected months (October 2026 absolute schedule, admin-finalized baselines): exact replay.
     - Other months: existing students follow their recurring October pattern (dynamic quota).
     - Students not in the absolute schedule are NEW and placed with the §3 rules around those classes;
@@ -630,7 +645,8 @@ def run_scheduler(
             status="Empty"
         )
 
-    res = _run_engine(students, coaches, start_date, end_date, config, schedule_id, True, reschedule_student_ids)
+    res = _run_engine(students, coaches, start_date, end_date, config, schedule_id, True, reschedule_student_ids,
+                      engine=engine, collector=collector)
 
     violations = validate_schedule_integrity(students, coaches, res, config)
     if violations:

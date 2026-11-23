@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import { PersonPicker } from './people/PersonPicker';
 import { Batch, BatchType, ClassStatus, Syllabus, WeekdayThemeConfig } from '../types';
 import { to12Hour, to24Hour, calculateEndTime } from '../lib/dateUtils';
 import { ClassTopic, Curriculum, fetchClassTopics, fetchCurriculum, topicSummary } from '../lib/curriculum';
-import { listStudents } from '../lib/students';
+import { listStudentNames } from '../lib/students';
 import { StudentIndex, buildStudentIndex, splitStudentNames, tidyClassName } from '../lib/studentNames';
 import { ClassStudentsField } from './classForm/ClassStudentsField';
 import { apiFetch } from '../lib/api';
@@ -67,6 +67,12 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   const [others, setOthers] = useState<string[]>([]);
   const [namesDirty, setNamesDirty] = useState(false);
   const [linksReady, setLinksReady] = useState(true);
+  // Manual test 2026-11-23 ("batch not adding"): a refusal was shown only at the TOP of this long form, out of sight
+  // of the Add button — it looked as if nothing happened. It is now shown next to the button too, and scrolled to.
+  const bottomErrorRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (validationError) bottomErrorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [validationError]);
 
   useEffect(() => {
     if (editingBatch) {
@@ -137,7 +143,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
     if (!isOpen) return;
     loadCurriculum();
     let cancelled = false;
-    listStudents()
+    listStudentNames()
       .then((list) => !cancelled && setStudentIndex(buildStudentIndex(list)))
       .catch(() => !cancelled && setStudentIndex(null));
     return () => {
@@ -494,6 +500,12 @@ export const BatchModal: React.FC<BatchModalProps> = ({
               </select>
             </div>
           </div>
+
+          {validationError && (
+            <div ref={bottomErrorRef} role="alert" className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-600">
+              {validationError}
+            </div>
+          )}
 
           {/* Action Buttons */}
           <div className="pt-2 flex items-center justify-end gap-2.5">

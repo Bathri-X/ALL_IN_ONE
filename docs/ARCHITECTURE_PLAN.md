@@ -318,6 +318,15 @@ New files: `test_clevermate_config.py` (hours → slots, morning rule, I/S/G, L 
 `test_clevermate_allocation.py`, `test_pattern_source.py`, `test_tournament_modes.py`, `test_absence_holiday_plans.py`,
 `test_config_impact.py`, `test_apply_many.py`.
 
+### 5.12 Engine v2 (Step 10, Group H — owner request 2026-11-22)
+
+Full plan: `docs/features/07_engine_v2.md`. Today's engine is MKCA v1's greedy placer (`dynamic_scheduler.NewStudentPlacer`,
+order batch type → level → student ID), rules checked in several files, plans re-computed for every student after every
+change (~100 s on Render Starter). Engine v2 is built **beside** it in `scheduler/app/engine_v2/` (ported from MKCA's Engine
+v2, adapted to Clevermate's configuration and rules), switched by Settings → Engine → Engine version v1 | shadow | v2;
+proposals are change sets, an adapter writes the v1 records every page already reads. Speed work on today's engine (H1)
+comes first. Not multi-branch.
+
 ## 6. Frontend (`web/src`)
 
 ### 6.1 Pages (NAVIGATION.md + legacy pages)
@@ -700,6 +709,40 @@ coach own-work allow-list), DB `roles.test.ts` (12: re-run + back-fill, five com
 the database, approvers, Settings functions server-only, coach writes), updated lock / attendance / core / absences /
 profile tests, unit `roles.test.ts`, live suite section 28 (runs once the migration is applied; never toggles a live lock).
 
+### Step 10 — Engine v2 (Group H) — prompt.md requirement 17, `docs/features/07_engine_v2.md`
+
+**Planned 2026-11-22, starts after Fix round 1 is closed.** One phase per request, stop after each (the model changes):
+
+| Phase | Build | Done when |
+|---|---|---|
+| H0 | Audit + capability table vs MKCA v2 + repros + `scheduler/bench/bench_v1.py` baseline (no changes) | Baseline numbers saved in `scheduler/bench/RESULTS.md` |
+| H1 | Speed of today's engine (07 §4) + manual-add rule check, Reactivate quota, Convert → Preview | 07 §2 targets for pages, Action Center, plans after a change, student actions; outputs identical to before |
+| H1b | Egress + ingress budget: bytes per endpoint, KB budgets with a failing test, changed-rows-only reads, compact writes, growth report (07 §4b) | Under 4 GB egress a month (owner, 2026-11-23) forecast at 500 students and 20 coaches; answers unchanged |
+| H2 | Preferences (extend Step 1), inference (dry run), one days / times form, rule book, parity test | Parity report with only owner-decided differences |
+| H3 | CP-SAT solver (ported `solver/`), shadow mode, Engine version switch, adapter | Zero hard-rule breaks, same answer in any order, beats v1's luckiest order, 200 students < 10 s |
+| H4 | Golden-hour policy, held seats, waiting lists, swaps | Order-independent; release rules logged |
+| H5 | Event log + neighbourhood repair for every Clevermate change | Each event < 1.5 s with the expected change set |
+| H6 | Action Center v2 (inventory first, nothing removed) | Every old feature still there; fix all safe + one Undo |
+| H7 | Capacity, "No coach available", hiring, what-if | All 07 §2 targets met |
+| H8 | Shadow comparison, integrity check on v2 proposals | Owner switches to v2 |
+| H9 | 07 §6 upgrades, one at a time | KPIs better, zero rule breaks, each benchmarked |
+
+**Never**: copy MKCA's `backend/data/` or any database; change a published month; hard-code names; guess a rule.
+
+### Step 11 — Student Profile, syllabus tracking & page-lock timer (Group I) — prompt.md requirement 18, `docs/features/08_student_profile_and_syllabus.md`
+
+**Planned 2026-11-23; built between engine phases H1b and H3.** One part per request, stop after each:
+
+| Part | Build | Done when |
+|---|---|---|
+| I1 | Page-lock timer on the four locks (15 s / 30 s / 1 min / Off, Super Admin only), any kind of leaving starts it, `lock_check` enforces it | Server answers 423 after leaving + timer; coming back in time keeps it open; audited |
+| I2 | Finished tick, "Other" + description in every level, per-student topic status (any order, repeat date, missed, extra), curriculum changes recalculate, Admin Mark as learned + Undo (Audit page), level history | Database tests for every 08 §2 S rule; coach refused; old class logs unchanged |
+| I3a | One `SECURITY DEFINER` profile function + coach route, attendance by month, outside tournaments + level target, Settings targets | Coach / Admin-without-PIN security tests; ≤ 50 KB per open, ≤ 15 KB per month; forecast < 4 GB |
+| I3b | Right-side panel from any name + the existing page upgraded; pie, Remaining box, month list, tournaments, target bar, Mark as learned dialog | Every state, phone width, tokens only; numbers agree on screen |
+| I4 | Performance timeline (month by month) | Matches the records; loads only when opened |
+
+**Never**: store a percentage or count; send coaches contact / fee / note / evidence data; build multi-branch (on hold).
+
 | Group | Steps | Model · effort |
 |---|---|---|
 | B | 1 · 2 · 3 | Opus 5.5 · xhigh |
@@ -708,3 +751,5 @@ profile tests, unit `roles.test.ts`, live suite section 28 (runs once the migrat
 | E | 7a · 7b | Opus 5.5 · xhigh (was Sonnet 5.5 · high before 7a was added, 2026-11-17 — Q54) |
 | F | 8 | Opus 5.5 · max |
 | G | 9 | Opus 5.5 · xhigh |
+| H | 10 (H0–H9) | per phase: Opus 5.5 · high / xhigh / **max** (H3, H8); H6 page on Sonnet 5.5 · high — `ENGINE_V2_PROMPT.md` |
+| I | 11 (I1–I4) | per part: I1 Opus 5.5 · high · I2 Opus 5.5 · xhigh · I3a Opus 5.5 · high · I3b Sonnet 5.5 · high · I4 Sonnet 5.5 · medium — `STUDENT_PROFILE_PROMPT.md` |

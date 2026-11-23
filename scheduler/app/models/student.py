@@ -1,4 +1,4 @@
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 class StudentModel(BaseModel):
@@ -12,6 +12,9 @@ class StudentModel(BaseModel):
     mkca_rating: Optional[float] = Field(None, description="MKCA Rating")
     assigned_batch_id: Optional[str] = Field(None, description="Assigned Master Batch ID")
     region_timezone: Optional[str] = Field("IST", description="Region or Time Zone")
+    # Group H, H3: read by Engine v2 only (today's placer never looks at them; the effective schedule reads the raw record)
+    breaks: Optional[List[Dict[str, Any]]] = Field(None, description="Breaks (start, end, status, resumed_on, applied_on)")
+    schedule_prefs: Optional[Dict[str, Any]] = Field(None, description="Preferred times (H2: ranked starts, strictness, temporary changes)")
     required_classes: int = Field(..., ge=0, description="Number of required classes")
     
     mon_pref: Optional[str] = Field("No Preference", description="Monday Preference")

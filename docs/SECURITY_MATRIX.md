@@ -51,6 +51,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/class-reports/markers` | — | ✓ | ✓ | ✓ | Weekly Class Reports: tournament, C and "Absent" per class log (a coach: their own class logs only) |
 | `GET` | `/api/class-statuses` | — | ✓ | ✓ | ✓ | "Absent" everywhere: attended / absent / waiting / not submitted / holiday per student per class (coach: own only) |
 | `PUT` | `/api/coach-priority/:level` | — | — | 🔒 settings | 🔒 settings | Who may teach a level, in priority order (first = first choice) |
+| `PUT` | `/api/coaches/:id/max-in-a-row` | — | — | ✓ | ✓ | A coach's most classes in a row (empty = no limit; audited) |
 | `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role) |
 | `GET` | `/api/coaches/scheduling` | — | — | ✓ | ✓ | Coach scheduling rules (availability, limits, levels and priority) for every coach account |
 | `GET` | `/api/config-status` | ✓ | ✓ | ✓ | ✓ | Which server settings are present (booleans only) |
@@ -63,6 +64,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/contacts/students` | — | — | 🔒 contacts | 🔒 contacts | Student contact list (completeness, missing required) |
 | `GET` | `/api/contacts/students/:id` | — | — | 🔒 contacts | 🔒 contacts | One student's contact details (Student Profile tab) |
 | `PUT` | `/api/contacts/students/:id` | — | — | 🔒 contacts | 🔒 contacts | Save a student's contact details |
+| `POST` | `/api/engine/preferences/infer` | — | — | ✓ | ✓ | Guess preferred times from current routines: dry run first (apply: false), then apply; never over a confirmed answer |
+| `GET` | `/api/engine/rule-book` | — | — | ✓ | ✓ | The rule book in plain words: every hard rule once, with who may override it |
 | `GET` | `/api/fees/grid` | — | — | 🔒 fees | 🔒 fees | Fee table January–December for a year |
 | `GET` | `/api/fees/history` | — | — | 🔒 fees | 🔒 fees | A student's fee plans and payments |
 | `POST` | `/api/fees/payments` | — | — | 🔒 fees | 🔒 fees | Mark a month paid (or add an instalment) |
@@ -125,6 +128,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/settings/academy` | — | — | 🔒 settings | 🔒 settings | Settings → Academy: the academy name (used in messages and exports; audited) |
 | `POST` | `/api/settings/delete-pin` | — | — | — | 🔒 settings | Settings → Deletion & archive: change the 4-digit deletion PIN (current PIN required; rate-limited; audited) |
 | `PUT` | `/api/settings/deletion` | — | — | — | 🔒 settings | Settings → Deletion & archive: coach deletion switches and archive retention (audited) |
+| `GET` | `/api/settings/engine-policy` | — | — | 🔒 settings | 🔒 settings | Settings → Engine policy: the saved policy and the engine's defaults (golden hour, held seats, churn budget, weights) |
+| `PUT` | `/api/settings/engine-policy` | — | — | 🔒 settings | 🔒 settings | Settings → Engine policy: save (checked by the engine's policy model first; audited before → after) |
 | `PUT` | `/api/settings/fees-module` | — | — | — | 🔒 settings | Settings → Academy: Fees module on / off (hidden when off; no fee data is deleted) |
 | `PUT` | `/api/settings/validation` | — | — | 🔒 settings | 🔒 settings | Settings → Validation: the two "Enable Required Details" switches (changes no records; audited) |
 | `GET` | `/api/student-tickets` | — | — | ✓ | ✓ | Action Center → Student changes (date tickets synced first; never duplicated) |
@@ -150,6 +155,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/students/:id/reactivate` | — | — | ✓ | ✓ | Reactivate a past student (same record, same ID) + a Resume — reassign ticket |
 | `GET` | `/api/students/:id/sessions` | — | — | ✓ | ✓ | Staff: one student's sessions |
 | `GET` | `/api/students/:id/sessions.ics` | — | — | ✓ | ✓ | Staff: one student's schedule as a calendar file |
+| `GET` | `/api/students/:id/time-preferences` | — | — | ✓ | ✓ | A student's preferred times (ranked starts, strictness, day wishes, temporary changes, source) |
+| `PUT` | `/api/students/:id/time-preferences` | — | — | ✓ | ✓ | Save a student's preferred times (validated and audited by the database; the engine follows on its next read) |
 | `GET` | `/api/students/past` | — | — | ✓ | ✓ | Past Students: leaving date, reason, level at leaving, last class, Clevermate ID |
 | `GET` | `/api/students/status` | — | ✓ | ✓ | ✓ | Lifecycle of every student (Active / On break / Left); staff also get break dates and what is pending |
 | `GET` | `/api/supabase/status` | ✓ | ✓ | ✓ | ✓ | Database connection status |

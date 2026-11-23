@@ -191,17 +191,30 @@ def collect_schedule_findings(
                         f"Coach Qualification Violation: '{c_name}' is not qualified to teach {check_lvl} ({label}).",
                         [idx], level_counts[check_lvl])
 
-        # 6. Strict batch type: G with G, L with L, I with I
+        # 6. Strict batch type: G with G, L with L, I with I. A tournament the engine built (Clevermate: the class
+        #    carries "tournament") may hold every batch type the academy lets play, up to the tournament size (R2c)
         member_types = {normalize_batch_type(student_model_map[sid].batch_type) for sid in member_ids if sid in student_model_map}
         member_types.discard("")
-        if len(member_types) > 1:
+        built_tournament = bool(cls.get("tournament"))
+        if built_tournament:
+            t_rules = config.tournament_rules
+            allowed_types = {normalize_batch_type(b) for b in (t_rules.eligible_batch_types or [])}
+            if allowed_types and not member_types <= allowed_types:
+                add("batch_type", identity,
+                    f"Batch Type Violation: tournament on {label} has {', '.join(BATCH_TYPE_NAMES.get(t, t) for t in sorted(member_types - allowed_types))} "
+                    f"students, who don't play tournaments.", [idx], size)
+            if t_rules.max_size and size > t_rules.max_size:
+                add("capacity", identity,
+                    f"Batch Capacity Violation: tournament on {label} has {size} players; a tournament holds at most {t_rules.max_size}.",
+                    [idx], size)
+        elif len(member_types) > 1:
             add("batch_type", identity,
                 f"Batch Type Violation: class on {label} mixes {', '.join(BATCH_TYPE_NAMES.get(t, t) for t in sorted(member_types))} students. "
                 f"Group, Limited and Individual students never share a class.", [idx], size)
 
         # 7. Capacity: Group 8, Limited 3, Individual 1 (Group minimum 4 is only a soft recommendation)
         class_type = next(iter(member_types)) if len(member_types) == 1 else normalize_batch_type(cls.get("batch_type"))
-        if class_type:
+        if class_type and not built_tournament:
             max_cap = batch_max_capacity(class_type, config)
             if max_cap and size > max_cap:
                 add("capacity", identity,

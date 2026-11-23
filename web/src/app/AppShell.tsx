@@ -13,8 +13,11 @@ import { rolesLabel } from '../types';
 import { getThemePref, setThemePref, ThemePref } from '../lib/theme';
 import { GlobalSearch } from '../features/search/GlobalSearch';
 import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigation';
+import { apiFetch } from '../lib/api';
 
 const BRAND = 'Clevermate';
+/** The engine wake-up call is sent once per tab. */
+let engineWoken = false;
 
 export const AppShell: React.FC = () => {
   const { profile, coachProfile, isStaff, isCoach, canApprove, signOut, settings } = useAuth();
@@ -39,6 +42,13 @@ export const AppShell: React.FC = () => {
     });
   const location = useLocation();
   const counts = useNavCounts(isStaff);
+  // Wake the scheduling engine as soon as a staff member signs in (a sleeping free server needs its first request to
+  // start): by the time they open a schedule page it is awake. Once per tab; the answer is not used.
+  useEffect(() => {
+    if (!isStaff || engineWoken) return;
+    engineWoken = true;
+    void apiFetch('/api/schedule/status?wait=3000').catch(() => undefined);
+  }, [isStaff]);
   const { locks } = useLockStatus(isStaff);
 
   useEffect(() => setMobileOpen(false), [location.pathname]);

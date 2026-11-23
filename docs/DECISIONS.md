@@ -220,3 +220,169 @@ Format: `YYYY-MM-DD — decision — why`
 - 2026-11-21 — (Fix round 1 1.3) **Break start, leaving date and Convert effective date are never before the joining date; Extend / Resume never before the break start** — checked by the route before the engine is asked AND by the bookkeeping function (then the engine step is undone); the dialogs get `min` dates. One message style: "The break can't start before the joining date (12 Dec 2026)." (`date_label()`, en-IN short date, IST). — There is no other "delete student": the report's "deletion" is Student left.
 - 2026-11-21 — (Fix round 1 1.2) **Dated entries are guarded by triggers on the tables themselves** (`dated_entry_guard`: attendance requests and records, absences, tournament records, FIDE history rows from a tournament, fee payments), plus `students_joining_date_guard` ("There is already a class on 3 Dec 2026; the joining date can't be later."). A FIDE rating typed at registration or by hand may predate joining. The one-time legacy import (`clevermate.source = 'migration'`) keeps old history as it was; the integrity check lists any entry before a joining date. Test fixtures now give their students an earlier joining date. — Every path (today's functions and future ones) is covered with one rule; the live data had no such entry.
 - 2026-11-21 — (Fix round 1 2.2) **One coach definition in the database**, `coach_state()`: a coach = a Coach account or anyone whose coaching is on; Current = coaching on + login active; Past = the rest; Total = Current + Past; an Admin / Super Admin who stopped coaching is not counted. `admin_dashboard_stats` returns the Overview numbers and each person's `coach_state`, which the Coaches tab files people by. The live security check that expected "Total = every coach profile" was updated to the new rule. — The Overview and "Past coaches (n)" used two rules and disagreed.
+- 2026-11-22 — (Owner request) **Group H / Step 10: Engine v2** added as prompt.md requirement 17, plan in
+  `docs/features/07_engine_v2.md`, prompts in `ENGINE_V2_PROMPT.md`, MKCA's blueprint kept word for word in
+  `docs/reference/`. Speed of today's engine first (H1), then MKCA's Engine v2 **ported** (not rewritten) beside v1 with a
+  v1 | shadow | v2 switch, Clevermate's own rules winning where they differ. Multi-branch excluded on the owner's word. —
+  The owner says the engine is very slow; measuring and fixing today's engine helps every page at once and gives the
+  baseline the new solver must beat; building beside v1 keeps the switch reversible.
+- 2026-11-22 — (Owner, Group H) **Q65–Q72 answered "yes for all"** — every default is the decision: golden hour 7 PM every
+  weekday (editable, can be off); measure on Render Starter before any plan change; two built months in shadow before the
+  owner switches to v2; a break frees the seat at once (no 14-day hold, never auto-resume); at most 3 approved moves a
+  month, each student once in 3 months; no parent self-service link until the owner approves it after a security review;
+  hiring advice and what-if for Admins / Super Admins only; engine and database stay where they are until the numbers say
+  otherwise. Recorded in `docs/features/07_engine_v2.md` §8.
+
+- 2026-11-22 — (Group H, H0) **The v1 baseline is measured on a read-only copy of the live engine data, on one pinned
+  CPU core, in SQLite mode, with database work counted per call** (`scheduler/bench/bench_v1.py`, `_common.py`). The copy
+  (`bench.data_copy`, one READ ONLY transaction) lives outside the repository and each case runs on its own throw-away
+  copy. — Render Starter (0.5 CPU, Postgres in another region) can't be reproduced locally; one core is the closest
+  stand-in and the statement counts show what the network adds. H1 must confirm on Render with a round-trip log.
+- 2026-11-22 — (Group H, H0) **H1's bug (2) is re-labelled "a back-dated break"**, not "Reactivate": on the copy the
+  quota rule counts a break from its start date while the class list keeps classes before the day it was entered
+  (CMG1001: quota 0, 3 classes). A plain Left → Reactivate keeps the quota. Q74 asks the owner which day counts. — The
+  repro (`bench/repros_h0.py` R3) shows the cause; fixing "Reactivate" would not have fixed it.
+- 2026-11-22 — (Owner, Group H H1, Q73) **Never saved, whatever the reason**: a student in two classes on one day, a coach
+  in two classes at once, batch types mixed in one class, a class on a break day (`rule_engine.NON_OVERRIDABLE_RULE_PREFIXES`,
+  every path: Day Planner apply, change sets, previews). More students than the batch type's maximum stays possible only
+  as a manual edit by an admin with a reason (logged); the engine itself never does it. — Owner: "nothing should happen";
+  the 19 Nov Individual class (2 students, one of them twice that day) can no longer be made.
+- 2026-11-22 — (Owner, Q74 / Q75) **A break takes out the student's own planned classes**: the month's count = the count
+  without the break minus the student's planned classes the break removes (not a share of calendar days). A back-dated
+  break counts from the day it was entered: classes before that day stay and count (CMG1001: quota 0 → 3 = the 3 classes
+  kept). A break that leaves no day to come owes nothing. Students with nothing planned that month keep the calendar-day
+  share. Fix round 1's joining-date rules are unchanged. — Owner: "yes … think logically".
+- 2026-11-22 — (Owner, Q76) **The last seat goes to the best overall match** ("the most reasonable and perfect matching"),
+  decided by the global solver in H3, not by registration order. H1 keeps v1's order because H1 must change no answer.
+- 2026-11-22 — (Owner, Q77) The 19 Nov class stays as it is.
+- 2026-11-22 — (Group H, H1) **Speed without changing an answer**: stored reads are kept in memory per data version
+  (`database._version_cached`; a commit through this process moves the key at once — `note_local_write`); every request
+  reads the data version once (context-variable snapshot, dropped after a write); Postgres reads run without BEGIN /
+  ROLLBACK, writes in one transaction, bulk writes pipelined; one shared month index for every student's plans; time and
+  coach-name parsing cached; the coach registry once per version; the effective schedule's JSON encoded once per version;
+  gzip; plans reused only when exact (fingerprint of what they read + the "why not" counts re-checked); the background
+  warmer gives way to clicks; warm start-up. Proof: `bench/equivalence_h1.py` — 121 answers identical before / after except
+  the Q74 quota fix, and reused plans = fresh plans after every change. `SCHEDULER_READ_CACHE=0` switches the read cache off.
+  No cache table in the database: after the round-trip cut a cold month costs ~0.3 s, so it isn't needed. — 07 §4.
+- 2026-11-22 — (Group H, H1) **The validator knows the tournaments the engine builds** (a class with `tournament`): the
+  academy's tournament batch types may play together up to the tournament size; anything else is still a break. — R2c:
+  January's build showed 35 false "violations".
+- 2026-11-22 — (Group H, H2) **One rule book, written once** (`scheduler/app/engine_v2/rules/`, 30 rules in 8 families,
+  each with id, plain name, scope, kind hard / needs OK / target, override never / with a reason, check, one-sentence
+  explanation). Numbers come from Academy Configuration and the coach accounts; Clevermate's rules win over MKCA's (sizes,
+  isolated levels, Straight / Mixed mode, Sunday tournaments with their batch types, breaks, joining dates, holidays, coach
+  leave, morning permission starts, locked months). Override "never" = the owner's Q73 list + past classes. — Parity on a
+  data copy: 108,566 plan candidates (16 differ) and 7,960 manual-edit candidates (34 differ), both kinds listed as Q78 /
+  Q79.
+- 2026-11-22 — (Group H, H2) **The rule book is not wired into today's engine yet**: v1 keeps its answers (H1's proof
+  stands); the solver uses it from H3, and the validator / previews / Day Planner / manual edits switch with the Engine
+  version switch once Q78 / Q79 are decided. — Safest reversible option (CLAUDE.md rule 10): no answer changes in H2.
+- 2026-11-22 — (Group H, H2) **Preferences extend Step 1, in one place**: the weekly windows, time preference, preferred
+  coach and linked student stay on the student; new `public.student_time_prefs` holds ranked starts (≤ 3), strictness,
+  day wishes, no two days in a row, keep the routine, temporary changes and the source (confirmed / inferred). The form
+  section sits under the weekly availability, with a copyable WhatsApp question (no parent link — Q70). Coaches: "most
+  classes in a row" on `coach_scheduling`. `public.engine_policy` holds the policy (defaults = Q65 7 PM Mon–Sat, Q68 seat
+  freed at once, Q69 3 moves a month / once in 3 months; weights with plain labels), checked by the engine's policy model
+  before it is saved. Server-only tables (RLS on, nothing granted to browsers), staff-only SECURITY DEFINER functions,
+  every write audited in the same transaction, engine views (`scheduler.students.data_json.schedule_prefs`,
+  `scheduler.coaches`, `scheduler.engine_policy`) bump the data version. Inference: dry run first, never over a confirmed
+  answer (the database refuses it too), a guess is never a hard limit.
+- 2026-11-22 — (Owner, Q78) **Sundays are tournaments.** The engine (v2) plans no regular class on a Sunday (rule book
+  `SUNDAY_TOURNAMENTS_ONLY`, engine mode only); an admin may add one by hand (allowed with or without a tournament
+  student). Today's engine (v1) is unchanged until the switch. (Q79: a manual add outside the weekly times asks for a
+  reason, then saves.)
+- 2026-11-22 — (Group H, H3) **Engine v2 places the same students in the same step as v1**: inside the month build,
+  `place_new_students` (v1) or `solve_new_students` (v2, CP-SAT); replay of published months, recurring routines, Sunday
+  tournaments and accountability are shared, so v2 writes exactly the records v1 writes (the adapter) and every page,
+  export and message keeps working. Switch: Settings → Engine rules → Engine version v1 (default) | shadow | v2 (the
+  engine policy: Settings PIN, audited); "Build <month> with v2" builds one draft month with v2. Every built month records
+  `engine_version`. — Smallest reversible change; v1 stays one click away.
+- 2026-11-22 — (Group H, H3) **Solver settings measured, not copied**: options of large months are kept spread over
+  coaches (the cheapest-6 trim made every Individual student fight for the same coach slots: 17 got nothing); a possible
+  new weekly class uses the dates its coach is free (one busy date no longer blocks the month's slot); the deterministic
+  budget is 0.5 per second of the time limit, 60 % for the classes pass (0.2 stopped short of the best answer on the 7 PM
+  test). Worker threads = the cores the server has (≤ 8, `SOLVER_MAX_WORKERS`): the answer is the same every time on the
+  same server, but a laptop with 8 cores and Render with 1 may differ.
+- 2026-11-22 — (Group H, H3) **Shadow comparisons are stored apart** (`scheduler.engine_shadow_runs`, no data-version
+  trigger), so a comparison never throws away a cached plan or schedule.
+- 2026-11-23 — (Optimisation) **A read never writes.** `GET /api/schedule/latest/active` no longer saves an out-of-date
+  draft back (that save bumped the data version on every view → refresh loop + emptied caches); it reports staleness
+  only — the other reader (`compute_attention_issues`) compares fingerprints itself. The MKCA "build October 2026 on first
+  view" path runs for the legacy profile only.
+- 2026-11-23 — (Optimisation) **One refresh check, read straight from Supabase.** `public.live_version()` may be called
+  by signed-in ACTIVE accounts (version numbers only; refused for inactive accounts and anon). Every 30 s instead of
+  20 s, visible tabs only, plus on focus and after own writes; new counters attendance / class_logs (statement triggers on
+  their tables), curriculum (curriculum_state.version) and audit (sum of the newest audit_logs and engine activity ids —
+  no trigger on busy tables). Until the migration is applied the app falls back to `/api/live-version` automatically.
+- 2026-11-23 — (Optimisation) **Identity cached 30 s per token** on a warm server (never past the token's expiry);
+  emptied at once by any account / role / approver change made through that server. A change made through another
+  server instance reaches it within 30 s; every database function still re-checks `p_actor` on writes. Chosen over local
+  JWT verification, which would ignore revoked sessions until the token expires (up to 1 h).
+- 2026-11-23 — (Optimisation) **Shared copies in the browser** of the month's schedule, its stats, the Action Center,
+  master students and batches: reused until the refresh check reports a change (5 min at most), dropped after any engine
+  write and on sign-in / sign-out. Screens must not change these objects in place (all current ones filter / map).
+- 2026-11-23 — (Optimisation) **Re-publish writes only changes.** An unchanged class keeps its row (its `published_at`
+  now means "last changed"; nothing read the per-class value); a student list is rewritten only when it differs.
+- 2026-11-23 — (Manual test) **Phone rule**: 10 digits; 11 starting with 0; 12 starting with 91; with + → +91 needs 10
+  digits after it, any other country code 8–15 digits in all (students abroad exist: `region_timezone`). Landlines with
+  their area code fit the 10/11-digit forms. Old numbers are not rewritten; they are asked to be corrected on the next
+  save of that record. E-mail typos are a suggestion only (the address is valid), never a refusal.
+- 2026-11-23 — (Manual test) **Approvals notes both ways**: the coach's note stays in the class log (one place) and is
+  shown with the request; the approver's optional reply is the existing `review_note` (already audited with the review).
+- 2026-11-23 — (Engine) **Engine and database in one region: Singapore** (Render has no Mumbai). Netlify's free plan keeps
+  web functions in Ohio (region choice is a paid feature), so the browser ↔ API hop stays; engine ↔ database, the
+  chatty one, becomes local.
+- 2026-11-23 — (Owner) **Phase H1b: egress and ingress budget added before H3.** Supabase showed 12.5 GB egress on a 5 GB free
+  plan (from 16 Nov; database size and users are far below their limits). Egress = data leaving Supabase; writes (audit
+  rows included) are ingress and not counted against it. H1 cut round trips; H1b cuts bytes (changed-rows-only reads, one
+  stored schedule per data version, per-page KB budgets with a failing test, compact bulk writes, growth forecast). Target
+  under 3 GB a month at 500 students and 20 coaches. Measured only on local Postgres, never against the live project.
+  Plan (07 §4b). Whether to move to Supabase Pro before real data goes in (backups, no pausing) is the owner's call.
+
+- 2026-11-23 — (Group H, H1b) **Changed-rows-only reads by content fingerprint, not per-table version counters.** The big
+  engine loaders ask for each row's key + a 16-character md5 fingerprint first and download only rows not already in
+  memory (`scheduler/app/storage/row_cache.py`); the fingerprint and the values come from one statement, so a kept row is
+  exactly the row with that fingerprint. Chosen over per-table counters: the engine reads views built from many tables
+  (students, coaches, configuration), and a missed table would serve stale data; a fingerprint can't be wrong that way.
+  Memory bounded (64 MB, least recently used first). `SCHEDULER_ROW_CACHE=0` restores full reads.
+- 2026-11-23 — (Group H, H1b) **A save that changes nothing writes nothing**: `save_schedule_db` compares fingerprints first
+  and, when the run and both "latest" pointers are the same, skips the write — the data version does not move, so no
+  cache in the engine or in any open screen is thrown away. A run the engine just wrote is kept in memory as written.
+  Runs and baselines are stored as compact JSON (same objects when read; old rows keep their spacing until re-saved).
+  `SCHEDULER_SKIP_SAME_WRITES=0` restores "always write".
+- 2026-11-23 — (Group H, H1b) **Browser: send less, not less often while in use.** Student pickers get 7 columns and one
+  shared copy (`listStudentNames`); the coach Workspace keeps its list on the device and asks only for rows changed since
+  the last sync (server clock, 2 min overlap) plus the number of live rows — any mismatch, a device with no sync mark, or a
+  week since the last full read → everything is read again. The refresh check stays every 30 s while a tab is in use and
+  backs off to 2 min after 5 idle minutes, 5 min after 30 (it checks at once when someone comes back). The Students page,
+  Approvals, Weekly reports and Today send what they sent before (next levers if real use is heavier than the model).
+- 2026-11-23 — (Group H, H1b) **Budgets are measured on synthetic data at go-live size and enforced by tests**:
+  `web/shared/egressBudgets.ts` (14 page reads, measured + ~20 %; a change to a budget is a decision recorded here) and
+  `scheduler/tests/test_h1b_egress.py`. The forecast's usage model is written out in `scheduler/bench/egress_h1b.py` so it
+  can be checked against Supabase → Usage after go-live. Meters on every answer: engine `X-DB-Bytes-Read` /
+  `X-DB-Bytes-Written`, web `X-Supabase-Bytes`; large requests are logged with their route (numbers only).
+- 2026-11-23 — (Group H, H1b) **Nothing is deleted to save space.** Old draft runs and superseded baselines (~12 MB a month
+  at 500 students) stay until the owner answers Q80.
+- 2026-11-23 — (Owner) **Group I / Step 11: Student Profile, syllabus tracking and the page-lock timer** added as prompt.md
+  requirement 18, plan and every owner answer in `docs/features/08_student_profile_and_syllabus.md` §2, prompts in
+  `STUDENT_PROFILE_PROMPT.md`, the owner's document word for word in `docs/reference/OWNER_REQUIREMENTS_2026-11-23.md`.
+  Multi-branch (its section 2) on hold on the owner's word; whole-class Reschedule (section 3) moved into Engine v2 H5–H6
+  so the Action Center is built once. Order: H1b → I1 → I2 → I3a → I3b → I4 → H3 (decided by Claude at the owner's
+  request: egress tools first, independent security next, database rules before the screens that read them).
+- 2026-11-23 — (Owner) **CLAUDE.md rule 5 amended**: coaches may see a student's academic profile (level, batch, coach,
+  chess.com / lichess usernames, FIDE IDs and ratings, syllabus, attendance, outside tournament results and awards) through
+  the Student Profile's coach-safe route only; contacts, parents' details, fees, admin notes and evidence stay out of every
+  coach answer. **No new page**: the existing Student Profile is opened to coaches and shown as a right-side panel.
+- 2026-11-23 — (Owner) **Syllabus**: a topic is done only when the coach recorded it as Finished and the attendance is
+  approved; any order; repeats move the date; "Other" with a description in every level, never counted; topics from other
+  levels shown as extra, never counted; a deleted topic leaves the % but stays in the learners' history; level changes
+  manual. **Admin "Mark as learned"** with Undo, both on the Audit page with Student ID and concept.
+- 2026-11-23 — (Owner) **Attendance in the profile is per month and real**: an absence stays in the % even when made up;
+  compensatory classes are shown and linked; fewer classes than promised (parents' reasons) are only shown. **Tournaments:
+  outside only**, every result counts (no "victory"), level target from 0 for each level, may be exceeded, editable.
+- 2026-11-23 — (Owner) **Monthly egress budget raised to 4 GB** (from 3 GB) at 500 students and 20 coaches.
+- 2026-11-23 — (Claude, default — Q82) A **holiday-cancelled class** shows as "Holiday" in the profile, not as absent and not
+  in the attendance %; its make-up shows as Compensatory. — The student didn't miss it; reversible if the owner prefers
+  otherwise.
+
+- 2026-11-23 — Deploying H1b ships the uncommitted H0–H2, optimisation, start-up and H1b work together, plus the draft H3 code that is mixed into the same files (`engine/scheduler.py`, `routers/schedule.py`, `engine_v2/`). H3 is switched off until its report: `web/shared/features.ts` `ENGINE_V2_SWITCHABLE = false` hides Settings → Engine rules → "Engine version" and "Compare v1 and v2". The server refuses `engine: 'v2'` on Build, the shadow run, and a policy save with any engine version other than v1 (409, nothing changed). The engine stays on v1, its default. The H3 table migration (`20261201000000_engine_v2_shadow.sql`, one empty server-only table) is applied with the others because `db:migrate` applies files in order. — Separating H3 by hand from files it shares would ship code that was never tested; the switch is one line to undo when H3 is reported.

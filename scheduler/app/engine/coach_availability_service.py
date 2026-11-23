@@ -113,7 +113,41 @@ def _is_inactive(mc: Dict[str, Any]) -> bool:
     return mc.get("is_active") is False or status in ["INACTIVE", "ARCHIVED", "DELETED"]
 
 
+_UNIFIED_CACHE: Dict[str, Any] = {"key": None, "value": None}
+
+
+def unified_coaches_shared() -> Dict[str, Dict[str, Any]]:
+    """get_unified_coaches_dict(), worked out once per (data version, configuration). Read-only: never change it."""
+    from app.storage.database import cache_token
+    from app.engine.effective_schedule_service import config_hash
+    token = cache_token()
+    if token is None:
+        return _build_unified_coaches_dict()
+    key = (token, config_hash())
+    if _UNIFIED_CACHE["key"] != key:
+        _UNIFIED_CACHE["value"] = _build_unified_coaches_dict()
+        _UNIFIED_CACHE["key"] = key
+    return _UNIFIED_CACHE["value"]
+
+
+def unified_coaches_digest() -> str:
+    """A fingerprint of the coach registry (kept with it)."""
+    import hashlib
+    import json
+    reg = unified_coaches_shared()
+    if _UNIFIED_CACHE.get("digest_of") is not reg:
+        _UNIFIED_CACHE["digest"] = hashlib.sha1(json.dumps(reg, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:20]
+        _UNIFIED_CACHE["digest_of"] = reg
+    return _UNIFIED_CACHE["digest"]
+
+
 def get_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
+    """The coach registry (see _build_unified_coaches_dict); every caller gets its own copy."""
+    import copy as _copy
+    return _copy.deepcopy(unified_coaches_shared())
+
+
+def _build_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
     """
     Unifies the config coach reference with dynamically registered master coaches from SQLite.
     Guarantees that any newly registered coach is immediately recognized with their

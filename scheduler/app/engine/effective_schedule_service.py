@@ -100,15 +100,26 @@ _EFFECTIVE_CACHE_TTL_SECONDS = 30
 _DRY_RUN_CACHE: Dict[tuple, tuple] = {}
 
 
+_CONFIG_HASH: Dict[str, Any] = {"key": None, "cfg": None, "hash": None}
+
+
+def config_hash() -> int:
+    """Hash of the active configuration's content, worked out once per (config object, data version)."""
+    from app.storage.database import cache_token
+    cfg = get_active_config()
+    key = (id(cfg), cache_token())
+    if _CONFIG_HASH["key"] != key or _CONFIG_HASH["cfg"] is not cfg:
+        _CONFIG_HASH.update(key=key, cfg=cfg, hash=hash(cfg.model_dump_json()))
+    return _CONFIG_HASH["hash"]
+
+
 def _effective_cache_key(month: str) -> Optional[tuple]:
-    from app.storage.database import data_version_token
-    db_path = get_db_path()
-    version = data_version_token(db_path)  # SQLite: file mtime + size; Postgres: change counter
-    if version is None:
+    from app.storage.database import cache_token
+    token = cache_token()  # (database, data version, this process's commits)
+    if token is None:
         return None
     # The config can be changed in memory, so its content is part of the key
-    return (month, db_path, version, ScheduleEventBus._version_counter,
-            hash(get_active_config().model_dump_json()))
+    return (month, token, ScheduleEventBus._version_counter, config_hash())
 
 
 def get_effective_schedule(month: str = "2026-10", pending_exceptions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -132,16 +143,52 @@ def get_effective_schedule(month: str = "2026-10", pending_exceptions: Optional[
             _DRY_RUN_CACHE[dkey] = (time.monotonic(), result)
             return copy.deepcopy(result)
         return result
+    _, result, cached = _effective_entry(month)
+    return copy.deepcopy(result) if cached else result
+
+
+def get_effective_schedule_shared(month: str) -> Dict[str, Any]:
+    """The month's effective schedule without a copy, for callers that only read it (never change what it returns)."""
+    return _effective_entry(month)[1]
+
+
+def _effective_entry(month: str):
+    """(built at, the month's effective schedule — shared, never change it, cached?) for the current data version."""
     key = _effective_cache_key(month)
     hit = _EFFECTIVE_CACHE.get(key) if key else None
     if hit and time.monotonic() - hit[0] < _EFFECTIVE_CACHE_TTL_SECONDS:
-        return copy.deepcopy(hit[1])
+        return hit[0], hit[1], True
     result = _build_effective_schedule(month)
+    built = time.monotonic()
     if key:
         if len(_EFFECTIVE_CACHE) > 24:
             _EFFECTIVE_CACHE.clear()
-        _EFFECTIVE_CACHE[key] = (time.monotonic(), result)
-    return copy.deepcopy(result)
+        _EFFECTIVE_CACHE[key] = (built, result)
+        return built, result, True
+    return built, result, False
+
+
+_JSON_CACHE: Dict[tuple, tuple] = {}
+
+
+def effective_schedule_json(month: str) -> bytes:
+    """
+    The month's effective schedule as the HTTP answer (the same JSON FastAPI would send), encoded once per data
+    version instead of copied and encoded on every read (Group H, H1: 2 MB per month).
+    """
+    from fastapi.encoders import jsonable_encoder
+    key = _effective_cache_key(month)
+    hit = _JSON_CACHE.get(key) if key else None
+    if hit and time.monotonic() - hit[0] < _EFFECTIVE_CACHE_TTL_SECONDS:
+        return hit[1]
+    built, result, _ = _effective_entry(month)
+    body = json.dumps(jsonable_encoder(result), ensure_ascii=False, allow_nan=False, indent=None,
+                      separators=(",", ":")).encode("utf-8")
+    if key:
+        if len(_JSON_CACHE) > 8:
+            _JSON_CACHE.clear()
+        _JSON_CACHE[key] = (built, body)  # expires with the schedule it was made from
+    return body
 
 
 def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -206,8 +253,12 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
                 s["recurring_weekdays"] = src.get("recurring_weekdays", [])
 
     master_student_ids = {s["student_id"] for s in base_students}
-    # A break takes its days out of the month's class count
+    # A break takes its days out of the month's class count (a student with planned classes this month: see below,
+    # after the break days are taken out of the classes — owner Q74 / Q75)
+    quota_without_break: Dict[str, int] = {}
     for s in base_students:
+        if student_breaks(s):
+            quota_without_break[s["student_id"]] = adjusted_quota(dict(s, breaks=[]), month, s.get("required_classes", 12))
         if student_breaks(s) or s.get("start_date"):
             s["required_classes"] = adjusted_quota(s, month, s.get("required_classes", 12))
     student_name_map = {s["student_id"]: s.get("student_name", s["student_id"]) for s in base_students}
@@ -468,17 +519,36 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
 
     # Students on break are out of their classes on break days (days before the break was applied stay as they were)
     on_break = {sid: s for sid, s in student_map.items() if student_breaks(s)}
+    break_planned: Dict[str, int] = defaultdict(int)   # the student's classes this month before the break days came out
+    break_removed: Dict[str, int] = defaultdict(int)   # ... and the ones the break took out
     if on_break:
         emptied = set()
         for c in effective_classes:
             ids = c.get("student_ids", [])
+            comp = c.get("compensation_for") or {}
+            for sid in ids:
+                if sid in on_break and sid not in comp:
+                    break_planned[sid] += 1
             kept = [sid for sid in ids if not (sid in on_break and is_blocked_on(on_break[sid], c.get("date")))]
+            for sid in ids:
+                if sid not in kept and sid not in comp:
+                    break_removed[sid] += 1
             if len(kept) != len(ids):
                 c["student_ids"] = kept
                 c["student_names"] = [student_name_map.get(sid, sid) for sid in kept]
                 if not kept:
                     emptied.add(id(c))  # only students on break: the coach is free that hour
         effective_classes = [c for c in effective_classes if id(c) not in emptied]
+        # Owner Q74 / Q75 (2026-11-22): the month's count is the count without the break minus the student's own
+        # planned classes the break takes out — not a share of calendar days. A break entered after its start date
+        # (back-dated) takes out only the classes from the day it was entered: the classes kept before stay and count.
+        # A student with no planned class this month (nothing to take out) keeps the calendar-day share above.
+        from app.engine.student_status import open_dates_in_month
+        for sid, s in on_break.items():
+            if break_planned.get(sid) and sid in quota_without_break:
+                owed = max(0, int(quota_without_break[sid]) - break_removed.get(sid, 0))
+                # a break that leaves no day to come owes nothing (even when the routine had fewer classes than the count)
+                s["required_classes"] = owed if owed == 0 or open_dates_in_month(s, month) > 0 else 0
 
     # Format students_formatted string and compute day name
     for c in effective_classes:

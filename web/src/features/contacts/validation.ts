@@ -2,6 +2,9 @@
  * Client copy of the database's contact_errors() rules for instant feedback. The server/database check
  * is authoritative (it reads the toggle at save time); these only save a round trip.
  */
+import { phoneProblem } from '../../../shared/contactRules';
+
+export { emailSuggestion } from '../../../shared/contactRules';
 export type ContactKind = 'student' | 'staff';
 export interface EmergencyContact {
   name: string;
@@ -27,7 +30,7 @@ export const FIELD_LABELS: Record<string, string> = {
   photo_path: 'Photo',
 };
 
-const phoneOk = (p: string) => /^\+?[0-9 ()-]+$/.test(p) && p.replace(/\D/g, '').length >= 7 && p.replace(/\D/g, '').length <= 15;
+const phoneOk = (p: string) => phoneProblem(p) === null;
 
 export function contactErrors(kind: ContactKind, f: Record<string, any>, required: boolean): Record<string, string> {
   const e: Record<string, string> = {};
@@ -41,7 +44,8 @@ export function contactErrors(kind: ContactKind, f: Record<string, any>, require
   }
   if (val('email') && (val('email').length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val('email')))) e.email = 'Enter a valid e-mail address.';
   for (const k of ['parent_phone', 'student_phone', 'personal_phone']) {
-    if (val(k) && !phoneOk(val(k))) e[k] = 'Enter a phone number with 7–15 digits (digits, spaces and + only).';
+    const problem = val(k) ? phoneProblem(val(k)) : null;
+    if (problem) e[k] = problem;
   }
   if (val('designation').length > 80) e.designation = 'Designation is too long (max 80 characters).';
   if (kind === 'staff' && Array.isArray(f.emergency_contacts)) {

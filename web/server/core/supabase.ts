@@ -4,6 +4,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import WebSocket from 'ws';
 import { HttpError } from './http';
+import { countingFetch } from './egress';
 
 export function env(name: string): string {
   return (process.env[name] || '').trim();
@@ -14,6 +15,8 @@ export function serverClient(url: string, key: string): SupabaseClient {
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     realtime: { transport: WebSocket as any },
+    // H1b: every answer's bytes are counted for the API request that asked (server/core/egress.ts)
+    global: { fetch: countingFetch },
   });
 }
 
