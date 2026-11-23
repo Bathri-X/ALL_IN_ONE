@@ -225,7 +225,7 @@ the default in brackets.**
 **Tenth round (Group H phase H1b, 2026-11-23) — egress budget (`docs/features/07_engine_v2.md` §4b). Work continues
 with the default in brackets.**
 
-80. **Keep every old draft run?** Each month build stores the whole run and a baseline (~2.4 MB at 500 students) and none
+80. ✅ ANSWERED 2026-11-23 (owner: **no**, "I don't want to waste the storage; store only the needed data") — **Keep every old draft run?** Built: only the newest run of a month is kept besides the published one; DECISIONS 2026-11-23 (Q80). Original question: Each month build stores the whole run and a baseline (~2.4 MB at 500 students) and none
     is ever removed: ~12 MB a month with 6 builds, the largest share of the database's growth (~30 MB a month; the free
     plan allows 500 MB). Published months, their baselines and the newest runs are never touched. [Keep everything for
     now; when the database passes 300 MB, keep the newest 3 draft runs and superseded baselines per month and remove older

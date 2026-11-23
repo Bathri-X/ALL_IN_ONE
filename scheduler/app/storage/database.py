@@ -1079,9 +1079,108 @@ def save_schedule_db(schedule_dict: Dict[str, Any], db_path: Optional[str] = Non
         # Kept in memory exactly as written: the next read checks the fingerprint and downloads nothing
         _row_cache.write_through("schedules", schedule_id, ["data_json"], [text])
         _row_cache.write_through("active_metadata", "latest_schedule_id", ["key", "value"], ["latest_schedule_id", schedule_id])
+        _prune_old_runs(conn, schedule_id, schedule_dict["start_date"], schedule_dict["end_date"])
     except Exception:
         conn.rollback()
         raise
+    finally:
+        conn.close()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Storage kept small (owner 2026-11-23, Q80: "store only the needed data").
+# A month build used to leave every earlier draft run behind (~1 MB each at 500 students). Nothing reads them: a month
+# is read as its Finalized (published) run, else its newest run, and the "latest" pointer is the run just saved. So after
+# a run is saved, the other NON-Finalized runs of the same month are deleted. A Finalized (published) run is never
+# touched. Month plan baselines keep the Active one, the pending Draft and the newest 2 Superseded versions (one or two
+# steps back stay available in Month plans); older superseded versions are deleted.
+# SCHEDULER_PRUNE_OLD=0 switches it off.
+# ─────────────────────────────────────────────────────────────────────────────
+KEEP_SUPERSEDED_BASELINES = 2
+
+
+def prune_old_enabled() -> bool:
+    return os.environ.get("SCHEDULER_PRUNE_OLD", "1") != "0"
+
+
+def _month_of_run(start_date: str, end_date: str) -> Optional[str]:
+    """YYYY-MM when the run is inside one calendar month, else None (a run across months is never pruned against others)."""
+    a, b = str(start_date or "")[:7], str(end_date or "")[:7]
+    return a if a and a == b else None
+
+
+def _prune_old_runs(conn, keep_id: str, start_date: str, end_date: str) -> int:
+    """Deletes the other non-Finalized runs of this run's month. Returns how many. Runs inside the caller's transaction."""
+    month = _month_of_run(start_date, end_date)
+    if not prune_old_enabled() or month is None:
+        return 0
+    cur = conn.execute(
+        "DELETE FROM schedules WHERE schedule_id <> ? AND status <> 'Finalized' "
+        "AND substr(start_date, 1, 7) = ? AND substr(end_date, 1, 7) = ?", (keep_id, month, month))
+    n = max(int(cur.rowcount or 0), 0)
+    if n:
+        conn.commit()
+    return n
+
+
+def _prune_superseded_baselines(conn, month: str) -> int:
+    if not prune_old_enabled():
+        return 0
+    cur = conn.execute(
+        "DELETE FROM absolute_baselines WHERE month = ? AND status = 'Superseded' AND id NOT IN ("
+        "SELECT id FROM absolute_baselines WHERE month = ? AND status = 'Superseded' ORDER BY version DESC, id DESC LIMIT ?)",
+        (month, month, KEEP_SUPERSEDED_BASELINES))
+    n = max(int(cur.rowcount or 0), 0)
+    if n:
+        conn.commit()
+    return n
+
+
+def prune_storage_db(apply: bool = False, db_path: Optional[str] = None) -> Dict[str, Any]:
+    """
+    One-off clean-up of what builds left behind before pruning existed. Dry run by default: counts and megabytes only.
+    apply=True deletes the same rows the automatic pruning would (old non-Finalized runs per month, old superseded
+    baselines). Never touches a Finalized run, an Active or Draft baseline, or the newest runs / versions.
+    """
+    target_path = db_path or get_db_path()
+    init_db(target_path)
+    conn = get_connection(target_path)
+    try:
+        latest = conn.execute("SELECT value FROM active_metadata WHERE key = 'latest_schedule_id'").fetchone()
+        latest_id = latest[0] if latest else None
+        runs = conn.execute(
+            "SELECT schedule_id, status, start_date, end_date, created_at, length(data_json) FROM schedules").fetchall()
+        by_month: Dict[str, list] = {}
+        for r in runs:
+            m = _month_of_run(r[2], r[3])
+            if m:
+                by_month.setdefault(m, []).append(r)
+        run_drop: list = []
+        for m, rs in by_month.items():
+            rest = sorted([r for r in rs if r[1] != "Finalized"], key=lambda r: (r[4] or ""), reverse=True)
+            keep = {rest[0][0]} if rest else set()
+            if latest_id:
+                keep.add(latest_id)
+            run_drop += [r for r in rest if r[0] not in keep]
+        base = conn.execute(
+            "SELECT id, month, version, status, length(students_data_json) + length(classes_data_json) FROM absolute_baselines").fetchall()
+        base_drop: list = []
+        for m in {b[1] for b in base}:
+            sup = sorted([b for b in base if b[1] == m and b[3] == "Superseded"], key=lambda b: (b[2], b[0]), reverse=True)
+            base_drop += sup[KEEP_SUPERSEDED_BASELINES:]
+        report = {
+            "applied": bool(apply),
+            "runs_total": len(runs), "runs_to_delete": len(run_drop), "runs_mb": round(sum(int(r[5] or 0) for r in run_drop) / 1048576, 2),
+            "baselines_total": len(base), "baselines_to_delete": len(base_drop), "baselines_mb": round(sum(int(b[4] or 0) for b in base_drop) / 1048576, 2),
+            "per_month": {m: sum(1 for r in run_drop if _month_of_run(r[2], r[3]) == m) for m in sorted(by_month)},
+        }
+        if apply:
+            for r in run_drop:
+                conn.execute("DELETE FROM schedules WHERE schedule_id = ? AND status <> 'Finalized'", (r[0],))
+            for b in base_drop:
+                conn.execute("DELETE FROM absolute_baselines WHERE id = ? AND status = 'Superseded'", (b[0],))
+            conn.commit()
+        return report
     finally:
         conn.close()
 
@@ -1369,6 +1468,8 @@ def save_baseline_db(baseline_dict: Dict[str, Any], db_path: Optional[str] = Non
     ))
     new_id = cursor.lastrowid
     conn.commit()
+    if status == "Active":
+        _prune_superseded_baselines(conn, month)
     conn.close()
     return new_id
 
@@ -1450,6 +1551,7 @@ def activate_baseline_db(month: str, version: int, user: str = "Admin", db_path:
     cursor.execute("UPDATE absolute_baselines SET status = 'Superseded' WHERE month = ? AND status = 'Active'", (month,))
     cursor.execute("UPDATE absolute_baselines SET status = 'Active', uploaded_by = ? WHERE month = ? AND version = ?", (user, month, version))
     conn.commit()
+    _prune_superseded_baselines(conn, month)
     conn.close()
     return True
 
