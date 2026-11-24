@@ -361,7 +361,17 @@ Design tokens only; desktop and phone width checked.
   checks every class with apply-many's dry run and makes a change set (kind `bulk`): Apply and Undo are the generic change-set routes.
 - Web: `ActionCenterBoard.tsx` (new), `ActionCenter.tsx` (default view + advanced), `server/routes/actionCenter.ts` (new), every
   `v2/*` engine call through the proxy is read-only (no audit row, no re-publish). No migration.
-- Part 2 (Opus): "Fix all safe ones" with one Undo, the Reschedule clash card, safe repairs applied by themselves (Q90).
+- **Part 2 built 2026-11-24.** **Fix all safe ones**: every card in This week / Fix now whose recommended fix is safe (covers the
+  whole need, moves nobody, needs no OK) as ONE change set — one Undo (`POST /api/v2/action-center/fix-all`, web
+  `POST /api/action-center/fix-all/preview`); a class two students share is opened once with both; at most 36 classes per press
+  (the rest: press again), so every class is checked inside one request. **Coach clash card**: a whole-class Reschedule refused
+  because the coach teaches then becomes `public.schedule_clash_cards` (both classes; migration `20261210000000_action_center_clash_cards.sql`);
+  the engine works out both ways out (`POST /api/v2/reschedule/clash`): the coach keeps the other class and the moved class gets a free
+  qualified coach, or the coach takes the moved class and the other class gets a substitute (students they know first) — that change first,
+  then the move, in one change set; a way with no free coach says so ("needs your decision"); applying closes the card, Undo opens it again;
+  "Keep the class where it is" needs a reason. **Q90**: a repair that only adds classes (new student, back from a break, break cancelled,
+  reactivated) applies by itself in the name of the Admin who made the change (`server/core/autoRepair.ts`: the background worker after the
+  re-sync queue, and when Changes or the Action Center opens), audited with "auto", Undo on Schedule → Changes; anything else stays a proposal.
 
 ### H5–H6 addition — whole-class Reschedule (owner request 2026-11-23, `docs/reference/OWNER_REQUIREMENTS_2026-11-23.md` §3)
 Built here so the Action Center is built once. **The one-student make-up (Absences → Reschedule) stays as it is today.**

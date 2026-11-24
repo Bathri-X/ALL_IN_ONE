@@ -255,3 +255,60 @@ def test_waiting_list_offers_are_their_own_section(api):
     assert b["counts"]["waiting"] == 1 and b["counts"]["section"]["waiting"] == 1
     W.sqlite_clear()
     assert next(s for s in api.get("/api/v2/action-center?month=2030-03&compute=1").json()["sections"] if s["id"] == "waiting")["cards"] == []
+
+
+# ── H6 part 2: fix all safe ones (one change set, one Undo) ──────────────────
+
+def test_fix_all_safe_ones_is_one_list_of_checked_ops_and_one_undo(month):
+    b = together(month, board(month))
+    safe = [c for c in cards(b, "this_week") + cards(b, "fix_now") if c["kind"] == "missing" and c["recommended"] and c["recommended"]["safe"]]
+    assert b["counts"]["safe"] == len(safe) >= 2, "the urgent ones (This week) count too"
+    r = month.post("/api/v2/action-center/fix-all", json={"month": MONTH, "schedule_version": b["version"]})
+    if not b["counts"]["safe"]:
+        assert r.status_code == 404
+        return
+    assert r.status_code == 200, r.text
+    fx = r.json()
+    keys = [(o["date"], o["start_time"], o["coach"]) for o in fx["ops"] if o["op"] == "add_class"]
+    assert len(keys) == len(set(keys)), "a class two students share is opened once, with both"
+    assert fx["classes"] == sum(s["classes"] for s in fx["students"]) and fx["kpis"]["students_fixed"] == len(fx["students"])
+    assert apply(month, fx["ops"], dry=True).status_code == 200
+    res = apply(month, fx["ops"], tag={"kind": "bulk"})
+    assert res.status_code == 200, res.text
+    for s in fx["students"]:
+        assert len([c for c in eff(month) if s["student_id"] in c["student_ids"]]) >= s["classes"]
+    assert month.post("/api/exceptions/revert-many", json={"exception_ids": res.json()["exception_ids"], "months": [MONTH]}).status_code == 200
+    assert all(not [c for c in eff(month) if s["student_id"] in c["student_ids"]] for s in fx["students"] if s["student_id"] in ("N1", "N2")), \
+        "one Undo takes every class of the batch back"
+    assert month.post("/api/v2/action-center/fix-all", json={"month": MONTH, "schedule_version": b["version"]}).status_code == 409, "recompute"
+
+
+def test_fix_all_stops_at_the_class_limit_and_says_how_many_are_left(month):
+    from app.engine_v2 import action_center as A
+    b = together(month, board(month))
+    if b["counts"]["safe"] < 2:
+        pytest.skip("needs two safe fixes")
+    fx = A.fix_all(MONTH, b["version"], max_classes=4)
+    assert len(fx["students"]) == 1 and fx["more"] >= 1
+
+
+# ── H6 part 2: the Reschedule coach clash ─────────────────────────────────────
+
+def test_a_coach_clash_offers_both_ways_out_and_each_way_is_accepted_by_the_engine(month):
+    wed = next(c for c in eff(month) if c["date"] == "2030-03-13" and c["time_slot"] == "07:00 PM" and c["coach_name"] == "COACH ALPHA")
+    r = month.post("/api/v2/reschedule/clash", json={"month": MONTH, "class_id": wed["class_id"], "class_date": "2030-03-13",
+                                                     "to_date": "2030-03-14", "to_start": "19:00", "to_coach": "COACH GAMMA"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["clash"] and body["clash"]["coach"] == "COACH GAMMA" and body["clash"]["students"] == 2, "both classes are shown"
+    ways = {w["keep"]: w for w in body["ways"]}
+    assert ways["other"]["ops"] and ways["other"]["coach"] != "COACH GAMMA", "the moved class gets another free coach"
+    assert len(ways["moving"]["ops"]) == 2 and ways["moving"]["coach"] == "COACH ALPHA", "the other class gets the coach its students know"
+    for w in ways.values():
+        assert apply(month, w["ops"], dry=True, tag={"kind": "class_reschedule"}).status_code == 200, w["text"]
+    res = apply(month, ways["moving"]["ops"], tag={"kind": "class_reschedule"})
+    assert res.status_code == 200, res.text
+    thu = [c for c in eff(month) if c["date"] == "2030-03-14" and c["time_slot"] == "07:00 PM"]
+    assert sorted(c["coach_name"] for c in thu) == ["COACH ALPHA", "COACH GAMMA"], "nothing double-booked"
+    assert month.post("/api/v2/reschedule/clash", json={"month": MONTH, "class_id": "NOPE", "to_date": "2030-03-14", "to_start": "19:00",
+                                                        "to_coach": "COACH GAMMA"}).status_code == 404

@@ -127,6 +127,10 @@ export function inProcessKicker(log = console): Kicker {
           again = false;
           const r = await runResyncQueue({ worker: 'server', budgetMs: 10 * 60_000, engineTimeoutMs: 120_000 });
           if (r.done.length || r.failed.length || r.busy.length) log.log(JSON.stringify({ type: 'resync', ...r }));
+          // Owner Q90: safe repairs apply by themselves (loaded late: autoRepair imports the change-set service)
+          const { runSafeRepairs } = await import('./autoRepair');
+          const a = await runSafeRepairs({ budgetMs: 60_000, max: 20 }).catch((e: any) => ({ applied: [], error: String(e?.message || e) }));
+          if ((a as any).applied?.length || (a as any).error) log.log(JSON.stringify({ type: 'auto_repair', ...a }));
         } while (again);
       } catch (e: any) {
         log.error('[resync] worker stopped:', e?.message || e);

@@ -2,6 +2,60 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H6 part 2 (Fix all safe ones, coach-clash card, safe repairs by themselves) · 2026-11-24 · **waiting for the owner** (1 migration + deploy)
+
+> Plan: `docs/features/07_engine_v2.md` §5 H6 + "H5–H6 addition" · Model: Opus 5.5 · high (as the table says). Made-up academies and the
+> test suite only. Owner answers first: **Q91** — "This week" stays 7 days; H6 part 1 committed and pushed (`ee56956`).
+
+**What it does**
+1. **Fix all safe ones** (Action Center, top bar, with the count): every card in This week / Fix now whose recommended fix covers the whole
+   need, moves nobody and needs no OK — urgent ones first — as **one change set with one Undo**. A class two students share is opened once
+   with both. Preview (the engine checks every class) → **Apply all** → Undo in the confirmation. At most 36 classes per press so every check
+   fits in one request; "N more after this one: press again".
+2. **Coach-clash card**: a whole-class Reschedule refused because the chosen coach already teaches then saves nothing and becomes a card
+   in the Action Center with **both classes**. **See the ways out**: (a) the coach keeps the class they teach, the moved class goes to a free
+   qualified coach; (b) the coach takes the moved class, the other class gets a substitute (the coach its students know first). A way with
+   nobody free says so ("needs your decision"). **Do this** applies it (one change set; the card closes; Undo opens it again).
+   **Keep the class where it is…** needs a reason.
+3. **Safe repairs apply by themselves (Q90)**: a new student, a student back from a break / a cancelled break, a reactivated student — when
+   the repair only adds classes and moves nobody it is applied in the name of the Admin who made the change (audited "auto", Undo on
+   Schedule → Changes). Run by the background worker after every change and when Changes or the Action Center opens. Anything that moves
+   someone stays a proposal.
+
+**Found and fixed** — the joint plan could be blanked for a moment when its background task ran twice for one schedule version (found by
+the tests); it is now made once per version.
+
+**Files** — engine: `app/engine_v2/action_center.py` (fix-all), `app/engine_v2/reschedule.py` (clash ways), `app/engine_v2/api.py` (2 endpoints).
+Web: migration `supabase/migrations/20261210000000_action_center_clash_cards.sql` (new), `server/routes/actionCenter.ts` (5 routes),
+`server/routes/engineEvents.ts` (suggestRepair shared, clash → card, `POST /api/engine-events/auto`), `server/core/autoRepair.ts` (new),
+`server/lib/autoRepair.ts` (new), `server/core/resync.ts`, `netlify/functions/resync-background.mts`,
+`src/features/schedule/actionCenter/BoardExtras.tsx` (new), `ActionCenterBoard.tsx`, `EngineChanges.tsx`. Tests: `scheduler/tests/test_h6_action_center.py`
+(+3), `web/scripts/db/clashCards.test.ts` (new, 3), `web/server/lib/autoRepair.test.ts` (new, 1). Docs: this section, 07 §5 H6, FEATURE_MAP I7 / AC7,
+DECISIONS (5), OPEN_QUESTIONS (Q91 answered), DEPLOYMENT, SECURITY_MATRIX (187 routes), ENGINE_V2_PROMPT log.
+
+**Tests** — scheduler pytest **449 passed + 1 skipped** (was 446 + 1) · `npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline`:
+security 43 / 43 (coaches refused on all 164 staff routes, the 6 new ones included), unit 48 / 48, database **231 / 231** (+3: one card per
+clash, audited; browsers and coaches refused; the resolving Reschedule closes the card, Undo opens it, a settled card is never settled twice,
+dismiss needs a reason) · **not run**: the live security suite and `check:integrity` (hosting suspended; migration not applied).
+Speed is as in part 1: a batch of 36 classes costs about 36 effective-schedule rebuilds on Apply (H7's work), which is why a press is capped.
+
+**What I checked** — the engine through its HTTP API on made-up months (fix-all ops accepted and applied, one Undo takes the batch back;
+both clash ways accepted by apply-many, nothing double-booked); the web through the type-check, the build and the offline suites.
+**Not in a browser** (hosting suspended).
+
+**What you need to do**
+1. Apply the migration: `cd web && npm run db:migrate` (`20261210000000_action_center_clash_cards.sql`) — or "run the migration".
+2. When Render and Netlify are back: deploy the engine **first**, then the web app.
+3. Click: **Schedule → Action Center** → **Fix all safe ones** → Apply all → Undo. **Day Planner → Reschedule** a class to a coach who already
+   teaches then → the card under **Coach clashes** → See the ways out → Do this.
+
+**Questions** — none new.
+
+**Still open from earlier** — CMG1001's 3 planned classes wait for the engine to run again (Render is suspended).
+
+**Next:** switch to **Opus 5.5 · high**, then send `Group H: do phase H7` (capacity, "No coach available", hiring, what-if, final speed —
+including the per-class re-check that makes previews slow).
+
 ## Group H — phase H6 part 1 (Action Center v2, the page) · 2026-11-24 · **waiting for the owner** (deploy only: no migration)
 
 > Plan: `docs/features/07_engine_v2.md` §5 H6 · inventory of today's Action Center: **`docs/FEATURE_MAP.md` → "Action Center inventory"** (AC1–AC13) ·

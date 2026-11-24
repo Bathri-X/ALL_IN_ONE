@@ -21,6 +21,11 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/academy-config/versions` | — | — | 🔒 settings | 🔒 settings | Configuration history (who changed what, when, why) |
 | `POST` | `/api/account/password` | — | ✓ | ✓ | ✓ | Change own password |
 | `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile |
+| `GET` | `/api/action-center/clashes` | — | — | ✓ | ✓ | Reschedule coach clashes waiting for a decision (both classes on each card) |
+| `POST` | `/api/action-center/clashes/:id/dismiss` | — | — | ✓ | ✓ | Keep the class where it is (with a reason; audited) |
+| `POST` | `/api/action-center/clashes/:id/options` | — | — | ✓ | ✓ | A clash card: the two ways out (the coach keeps the other class / takes the moved one), each with the free coach the engine found |
+| `POST` | `/api/action-center/clashes/:id/preview` | — | — | ✓ | ✓ | Settle a clash the chosen way → a Reschedule change set (apply closes the card; Undo opens it again) |
+| `POST` | `/api/action-center/fix-all/preview` | — | — | ✓ | ✓ | Fix all safe ones: every one-click fix that moves nobody and needs no OK, as ONE change set (one Undo); the engine checks every class |
 | `POST` | `/api/action-center/fix/preview` | — | — | ✓ | ✓ | Action Center v2: a fix by reference → the engine checks every class → a change set preview (apply / undo through the change-set routes) |
 | `GET` | `/api/admin/export` | — | — | — | 🔒 settings | Super Admin: download a JSON export (locked data only if unlocked now) |
 | `POST` | `/api/admin/users` | — | — | 🔒 settings | 🔒 settings | Create account (one of the five role combinations; an Admin never creates a Super Admin one) |
@@ -68,6 +73,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/engine-events` | — | — | ✓ | ✓ | Schedule → Changes: the event log (every change that can touch the schedule), newest first, with each repair |
 | `POST` | `/api/engine-events/:id/dismiss` | — | — | ✓ | ✓ | No repair needed (with a reason; audited); a waiting proposal is discarded |
 | `POST` | `/api/engine-events/:id/repair` | — | — | ✓ | ✓ | Suggest a repair: the engine re-plans the change's neighbourhood (< 1.5 s); ops → a change set preview (audited) |
+| `POST` | `/api/engine-events/auto` | — | — | ✓ | ✓ | Owner Q90: repairs that only add classes (a new or returning student) apply by themselves — run now (also the background worker) |
 | `POST` | `/api/engine-events/coach-away` | — | — | ✓ | ✓ | "Coach away": the coach and the days (logged, audited); its repair offers substitutes |
 | `POST` | `/api/engine/preferences/infer` | — | — | ✓ | ✓ | Guess preferred times from current routines: dry run first (apply: false), then apply; never over a confirmed answer |
 | `GET` | `/api/engine/rule-book` | — | — | ✓ | ✓ | The rule book in plain words: every hard rule once, with who may override it |

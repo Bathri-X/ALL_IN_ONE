@@ -338,3 +338,36 @@ def action_center_fix_api(req: FixRequest):
     except FixError as e:
         raise HTTPException(status_code=e.status, detail=e.message)
 
+
+# ─── H6 part 2: fix all safe ones, the Reschedule coach clash ───
+class FixAllRequest(BaseModel):
+    month: str
+    schedule_version: Optional[int] = None
+    max_classes: int = 36
+
+
+@router.post("/api/v2/action-center/fix-all")
+@read_only_request
+def action_center_fix_all_api(req: FixAllRequest):
+    from app.engine_v2.action_center import FixError, fix_all
+    _month_ok(req.month)
+    try:
+        return fix_all(req.month, req.schedule_version, max(1, min(int(req.max_classes), 60)))
+    except FixError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+
+
+@router.post("/api/v2/reschedule/clash")
+@read_only_request
+def reschedule_clash_api(req: RescheduleRequest):
+    from app.engine_v2.reschedule import RescheduleError, clash_options
+    _month_ok(req.month)
+    if not (req.to_date and req.to_start and req.to_coach):
+        raise HTTPException(status_code=400, detail="Pick a date, a time and a coach.")
+    _m().ensure_active_data(max_age_s=5.0)
+    try:
+        return clash_options(req.month, req.class_id, _date_ok(req.to_date, "The new date"), req.to_start, req.to_coach,
+                             class_date=_date_ok(req.class_date, "The class date"))
+    except RescheduleError as e:
+        _reschedule_error(e)
+

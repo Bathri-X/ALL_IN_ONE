@@ -108,6 +108,9 @@ def compute_together(month: str, version: int, needs: Dict[str, int]) -> Dict[st
     """The joint solve itself (the queue's handler; tests call it directly). Skipped when the schedule has moved on."""
     from app.engine_v2 import events as E
     with _LOCK:
+        cur = _GLOBAL.get(month)
+        if cur and cur.get("version") == version and cur.get("status") == "ready":
+            return {k: v for k, v in cur.items() if k != "by_student"}      # made once per version: a second call keeps it
         _GLOBAL[month] = {"version": version, "status": "running", "by_student": {}, "seconds": None, "students": 0, "of": len(needs)}
     if _version() != version:
         with _LOCK:
@@ -377,7 +380,7 @@ def board(month: Optional[str], compute: bool = False) -> Dict[str, Any]:
     if not counts.get("need_you") and not counts.get("missing_students"):
         parts.append(f"All clear for {base['month_label'].split()[0]}")
     health["line"] = " · ".join(parts)
-    safe_cards = [c for c in sections["fix_now"] if c["kind"] == "missing" and c["recommended"] and c["recommended"]["safe"]]
+    safe_cards = [c for sid in ("this_week", "fix_now") for c in sections[sid] if c["kind"] == "missing" and c["recommended"] and c["recommended"]["safe"]]
     return {
         "month": month, "month_label": base["month_label"], "version": version, "health": health,
         "counts": {**counts, "waiting": len(waiting), "safe": len(safe_cards), "this_week": len(sections["this_week"]),
@@ -528,3 +531,121 @@ def _weekday(d: str) -> str:
 
 def _month_name(month: str) -> str:
     return date.fromisoformat(f"{month}-01").strftime("%B")
+
+
+# ── Fix all safe ones (H6 part 2) ────────────────────────────────────────────
+
+FIX_ALL_MAX_CLASSES = 36   # per press: the web applies it inside one request (every class is checked again, all-or-nothing)
+
+
+def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int = FIX_ALL_MAX_CLASSES) -> Dict[str, Any]:
+    """
+    Every "Fix now" card whose recommended fix is safe (covers the whole need, moves nobody, needs no OK) as ONE list of
+    apply-many ops — one change set, one Undo. Two students planned into the same new class are one "open a class" op with
+    both of them; a class that exists now is joined. At most `max_classes` classes per call (the rest: press again).
+    Read-only; 409 "recompute" when the schedule changed since the board was read.
+    """
+    from app import action_center as ac
+    from app.engine.effective_schedule_service import get_effective_schedule_shared
+    m = ac._m()
+    month = m._validate_issue_month(month)
+    cur = _version()
+    if schedule_version is not None and int(schedule_version) != cur:
+        raise FixError(409, "The schedule changed since you looked. Recompute: refresh the Action Center and look again. Nothing was changed.")
+    b = board(month)
+    safe = [c for s in b["sections"] if s["id"] in ("this_week", "fix_now") for c in s["cards"]       # the urgent ones first
+            if c["kind"] == "missing" and c["recommended"] and c["recommended"]["safe"]]
+    if not safe:
+        raise FixError(404, "There is no safe fix to apply right now.")
+    eff = get_effective_schedule_shared(month)
+    index = _class_index(eff)
+    seats_taken: Counter = Counter()                    # existing class id -> seats this batch adds
+    opened: Dict[tuple, Dict[str, Any]] = {}            # (date, slot, coach) -> the add_class op this batch opens
+    ops: List[Dict[str, Any]] = []
+    done, skipped, total = [], [], 0
+    for c in safe:
+        student = m.student_for_planning(c["student_id"])
+        slots = _slots_of(month, c, student, eff)
+        if not student or not slots:
+            skipped.append(c["student_id"])
+            continue
+        if total + len(slots) > max_classes and done:
+            skipped.append(c["student_id"])
+            continue
+        bt = normalize_batch_type(student.get("batch_type"))
+        mine: List[Dict[str, Any]] = []
+        ok = True
+        for s in slots:
+            key = (s["date"], normalize_start_time(s["time_slot"]) or s["time_slot"], _canon(s["coach"]))
+            cls = index.get(key)
+            if cls is not None:
+                cap = batch_max_capacity(normalize_batch_type(cls.get("batch_type")) or bt)
+                if normalize_batch_type(cls.get("batch_type")) != bt or bt not in ("G", "L") \
+                        or len(cls.get("student_ids") or []) + seats_taken[cls["class_id"]] + 1 > cap:
+                    ok = False
+                    break
+                mine.append(("join", cls, key))
+            elif key in opened:
+                op = opened[key]
+                if op["batch_type"] != bt or bt not in ("G", "L") or len(op["student_ids"]) + 1 > batch_max_capacity(bt):
+                    ok = False
+                    break
+                mine.append(("share", op, key))
+            else:
+                mine.append(("open", None, key))
+        if not ok:
+            skipped.append(c["student_id"])             # its plan no longer fits beside the others: the Admin looks at it
+            continue
+        sid, name = student["student_id"], student.get("student_name") or student["student_id"]
+        for how, obj, key in mine:
+            d, slot, coach = key
+            if how == "join":
+                seats_taken[obj["class_id"]] += 1
+                ops.append({"op": "add_student", "class_id": obj["class_id"], "month": d[:7], "date": d, "student_ids": [sid],
+                            "subtype": "normal_assignment", "reason": "Action Center: fix all safe ones",
+                            "label": f"{name} joins {coach_label(coach)}'s class, {friendly_date(d)} – {friendly_time(slot)}"})
+            elif how == "share":
+                obj["student_ids"].append(sid)
+                obj["label"] = obj["label"].split(" for ")[0] + " for " + ", ".join(obj["_names"] + [name])
+                obj["_names"].append(name)
+            else:
+                op = {"op": "add_class", "date": d, "start_time": slot, "coach": coach, "student_ids": [sid], "level": student.get("student_level"),
+                      "batch_type": bt or None, "subtype": "normal_assignment", "reason": "Action Center: fix all safe ones",
+                      "label": f"New class with {coach_label(coach)}, {friendly_date(d)} – {friendly_time(slot)} for {name}", "_names": [name]}
+                opened[key] = op
+                ops.append(op)
+        total += len(slots)
+        done.append({"student_id": sid, "student_name": name, "classes": len(slots), "label": c["recommended"]["label"]})
+    for op in ops:
+        op.pop("_names", None)
+    if not ops:
+        raise FixError(409, "None of the safe fixes fits any more. Recompute: refresh the Action Center.")
+    first = lambda n: str(n).split()[0]
+    messages = [{"to": "parent", "student_id": d["student_id"],
+                 "text": f"Good news: {first(d['student_name'])}'s classes for {_month_name(month)} are ready — {d['label']}. See you there!"} for d in done]
+    missing_before = sum(int(r.get("remaining_classes") or 0) for r in eff.get("attention_records", []) if not r.get("pending_coach_reassignment"))
+    return {"month": month, "version": cur, "ops": ops, "students": done, "skipped": skipped, "classes": total,
+            "more": len([c for c in safe if c["student_id"] in skipped]),
+            "kpis": {"missing_before": missing_before, "missing_after": max(0, missing_before - total), "students_fixed": len(done)},
+            "messages": messages,
+            "summary": f"Fix {len(done)} safe one{'s' if len(done) != 1 else ''}: {total} class{'es' if total != 1 else ''} "
+                       f"({sum(1 for o in ops if o['op'] == 'add_class')} new, {sum(1 for o in ops if o['op'] == 'add_student')} joins)"}
+
+
+def _slots_of(month: str, card: Dict[str, Any], student: Optional[Dict[str, Any]], eff: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The classes of a card's recommended fix (the joint plan, or the student's own plan)."""
+    from app.engine import plan_cache
+    from app import action_center as ac
+    rec = card["recommended"]
+    if not student:
+        return []
+    if rec["ref"] == "together":
+        st = together_state(month, _version())
+        row = ((st or {}).get("by_student") or {}).get(card["student_id"])
+        return list(row["classes"]) if row else []
+    m = ac._m()
+    plans = plan_cache.peek(month, card["student_id"], int(card["needed"]), student=student, all_classes=eff.get("scheduled_classes", []),
+                            waiting=m.waiting_students_for(eff, card["student_id"]))
+    pick = next((o for o in (plans or {}).get("option_sets", []) if o.get("set_id") == rec["ref"]), None)
+    return [{"date": it["date"], "time_slot": it.get("start_time") or it.get("time_slot"), "coach": it.get("coach_id")}
+            for it in (pick or {}).get("items", [])]

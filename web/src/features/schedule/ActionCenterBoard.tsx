@@ -22,6 +22,7 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { changeSets } from '../absences/api';
+import { ClashCards, FixAllDialog, runAutoRepairs } from './actionCenter/BoardExtras';
 
 interface Preview {
   change_set_id: string; title: string; student_name: string;
@@ -145,7 +146,15 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
   const [fyiOpen, setFyiOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<BoardCard | null>(null);
+  const [fixAll, setFixAll] = useState(false);
   const polls = useRef(0);
+
+  // Owner Q90: repairs that only add classes apply by themselves (the worker does it after changes; also on opening)
+  useEffect(() => {
+    void runAutoRepairs().then((n) => {
+      if (n) { toast.show(`${n} safe repair${n === 1 ? '' : 's'} applied by itself (Undo: Schedule → Changes).`, { tone: 'success' }); reload(); }
+    });
+  }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLiveVersion(reload);
   useEffect(() => { polls.current = 0; }, [month]);
@@ -248,6 +257,10 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
               <Badge tone={d.health.band === 'green' ? 'success' : d.health.band === 'amber' ? 'warning' : 'danger'}>Health {d.health.score}</Badge>
               <span className="text-sm min-w-0 break-words">{d.health.line}</span>
               <div className="ml-auto flex flex-wrap gap-2">
+                {(d.counts.safe || 0) > 0 && (
+                  <Button size="sm" variant="success" icon={<Check className="w-3.5 h-3.5" />} disabled={jointWaiting} title={jointWaiting ? 'Wait for the joint plan' : undefined}
+                    onClick={() => setFixAll(true)}>Fix all safe ones ({d.counts.safe})</Button>
+                )}
                 <Button size="sm" variant="ghost" icon={<RefreshCw className="w-3.5 h-3.5" />} onClick={() => { polls.current = 0; reload(); }}>Refresh</Button>
                 <Button size="sm" icon={<Layers className="w-3.5 h-3.5" />} onClick={onAdvanced}>All plans (advanced)</Button>
               </div>
@@ -272,6 +285,8 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                 </ul>
               </Card>
             )}
+
+            <ClashCards month={month} onChanged={reload} />
 
             {total === 0 ? (
               <Card><EmptyState icon={<Check className="w-5 h-5" />} title={`All clear for ${d.month_label}`} message="Nothing needs you. Absences, holiday make-ups and student changes are in the tabs above." /></Card>
@@ -311,6 +326,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
               </Card>
             )}
 
+            {fixAll && <FixAllDialog month={month} version={d.version} onClose={(changed) => { setFixAll(false); if (changed) reload(); }} />}
             {target && <FixDialog target={target} month={month} version={d.version} onClose={(changed) => { setTarget(null); if (changed) reload(); }} />}
             <ConfirmDialog open={Boolean(confirm)} danger={false} busy={busy}
               title={confirm?.kind === 'batch_idea' ? 'Create this batch?' : 'Give the class to another coach?'}

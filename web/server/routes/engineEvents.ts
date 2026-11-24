@@ -13,9 +13,11 @@
  */
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
+import type { Actor } from '../core/actor';
 import { rpc } from '../core/supabase';
 import { enginePost, previewChangeSet } from '../core/changeSets';
 import { istToday } from './studentLifecycle';
+import { runSafeRepairs } from '../core/autoRepair';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -56,6 +58,40 @@ function seeds(pattern: any[]): { weekday: string; time_slot: string; coach: str
   })).filter((s) => s.weekday && s.time_slot && s.coach);
 }
 
+/**
+ * "Suggest a repair" for one event: the engine re-plans its neighbourhood; ops → a change set preview (the engine checks
+ * every op), the repair recorded (audited). Used by the route below and by the auto-repair worker (owner Q90).
+ */
+export async function suggestRepair(actor: Actor, id: string, asked: string | null = null, opts: { auto?: boolean } = {}) {
+  const ev = await rpc<any>('engine_event_get', { p_actor: actor.id, p_id: id });
+  if (!ev) throw new HttpError(404, 'Change not found.', 'not_found');
+  if (ev.repair?.status === 'applied') throw new HttpError(409, 'Its repair is already applied (Undo it first to ask again).', 'conflict');
+  const now = istToday().slice(0, 7);
+  const month = [asked, ...(ev.months || [])].filter((m: string | null) => m && m >= now)[0] || now;
+  const p = await enginePost<any>('/api/v2/events/repair', {
+    type: ev.type, month, student_id: ev.student_code || null, coach: ev.coach_key || null,
+    from_date: ev.from_date || null, to_date: ev.to_date || null, class_ref: ev.data?.class || null, seeds: seeds(ev.paused_pattern),
+  }, actor, 'work out the repair', 20_000);
+  let csId: string | null = null;
+  if ((p.ops || []).length) {
+    try {
+      csId = await previewChangeSet(actor, 'event_repair', String(p.summary || p.label).slice(0, 300), [p.month],
+        { event_id: id, type: ev.type, ...(opts.auto ? { auto: true } : {}) },
+        { ops: p.ops, summary: p.summary, why: p.why, messages: p.messages, decisions: p.decisions, safe: Boolean(p.safe) });
+    } catch (e: any) {
+      await rpc('engine_event_repair_set', { p_actor: actor.id, p_event: id, p_status: 'failed', p_kind: p.kind, p_summary: p.summary,
+                                             p_ops: (p.ops || []).length, p_seconds: p.seconds, p_change_set: null,
+                                             p_note: String(e?.message || e).slice(0, 500) }).catch(() => undefined);
+      throw e;
+    }
+  }
+  const status = csId ? 'proposed' : 'not_needed';
+  const r = await rpc<any>('engine_event_repair_set', { p_actor: actor.id, p_event: id, p_status: status, p_kind: p.kind,
+                                                        p_summary: p.summary, p_ops: (p.ops || []).length, p_seconds: p.seconds,
+                                                        p_change_set: csId, p_note: opts.auto && csId && !p.safe ? 'Not applied by itself: it moves a student or a class.' : null });
+  return { change_set_id: csId, repair: view(p), event: r.event };
+}
+
 export const engineEventRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -86,36 +122,14 @@ export const engineEventRoutes: RouteDef[] = [
     path: '/api/engine-events/:id/repair',
     auth: 'staff',
     summary: 'Suggest a repair: the engine re-plans the change\'s neighbourhood (< 1.5 s); ops → a change set preview (audited)',
-    handler: async (ctx) => {
-      const id = uuid(ctx.params.id);
-      const ev = await rpc<any>('engine_event_get', { p_actor: ctx.actor.id, p_id: id });
-      if (!ev) throw new HttpError(404, 'Change not found.', 'not_found');
-      if (ev.repair?.status === 'applied') throw new HttpError(409, 'Its repair is already applied (Undo it first to ask again).', 'conflict');
-      const now = istToday().slice(0, 7);
-      const asked = ctx.body?.month ? monthOf(ctx.body.month) : null;
-      const month = [asked, ...(ev.months || [])].filter((m: string | null) => m && m >= now)[0] || now;
-      const p = await enginePost<any>('/api/v2/events/repair', {
-        type: ev.type, month, student_id: ev.student_code || null, coach: ev.coach_key || null,
-        from_date: ev.from_date || null, to_date: ev.to_date || null, class_ref: ev.data?.class || null, seeds: seeds(ev.paused_pattern),
-      }, ctx.actor, 'work out the repair', 20_000);
-      let csId: string | null = null;
-      if ((p.ops || []).length) {
-        try {
-          csId = await previewChangeSet(ctx.actor, 'event_repair', String(p.summary || p.label).slice(0, 300), [p.month],
-            { event_id: id, type: ev.type }, { ops: p.ops, summary: p.summary, why: p.why, messages: p.messages, decisions: p.decisions });
-        } catch (e: any) {
-          await rpc('engine_event_repair_set', { p_actor: ctx.actor.id, p_event: id, p_status: 'failed', p_kind: p.kind, p_summary: p.summary,
-                                                 p_ops: (p.ops || []).length, p_seconds: p.seconds, p_change_set: null,
-                                                 p_note: String(e?.message || e).slice(0, 500) }).catch(() => undefined);
-          throw e;
-        }
-      }
-      const status = csId ? 'proposed' : 'not_needed';
-      const r = await rpc<any>('engine_event_repair_set', { p_actor: ctx.actor.id, p_event: id, p_status: status, p_kind: p.kind,
-                                                            p_summary: p.summary, p_ops: (p.ops || []).length, p_seconds: p.seconds,
-                                                            p_change_set: csId, p_note: null });
-      return ok({ success: true, change_set_id: csId, repair: view(p), event: r.event });
-    },
+    handler: async (ctx) => ok({ success: true, ...(await suggestRepair(ctx.actor, uuid(ctx.params.id), ctx.body?.month ? monthOf(ctx.body.month) : null)) }),
+  },
+  {
+    method: 'POST',
+    path: '/api/engine-events/auto',
+    auth: 'staff',
+    summary: 'Owner Q90: repairs that only add classes (a new or returning student) apply by themselves — run now (also the background worker)',
+    handler: async () => ok({ success: true, ...(await runSafeRepairs({ budgetMs: 15_000, max: 5 })) }),
   },
   {
     method: 'POST',
@@ -163,9 +177,20 @@ export const engineEventRoutes: RouteDef[] = [
                                                                        to_start: toStart, to_coach: toCoach }, ctx.actor, 'check the new time', 20_000);
       const cell = chk.cell || {};
       if (!cell.free && !cell.needs_reason) {
+        // H6 part 2: a coach clash becomes a decision card in the Action Center (both classes; the Admin picks who keeps the coach)
+        let card: string | null = null;
+        if (cell.clash) {
+          const c = chk.class || {};
+          card = (await rpc<any>('schedule_clash_add', { p_actor: ctx.actor.id, p_month: month, p_reason: reason || null,
+            p_moving: { class_id: classId, date: c.date, time_slot: c.time_slot, coach: c.coach, batch_name: c.batch_name || null, students: c.students || 0,
+                        to: { date: toDate, start: toStart, time_slot: chk.time_slot, coach: toCoach } },
+            p_other: { class_id: cell.clash.class_id, date: cell.clash.date, time_slot: cell.clash.time_slot, coach: cell.clash.coach,
+                       batch_name: cell.clash.batch_name || null, students: cell.clash.students || 0 } }).catch(() => null))?.id || null;
+        }
         const clash = cell.clash ? ` ${toCoach} already teaches the ${cell.clash.time_slot} class (${cell.clash.batch_name || 'batch'}, ${cell.clash.students} students) then.` : '';
-        throw new HttpError(409, `Not saved: ${(cell.reasons || ['that time is not free']).join(' ')}${clash} Nothing was changed.`, 'busy',
-          { reasons: cell.reasons || [], clash: cell.clash ? { this: chk.class, other: cell.clash } : null });
+        throw new HttpError(409, `Not saved: ${(cell.reasons || ['that time is not free']).join(' ')}${clash} Nothing was changed.`
+          + (card ? ' A decision card with both classes is in the Action Center (Needs you): pick which class the coach keeps.' : ''), 'busy',
+          { reasons: cell.reasons || [], clash: cell.clash ? { this: chk.class, other: cell.clash } : null, clash_card_id: card });
       }
       if (cell.needs_reason && why.length < 3) {
         throw new HttpError(400, `${toCoach} is not listed for this class's level: give the reason to pick them anyway (it is kept in the audit row).`, 'reason_required');

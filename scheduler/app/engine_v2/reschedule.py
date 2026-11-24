@@ -254,3 +254,66 @@ def check_choice(month: str, class_id: str, to_date: str, to_start: str, to_coac
     if t not in g.starts():
         cell.update(free=False, needs_reason=False, reasons=["That start time is not one of the academy's times that day."] + cell["reasons"])
     return {"class": _ref(cls), "to_date": str(to_date)[:10], "time_slot": format_minutes_to_slot_time(t), "cell": cell}
+
+
+# ── A coach clash (H6 part 2): the Admin picks which class the coach keeps ─────
+
+def clash_options(month: str, class_id: str, to_date: str, to_start: str, to_coach: str, today: Optional[date] = None,
+                  class_date: Optional[str] = None) -> Dict[str, Any]:
+    """
+    The coach the Admin picked already teaches another class then. Nothing was saved; this works out both ways out:
+      keep_other   the coach keeps the class they already teach; the moved class gets a free coach at the new time
+                   (qualified first, then the students they know)
+      keep_moving  the coach takes the moved class; the class they teach then gets a free substitute (the students they
+                   know first, then priority) — that change first, then the move, in one change set
+    A way with no free coach is returned without ops and with the reason: the card stays "needs your decision".
+    """
+    from app.engine import clock
+    from app.engine_v2 import events as E
+    today = today or clock.today()
+    t = parse_time_to_minutes(str(to_start or ""))
+    coach = canonical_coach_name(to_coach)
+    to_date = str(to_date)[:10]
+    if t is None or not coach:
+        raise RescheduleError(400, "Pick a time and a coach.")
+    cls = find_class(_board(month, today), class_id, class_date)
+    if cls is None:
+        raise RescheduleError(404, "That class is no longer in the schedule; the clash is gone.")
+    g = _Grid(cls, to_date, today)
+    other = g.clash(t, coach)
+    if other is None:
+        return {"class": _ref(cls), "clash": None, "ways": [], "note": "The coach is free at that time now: reschedule it as usual."}
+    slot = format_minutes_to_slot_time(t)
+    move = lambda c_to: {"op": "move_class", "class_id": cls["class_id"], "month": month, "date": str(cls["date"])[:10], "to_date": to_date,
+                         "to_start": slot, "to_coach": c_to, "subtype": "reschedule", "reason": "Reschedule (coach clash resolved)",
+                         "label": f"{cls.get('time_slot')} {str(cls['date'])[:10]} → {slot} {to_date} with {c_to}"}
+    ways = []
+    # 1. the coach keeps the other class: another coach for the moved class
+    blocked = g.day_blockers()
+    free = [] if blocked else [c for c in _order([g.cell(t, x) for x in g.coaches() if x != coach]) if c["free"] and c["qualified"]]
+    if free:
+        ways.append({"keep": "other", "coach": free[0]["coach"], "ops": [move(free[0]["coach"])],
+                     "text": f"{coach} keeps the {other['time_slot']} class; the moved class goes to {free[0]['coach']}."})
+    else:
+        ways.append({"keep": "other", "coach": None, "ops": [],
+                     "text": f"{coach} keeps the {other['time_slot']} class, but no other qualified coach is free at {slot} on {to_date}.",
+                     "reason": (blocked or ["No qualified coach is free then."])[0]})
+    # 2. the coach takes the moved class: a substitute for the other class
+    ctx = E.build_context(to_date[:7], today)
+    rctx = E._rule_ctx(ctx, ctx.classes)
+    other_cls = next((c for c in ctx.classes if c.get("class_id") == other["class_id"] and str(c.get("date"))[:10] == to_date), None)
+    subs = E.substitutes(ctx, rctx, other_cls, coach) if other_cls is not None else []
+    if other_cls is not None and subs:
+        sub = subs[0]["coach"]
+        ways.append({"keep": "moving", "coach": sub, "ops": [
+            {"op": "move_class", "class_id": other_cls["class_id"], "month": to_date[:7], "date": to_date, "to_date": to_date,
+             "to_start": other_cls.get("time_slot"), "to_coach": sub, "subtype": "reschedule", "reason": f"Coach clash: covering for {coach}",
+             "label": f"{other_cls.get('time_slot')} {to_date}: {sub} instead of {coach}"},
+            move(coach)],
+            "text": f"{coach} takes the moved class; {sub} takes the {other['time_slot']} class"
+                    + (f" (knows {subs[0]['knows_students']} of its students)" if subs[0]["knows_students"] else "") + "."})
+    else:
+        ways.append({"keep": "moving", "coach": None, "ops": [],
+                     "text": f"{coach} takes the moved class, but nobody qualified is free to take the {other['time_slot']} class.",
+                     "reason": "No qualified substitute is free then."})
+    return {"class": _ref(cls), "to": {"date": to_date, "time_slot": slot, "coach": coach}, "clash": other, "ways": ways}

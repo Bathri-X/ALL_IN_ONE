@@ -15,6 +15,7 @@ import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { changeSets } from '../absences/api';
 import { monthLabel } from './shared';
+import { runAutoRepairs } from './actionCenter/BoardExtras';
 
 interface Repair {
   kind: string; label: string; month: string; summary: string; why: string[]; notes: string[]; handled_by: string | null; safe: boolean;
@@ -158,6 +159,10 @@ export const EngineChanges: React.FC<{ month: string }> = ({ month }) => {
     }
   }, [month]);
   useEffect(() => { setRows(null); void load(); }, [load]);
+  // Owner Q90: repairs that only add classes apply by themselves (also run when this tab opens)
+  useEffect(() => {
+    void runAutoRepairs().then((n) => { if (n) { toast.show(`${n} safe repair${n === 1 ? '' : 's'} applied by itself (Undo below).`, { tone: 'success' }); void load(); } });
+  }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const suggest = async (id: string) => {
     setBusy(id);

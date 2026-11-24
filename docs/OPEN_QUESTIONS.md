@@ -291,5 +291,5 @@ brackets.**
 
 **Sixteenth round (2026-11-24) — Group H phase H6 part 1 (Action Center v2, the page). Work continues with the default in brackets.**
 
-91. **What counts as "This week" in the Action Center.** A student with **no class at all in the next 7 days**, or a problem dated in the next 7 days.
+91. ✅ ANSWERED 2026-11-24 (owner: yes, 7 days). Original question: **What counts as "This week" in the Action Center.** A student with **no class at all in the next 7 days**, or a problem dated in the next 7 days.
     [Use 7 days. Say if you want another number, or if a student should be there as soon as their next class is more than 3 days away.]
