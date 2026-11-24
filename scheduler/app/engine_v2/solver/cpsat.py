@@ -6,12 +6,16 @@ fixed-order passes. A lower goal can never buy a higher one.
           student who has few of their possible classes, so the next seat goes to whoever is furthest behind — the
           owner's "most reasonable and perfect matching" (Q76), never the registration order
   Pass 2  keep pass 1, then give strict-time students (only their 1st choice works) as many classes as possible
-  Pass 3  keep both, then the lowest total cost (time choice, join before open, class sizes, coach list, ...)
+  Pass 2b Mixed builds only: keep both, then as few one-level-apart classes as possible ("only when nothing else fits")
+  Pass 3  keep all, then the lowest total cost (time choice, join before open, class sizes, coach list, ...)
 
 The search starts from a greedy answer (students with the fewest choices first), so an answer exists from the first
 second; if CP-SAT finds nothing in time the greedy answer is used and marked. Deterministic: a fixed seed, a
-deterministic time limit and interleaved (deterministic) parallel search, so the same model always gives the same
-answer, whatever the number of cores. Workers = the cores the server has (Render Starter: 1), never more than 8.
+deterministic time limit, every input in a stable order and a FIXED number of worker threads (SOLVER_WORKERS, default
+1) — never the machine's core count — so the laptop, the tests and Render give the same answer for the same data. More
+threads (interleaved, still deterministic) buy little on a fraction of a CPU and cost memory: H3 measured 8 threads at
+~490 MB for 200 new students (Render has 512 MB) and no better answer within the same time.
+A wall-clock limit stays as a safety net; when it (and not the deterministic limit) stops a pass, the result says so.
 """
 import os
 import time
@@ -24,21 +28,24 @@ from ortools.sat.python import cp_model
 from app.engine_v2.solver.model import MonthModel
 
 SPLIT = {"fair": 0.6, "strict": 0.1, "cost": 0.3}
-DET_PER_SECOND = 0.5          # deterministic seconds per second of the time limit (H3, measured: 0.2 stopped short of the best
-                              # answer on the 7 PM test; 0.5 reaches it — RESULTS.md H3)
+DET_PER_SECOND = 0.2          # deterministic seconds per second of the time limit (MKCA's measured value; H3 2026-11-24: 0.5 let a
+                              # medium month run ~26 s of wall time for a 10 s limit; the date-by-date second answer in
+                              # place.py now covers what the longer search bought — RESULTS.md H3)
 DET_PER_SECOND_LARGE = 0.02
 FAIR_BONUS = 1000
 WEEK_PAIRS = [("Monday", "Tuesday"), ("Tuesday", "Wednesday"), ("Wednesday", "Thursday"), ("Thursday", "Friday"), ("Friday", "Saturday")]
 LARGE = 3000
 
 
-def _workers(large: bool) -> int:
+def solver_workers() -> int:
+    """Worker threads: SOLVER_WORKERS (1-8, default 1). Never derived from the machine (a container on Render reports
+    the host's cores, not its 0.1-0.5 CPU share), so the answer depends on this setting only."""
+    raw = os.environ.get("SOLVER_WORKERS") or os.environ.get("SOLVER_MAX_WORKERS") or "1"
     try:
-        n = len(os.sched_getaffinity(0))  # the cores this process may use (Render: the plan's)
-    except AttributeError:
-        n = os.cpu_count() or 1
-    cap = int(os.environ.get("SOLVER_MAX_WORKERS", "4" if large else "8"))
-    return max(1, min(cap, n))
+        n = int(raw)
+    except ValueError:
+        n = 1
+    return max(1, min(8, n))
 
 
 @dataclass
@@ -49,6 +56,7 @@ class SolveResult:
     passes: List[Dict] = field(default_factory=list)
     status: str = "none"                                            # optimal | feasible | greedy | none
     seconds: float = 0.0
+    deterministic: bool = True                                      # False when the wall-clock safety limit stopped a pass
 
 
 def _status(code) -> str:
@@ -78,7 +86,7 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
         key = (sess.coach, sess.weekday)
         if day_new[key] >= mm.coach_day_cap.get(key, 0):
             return False
-        return all(abs(t - sess.start) >= 60 for t in busy[key])
+        return all(abs(t - sess.start) >= mm.duration for t in busy[key])
 
     for s in sorted(students, key=lambda s: (len(mm.by_student[s.idx]), s.idx)):
         oids = [oi for oi in mm.by_student[s.idx] if usable(oi)]
@@ -192,7 +200,7 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         by_coach_day[(sessions[si].coach, sessions[si].weekday)].append(si)
     for (coach, wd), sids in sorted(by_coach_day.items()):
         for t in sorted({sessions[i].start for i in sids}):
-            clique = [opens[i] for i in sids if t <= sessions[i].start < t + 60]
+            clique = [opens[i] for i in sids if t <= sessions[i].start < t + mm.duration]
             if len(clique) > 1:
                 m.add_at_most_one(clique)
         cap = mm.coach_day_cap.get((coach, wd))
@@ -215,6 +223,8 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
     steps_all: List = []
     steps_w: List[int] = []
     strict_steps: List = []
+    apart_vars: List = []
+    apart_coef: List[int] = []
     delivered: Dict[int, List] = {}
     for s in students:
         oids = mm.by_student[s.idx]
@@ -260,9 +270,13 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         for i in oids:
             o = options[i]
             cost(u[i], o.cost * len(o.dates))
+            if o.level_rank:
+                apart_vars.append(u[i])
+                apart_coef.append(len(o.dates))
 
     fair = WSum(steps_all, steps_w)
     strict_total = Sum(strict_steps) if strict_steps else None
+    apart_total = WSum(apart_vars, apart_coef) if apart_vars else None
     cost_expr = WSum(c_vars, c_coef) if c_vars else None
     large = len(options) > LARGE
 
@@ -284,19 +298,26 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         setattr(solver.parameters, k, v)
     have = False
 
+    n_workers = solver_workers()
+
     def run(name: str, share: float, maximize: bool, expr, parallel: bool):
         nonlocal have
         if expr is None:
             return None
         m.clear_objective()
         (m.maximize if maximize else m.minimize)(expr)
-        workers = _workers(large) if parallel else 1
+        workers = n_workers if parallel else 1
         solver.parameters.num_workers = workers
         solver.parameters.interleave_search = workers > 1
+        if workers > 1:
+            solver.parameters.interleave_batch_size = workers
         solver.parameters.max_deterministic_time = max(0.02, time_limit * (DET_PER_SECOND_LARGE if large else DET_PER_SECOND) * share)
         t = time.perf_counter()
         st = _status(solver.solve(m))
         info = {"pass": name, "status": st, "seconds": round(time.perf_counter() - t, 2), "workers": workers}
+        if solver.wall_time >= 0.97 * solver.parameters.max_time_in_seconds:
+            info["safety_stop"] = True  # the clock, not the deterministic limit, ended this pass
+            res.deterministic = False
         res.passes.append(info)
         if st == "none":
             return None
@@ -313,6 +334,10 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
             v2 = run("strict-time students", SPLIT["strict"], True, strict_total, not large)
             if v2 is not None:
                 m.add(strict_total >= v2)
+        if apart_total is not None:
+            v3 = run("fewest one-level-apart classes (Mixed)", SPLIT["strict"], False, apart_total, not large)
+            if v3 is not None:
+                m.add(apart_total <= v3)
         if run("lowest cost", SPLIT["cost"], False, cost_expr, not large) is None and cost_expr is not None:
             have = False
             m.clear_objective()

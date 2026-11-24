@@ -58,14 +58,25 @@ class EngineQueueManager:
         self._task_queue = queue.Queue()
         self._tasks: Dict[str, EngineTask] = {}
         self._handlers: Dict[str, Callable] = {}
+        # Task types that change nothing the pages read (Group H, H3: Engine v2's shadow comparison): no "schedule
+        # changed" event after them, so no page reloads and no cached schedule or plan is thrown away
+        self._quiet_types: set = set()
         self._worker_thread = threading.Thread(target=self._worker_loop, daemon=True)
         self._is_running = True
         self._current_task: Optional[EngineTask] = None
         self._worker_thread.start()
 
-    def register_handler(self, task_type: str, handler: Callable[[Dict[str, Any]], Dict[str, Any]]):
-        """Registers a callable execution handler for a specific task type."""
+    def register_handler(self, task_type: str, handler: Callable[[Dict[str, Any]], Dict[str, Any]], emits_change: bool = True):
+        """Registers a callable execution handler for a specific task type (emits_change=False: a read-only task)."""
         self._handlers[task_type] = handler
+        if emits_change:
+            self._quiet_types.discard(task_type)
+        else:
+            self._quiet_types.add(task_type)
+
+    def is_idle(self) -> bool:
+        """Nothing running and nothing waiting (background work only starts then)."""
+        return self._current_task is None and self._task_queue.qsize() == 0
 
     def enqueue_task(self, task_type: str, payload: Dict[str, Any]) -> EngineTask:
         """
@@ -134,11 +145,12 @@ class EngineQueueManager:
                 self._current_task = None
                 self._task_queue.task_done()
 
-                # Automatically push SSE update to all connected frontend pages
+                # Automatically push SSE update to all connected frontend pages (not after a read-only task)
                 try:
-                    from app.engine.effective_schedule_service import ScheduleEventBus
-                    month = task.payload.get("month", "2026-10")
-                    ScheduleEventBus.emit_change(month)
+                    if task.task_type not in self._quiet_types:
+                        from app.engine.effective_schedule_service import ScheduleEventBus
+                        month = task.payload.get("month", "2026-10")
+                        ScheduleEventBus.emit_change(month)
                 except Exception as sse_err:
                     logger.warning(f"Could not emit SSE for completed task {task.task_id}: {sse_err}")
 

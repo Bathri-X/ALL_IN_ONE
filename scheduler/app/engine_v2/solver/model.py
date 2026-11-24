@@ -8,7 +8,9 @@ inside the solver, so no candidate routine is ever cut off. Every option here al
 student (the same checks today's placer uses); the solver only decides who sits where.
 
 Clevermate's rules (they win over MKCA's): batch sizes and types, levels, isolated levels and Straight / Mixed mode from
-Academy Configuration (through join_compatibility and the config); coach hours, caps and priority from the accounts;
+Academy Configuration (through join_compatibility and the config). Mixed is the admin's choice for the build ("one level
+apart only when nothing else fits", the Build dialog): one level apart is then open to every student, after every
+exact-level answer (a pass of its own in cpsat.py); Straight never mixes. Coach hours, caps and priority from the accounts;
 **no regular class is planned on a Sunday** (owner, Q78: Sundays are tournaments; a Sunday class is made by hand); no
 class on a break day, a coach's leave, an academy holiday (already out of the dates), before the start date or in the
 past; a confirmed strict time = the 1st choice only; a confirmed temporary change takes its dates out of the weekly
@@ -35,7 +37,7 @@ TYPE_ORDER = {"G": 0, "L": 1, "I": 2}
 # Costs per class (positive = avoided). The labels and owner-editable values live in the engine policy (H2).
 DEFAULT_COSTS = {
     "rank_1st": 0, "rank_2nd": 10, "rank_3rd": 25, "rank_other": 40,
-    "join": -60, "new_class": 60, "one_level_apart": 120, "coach_rank_step": 3, "pref_miss": 6,
+    "join": -60, "new_class": 60, "one_level_apart": 120, "not_wished_coach": 15, "coach_rank_step": 3, "pref_miss": 6,
     "one_student_class": 40, "group_under_min": 20, "above_monthly_target": 2, "two_days_in_a_row": 4,
     "extra_weekly_slot": 30, "routine_continuity": -15, "preferred_day_miss": 5, "coach_preferred_miss": 8,
 }
@@ -124,13 +126,28 @@ class MonthModel:
     costs: Dict[str, int]
     weeks: int
     notes: List[str] = field(default_factory=list)
+    mixed: bool = False                         # Mixed build: one level apart allowed when nothing else fits
+    duration: int = 60                          # class length in minutes (Academy Configuration)
+
+
+def level_mixing_of(config: Any) -> bool:
+    """True for a Mixed build (the Build dialog's choice, or Academy Configuration's default)."""
+    return str(getattr(config, "level_mixing", "straight") or "straight").strip().lower() == "mixed"
 
 
 def _student_key(s: StudentIn) -> tuple:
-    """Stable order from what the student is, not who: shuffling the input never changes the model."""
-    sig = tuple((wd, len(s.dates_by_wd.get(wd, [])), tuple(s.starts_by_wd.get(wd, []))) for wd in WEEKDAYS)
+    """
+    Stable order from what the student is, not who: everything the model reads about the student comes first (dates
+    and starts per weekday, strictness, ranked times, count, day wishes, day preference texts, preferred coach,
+    temporary changes), so shuffling or renumbering never reorders different students; the ID only breaks the tie
+    between students whose inputs are identical (and who are therefore interchangeable).
+    """
+    sig = tuple((wd, tuple(s.dates_by_wd.get(wd, [])), tuple(s.starts_by_wd.get(wd, []))) for wd in WEEKDAYS)
+    day_prefs = tuple(str(s.model.get_day_preference(wd) or "") for wd in PLAN_DAYS)
+    extra = tuple(sorted((d, tuple(v)) for d, v in s.extra_dates.items()))
     return (TYPE_ORDER.get(s.btype, 3), s.lnum, 0 if s.strict else 1, sig, tuple(s.ranked), s.quota,
-            tuple(sorted(s.preferred_days)), str(getattr(s.model, "start_date", "") or ""), s.sid)
+            tuple(sorted(s.preferred_days)), 1 if s.avoid_back_to_back else 0, day_prefs,
+            str(getattr(s.model, "preferred_coach", "") or ""), extra, str(getattr(s.model, "start_date", "") or ""), s.sid)
 
 
 def _cap_for(rules: NewPlacementCoachRules, coach: str, weekday: str, start: int) -> int:
@@ -161,6 +178,8 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     from app.engine_v2.prefs.models import to_minutes
     costs = {**DEFAULT_COSTS, **(costs or {})}
     level_apart_ok = set(level_apart_ok or ())
+    mixed = level_mixing_of(config)
+    duration = int(getattr(state, "duration", 60) or 60)
     dates = sorted(target_dates)
     today_iso = today.isoformat() if today else ""
     iso = [d.isoformat() for d in dates]
@@ -328,13 +347,13 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                     if comp is None:
                         continue
                     if comp == "adjacent":
-                        if s.sid not in level_apart_ok:
+                        if not (mixed or s.sid in level_apart_ok):
                             continue
                         level_rank = 1
                     my_dates.append(d)
             if not my_dates:
                 continue
-            cost, parts = _option_cost(s, sess, level_rank, rules, costs)
+            cost, parts = _option_cost(s, sess, level_rank, rules, costs, duration)
             o = Option(idx=len(options), s=s.idx, sess=sess.idx, dates=my_dates, level_rank=level_rank, cost=cost, parts=parts)
             options.append(o)
             by_student[s.idx].append(o.idx)
@@ -378,7 +397,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     used = {o.sess for o in options}
     mm = MonthModel(students=sins, sessions=sessions, options=options, by_student=dict(by_student), by_session=dict(by_session),
                     coach_day_cap=coach_day_cap, coach_month_max=coach_month_max, coach_month_now=coach_month_now, costs=costs,
-                    weeks=weeks, notes=notes)
+                    weeks=weeks, notes=notes, mixed=mixed, duration=duration)
     mm.notes.append(f"{len(active)} students to place, {sum(1 for x in sessions if x.kind == 'join')} existing weekly classes, "
                     f"{sum(1 for x in sessions if x.kind == 'new' and x.idx in used)} possible new weekly classes, {len(options)} options")
     return mm
@@ -389,14 +408,15 @@ def _min_size(bt: str, config: Any) -> int:
     return int(getattr(b, "min_capacity", 0) or 0) if b is not None else 0
 
 
-def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlacementCoachRules, costs: Dict[str, int]):
+def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlacementCoachRules, costs: Dict[str, int],
+                 duration: int = 60):
     parts: Dict[str, int] = {}
     if s.ranked and not s.strict:
         rank = s.ranked.index(sess.start) if sess.start in s.ranked else 3
         key = ("rank_1st", "rank_2nd", "rank_3rd", "rank_other")[rank]
         parts["time_choice"] = int(round(costs[key] * s.rank_weight))
     pref = s.model.get_day_preference(sess.weekday)
-    slot = f"{format_minutes_to_slot_time(sess.start)} – {format_minutes_to_slot_time(sess.start + 60)}"
+    slot = f"{format_minutes_to_slot_time(sess.start)} – {format_minutes_to_slot_time(sess.start + duration)}"
     if pref and not is_slot_in_preference(slot, pref):
         parts["outside_day_preference"] = costs["pref_miss"]
     if s.preferred_days and sess.weekday not in s.preferred_days:

@@ -285,3 +285,91 @@ H1b switched off (as H1 recorded).
 - 2026-11-23 · I1 / Q83 (Netlify is tight) · heartbeats straight to Supabase: no sign-in lookups and no web function. Timer row
   90 → 43 MB a month; **month total 1.79 GB** (twice the usage: 3.58 GB); ~1,800 extra Netlify calls a month instead of ~69,000.
 - 2026-11-23 · I3a Student Profile · straight to Supabase (no web function): 430 opens a day x 20.2 KB (busy student, worst case) + 100 month changes x 9.7 KB = 292 MB a month. **Month total 2.08 GB** (twice the usage: 4.15 GB).
+
+---
+
+## H3 — Engine v2 (CP-SAT) in shadow mode · 2026-11-24
+
+### How it was measured
+`python -m bench.bench_v1 --engine v1|v2 --sections synthetic --sizes 200,500,1000 [--no-sunday] [--cpus 0.5|0.1 --mem-mb 512]`
+— every case in its own process, **pinned to one core**; `--cpus` / `--mem-mb` add a Windows job object with a hard CPU
+share and a 512 MB memory limit (Render Starter 0.5 CPU, the free plan 0.1 CPU; both 512 MB). Made-up academies only
+(`synthetic_academy`, seed 7, 30 coaches; "Student 1", "COACH01"). The 7 PM test is `golden_synth.py`-style: a made-up
+academy with 2 coaches and flexible (6–9 PM) + 7 PM-only Group students, run in both registration orders. **Owner,
+2026-11-24: the live data has deliberately built problem cases, so the engine is not tuned on it**; the H0-style runs on
+a data copy made earlier the same day are kept at the end as information, and the copy was deleted.
+"Rule-equal" (`--no-sunday`): today's engine still plans regular Sunday classes, Engine v2 never does (Q78), so for a fair
+comparison both get students without Sunday times.
+
+### 1. Made-up academies, one core, v1 and v2 back to back (`--sections synthetic`, seed 7, 30 coaches)
+| Students | Engine | Classes placed | All their classes | No class | One-student G / S | Rule breaks | Seconds | Peak in use |
+|---|---|---|---|---|---|---|---|---|
+| 200 | v1 | 2,373 / 2,400 (98.9 %) | 192 | 0 | 415 | 0 | 28.4 | 82 MB |
+| 200 | **v2** | **2,400 / 2,400 (100 %)** | **200** | 0 | 403 | 0 | **2.8** | 199 MB |
+| 200, IDs reversed | v1 | 2,358 (98.2 %) — 6 students get another count | 192 | 1 | 501 | 0 | 28.9 | |
+| 200, IDs reversed | **v2** | 2,400 — **every student the same count** | 200 | 0 | 403 | 0 | 2.8 | |
+| 200, rule-equal (no Sunday times) | v1 | 2,337 (97.4 %); reversed 2,349 | 189 | 0 | 369 | 0 | 26.5 | |
+| 200, rule-equal | **v2** | **2,400**; reversed 2,400 | 200 | 0 | 403 | 0 | 2.8 | |
+| 500 | v1 | 5,109 / 6,000 (85.2 %) | 391 | 38 | 509 | 0 | 74.9 | 88 MB |
+| 500 | v2 | 5,062 (84.4 %) | 311 | **11** | 240 | 0 | **8.5** | 265 MB |
+| 1,000 | v1 | 8,054 / 12,000 (67.1 %) | 613 | 262 | 554 | 0 | 160.4 | 92 MB |
+| 1,000 | v2 | **8,214 (68.5 %)** | 449 | **169** | 82 | 0 | **22.4** | 392 MB |
+
+"IDs reversed" renumbers the same students so today's tie-break (student ID) runs the other way. v2's classes can differ
+only between students whose every input is identical (they are interchangeable); every student's count stays the same.
+500 and 1,000 are deliberately short of coaches: v2 leaves far fewer students with no class (the next seat goes to whoever
+is furthest behind), v1 fills some students completely and gives others nothing. **Known limit:** in such big months the
+solver gets a short search and its quick first answer decides most of the result (an earlier run of the same made-up 500
+students with an earlier stable order gave 5,245 classes) — a fairer first answer is H7's work (capacity / final speed).
+
+### 2. Golden hour (Q65: 7 PM), made-up academy — `python -m bench.golden_synthetic [--confirmed]`
+2 coaches, Mon–Sat 6–9 PM, Group classes of up to 8, 12 classes each; 7 PM seats are scarce on purpose.
+| Students | Engine | Flexible first | 7 PM-only first |
+|---|---|---|---|
+| 60 flexible + 30 7 PM-only | v1 | flexible 720 / 720 · **7 PM-only 155 / 360** (9 of 30 full) | 720 / 720 · 360 / 360 |
+| 60 + 30 | **v2** | **720 / 720 · 360 / 360** (all at 7 PM) | **720 / 720 · 360 / 360** |
+| 48 + 24 | v1 | 576 / 576 · **215 / 288** | 576 / 576 · 288 / 288 |
+| 48 + 24 | **v2** | **576 / 576 · 288 / 288** | **576 / 576 · 288 / 288** |
+The same with the 7 PM-only students confirmed as "strict" (`--confirmed`). v2 gives the same answer in both orders and
+equals v1's luckiest order (the H0 bar). v2 2.4–2.9 s, v1 1.4–1.9 s per run.
+
+### 3. Like Render (`--cpus`, one core limited by a Windows job object) — v2
+| Students | One core | Starter (0.5 CPU) | Free plan (0.1 CPU) | Same answer? |
+|---|---|---|---|---|
+| 200 | 2.8 s | **4.7 s** (target < 10 s ✅) | 32 s | yes, identical classes |
+| 500 | 8.5 s | 15.9 s | — | yes |
+| 1,000 | 22.4 s | **42 s** (target < 60 s ✅) | 4.4 min | yes |
+| v1, 200 (for comparison) | 28.4 s | 55 s | — | |
+Memory: the peak **in use** (what a Linux container counts) is ~175–200 MB for 200 new students and ~370–390 MB for
+1,000 with 1 solver thread; 8 threads needed ~490 MB for 200. A 512 MB memory cap could not be emulated on Windows:
+Windows counts *committed* memory and this Python process commits ~420 MB before any work (94 MB in use), so the cap
+fails there for reasons a Linux container does not have (`bench/_common.py` notes it).
+
+### 4. What changed in the solver (all in `scheduler/app/engine_v2/`)
+| Change | Effect (measured) |
+|---|---|
+| Fixed solver threads (`SOLVER_WORKERS` = 1) instead of the machine's cores | the same answer on every machine; 8 threads: ~490 MB and no better answer |
+| Rescue: a short student tries another main coach on free seats | 200 made-up students: 2,367 → 2,400 classes, 186 → 200 students full |
+| Coach checks worked out once per build | 1,000 students 68.6 s → 22–23 s, identical answers |
+| Search budget 0.5 → 0.2 deterministic s per s (MKCA's value) | with 0.5 a medium month took ~26 s for a 10 s limit |
+| Second, date-by-date answer for small and medium months, the better one kept | never worse than today's method in a fair order; skipped for big months |
+| Mixed = one level apart only when nothing else fits (own pass); the academy's class length | Clevermate's rules, tests |
+| Comparisons stored quietly; the compare task announces nothing | a comparison empties no cache and reloads no page (tests) |
+
+### 5. Information only: runs on a data copy, earlier the same day (before the owner's instruction; earlier code)
+The live data has deliberately built problem cases (owner, 2026-11-24), so these runs were not used to tune anything.
+January 2027 build: v1 2,315 / 2,376 (97.4 %), v2 2,303 (96.9 %). Every student placed as new: v1 2,315 (of which **168
+regular Sunday classes**, which v2 never plans, Q78), v2 2,181 — on the same rules (no Sunday) v1 2,192 = every student's
+best possible, v2 2,181 → the gap that led to the second answer above (with it: 2,192). The copy was deleted.
+
+### 6. Targets of 07 §2 after H3
+| Target | Result | Met? |
+|---|---|:-:|
+| Month build, 200 students < 10 s, same answer every time | 2.8 s one core, 4.7 s Starter-like, 32 s free-like; identical answers twice, in any order and at any CPU speed | ✅ on Starter, ❌ on the free plan |
+| Month build, 1,000 students < 60 s (queued) | 22 s one core, 42 s Starter-like | ✅ on Starter |
+| Same answer in any registration order | yes (property tests, 7 PM test, IDs reversed) | ✅ |
+| Zero hard-rule breaks | rule book + today's validator on every placement, every test and run: 0 | ✅ |
+| Better KPIs than v1 on the same data | 200: 100 % vs 98.9 %; 1,000: more classes and 93 fewer students with none; 500: 47 fewer classes but 27 fewer students with none | ⚠️ (big months: H7) |
+
+### Progress log
+- 2026-11-24 · H3 · v2 200 made-up students 2.8 s (v1 28.4 s), 100 % placed; 7 PM test identical in both orders and as good as v1's luckiest order; Starter-like 200 in 4.7 s, 1,000 in 42 s; free-plan-like 32 s / 4.4 min.

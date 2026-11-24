@@ -2,6 +2,95 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H3 (Engine v2: the CP-SAT solver in shadow mode) · 2026-11-24 · **waiting for the owner** (1 migration + deploy)
+
+> Plan: `docs/features/07_engine_v2.md` §5 H3 · numbers: **`scheduler/bench/RESULTS.md` → "H3"** · Model: Opus 5.5 · max (as the
+> table says). The draft H3 code from 2026-11-22 was checked line by line, fixed and finished. **Owner (2026-11-24): the live
+> data has deliberately built problem cases — the engine is not tuned to them**; checks use made-up academies and the tests
+> (a data copy made earlier that day was deleted). **Nothing changes for you until you switch Engine version to Shadow.**
+
+**What it does**
+1. **Engine v2 plans a month for everyone at once** (Google OR-Tools CP-SAT), not one student after another: the next seat
+   goes to whoever is furthest behind, never by registration order (Q76); the same data gives the same answer twice and in
+   any order; every placement is re-checked with the rule book (zero hard-rule breaks); no regular Sunday class (Q78);
+   Straight never mixes levels, Mixed mixes one level apart only when nothing else fits.
+2. **Shadow mode.** Settings → Engine rules → Engine version → **Shadow**: today's engine (v1) keeps building every month. After
+   each build, and after each change to a built draft month, v2 works the same month out beside it and **applies nothing**.
+3. **Compare v1 and v2** (Settings → Engine rules): both engines' numbers side by side with the change, and v2's plan as a
+   change set — who would get a different schedule (classes before → after, both timetables in words, why, up to 2
+   alternatives) and the WhatsApp texts for parents and coaches (Copy buttons).
+4. **Apply** (the adapter) is built and tested but **switched off until the switch-over check (H8, Q67)**, with Engine
+   version "v2": it rebuilds a draft month with v2 and saves it only if it is exactly the plan you saw; never a published
+   month; audited.
+
+**Found and fixed in the draft** (each has a test)
+| What | Why it mattered | Now |
+|---|---|---|
+| A comparison emptied every engine cache and told every open page to reload | egress and slow pages after every comparison | comparisons are written "quietly" and the queue's compare task announces nothing |
+| Solver threads = the machine's cores | Render reports the host's cores; 8 threads used ~490 MB of the 512 MB; answers differed between machines | fixed setting `SOLVER_WORKERS` = 1: the same answer on every machine |
+| Mixed builds never mixed (it waited for a per-student OK nobody can give) | a Mixed build placed fewer students than today's engine | Mixed = one level apart only when nothing else fits, for the whole build |
+| 60-minute classes assumed | wrong coach overlaps for other class lengths | the academy's class length |
+| Students short after the weekly routines stayed short | 14 of 200 made-up students | a rescue step (another main coach, free seats only) and, for small and medium months, a second date-by-date answer — the better one is kept |
+| The search budget could take ~26 s for a 10 s limit | slow builds | MKCA's measured budget |
+| Coach checks re-worked millions of times | 1,000 students took 68.6 s | worked out once per build: 22 s, same answers |
+
+**Files** — engine: `app/engine_v2/solver/{model,cpsat,place}.py`, `app/engine_v2/{proposal.py (new), explain/explain.py
+(new), shadow.py, api.py}`, `app/engine/engine_queue.py` (read-only tasks), `app/routers/schedule.py` (engine version on every
+build, proposal id, build mode), `app/storage/{database.py (quiet writes, comparison store, cached policy), pg_compat.py}`,
+`render.yaml` (`SOLVER_WORKERS`). Bench: `bench/_common.py` (Render-like CPU limit), `bench/bench_v1.py` (`--cpus`,
+`--no-sunday`). Web: migration `supabase/migrations/20261207000000_engine_v2_proposals.sql` (new), `shared/features.ts`
+(`ENGINE_V2_SHADOW` on, `ENGINE_V2_APPLY` off), `server/routes/enginePrefs.ts` (5 comparison routes, Settings PIN),
+`server/routes/schedule.ts`, `src/features/settings/EnginePolicySettings.tsx`. Tests: `scheduler/tests/test_h3_solver.py`
+(18), `web/scripts/db/engineShadow.test.ts` (new, 2). Docs: this section, RESULTS.md, 07 §5 H3, DECISIONS (13), OPEN_QUESTIONS
+(Q85, Q86), FEATURE_MAP I1 / I4, DEPLOYMENT §2, SECURITY_MATRIX, ENGINE_V2_PROMPT log.
+
+**Numbers** (made-up academies, one laptop core; "Starter" / "free" = the same core limited to Render's 0.5 / 0.1 CPU;
+`scheduler/bench/RESULTS.md` → "H3")
+| What | Today's engine (v1) | Engine v2 |
+|---|---|---|
+| 200 new students: classes placed · time | 98.9 % · 28 s | **100 % · 2.8 s** (Starter 4.7 s, free 32 s) |
+| The same 200, IDs renumbered | 6 students get another count | every student the same count |
+| 7 PM test (60 flexible + 30 7 PM-only, 2 coaches) | 7 PM-only students get 155 or 360 of 360, by who registered first | **360 of 360 in both orders** |
+| 1,000 new students (too few coaches on purpose) | 67.1 % · 160 s · 262 with no class | **68.5 % · 22 s** (Starter 42 s) · 169 with no class |
+| 500 new students (too few coaches on purpose) | 85.2 % · 75 s · 38 with no class | 84.4 % · 8.5 s · 11 with no class |
+| Hard-rule breaks | 0 | 0 (rule book + today's validator on every placement) |
+| Memory in use, 200 / 1,000 new students | 82 / 92 MB | ~200 / ~390 MB (Render has 512 MB) |
+
+Known limit: in very big months with too few coaches v2 leaves far fewer students without a class but does not always
+place more classes in total (500: 47 fewer); its quick first answer decides most of such a month — H7's work.
+
+**Tests** — scheduler pytest ****395 passed + 1 skipped** (was 383 + 1; +12)** (18 in `test_h3_solver.py`: random academies 5–60 students + a 300-student one with
+zero rule breaks by the rule book and today's validator, the same answer twice and after shuffling students and coaches,
+one class a day, never above the count, a reason for every short student; at least today's engine on the same rules; the
+7 PM test identical in both orders; Mixed / Straight; the answer independent of the core count; the second answer follows
+every rule and wins only when better; v1 stays the default; shadow applies nothing, moves no cache and reloads no page;
+Apply only while it is still the proposal, never a published month; comparisons small to read and pruned; shadow after a
+change to a built draft month) · `npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline`: security 43 / 43, unit 47 / 47, database **217 / 217** (+2) ·
+**not run**: the live security suite (it writes test accounts to the live project) and `check:integrity` (it reads the live
+project and compares the deployed engine, which is suspended).
+
+**What I checked in the running app** — the engine through its HTTP API (FastAPI test client) on made-up data: build with
+v1 / v2, Compare (both engines, the proposal, the list and one run), Apply on unchanged data, refused after a change and in
+a published month, the quiet compare task, pruning, the background compare after a change; the web routes through the
+type-check, the offline security registry and the security matrix (anonymous and coaches refused; Admins behind the Settings
+PIN). **Not in a browser**: the hosting is suspended and the screen needs the migration on the live project.
+
+**What you need to do**
+1. Apply the migration: `cd web && npm run db:migrate` (adds `20261207000000_engine_v2_proposals.sql`; additive) — or tell
+   me "run the migration".
+2. When Render and Netlify are back: deploy the engine **first**, then the web app.
+3. Click: Settings (PIN) → Engine rules → **Engine version → Shadow** → Save. Then **Compare v1 and v2** → pick next month →
+   **Compare now**: the numbers of both engines and, below, who would get a different schedule and why, with Copy buttons
+   for the messages. Nothing in the schedule changes. Switch back to v1 any time.
+
+**Questions** — answered 2026-11-24: Q85 yes (Apply and Engine version "v2" switched on, `ENGINE_V2_APPLY`); Q86 no plan change
+for now ("just focus on building").
+
+**Still open from earlier** — CMG1001's 3 planned classes (your instruction "release them, keep only the quota") are done
+through the app's normal change flow once the engine runs again (Render is suspended).
+
+**Next:** switch to **Opus 5.5 · high**, then send `Group H: do phase H4` (golden hour, waiting lists, swaps).
+
 ## Group I — part I4 (performance timeline) · 2026-11-24 · **waiting for the owner** (1 migration; Group I is complete)
 
 > Plan: `docs/features/08_student_profile_and_syllabus.md` "Performance timeline". Model: Sonnet 5.5 · medium (as the table says). Local PGlite only.

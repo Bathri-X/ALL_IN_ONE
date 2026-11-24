@@ -46,6 +46,13 @@ The two old sites keep running untouched until go-live. Never point anything at 
   build time, and the web app sends a wake-up call the moment a staff member signs in.
 - The web app shows "Scheduler is waking up…" and retries if it ever is asleep.
 - Health: `GET /api/health` (open). Everything else needs `Authorization: Bearer <SCHEDULER_TOKEN>`.
+- **Engine v2 (Group H, H3).** `SOLVER_WORKERS` (default 1, `render.yaml` sets it) = the solver's threads. The answer
+  depends on this number only, never on the machine, so leave it at 1 unless you move to a plan with more CPU (then the
+  answer may differ once from the 1-thread answer). Measured (memory in use, the figure a Linux container counts): a
+  v2 build of 200 new students ~175 MB, 1,000 new students ~370 MB with 1 thread; 8 threads needed ~490 MB for 200. The
+  engine's own caches come on top, so a single build placing ~1,000 brand-new students would leave little of the 512 MB;
+  a normal month places a few dozen. Migration `20261207000000_engine_v2_proposals.sql` adds the proposal column and lets
+  the engine prune old comparisons — apply it (`cd web && npm run db:migrate`) **before** deploying this engine.
 
 ## 3. Web (Netlify)
 

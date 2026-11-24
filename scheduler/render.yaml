@@ -21,3 +21,7 @@ services:
       # Ping our own /api/health every 10 minutes so the free plan never sleeps (must stay under 15).
       - key: KEEP_AWAKE_MINUTES
         value: 10
+      # Engine v2 (Group H, H3): solver threads. The answer depends on this number only (never on the machine), and
+      # 1 fits the plan's CPU share and 512 MB (8 threads measured ~490 MB for 200 new students, no better answer).
+      - key: SOLVER_WORKERS
+        value: 1

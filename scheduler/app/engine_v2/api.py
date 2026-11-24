@@ -1,10 +1,11 @@
 """
-Engine v2 endpoints of phase H2 (read-only). The web server calls them with the service token; it saves, audits and
-refuses coaches (web/server/routes/enginePrefs.ts).
+Engine v2 endpoints (phases H2, H3). The web server calls them with the service token; it saves, audits and refuses
+coaches (web/server/routes/enginePrefs.ts).
 
   GET  /api/v2/rules                  the rule book in plain words
   POST /api/v2/rules/check            the rule book's verdict on one class as it would be after adding students
   POST /api/v2/prefs/infer            inferred preference records for students without a confirmed one (nothing saved)
+  GET  /api/v2/shadow/{month}[/runs/{id}]  shadow comparisons v1 vs v2 and v2's proposal (H3; nothing applied)
 """
 from typing import Any, Dict, List, Optional
 
@@ -121,22 +122,57 @@ def load_policy():
 
 
 # ─── Shadow mode (Group H, H3) ───
+# GET  /api/v2/shadow/{month}                 the newest comparisons (numbers only, small)
+# GET  /api/v2/shadow/{month}/runs/{run_id}   one comparison with its proposal (the change set in plain words)
+# Tasks: "shadow_run" (compare now; read-only: no page reloads, no cache thrown away) and "shadow_apply" (the adapter:
+# v2's build saved only when it is still exactly the proposal; a published month never). The web server checks the
+# Settings PIN, refuses coaches and audits.
+
+_MONTH_RE = r"^\d{4}-(0[1-9]|1[0-2])$"
+
+
+def _month_ok(month: str) -> str:
+    import re
+    if not re.match(_MONTH_RE, month or ""):
+        raise HTTPException(status_code=400, detail="Month must be YYYY-MM.")
+    return month
+
 
 @router.get("/api/v2/shadow/{month}")
 def shadow_api(month: str):
-    import re
     from app.engine_v2.shadow import list_shadow, running
-    if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", month or ""):
-        raise HTTPException(status_code=400, detail="Month must be YYYY-MM.")
+    _month_ok(month)
     return {"month": month, "running": running(month), "runs": list_shadow(month)}
+
+
+@router.get("/api/v2/shadow/{month}/runs/{run_id}")
+def shadow_run_api(month: str, run_id: int):
+    from app.engine_v2.shadow import get_shadow_run
+    _month_ok(month)
+    run = get_shadow_run(month, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="That comparison is no longer kept. Compare again.")
+    return {"month": month, "run": run}
 
 
 def _handle_shadow_run(payload: Dict[str, Any]) -> Dict[str, Any]:
     from app.engine_v2.shadow import compute_shadow
-    out = compute_shadow(str(payload.get("month")), payload.get("level_mixing") or None)
-    return {"month": out["month"], "v1": out["v1"], "v2": out["v2"], "changes": {k: v for k, v in out["changes"].items() if k != "examples"}}
+    out = compute_shadow(str(payload.get("month")), payload.get("level_mixing") or None, trigger=str(payload.get("trigger") or "compare"))
+    return {"month": out["month"], "run_id": out.get("run_id"), "v1": out["v1"], "v2": out["v2"], "changes": out["changes"],
+            "summary": out.get("summary"), "proposal_id": out.get("proposal_id")}
+
+
+def _handle_shadow_apply(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from app.engine_v2.shadow import ShadowError, apply_proposal
+    try:
+        return {"applied": True, **apply_proposal(str(payload.get("month")), int(payload.get("run_id")))}
+    except ShadowError as e:
+        return {"applied": False, "status": e.status, "reason": str(e)}
 
 
 def register_tasks() -> None:
     from app.engine.engine_queue import engine_queue
-    engine_queue.register_handler("shadow_run", _handle_shadow_run)
+    from app.engine_v2.shadow import register_shadow_hook
+    engine_queue.register_handler("shadow_run", _handle_shadow_run, emits_change=False)
+    engine_queue.register_handler("shadow_apply", _handle_shadow_apply)
+    register_shadow_hook()

@@ -5,6 +5,15 @@ Changes nothing: every case runs in its own child process on a THROW-AWAY copy o
     python -m bench.data_copy --env-file ../web/.env --out <outside the repo>/copy.db     (read-only on the source)
     python -m bench.bench_v1 --db <copy.db> [--sections copy,golden,synthetic,calls] [--sizes 200,500,1000]
                              [--month 2027-01] [--now 2026-11-22T09:00] [--json out.json] [--no-pin]
+                             [--engine v1|v2] [--cpus 0.5 --mem-mb 512] [--no-sunday]
+
+  --engine v2      the CP-SAT solver (Group H, H3) places the students instead of today's placer
+  --cpus / --mem-mb  each case runs like a Render instance: at most that share of a CPU and that much memory
+                   (Render Starter 0.5 CPU / 512 MB, the free plan 0.1 CPU / 512 MB; Windows job objects, _common.py).
+                   Use --cpus alone: Windows caps committed memory (~420 MB before any work), Linux counts memory in use
+                   — read memory as "peak" (in use) instead
+  --no-sunday      the students' Sunday times are dropped first: today's engine still plans regular Sunday classes,
+                   Engine v2 never does (owner, Q78: Sundays are tournaments), so this compares both on the same rules
 
 Sections
   copy       the data copy: the month build (twice: same answer?) and a rebuild placing EVERY student as new, in the
@@ -33,8 +42,8 @@ import time
 from collections import Counter, defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
-from bench._common import (COUNTER, SCHEDULER_DIR, emit, env_info, install_db_counter, measured, peak_memory_mb,
-                           pin_one_core, prepare_env, refuse_unsafe, rss_mb, throwaway_copy)
+from bench._common import (COUNTER, SCHEDULER_DIR, emit, env_info, install_db_counter, limit_like_render, measured,
+                           peak_memory_mb, pin_one_core, prepare_env, refuse_unsafe, rss_mb, throwaway_copy)
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 GOLDEN_SIZES = [(30, 15), (20, 10), (30, 15)]   # (flexible, strict) per level, as MKCA's golden test
@@ -191,6 +200,8 @@ def case_copy_rebuild(args, order: str) -> Dict[str, Any]:
     from app.models.student import StudentModel
     first, last = month_bounds(args.month)
     students = build_students(m, first, last)
+    if args.no_sunday:
+        students = drop_sundays(students)
     back: Dict[str, str] = {}
     run_students = students
     if order == "reversed":
@@ -210,6 +221,15 @@ def case_copy_rebuild(args, order: str) -> Dict[str, Any]:
     out["signature"] = _short_sig(res["scheduled_classes"])
     out["per_student"] = _per_student(res["scheduled_classes"], needed)
     out["peak_memory_mb"] = peak_memory_mb()
+    return out
+
+
+def drop_sundays(students: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The same students without Sunday times (--no-sunday: both engines on the same rule, Q78)."""
+    out = []
+    for s in students:
+        x = dict(s, availability={d: w for d, w in (s.get("availability") or {}).items() if d != "Sunday"}, sun_pref="Not Available")
+        out.append(x)
     return out
 
 
@@ -375,6 +395,8 @@ def case_synthetic(args, n: int, order: str) -> Dict[str, Any]:
     from app.models.coach import CoachModel
     from app.models.student import StudentModel
     students, coaches = synthetic_academy(n, args.coaches, cm, seed=args.seed)
+    if args.no_sunday:
+        students = drop_sundays(students)
     cfg = build_clevermate_config(cm, coaches)
     m.set_current_config(cfg)
     first, last = month_bounds(args.month)
@@ -523,6 +545,9 @@ def main():
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--engine", default="v1", choices=["v1", "v2"], help="which placer (H3: v2 = the CP-SAT solver)")
     ap.add_argument("--synthetic-build", action="store_true", help="v1 synthetic through the month build (as v2), not the bare placer")
+    ap.add_argument("--cpus", type=float, default=None, help="run each case at most on this share of a CPU (Render Starter 0.5, free 0.1)")
+    ap.add_argument("--mem-mb", type=int, default=None, help="and with at most this much memory (Render: 512)")
+    ap.add_argument("--no-sunday", action="store_true", help="drop Sunday times (both engines on the Q78 rule)")
     ap.add_argument("--case", default=None, help=argparse.SUPPRESS)
     args = ap.parse_args()
     if args.db:
@@ -530,6 +555,9 @@ def main():
 
     if args.case:  # child
         pinned = None if args.no_pin else pin_one_core()
+        limited = limit_like_render(args.cpus, args.mem_mb)
+        if limited:
+            pinned = f"{pinned or 'not pinned'}, {limited}"
         kind, *rest = args.case.split(":")
         if kind == "copy_build":
             r = case_copy_build(args)
@@ -567,6 +595,12 @@ def main():
         base += ["--db", args.db]
     if args.no_pin:
         base += ["--no-pin"]
+    if args.cpus:
+        base += ["--cpus", str(args.cpus)]
+    if args.mem_mb:
+        base += ["--mem-mb", str(args.mem_mb)]
+    if args.no_sunday:
+        base += ["--no-sunday"]
     results = []
     for c in cases:
         print(f"- {c}", flush=True)
@@ -584,7 +618,7 @@ def main():
             ra["order_check"] = {"against": b, "same_classes": ra.get("signature") == rb.get("signature"), "students_count_changed": diff}
     for r in results:
         r.pop("per_student", None)
-    out = {"bench": "v1", "run_at": datetime.datetime.now().isoformat(timespec="seconds"), "month": args.month, "now": args.now,
+    out = {"bench": args.engine, "cpus": args.cpus, "mem_mb": args.mem_mb, "no_sunday": args.no_sunday, "run_at": datetime.datetime.now().isoformat(timespec="seconds"), "month": args.month, "now": args.now,
            "machine": env_info(), "results": results}
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

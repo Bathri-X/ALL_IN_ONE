@@ -5,13 +5,14 @@
  * Behind the Settings PIN like the rest of Settings; every save is audited by the database.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Save, Wand2 } from 'lucide-react';
-import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Select, Spinner, Toggle } from '../../components/ui';
+import { Copy, Save, Wand2 } from 'lucide-react';
+import { Alert, Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, Select, Spinner, Toggle, toast } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
+import { copyToClipboard } from '../../lib/reportUtils';
 import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
 import { screenMonth } from '../../lib/scheduleMonth';
 import { monthLabel } from '../schedule/shared';
-import { ENGINE_V2_SWITCHABLE } from '../../../shared/features';
+import { ENGINE_V2_APPLY, ENGINE_V2_SHADOW } from '../../../shared/features';
 
 interface Weight { value: number; label: string }
 type Policy = Record<string, any> & { weights?: Record<string, Weight> };
@@ -28,7 +29,7 @@ const NUMBERS: [string, string, string][] = [
 export const EnginePolicySettings: React.FC = () => (
   <div className="space-y-4">
     <PolicyEditor />
-    {ENGINE_V2_SWITCHABLE && <CompareEngines />}
+    {ENGINE_V2_SHADOW && <CompareEngines />}
     <InferPrefs />
     <RuleBook />
   </div>
@@ -68,12 +69,13 @@ const PolicyEditor: React.FC = () => {
       {error && <Alert tone="danger">{error}</Alert>}
       {!draft || !defaults ? (!error && <Spinner label="Loading the policy…" />) : (
         <div className="space-y-4">
-          {ENGINE_V2_SWITCHABLE && (
-          <Field label="Engine version" htmlFor="ep-version" hint="v1 builds every month today. Shadow: v1 builds and v2 works the same month out beside it, applying nothing. v2: the new engine places new students. v1 stays one click away.">
+          {ENGINE_V2_SHADOW && (
+          <Field label="Engine version" htmlFor="ep-version"
+            hint={`v1 builds every month today. Shadow: v1 still builds; after each build and each change to a built draft month the new engine works the same month out beside it, applying nothing — see "Compare v1 and v2". ${ENGINE_V2_APPLY ? 'v2: the new engine places new students. ' : 'v2 comes with the switch-over check (engine phase H8). '}v1 stays one click away.`}>
             <Select id="ep-version" value={draft.engine_version || 'v1'} onChange={(e) => set('engine_version', e.target.value)}>
               <option value="v1">v1 — today's engine (default)</option>
               <option value="shadow">Shadow — v1 builds, v2 is compared beside it</option>
-              <option value="v2">v2 — the new engine places new students</option>
+              <option value="v2" disabled={!ENGINE_V2_APPLY}>{ENGINE_V2_APPLY ? 'v2 — the new engine places new students' : 'v2 — after the switch-over check (H8)'}</option>
             </Select>
           </Field>
           )}
@@ -138,6 +140,20 @@ const nextMonth = (m: string) => {
   return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
 };
 
+interface ProposalPerson {
+  student_id: string; name: string; classes_before: number; classes_after: number; quota?: number | null;
+  before: string; after: string; why: string; alternatives: { kind: string; text: string; why_not?: string }[];
+}
+interface Proposal {
+  proposal_id: string; summary: string; students: ProposalPerson[]; messages: { to: string; student_id?: string; coach?: string; text: string }[];
+  counts: { students: number; more: number; fewer: number; new_weekly_classes: number; moved: number }; truncated?: boolean;
+}
+
+const copyText = async (text: string) => {
+  const done = await copyToClipboard(text);
+  toast.show(done ? 'Copied.' : 'Could not copy: select the text and copy it by hand.', { tone: done ? 'success' : 'danger' });
+};
+
 const CompareEngines: React.FC = () => {
   const months = useMemo(() => {
     const now = screenMonth();
@@ -145,27 +161,46 @@ const CompareEngines: React.FC = () => {
   }, []);
   const [month, setMonth] = useState(months[1]);
   const [runs, setRuns] = useState<any[] | null>(null);
+  const [detail, setDetail] = useState<{ run_id: number; proposal: Proposal | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const [confirmBuild, setConfirmBuild] = useState(false);
-  const load = (task?: string) => apiFetch<any>(`/api/engine/shadow?month=${month}${task ? `&task=${task}` : ''}`);
+  const [showAll, setShowAll] = useState(false);
+  const [confirmApply, setConfirmApply] = useState(false);
+  const loadDetail = (runId: number) => apiFetch<any>(`/api/engine/shadow/runs/${runId}?month=${month}`)
+    .then((r) => setDetail({ run_id: runId, proposal: r.run?.proposal || null }))
+    .catch((e) => {
+      setDetail({ run_id: runId, proposal: null });
+      setError(e.message);
+    });
+  const loadList = () => apiFetch<any>(`/api/engine/shadow?month=${month}`).then((r) => {
+    setRuns(r.runs || []);
+    if (r.runs?.[0]?.run_id) void loadDetail(r.runs[0].run_id);
+    if (r.running) setNote('A comparison of this month is running in the background; open this card again in a minute.');
+  });
   useEffect(() => {
     setRuns(null);
+    setDetail(null);
     setError(null);
-    load().then((r) => setRuns(r.runs)).catch((e) => setError(e.message));
+    setNote(null);
+    setShowAll(false);
+    loadList().catch((e) => setError(e.message));
   }, [month]);
   const run = async () => {
     setBusy(true);
     setError(null);
-    setNote('Both engines are building the month (about a minute)…');
+    setNote('Both engines are building the month from the same data (up to a few minutes on the server). Nothing is saved to the schedule.');
     try {
-      const { task_id } = await apiFetch<{ task_id: string }>('/api/engine/shadow/run', { method: 'POST', body: { month } });
-      for (let i = 0; i < 80; i++) {
+      // The month's own build mode (Straight / Mixed), so both engines build it the way it was built
+      const life = await apiFetch<any>(`/api/schedule/months?from=${month}&to=${month}`).catch(() => null);
+      const mode = life?.months?.[0]?.level_mixing || undefined;
+      const { task_id } = await apiFetch<{ task_id: string }>('/api/engine/shadow/run', { method: 'POST', body: { month, ...(mode ? { mode } : {}) } });
+      for (let i = 0; i < 100; i++) {
         await new Promise((r) => setTimeout(r, 3000));
-        const r = await load(task_id);
+        const r = await apiFetch<any>(`/api/engine/shadow?month=${month}&task=${task_id}`);
         if (r.task?.status === 'completed') {
-          setRuns(r.runs);
+          setRuns(r.runs || []);
+          if (r.runs?.[0]?.run_id) await loadDetail(r.runs[0].run_id);
           setNote(null);
           return;
         }
@@ -179,13 +214,18 @@ const CompareEngines: React.FC = () => {
       setBusy(false);
     }
   };
-  const buildV2 = async () => {
-    setConfirmBuild(false);
+  const apply = async () => {
+    setConfirmApply(false);
+    if (!detail) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await apiFetch<any>('/api/schedule/build', { method: 'POST', body: { month, engine: 'v2' } });
-      setNote(r.done === false ? `Building ${monthLabel(month)} with v2 — see Schedule → Month plans.` : `${monthLabel(month)} was built with v2 (a draft: nothing is published).`);
+      let r = await apiFetch<any>('/api/engine/shadow/apply', { method: 'POST', body: { month, run_id: detail.run_id } });
+      for (let i = 0; r.done === false && i < 60; i++) {
+        await new Promise((res) => setTimeout(res, 3000));
+        r = await apiFetch<any>(`/api/engine/shadow/apply/${r.task_id}?month=${month}`);
+      }
+      setNote(r.done === false ? 'Still applying — see Schedule → Month plans in a minute.' : `${monthLabel(month)} now holds the new engine's plan (a draft: nothing is published). Build again with v1 to go back.`);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -193,40 +233,114 @@ const CompareEngines: React.FC = () => {
     }
   };
   const last = runs?.[0];
+  const prop = detail?.proposal || null;
+  const people = prop?.students || [];
+  const shown = showAll ? people : people.slice(0, 15);
+  const parentText = (sid: string) => prop?.messages.find((m) => m.to === 'parent' && m.student_id === sid)?.text;
+  const coachTexts = (prop?.messages || []).filter((m) => m.to === 'coach');
   const fmt = (v: any) => (v === null || v === undefined ? '—' : String(v));
+  const delta = (k: string) => {
+    const a = last?.v1?.[k], b = last?.v2?.[k];
+    if (typeof a !== 'number' || typeof b !== 'number' || k === 'seconds') return '';
+    const d = Math.round((b - a) * 10) / 10;
+    return d === 0 ? '' : d > 0 ? `+${d}` : String(d);
+  };
+  const applyHint = !ENGINE_V2_APPLY ? 'Applying comes with the switch-over check (engine phase H8): compare two built months first.'
+    : last?.protected ? 'This month is published, so it is never rebuilt.' : '';
   return (
     <Card>
-      <CardHeader title="Compare v1 and v2" subtitle="Both engines build the same month from the same data; nothing is saved to the schedule. A published month is replayed as it is by both." />
+      <CardHeader title="Compare v1 and v2"
+        subtitle="Both engines build the same month from the same data; nothing is saved to the schedule. v2's plan is shown as a change against today's engine. A published month is replayed as it is by both." />
       <div className="flex flex-wrap items-end gap-2 mb-3">
         <Field label="Month" htmlFor="cmp-month">
           <Select id="cmp-month" value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>
         </Field>
         <Button variant="secondary" loading={busy} onClick={run}>Compare now</Button>
-        <Button variant="ghost" disabled={busy || !last || last.protected} onClick={() => setConfirmBuild(true)}>Build {monthLabel(month)} with v2…</Button>
+        <Button variant="ghost" disabled={busy || !ENGINE_V2_APPLY || !prop || !!last?.protected} title={applyHint || undefined}
+          onClick={() => setConfirmApply(true)}>Apply this plan to {monthLabel(month)}…</Button>
       </div>
+      {applyHint && last && <p className="text-xs text-fg-muted -mt-1 mb-2">{applyHint}</p>}
       {note && <Alert tone="info" className="mb-2">{note}</Alert>}
       {error && <Alert tone="danger" className="mb-2">{error}</Alert>}
-      {!runs ? (!error && <Spinner label="Loading…" />) : !last ? <EmptyState compact title="No comparison yet" message="Press Compare now." /> : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-fg-muted"><th className="py-1 pr-3">{monthLabel(month)} · {String(last.created_at || '').replace('T', ' ')}</th><th className="pr-3 text-right">v1</th><th className="text-right">v2</th></tr>
-            </thead>
-            <tbody>
-              {KPI_ROWS.map(([k, l]) => (
-                <tr key={k} className="border-t border-border"><td className="py-1 pr-3">{l}</td><td className="pr-3 text-right tabular-nums">{fmt(last.v1?.[k])}</td><td className="text-right tabular-nums">{fmt(last.v2?.[k])}</td></tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-xs text-fg-muted mt-2">
-            v2 would place {last.changes?.students_different ?? 0} students differently ({last.changes?.students_more_classes ?? 0} with more classes, {last.changes?.students_fewer_classes ?? 0} with fewer).
-            {last.v2?.solver ? ` Solver: ${last.v2.solver.status}.` : ''} {last.protected ? 'This month is published: both replay it unchanged.' : ''}
+      {!runs ? (!error && <Spinner label="Loading…" />) : !last ? <EmptyState compact title="No comparison yet" message="Press Compare now. With Engine version set to Shadow, built draft months are compared by themselves after each change." /> : (
+        <div className="space-y-4">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-fg-muted">
+                  <th className="py-1 pr-3 font-normal">{monthLabel(month)} · {String(last.created_at || '').replace('T', ' ')}{last.trigger === 'background' ? ' · after a change' : ''}</th>
+                  <th className="pr-3 text-right font-normal">Today (v1)</th><th className="pr-3 text-right font-normal">New (v2)</th><th className="text-right font-normal">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {KPI_ROWS.map(([k, l]) => (
+                  <tr key={k} className="border-t border-border">
+                    <td className="py-1 pr-3">{l}</td><td className="pr-3 text-right tabular-nums">{fmt(last.v1?.[k])}</td>
+                    <td className="pr-3 text-right tabular-nums">{fmt(last.v2?.[k])}</td><td className="text-right tabular-nums text-fg-muted">{delta(k)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-fg-muted">
+            {last.summary || `v2 would place ${last.changes?.students_different ?? 0} students differently.`}
+            {last.v2?.solver ? ` Solver: ${last.v2.solver.status}${last.v2.solver.answer === 'dated' ? ', date by date (it placed more this month)' : ''}${last.v2.solver.rescued ? `, ${last.v2.solver.rescued} students found another main coach` : ''}.` : ''}
+            {last.protected ? ' This month is published: both replay it unchanged.' : ''}
           </p>
+          {!detail ? <Spinner label="Loading the plan…" /> : !prop ? null : people.length === 0 ? (
+            <EmptyState compact title="Same plan" message="Both engines give every student the same classes this month." />
+          ) : (
+            <div className="space-y-3">
+              <h3 className="text-sm font-medium">Who would get a different schedule ({prop.counts.students}: {prop.counts.more} with more classes, {prop.counts.fewer} with fewer)</h3>
+              <ul className="divide-y divide-border rounded-md border border-border">
+                {shown.map((p) => {
+                  const text = parentText(p.student_id);
+                  return (
+                    <li key={p.student_id} className="p-3 space-y-1 text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{p.name}</span><span className="text-xs text-fg-muted tabular-nums">{p.student_id}</span>
+                        <Badge tone={p.classes_after > p.classes_before ? 'success' : p.classes_after < p.classes_before ? 'warning' : 'neutral'}>
+                          {p.classes_before} → {p.classes_after} classes{p.quota ? ` of ${p.quota}` : ''}
+                        </Badge>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1">
+                        <div><span className="text-fg-muted">Today: </span>{p.before}</div>
+                        <div><span className="text-fg-muted">New: </span>{p.after}</div>
+                      </div>
+                      {p.why && <div className="text-fg-muted">{p.why}</div>}
+                      {p.alternatives?.length > 0 && (
+                        <div className="text-xs text-fg-muted">Next best: {p.alternatives.map((a) => `${a.text}${a.why_not ? ` (${a.why_not})` : ''}`).join(' · ')}</div>
+                      )}
+                      {text && (
+                        <div className="flex flex-wrap items-start gap-2 pt-1">
+                          <p className="flex-1 min-w-[12rem] text-xs bg-surface-muted rounded px-2 py-1">{text}</p>
+                          <Button size="sm" variant="ghost" icon={<Copy className="w-3.5 h-3.5" />} onClick={() => copyText(text)}>Copy for the parent</Button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {people.length > shown.length && <Button size="sm" variant="ghost" onClick={() => setShowAll(true)}>Show all {people.length}</Button>}
+              {prop.truncated && <p className="text-xs text-fg-muted">A very large change: the list shows the first few hundred lines.</p>}
+              {coachTexts.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-medium">Messages for coaches</h3>
+                  {coachTexts.map((m) => (
+                    <div key={m.coach} className="flex flex-wrap items-start gap-2">
+                      <p className="flex-1 min-w-[12rem] text-xs bg-surface-muted rounded px-2 py-1">{m.text}</p>
+                      <Button size="sm" variant="ghost" icon={<Copy className="w-3.5 h-3.5" />} onClick={() => copyText(m.text)}>Copy</Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
-      <ConfirmDialog open={confirmBuild} danger={false} title={`Build ${monthLabel(month)} with v2?`} confirmLabel="Build with v2" busy={busy}
-        message={<ul className="list-disc ml-5 space-y-1"><li>The month (a draft, not published) is built again; the new engine places the new students.</li><li>It writes the same records as a v1 build; every page shows it as usual.</li><li>Build again with v1 any time. A published month is never rebuilt.</li></ul>}
-        onClose={() => setConfirmBuild(false)} onConfirm={buildV2} />
+      <ConfirmDialog open={confirmApply} danger={false} title={`Apply the new engine's plan to ${monthLabel(month)}?`} confirmLabel="Apply" busy={busy}
+        message={<ul className="list-disc ml-5 space-y-1"><li>The month (a draft, not published) is built again with the new engine; it is saved only if the result is exactly the plan shown here.</li><li>If anything changed since this comparison, nothing is saved: compare again.</li><li>It writes the same records as a v1 build. Build again with v1 any time. A published month is never rebuilt.</li></ul>}
+        onClose={() => setConfirmApply(false)} onConfirm={apply} />
     </Card>
   );
 };

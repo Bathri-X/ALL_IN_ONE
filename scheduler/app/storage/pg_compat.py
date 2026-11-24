@@ -36,7 +36,7 @@ PRIMARY_KEYS = {
 }
 # Views whose INSTEAD OF INSERT trigger performs the upsert itself.
 VIEW_UPSERT_TABLES = {"students", "coaches", "audit_logs"}
-SERIAL_TABLES = {"absolute_baselines", "activity_log"}
+SERIAL_TABLES = {"absolute_baselines", "activity_log", "engine_shadow_runs"}
 
 _DDL = re.compile(r"^\s*(CREATE\s+(TABLE|INDEX|UNIQUE\s+INDEX)|PRAGMA|DROP\s+INDEX)\b", re.I)
 _INSERT_OR = re.compile(

@@ -9,13 +9,47 @@
  */
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
-import { rpc } from '../core/supabase';
+import { getAdmin, rpc } from '../core/supabase';
 import { schedulerFetch } from '../core/scheduler';
 import { enginePost } from '../core/changeSets';
-import { ENGINE_V2_OFF_MESSAGE, ENGINE_V2_SWITCHABLE } from '../../shared/features';
+import {
+  ENGINE_V2_APPLY, ENGINE_V2_APPLY_OFF_MESSAGE, ENGINE_V2_OFF_MESSAGE, ENGINE_V2_SHADOW, engineVersionAllowed,
+} from '../../shared/features';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const TASK = /^[A-Za-z0-9_-]{4,80}$/;
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+const monthOf = (v: unknown) => {
+  const m = String(v || '');
+  if (!MONTH.test(m)) throw new HttpError(400, 'Month must be YYYY-MM.');
+  return m;
+};
+
+async function engineTask(taskId: string) {
+  if (!TASK.test(taskId)) throw new HttpError(400, 'Invalid task id.');
+  const t = await schedulerFetch(`/api/engine/tasks/${taskId}`, { timeoutMs: 20_000 });
+  if (t.status === 404) throw new HttpError(404, 'The engine no longer knows that task (it restarted). Try again.', 'not_found');
+  if (t.status >= 400) throw new HttpError(502, 'The scheduling engine did not answer.', 'scheduler_error');
+  return (t.json?.task || {}) as { status?: string; error?: string | null; result?: any };
+}
+
+/**
+ * Apply (H3's adapter; switched on with ENGINE_V2_APPLY): when the engine has finished, record the build once
+ * (schedule_month_record_build audits it as 'schedule.built', with the engine version and the proposal id), or pass
+ * the engine's refusal on (409: a published month, or the data changed since the comparison; nothing was saved).
+ */
+async function applyResult(actorId: string, taskId: string, month: string) {
+  const task = await engineTask(taskId);
+  if (task.status === 'failed') throw new HttpError(422, `The engine could not apply the plan: ${String(task.error || 'unknown error')}`, 'apply_failed');
+  if (task.status !== 'completed') return { done: false, task_id: taskId, status: task.status || 'queued' };
+  const r = task.result || {};
+  if (!r.applied) throw new HttpError(Number(r.status) === 404 ? 404 : 409, String(r.reason || 'Nothing was applied.'), 'not_applied');
+  const summary = { ...r, engine_version: 'v2' };
+  await rpc('schedule_month_record_build', { p_actor: actorId, p_month: month, p_mixing: r.level_mixing || null, p_summary: summary, p_task_id: taskId });
+  return { done: true, applied: true, summary };
+}
+
 const uuid = (v: string | undefined) => {
   if (!v || !UUID.test(v)) throw new HttpError(400, 'Not a valid id.');
   return v;
@@ -117,7 +151,10 @@ export const enginePrefsRoutes: RouteDef[] = [
       const checked = await schedulerFetch('/api/v2/policy/validate', { method: 'POST', body: { policy }, actor: ctx.actor, timeoutMs: 30_000 });
       if (checked.status === 422 || checked.status === 400) throw new HttpError(422, checked.json?.detail || 'The engine policy is not valid.', 'invalid_input');
       if (checked.status >= 400) throw new HttpError(502, 'The scheduling engine could not check the policy.');
-      if (!ENGINE_V2_SWITCHABLE && (checked.json.policy?.engine_version || 'v1') !== 'v1') throw new HttpError(409, ENGINE_V2_OFF_MESSAGE, 'not_enabled');
+      const version = String(checked.json.policy?.engine_version || 'v1');
+      if (!engineVersionAllowed(version)) {
+        throw new HttpError(409, version === 'v2' ? ENGINE_V2_APPLY_OFF_MESSAGE : ENGINE_V2_OFF_MESSAGE, 'not_enabled');
+      }
       await rpc('engine_policy_save', { p_actor: ctx.actor.id, p_policy: checked.json.policy });
       return ok({ success: true, policy: checked.json.policy });
     },
@@ -133,33 +170,91 @@ export const enginePrefsRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/engine/shadow',
     auth: 'staff',
-    summary: 'Engine v2 shadow mode: the latest v1 vs v2 comparisons of a month (numbers only; nothing applied)',
+    page: 'settings',
+    summary: 'Engine v2 shadow mode: the newest v1 vs v2 comparisons of a month (numbers only; nothing applied). ?task= polls a running comparison',
     handler: async (ctx) => {
-      const month = String(ctx.query.get('month') || '');
-      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
-      const r = await engineGet<any>(`/api/v2/shadow/${month}`, 'load the comparison');
+      const month = monthOf(ctx.query.get('month'));
       const taskId = ctx.query.get('task');
-      let task: any = null;
       if (taskId) {
-        if (!/^[A-Za-z0-9_-]{4,80}$/.test(taskId)) throw new HttpError(400, 'Invalid task id.');
-        const t = await schedulerFetch(`/api/engine/tasks/${taskId}`, { timeoutMs: 20_000 });
-        task = t.status < 400 ? { status: t.json?.task?.status, error: t.json?.task?.error || null } : null;
+        // While a comparison runs only its status travels (a few bytes); the list is read once it has finished
+        const task = await engineTask(taskId);
+        if (task.status !== 'completed') return ok({ success: true, month, task: { status: task.status || 'queued', error: task.error || null } });
       }
-      return ok({ success: true, month, running: !!r.running, runs: r.runs || [], task });
+      const r = await engineGet<any>(`/api/v2/shadow/${month}`, 'load the comparison');
+      return ok({ success: true, month, running: !!r.running, runs: r.runs || [], ...(taskId ? { task: { status: 'completed', error: null } } : {}) });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/engine/shadow/runs/:runId',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'One comparison with the Engine v2 proposal: KPIs before / after, who gets a different schedule and why, alternatives, WhatsApp texts',
+    handler: async (ctx) => {
+      const month = monthOf(ctx.query.get('month'));
+      if (!/^\d{1,12}$/.test(ctx.params.runId)) throw new HttpError(400, 'Invalid comparison id.');
+      const r = await schedulerFetch(`/api/v2/shadow/${month}/runs/${ctx.params.runId}`, { timeoutMs: 30_000 });
+      if (r.status === 404) throw new HttpError(404, 'That comparison is no longer kept. Compare again.', 'not_found');
+      if (r.status >= 400) throw new HttpError(502, 'The scheduling engine could not load the comparison.');
+      return ok({ success: true, month, run: r.json?.run || null });
     },
   },
   {
     method: 'POST',
     path: '/api/engine/shadow/run',
     auth: 'staff',
-    summary: 'Compare v1 and v2 for a month now (a queued engine task; poll GET /api/engine/shadow?task=…)',
+    page: 'settings',
+    summary: 'Compare v1 and v2 for a month now (a queued, read-only engine task; poll GET /api/engine/shadow?task=...)',
     handler: async (ctx) => {
-      const month = String(ctx.body?.month || '');
-      if (!MONTH.test(month)) throw new HttpError(400, 'Month must be YYYY-MM.');
-      if (!ENGINE_V2_SWITCHABLE) throw new HttpError(409, ENGINE_V2_OFF_MESSAGE, 'not_enabled');
-      const q = await schedulerFetch('/api/engine/tasks/enqueue', { method: 'POST', actor: ctx.actor, body: { task_type: 'shadow_run', payload: { month } } });
+      const month = monthOf(ctx.body?.month);
+      if (!ENGINE_V2_SHADOW) throw new HttpError(409, ENGINE_V2_OFF_MESSAGE, 'not_enabled');
+      const mode = ctx.body?.mode ? String(ctx.body.mode) : null;
+      if (mode && !['straight', 'mixed'].includes(mode)) throw new HttpError(400, 'Mode must be Straight or Mixed.');
+      const q = await schedulerFetch('/api/engine/tasks/enqueue', {
+        method: 'POST', actor: ctx.actor, body: { task_type: 'shadow_run', payload: { month, level_mixing: mode, trigger: 'compare' } },
+      });
       if (q.status >= 400) throw new HttpError(502, 'The engine did not accept the comparison.', 'scheduler_error');
       return ok({ success: true, task_id: String(q.json?.task?.task_id || '') });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/engine/shadow/apply',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Apply the Engine v2 plan to an unpublished month: saved only if a fresh v2 build is exactly the comparison shown (audited); off until H8',
+    handler: async (ctx) => {
+      const month = monthOf(ctx.body?.month);
+      const runId = Number(ctx.body?.run_id);
+      if (!Number.isInteger(runId) || runId <= 0) throw new HttpError(400, 'Choose a comparison to apply.');
+      if (!ENGINE_V2_APPLY) throw new HttpError(409, ENGINE_V2_APPLY_OFF_MESSAGE, 'not_enabled');
+      const { data: row } = await getAdmin().from('schedule_months').select('state').eq('month', month).maybeSingle();
+      if ((row as any)?.state === 'locked') {
+        throw new HttpError(409, `${month} is published, so it is locked and is never rebuilt. Nothing was changed.`, 'locked');
+      }
+      const q = await schedulerFetch('/api/engine/tasks/enqueue', {
+        method: 'POST', actor: ctx.actor, body: { task_type: 'shadow_apply', payload: { month, run_id: runId } },
+      });
+      if (q.status >= 400) throw new HttpError(502, 'The engine did not accept the plan.', 'scheduler_error');
+      const taskId = String(q.json?.task?.task_id || '');
+      for (let i = 0; i < 12; i++) {
+        await sleep(1500);
+        const res = await applyResult(ctx.actor.id, taskId, month);
+        if (res.done) return ok({ success: true, task_id: taskId, ...res });
+      }
+      return ok({ success: true, done: false, task_id: taskId });
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/engine/shadow/apply/:taskId',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Progress / result of applying an Engine v2 plan (records and audits the build once)',
+    handler: async (ctx) => {
+      const month = monthOf(ctx.query.get('month'));
+      if (!ENGINE_V2_APPLY) throw new HttpError(409, ENGINE_V2_APPLY_OFF_MESSAGE, 'not_enabled');
+      return ok({ success: true, task_id: ctx.params.taskId, ...(await applyResult(ctx.actor.id, ctx.params.taskId, month)) });
     },
   },
 ];

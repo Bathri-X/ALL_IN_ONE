@@ -105,7 +105,10 @@ def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str,
     if collector.get("v2"):
         res_dict["engine_v2"] = {"status": "/".join(sorted({i.get("status", "") for i in collector["v2"]})),
                                  "seconds": round(sum(i.get("seconds", 0) for i in collector["v2"]), 2),
-                                 "removed_by_check": sum(len(i.get("removed_by_check") or []) for i in collector["v2"])}
+                                 "removed_by_check": sum(len(i.get("removed_by_check") or []) for i in collector["v2"]),
+                                 "deterministic": all(i.get("deterministic", True) for i in collector["v2"])}
+        if collector.get("proposal_id"):  # written by Apply (shadow.apply_proposal): the proposal this build is
+            res_dict["engine_v2"]["proposal_id"] = collector["proposal_id"]
     is_oct_2026 = (s_date.year == 2026 and s_date.month == 10 and e_date.year == 2026 and e_date.month == 10)
     if is_oct_2026:
         res_dict["status"] = "Finalized"
@@ -121,10 +124,14 @@ def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str,
         saved = save_engine_run_baseline(res_dict, s_date.strftime("%Y-%m"))
         if saved:
             res_dict["baseline_version"] = saved["version"]
+    whole_month = s_date.day == 1 and s_date.strftime("%Y-%m") == e_date.strftime("%Y-%m")
+    if whole_month:
+        from app.engine_v2.shadow import remember_mode
+        remember_mode(s_date.strftime("%Y-%m"), mode or None)
     ScheduleEventBus.emit_change(s_date.strftime("%Y-%m"))
-    if version == "shadow" and s_date.day == 1 and s_date.strftime("%Y-%m") == e_date.strftime("%Y-%m"):
+    if version == "shadow" and whole_month:
         from app.engine_v2.shadow import schedule_shadow
-        schedule_shadow(s_date.strftime("%Y-%m"), mode or None)
+        schedule_shadow(s_date.strftime("%Y-%m"), mode or None, delay=5.0)
 
     return res_dict
 

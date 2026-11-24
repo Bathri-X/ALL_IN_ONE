@@ -66,8 +66,11 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/contacts/students/:id` | — | — | 🔒 contacts | 🔒 contacts | Save a student's contact details |
 | `POST` | `/api/engine/preferences/infer` | — | — | ✓ | ✓ | Guess preferred times from current routines: dry run first (apply: false), then apply; never over a confirmed answer |
 | `GET` | `/api/engine/rule-book` | — | — | ✓ | ✓ | The rule book in plain words: every hard rule once, with who may override it |
-| `GET` | `/api/engine/shadow` | — | — | ✓ | ✓ | Engine v2 shadow mode: the latest v1 vs v2 comparisons of a month (numbers only; nothing applied) |
-| `POST` | `/api/engine/shadow/run` | — | — | ✓ | ✓ | Compare v1 and v2 for a month now (a queued engine task; poll GET /api/engine/shadow?task=…) |
+| `GET` | `/api/engine/shadow` | — | — | 🔒 settings | 🔒 settings | Engine v2 shadow mode: the newest v1 vs v2 comparisons of a month (numbers only; nothing applied). ?task= polls a running comparison |
+| `POST` | `/api/engine/shadow/apply` | — | — | 🔒 settings | 🔒 settings | Apply the Engine v2 plan to an unpublished month: saved only if a fresh v2 build is exactly the comparison shown (audited); off until H8 |
+| `GET` | `/api/engine/shadow/apply/:taskId` | — | — | 🔒 settings | 🔒 settings | Progress / result of applying an Engine v2 plan (records and audits the build once) |
+| `POST` | `/api/engine/shadow/run` | — | — | 🔒 settings | 🔒 settings | Compare v1 and v2 for a month now (a queued, read-only engine task; poll GET /api/engine/shadow?task=...) |
+| `GET` | `/api/engine/shadow/runs/:runId` | — | — | 🔒 settings | 🔒 settings | One comparison with the Engine v2 proposal: KPIs before / after, who gets a different schedule and why, alternatives, WhatsApp texts |
 | `GET` | `/api/fees/grid` | — | — | 🔒 fees | 🔒 fees | Fee table January–December for a year |
 | `GET` | `/api/fees/history` | — | — | 🔒 fees | 🔒 fees | A student's fee plans and payments |
 | `POST` | `/api/fees/payments` | — | — | 🔒 fees | 🔒 fees | Mark a month paid (or add an instalment) |

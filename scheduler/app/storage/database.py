@@ -110,8 +110,26 @@ _LOCAL_WRITES = [0]
 _LOCAL_WRITES_LOCK = _threading.Lock()
 
 
+_QUIET_WRITES: "_contextvars.ContextVar[bool]" = _contextvars.ContextVar("scheduler_quiet_writes", default=False)
+
+
+@_contextmanager
+def quiet_writes():
+    """
+    Group H, H3: commits inside this block write only to a table no engine cache reads (Engine v2's shadow comparisons),
+    so they do not move the caches on. Never use it for anything a page or the engine reads through a cached loader.
+    """
+    token = _QUIET_WRITES.set(True)
+    try:
+        yield
+    finally:
+        _QUIET_WRITES.reset(token)
+
+
 def note_local_write() -> None:
     """Called after every commit that wrote something: caches keyed by the data version move on."""
+    if _QUIET_WRITES.get():
+        return
     with _LOCAL_WRITES_LOCK:
         _LOCAL_WRITES[0] += 1
     snap = _SNAPSHOT.get()
@@ -1722,15 +1740,50 @@ def log_audit_event_db(
     conn.close()
 
 def _ensure_shadow_table(cursor):
-    """Group H, H3: Engine v2 shadow comparisons (v1 vs v2 for a month). Not part of the data version."""
+    """Group H, H3: Engine v2 shadow comparisons (v1 vs v2 for a month) and their proposals. Not part of the data version."""
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS engine_shadow_runs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             month TEXT NOT NULL,
             created_at TEXT NOT NULL,
-            summary_json TEXT NOT NULL
+            summary_json TEXT NOT NULL,
+            proposal_json TEXT
         )
     """)
+    if not using_postgres():  # Postgres: the column comes with migration 20261207000000
+        cols = {r[1] for r in cursor.execute("PRAGMA table_info(engine_shadow_runs)").fetchall()}
+        if "proposal_json" not in cols:
+            cursor.execute("ALTER TABLE engine_shadow_runs ADD COLUMN proposal_json TEXT")
+
+
+def shadow_connection():
+    """
+    Where Engine v2's shadow comparisons live. Postgres: scheduler.engine_shadow_runs (no data-version trigger; commits
+    are made inside quiet_writes()). SQLite (tests, benchmarks, local runs): a side file next to the database, so the
+    main file — whose change time is the cache key there — is never touched by a comparison.
+    """
+    if using_postgres():
+        return get_connection()
+    path = os.path.splitext(get_db_path())[0] + ".shadow.db"
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    conn = sqlite3.connect(path)
+    _ensure_shadow_table(conn.cursor())
+    conn.commit()
+    return conn
+
+
+def latest_run_status_db(month: str) -> Optional[str]:
+    """Status of the month's newest stored run (Draft / Finalized / ...), None when the month was never built. Small read."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT status FROM schedules WHERE substr(start_date, 1, 7) = ? AND substr(end_date, 1, 7) = ? "
+            "ORDER BY created_at DESC LIMIT 1", (month, month)).fetchone()
+        return str(row[0]) if row else None
+    except Exception:
+        return None
+    finally:
+        conn.close()
 
 
 def _ensure_activity_table(cursor):
@@ -2347,3 +2400,4 @@ get_latest_schedule_for_month_db = _version_cached(get_latest_schedule_for_month
 compute_master_data_fingerprint = _version_cached(compute_master_data_fingerprint)
 list_active_baselines_db = _version_cached(list_active_baselines_db)
 get_master_statistics_db = _version_cached(get_master_statistics_db)  # H1b: was read in full on every call
+load_engine_policy_db = _version_cached(load_engine_policy_db)  # H3: read by every build and every shadow check

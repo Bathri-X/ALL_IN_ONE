@@ -248,6 +248,27 @@ after shuffling), the H0 benchmark (identical in both orders and better than v1'
 memory on Render Starter measured. `ortools` and `hypothesis` added to `requirements.txt`, pinned to versions with
 wheels for the Dockerfile's Python (3.12).
 
+**Built 2026-11-24** (report: `docs/PROGRESS.md` "Group H — phase H3"; numbers: `scheduler/bench/RESULTS.md` "H3").
+- `engine_v2/solver/`: `model.py` (weekly sessions + options that already pass the hard rules, stable order, Mixed =
+  one level apart for the whole build "only when nothing else fits", the academy's class length), `cpsat.py` (passes:
+  classes worst-served first → strict times → fewest one-level-apart classes (Mixed) → lowest cost; greedy warm start;
+  fixed seed, deterministic limit, **fixed thread count** `SOLVER_WORKERS` = 1, never the machine's cores), `place.py`
+  (routines → dates, make-ups, a **rescue** step — another main coach on free seats for a student still short —, the
+  rule-book check of every placement, plain-words reasons; the coach checks of a build are worked out once; in small
+  and medium months a **second, date-by-date answer** in a fixed order with v2's rules, kept only when it scores better).
+  Tuning and benchmarks use made-up academies only: the live data has deliberately built problem cases (owner,
+  2026-11-24).
+- `engine_v2/explain/explain.py`: the routine in words, up to 2 alternatives of a different kind, the gap reasons coach
+  by coach with levers. `engine_v2/proposal.py`: the change set (KPIs before / after, enroll / unenroll / open class,
+  who changes and why, the WhatsApp texts, fingerprints).
+- `engine_v2/shadow.py`: Compare now (a read-only queued task: no cache emptied, no page reloaded), shadow mode by
+  itself after a v1 build and after changes to a built draft month (debounced, only while the engine is idle), the
+  newest 5 comparisons per month kept, **Apply** = build again with v2 and save only when the fingerprint is the
+  proposal's (never a published month; recorded and audited by the web).
+- Web: Settings → Engine rules → Engine version v1 | shadow (v2 after H8), "Compare v1 and v2" with the proposal (copy
+  buttons for the messages); Apply and Build with v2 are refused until H8 (`shared/features.ts` `ENGINE_V2_APPLY`).
+  Migration `20261207000000_engine_v2_proposals.sql`.
+
 ### H4 — Golden hour, waiting lists, swaps
 Blueprint A6 inside the solver: student kinds (strict / prefers / flexible), fill order or "auto by pressure", premiums,
 pressure scaling, held seats with logged release rules, admin release mode; waiting lists per weekday / time / level with

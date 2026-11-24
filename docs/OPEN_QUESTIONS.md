@@ -252,3 +252,19 @@ chat; all answers are in `docs/features/08_student_profile_and_syllabus.md` §2.
 **Twelfth round (2026-11-23) — Group I, part I3a (profile attendance).**
 
 84. ✅ ANSWERED 2026-11-23 (owner: yes; "attendance is only for the absolute schedule, not for the compensation") — **Two class statuses beyond your list.** "Cancelled" and "Not recorded yet" stay; the make-up of an *absence* is shown but not counted in the %, and the absence stays in it. Built. Original question: (a) A class cancelled for coach leave or by an Admin, which is not a holiday. (b) A past class the coach never submitted. [Shown as **"Cancelled"** and **"Not recorded yet"**. Neither counts in the real attendance %, and Academy tournament / demo classes are shown but not in it either.]
+
+**Thirteenth round (2026-11-24) — Group H phase H3 (Engine v2 in shadow mode). Work continues with the default in
+brackets.**
+
+85. ✅ ANSWERED 2026-11-24 (owner: yes) — Apply and Engine version "v2" are switched on (`ENGINE_V2_APPLY`); v1 stays the default and drafts only. Original question: **Apply Engine v2's plan before the switch-over check?** H3 built "Apply this plan" (a draft month is rebuilt with v2
+    and saved only if it is exactly the plan you saw; never a published month; audited) and Engine version "v2", but
+    both are switched off (`ENGINE_V2_APPLY`), because Q67 says two built months are compared side by side first.
+    [Keep them off: use Settings → Engine rules → Engine version **Shadow** and "Compare v1 and v2" for two months; H8
+    switches Apply and v2 on after you have seen both.]
+86. ✅ ANSWERED 2026-11-24 (owner: "just focus on building only") — no plan change now; the numbers stay in RESULTS.md for later. Original question: **Render plan for Engine v2** (Q66: measure first, then you decide). Measured on made-up academies, one laptop core
+    limited like Render: **200 new students in one build — 2.8 s on a full core, 4.7 s like Starter (0.5 CPU), 32 s like the
+    free plan (0.1 CPU); 1,000 new students — 22 s / 42 s / 4.4 min.** The 07 §2 targets (200 < 10 s, 1,000 < 60 s) are met
+    at Starter speed, not at free-plan speed. A normal month places a few dozen students (seconds on either plan), builds
+    and comparisons are queued tasks (no page waits on them), and a comparison runs both engines. [Stay on the free plan
+    for now; if you move the engine to a paid plan anyway (the free hours ran out on 2026-11-23), Starter meets the
+    targets.]

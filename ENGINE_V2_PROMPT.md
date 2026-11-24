@@ -118,3 +118,4 @@ Sonnet fails twice on the same thing, switch that part to Opus.
 ## Progress log
 - (Claude adds one line per phase: date · phase · model used · status · key numbers.)
 - 2026-11-23 · H1b · Opus 5.5 · built, waiting for the owner (Render + Netlify deploy, no migration) · engine per change 6.0 MB → 43 KB; month forecast 10.5 GB → 1.75 GB at 500 students / 20 coaches (07 §4b, RESULTS.md H1b)
+- 2026-11-24 · H3 · Opus 5.5 · built, waiting for the owner (1 migration + deploy; shadow on, Apply off until H8) · 200 made-up new students 2.8 s and 100 % placed (v1 28.4 s, 98.9 %); 7 PM test identical in both orders and as good as v1's luckiest; Starter-like 200 in 4.7 s, 1,000 in 42 s; zero rule breaks
