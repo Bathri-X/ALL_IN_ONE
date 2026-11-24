@@ -4,6 +4,8 @@
  * approved exception, accept all recommended with one Undo, filters and keys (J / K / Enter / U and "/"), a student's
  * or coach's week, and More (coach free time, deleted & restored, approved exceptions, smart batches, merge ideas).
  * Group D (features/05): the sections Absences · On hold · Holiday compensation (absences/AbsenceSections.tsx).
+ * Group H (H6): the default view is the new board (ActionCenterBoard.tsx: This week · Needs you · Fix now · Waiting lists ·
+ * For your info, one recommended fix per card); everything above is this component, now behind "All plans (advanced)".
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -19,6 +21,7 @@ import { BulkPreview, ExceptionKind, FixPreview } from './actionCenter/FixPrevie
 import { WeekDrawer, WeekTarget } from './actionCenter/WeekDrawer';
 import { MORE_TITLES, MoreId, MoreSection } from './actionCenter/MoreSections';
 import { AbsenceSection, AbsenceSections } from '../absences/AbsenceSections';
+import { ActionCenterBoard } from './ActionCenterBoard';
 import { SingleClassDialog } from './actionCenter/SingleClassDialog';
 import { changeSets } from '../absences/api';
 import { absences as absencesApi, CaseCounts } from '../absences/api';
@@ -86,8 +89,10 @@ function subKey(it: AcItem, by: GroupBy): string {
 export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => void }> = ({ month, onMonth }) => {
   const navigate = useNavigate();
   const [section, setSection] = useUrlState('section');
-  // The engine's list is only fetched when it is shown (it takes a while on a full month)
-  const { state, reload } = useEngine(() => (section ? Promise.resolve({ items: [], counts: {} }) : engine.actionCenter(month)), [month, section]);
+  const [view, setView] = useUrlState('view');
+  const advanced = view === 'advanced';
+  // The engine's detailed list is only fetched when it is shown (it takes a while on a full month)
+  const { state, reload } = useEngine(() => (section || !advanced ? Promise.resolve({ items: [], counts: {} }) : engine.actionCenter(month)), [month, section, advanced]);
   const [q, setQ] = useUrlState('q');
   const [card, setCard] = useUrlState('card');
   const [level, setLevel] = useUrlState('level');
@@ -284,10 +289,20 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
     );
   }
 
+  if (!advanced) {
+    return (
+      <>
+        <SectionBar value="schedule" onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
+        <ActionCenterBoard month={month} onAdvanced={() => setView('advanced', { push: true })} />
+      </>
+    );
+  }
+
   return (
     <>
       <SectionBar value="schedule" onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
       <FilterBar>
+        <Button size="sm" onClick={() => setView('', { push: true })}>← Back to the simple view</Button>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-fg-subtle" />
           <Input ref={searchRef} aria-label="Search" placeholder="Search student, coach or date  ( / )" className="pl-8 w-64" value={q} onChange={(e) => setQ(e.target.value)} />

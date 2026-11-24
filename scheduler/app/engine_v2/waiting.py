@@ -312,7 +312,7 @@ def _offer_for(board: _Board, entry: Dict[str, Any]) -> Optional[Dict[str, Any]]
             leaves.append({"date": d, "time_slot": other.get("time_slot"), "coach": _coach(other)})
         # owner Q87: the booked time is the student's weekly time from now on (the next months keep it)
         ops.append({"op": "add_student", "class_id": c["class_id"], "month": str(d)[:7], "date": d, "student_ids": [sid],
-                    "subtype": "waiting_list", "reason": f"Waiting list: {wd} {slot}", "label": f"{name} joins {slot} on {d}",
+                    "subtype": "normal_assignment", "reason": f"Waiting list: {wd} {slot}", "label": f"{name} joins {slot} on {d}",
                     "permanent": True})
     first = plan[0][0]
     offer = {

@@ -267,13 +267,12 @@ def _engine_classes(ctx: Ctx, drop: Optional[Set[Tuple[str, str]]] = None, add: 
     return out
 
 
-def neighbourhood_solve(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: Optional[Set[Tuple[str, str]]] = None,
-                        add: Optional[Set[Tuple[str, str]]] = None, time_limit: float = SOLVE_LIMIT,
-                        reason: str = "Repair") -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+def run_solver(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: Optional[Set[Tuple[str, str]]] = None,
+               add: Optional[Set[Tuple[str, str]]] = None, time_limit: float = SOLVE_LIMIT, second_answer: Optional[bool] = None):
     """
-    Places only the students in `needs` (classes to ADD around the ones they keep), every other class locked, on the
-    month's dates from from_date (never today or earlier). The v2 solver with the rule book (H3) and the golden-hour
-    policy (H4). Returns (apply-many ops, info).
+    The v2 solver (rule book H3, golden hour H4) for only the students in `needs` (classes to ADD around the ones they
+    keep), every other class locked, on the month's dates from from_date (never today or earlier).
+    Returns (state, results, info, before, needs) or None when there is nothing to place.
     """
     from app.engine_v2.solver.place import solve_new_students
     from app.models.student import StudentModel
@@ -281,7 +280,7 @@ def neighbourhood_solve(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: O
     start = max(str(from_date)[:10], _tomorrow(ctx))
     dates = [date.fromisoformat(d) for d in _month_dates(ctx.month, start=start)]
     if not needs or not dates:
-        return [], {"placed": {}, "short": dict(needs), "note": "no date left this month" if needs else ""}
+        return None
     existing = _engine_classes(ctx, drop, add)
     before = {c.class_id: set(c.member_ids()) for c in existing}
     students = []
@@ -291,11 +290,25 @@ def neighbourhood_solve(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: O
         except Exception:
             continue
     if not students:
-        return [], {"placed": {}, "short": dict(needs), "note": "the engine could not read these students"}
+        return None
     allowed = {s.student_id: {d.isoformat() for d in dates} for s in students}
     state, res, info = solve_new_students(students, ctx.coach_models, dates, ctx.config, existing, ctx.derived, needs, allowed,
                                           time_limit=time_limit, policy=ctx.board.policy, today=ctx.today,
-                                          second_answer=len(students) <= 2)
+                                          second_answer=(len(students) <= 2) if second_answer is None else second_answer)
+    return state, res, info, before, needs
+
+
+def neighbourhood_solve(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: Optional[Set[Tuple[str, str]]] = None,
+                        add: Optional[Set[Tuple[str, str]]] = None, time_limit: float = SOLVE_LIMIT,
+                        reason: str = "Repair") -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """
+    Places only the students in `needs`, everything else locked (run_solver). Returns (apply-many ops, info).
+    """
+    run = run_solver(ctx, needs, from_date, drop, add, time_limit)
+    if run is None:
+        kept = {sid: n for sid, n in needs.items() if n > 0}
+        return [], {"placed": {}, "short": kept, "note": "no date left this month, or the engine could not read these students" if kept else ""}
+    state, res, info, before, needs = run
     wanted = set(needs)
     ops: List[Dict[str, Any]] = []
     for cls in sorted(state.classes, key=lambda c: (c.date, c.start_min, c.coach_key, c.class_id)):
@@ -305,12 +318,12 @@ def neighbourhood_solve(ctx: Ctx, needs: Dict[str, int], from_date: str, drop: O
         names = ", ".join(_name(ctx, sid) for sid in added)
         if cls.class_id in before:
             ops.append({"op": "add_student", "class_id": cls.class_id, "month": cls.date[:7], "date": cls.date, "student_ids": added,
-                        "subtype": "repair", "reason": reason, "label": f"{names} joins {cls.time_slot} with {cls.coach_key} on {cls.date}"})
+                        "subtype": "normal_assignment", "reason": reason, "label": f"{names} joins {cls.time_slot} with {cls.coach_key} on {cls.date}"})
         else:
             first = ctx.students.get(added[0]) or {}
             ops.append({"op": "add_class", "date": cls.date, "start_time": cls.time_slot, "coach": cls.coach_key, "student_ids": added,
                         "level": first.get("student_level"), "batch_type": normalize_batch_type(first.get("batch_type")) or None,
-                        "subtype": "repair", "reason": reason, "label": f"New {cls.time_slot} class with {cls.coach_key} on {cls.date} for {names}"})
+                        "subtype": "normal_assignment", "reason": reason, "label": f"New {cls.time_slot} class with {cls.coach_key} on {cls.date} for {names}"})
     placed = {sid: (res.get(sid) or {}).get("placed", 0) for sid in needs}
     short = {sid: needs[sid] - placed.get(sid, 0) for sid in needs if needs[sid] - placed.get(sid, 0) > 0}
     reasons = {sid: (res.get(sid) or {}).get("reason") for sid in short}

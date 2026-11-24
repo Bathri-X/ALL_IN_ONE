@@ -2,6 +2,74 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H6 part 1 (Action Center v2, the page) · 2026-11-24 · **waiting for the owner** (deploy only: no migration)
+
+> Plan: `docs/features/07_engine_v2.md` §5 H6 · inventory of today's Action Center: **`docs/FEATURE_MAP.md` → "Action Center inventory"** (AC1–AC13) ·
+> numbers: **`scheduler/bench/RESULTS.md` → "H6 part 1"** · Model: Sonnet 5.5 (as the table says). Made-up academies and the test suite only.
+> Owner answers first: **Q89 yes**, **Q90 yes** (recorded; Q90 is built in part 2); H5 committed and pushed (`94135c8`).
+
+**What it does** — Schedule → **Action Center** opens on a new board; today's detailed view is one click away and unchanged.
+1. **Five sections**: **This week** (a student with no class at all in the next 7 days, or a problem dated in the next 7 days) ·
+   **Needs you** (decisions, rule problems, students nothing fits) · **Fix now** (one click, already checked) · **Waiting lists**
+   (H4's offers and swaps, acted on in their own tab) · **For your info**. Inside a section the cards are grouped by root cause ("A place is
+   ready", "A coach would need to open a time", "The family's times are too tight", "Only a permission-only time fits" …).
+2. **One recommended fix per card + up to 2 alternatives of a different kind** (Same routine / Best fit / Finish soonest), and the
+   **levers counted across the cards**: "Ask Coach X to open Fri 6 PM → fixes 4 students (9 classes)".
+3. **One joint plan for everybody who is short** (the v2 solver, every other class locked), made in the background and kept for one
+   schedule version, so two recommendations never take the same last seat. Until it is ready a card shows the student's own plan
+   ("Planning everyone who is short together…"); the page looks again every 4 s.
+4. **Preview and apply**: the engine looks the fix up itself (the browser sends a student and a plan id, never classes), joins a class
+   that exists now or opens one, checks every class, and shows what changes, **before / after** (the student's missing classes, the
+   academy's), and a **text for the parent and one for the coach**. **Apply** is all-or-nothing with **Undo**. If the schedule changed
+   since the page was read the engine says **"recompute"** (409) and nothing is changed.
+5. **"All plans (advanced)"** = the old view (the three plan tabs, Find a fix, filters, keys, More, accept all recommended …), only loaded
+   when opened. Every card of the old list appears exactly once on the board (a test).
+
+**Found and fixed** — H4's booked waiting-list seat and H5's new-student / returning-student placements were saved as generic "changes";
+they are now "Placed by the engine plan", as today's Action Center does; the class popover also has plain names for repairs, waiting-list
+seats, swaps and reschedules. Every `v2/*` call through the proxy is read-only (no audit row and no re-publish for a read).
+
+**Files** — engine: `app/engine_v2/action_center.py` (new), `app/engine_v2/api.py` (2 endpoints, the background task), `app/engine_v2/events.py`
+(the solver run is shared), `app/engine_v2/waiting.py`, `app/action_center.py` (plans kept for the board), `bench/action_center_h6.py` (new).
+Web: `server/routes/actionCenter.ts` (new), `server/routes/{index,audit,schedule}.ts`, `src/features/schedule/ActionCenterBoard.tsx` (new),
+`ActionCenter.tsx`, `engineApi.ts`, `ClassMarkers.tsx`. Tests: `scheduler/tests/test_h6_action_center.py` (new, 11). Docs: this section,
+RESULTS.md H6, 07 §5 H6, FEATURE_MAP (inventory + I7), DECISIONS (6), OPEN_QUESTIONS (Q89 / Q90 answered, Q91), NAVIGATION, DEPLOYMENT,
+SECURITY_MATRIX (181 routes), ENGINE_V2_PROMPT log.
+
+**Numbers** (made-up months, one slow core; target in brackets)
+| | 200 students · 37 short · 241 cards | 500 students · 183 short · 625 cards |
+|---|---|---|
+| Board open (< 1 s) | **0.28 s** | **0.50 s** |
+| Joint plan (background) | 3.0 s | 7.7 s (the 40 furthest behind) |
+| Fix looked up (< 1 s) | **0.03 s** | **0.04 s** |
+| Fix checked, 12 classes (< 2 s) | **2.9 s — over** | **5.5 s — over** |
+| Response size, board / today's list | 194 / 162 KB | 420 / 360 KB |
+
+**The fix check is over its target.** It is apply-many's own re-check, one effective-schedule rebuild per class, the cost every change set pays
+(Convert, holidays, offers); Apply pays it once more. It is already the minimum for sequential checks, so the fix is an incremental rebuild:
+H7's speed work (about 1 s on H3's faster machine). I did not touch apply-many in this phase.
+
+**Tests** — scheduler pytest: **446 passed + 1 skipped** (was 435 + 1; +11) · `npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline`: security 43 / 43 (coaches refused on all 158
+staff routes, the new one included), unit 47 / 47, database 228 / 228 · **not run**: the live security suite and `check:integrity` (hosting suspended; no
+migration this time).
+
+**What I checked in the running app** — the engine through its HTTP API on made-up months (the board, the joint plan, every fix lookup and
+its apply-many check and apply, the refusals); the web through the type-check, the build, the offline security registry and a scan for
+hard-coded colours (none). **Not in a browser** (hosting is suspended and the page needs the engine), so the layout at desktop and phone width is
+by construction (tokens, wrapping rows, the same dialog as the other screens), not seen.
+
+**What you need to do**
+1. When Render and Netlify are back: deploy the engine **first**, then the web app. No migration, no new variable.
+2. Click: **Schedule → Action Center** → the new board; a card in **Fix now** → **Preview and apply** → Apply → Undo; **Other ways** on a card;
+   **All plans (advanced)** for the old view.
+
+**Questions** — Q91 (what "This week" means: no class in the next 7 days [use 7]) in `OPEN_QUESTIONS.md`. Work does not wait.
+
+**Still open from earlier** — CMG1001's 3 planned classes wait for the engine to run again (Render is suspended). H6 part 2 (Opus): "Fix all safe ones" with
+one Undo, the Reschedule clash card with both classes, safe repairs applied by themselves (Q90).
+
+**Next:** switch to **Opus 5.5 · high**, then send `Group H: do phase H6 part 2 (fix all)`.
+
 ## Group H — phase H5 (events, fast repair, whole-class Reschedule) · 2026-11-24 · **waiting for the owner** (1 migration + deploy)
 
 > Plan: `docs/features/07_engine_v2.md` §5 H5 + "H5–H6 addition" · numbers: **`scheduler/bench/RESULTS.md` → "H5"** · Model:

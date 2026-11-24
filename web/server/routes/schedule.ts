@@ -93,7 +93,9 @@ function editedClass(rest: string, body: any): Record<string, string> | null {
 }
 
 /** Engine POSTs that only check or preview (nothing is saved). */
-const READ_ONLY_POSTS = [/^action-center\/preview$/, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/, /^plans\//,
+const READ_ONLY_POSTS = [/^action-center\/preview$/,
+  // Group H: every Engine v2 endpoint only reads (the web server saves, audits and re-publishes the changes themselves)
+  /^v2\//, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/, /^plans\//,
   // a "Not saved" line for Recent changes (MKCA M2.19): it changes no class, so no re-publish
   /^activity\/refused$/];
 

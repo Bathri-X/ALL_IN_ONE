@@ -10,6 +10,7 @@ import { engine, EngineClass } from './engineApi';
 
 const KIND: Record<string, string> = {
   rule_exception: 'Rule exception', compensation: 'Compensation', manual: 'Manual change', normal_assignment: 'Placed by the engine plan',
+  repair: 'Repair after a change', waiting_list: 'Waiting list', golden_swap: 'Golden-hour swap', reschedule: 'Class rescheduled',
 };
 
 export const isChanged = (c: EngineClass) => Boolean(c.exception_metadata);

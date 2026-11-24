@@ -471,3 +471,41 @@ without "permanent" is not (N5).
 
 ### Progress log
 - 2026-11-24 · H5 · all event repairs < 1.5 s on made-up 200 / 500-student months; zero rule breaks in the replayed week.
+
+## H6 part 1 — Action Center v2 (the page) · 2026-11-24
+
+### How it was measured
+`python -m bench.action_center_h6 --students 200 --coaches 20 --short 12` (and 500 / 30 / 20): a temp database, a made-up academy
+(`bench_v1.synthetic_academy`, Clevermate's default configuration; owner 2026-11-24: never the live data), March 2030 built by v2
+(clock on 25 Feb) for all but 12 / 20 students, who join afterwards and have no class; then the clock on 10 Mar 2030. Through the
+engine's HTTP API, one core, the same slow machine as H4 / H5 (~3× slower than H3's runs); nothing was running beside it. Times in
+seconds, median of 3 (the joint solve: one run). Nothing is applied.
+
+### Results
+| | 200 students · 1,124 classes · 37 short · 241 cards | 500 students · 1,977 classes · 183 short · 625 cards |
+|---|---|---|
+| Board open, joint plan not made yet (target < 1 s) | **0.28** | **0.50** |
+| Board open, joint plan ready | 0.24 | 0.47 |
+| Joint solve (background task; the 40 furthest behind) | 3.0 (37 students) | 7.7 (40 of 183) |
+| Fix lookup by reference (target < 1 s) | **0.03** | **0.04** |
+| Fix check = apply-many dry run of the fix's 12 classes (target < 2 s) | 2.9 | 5.5 |
+| Response size: board / today's list | 194 KB / 162 KB | 420 KB / 360 KB |
+
+- The board adds ~20 % to the response of today's list (cards by cause, alternatives, levers); gzip is on in the web layer.
+- **The fix check is over target on this machine.** It is apply-many's per-class re-check: one effective-schedule rebuild per
+  class (0.27 s each at 1,124 classes; N classes = N + 1 rebuilds, already the minimum for sequential checks). It is the same
+  cost every change set pays (Convert, holidays, waiting-list offers), and Apply pays it once more. An incremental rebuild is the
+  H7 speed work; on H3's machine (~3× faster) it would be about 1 s.
+- Before the first read of a schedule version the board asks for the joint plan (a queued task: the page shows the students' own
+  plans and "planning together…", and looks again every 4 s); after every change it is made again.
+
+### Tests (`tests/test_h6_action_center.py`, 11)
+every card of today's Action Center once, in five sections, each with a cause · "This week" = no class in 7 days, past months none · plans
+still computing say so · one recommended fix and ≤ 2 alternatives of different kinds · levers counted across cards ("fixes 2
+students") · the joint plan for one schedule version, dropped when it moves on, no seat promised twice · a fix by reference
+(diff, before / after, texts, every op accepted by apply-many, applied; a stale joint plan is refused) · a class opened a moment
+ago is joined, not opened twice · 409 / 404 / 400 refusals, a plan of the student's own by id · the v2 endpoints never write ·
+the waiting-list section.
+
+### Progress log
+- 2026-11-24 · H6 part 1 · board opens in 0.3 s (200) / 0.5 s (500); fix lookup 0.03 s; fix check 2.9 s / 5.5 s (apply-many, H7).

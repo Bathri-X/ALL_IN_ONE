@@ -361,7 +361,9 @@ def action_center_api(month: Optional[str] = Query(default=None), compute: bool 
         return _action_center(month, compute)
 
 
-def _action_center(month: Optional[str], compute: bool = False):
+def _action_center(month: Optional[str], compute: bool = False, keep_plans: bool = False):
+    """keep_plans (Group H, H6: the v2 board): each missing-class card also carries its plans under "_plans" (the board
+    reads them and never sends them on)."""
     m = _m()
     month = m._validate_issue_month(month)
     m.ensure_active_data()
@@ -392,6 +394,8 @@ def _action_center(month: Optional[str], compute: bool = False):
         if plans is None and sid in students:
             pending_plans += 1
         items.append(_missing_item(r, s_obj, need, plans, month))
+        if keep_plans:
+            items[-1]["_plans"] = plans
 
     by_missing = {it["student_id"]: it for it in items if it["kind"] == "missing"}
     grouped: Dict[tuple, List[Dict[str, Any]]] = defaultdict(list)

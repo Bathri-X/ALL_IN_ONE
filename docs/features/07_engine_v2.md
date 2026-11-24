@@ -332,7 +332,7 @@ on a data copy.
   next months' weekly pattern (`reference_scheduler.routine_overrides`); every other change still never alters the
   next month (N5).
 
-### H6 — Action Center v2
+### H6 — Action Center v2 (part 1 built 2026-11-24 — see "Built" below)
 First list every feature of today's Action Center (issue types, Student changes tickets, Find a fix, three plan tabs,
 Preview → Save → Undo, Refresh, filters) in `FEATURE_MAP.md`; nothing is removed. Then: a health line; cards by root
 cause in This week / Needs you / Fix now / Waiting lists / For your info; one global solve → ONE recommended fix per card
@@ -340,6 +340,28 @@ cause in This week / Needs you / Fix now / Waiting lists / For your info; one gl
 KPIs, parent / coach WhatsApp text); apply with a schedule-version check (409 "recompute" if it changed); "Fix all safe
 ones" (moves nobody, needs no OK) with one Undo; plain words; the old detailed view behind "All plans (advanced)".
 Design tokens only; desktop and phone width checked.
+
+**Part 1 (the page) built 2026-11-24** (report: `docs/PROGRESS.md` "Group H — phase H6 part 1"; numbers: `scheduler/bench/RESULTS.md` "H6").
+- Inventory of today's Action Center: `docs/FEATURE_MAP.md` "Action Center inventory" (AC1–AC13). Nothing removed: the default
+  view is the new board, **"All plans (advanced)"** is the old detailed view, unchanged and loaded only when opened.
+- Engine: `engine_v2/action_center.py` — `GET /api/v2/action-center` (read-only). Sections **This week** (a student with no class in
+  the next 7 days; a dated problem in the next 7 days) · **Needs you** (decisions, rule problems, students nothing fits) ·
+  **Fix now** (one click, already checked) · **Waiting lists** (H4's offers and swaps) · **For your info**; inside a section the
+  cards are grouped by root cause (a place is ready · only part of the month fits · a coach would need to open a time · a permission-only
+  time · the family's times · one level apart · student details missing · nothing fits · a coach was removed · a rule is broken · a new batch could
+  start). Each card: ONE recommended fix, up to 2 alternatives of a different kind (Same routine / Best fit / Finish soonest), its levers;
+  the same lever on several cards is one line with counts ("Ask Coach X to open Fri 6 PM → fixes 4 students (9 classes)").
+- **One joint solve**: everybody who is short (the 40 furthest behind) is planned together by the v2 solver with every other class
+  locked, as a background task of the engine's queue, kept for one schedule version (dropped when the schedule moves on); until it
+  is ready each card shows the student's own plan. A recommendation is the joint plan when it covers at least as much as the
+  student's own best plan.
+- **A fix by reference**: `POST /api/v2/action-center/fix` {month, student, plan id, schedule version}: the engine looks the classes up
+  itself (joins a class that exists now, else opens one), refuses with 409 "recompute" when the schedule changed since the board was
+  read, and returns the ops, the diff, the before / after and the parent / coach texts. The web (`POST /api/action-center/fix/preview`)
+  checks every class with apply-many's dry run and makes a change set (kind `bulk`): Apply and Undo are the generic change-set routes.
+- Web: `ActionCenterBoard.tsx` (new), `ActionCenter.tsx` (default view + advanced), `server/routes/actionCenter.ts` (new), every
+  `v2/*` engine call through the proxy is read-only (no audit row, no re-publish). No migration.
+- Part 2 (Opus): "Fix all safe ones" with one Undo, the Reschedule clash card, safe repairs applied by themselves (Q90).
 
 ### H5–H6 addition — whole-class Reschedule (owner request 2026-11-23, `docs/reference/OWNER_REQUIREMENTS_2026-11-23.md` §3)
 Built here so the Action Center is built once. **The one-student make-up (Absences → Reschedule) stays as it is today.**

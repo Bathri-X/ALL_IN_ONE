@@ -183,6 +183,9 @@ export const engine = {
   resolveReview: (id: string) => post(`/master/students/${encodeURIComponent(id)}/review/resolve`, {}),
   engineAudit: (month?: string | null, limit = 100) => get(`/audit-logs${q({ month, limit })}`),
 
+  // ── Action Center v2 (Group H, H6): the board; read-only, never from the shared cache (it follows the background solve) ──
+  board: (month: string) => get<ActionBoard>(`/v2/action-center${q({ month })}`),
+
   // ── Action Center ──
   actionCenter: (month: string, compute = false) => (compute ? get : getShared)(`/action-center${q({ month, compute: compute ? 1 : 0 })}`),
   previewFix: (p: unknown) => check('/action-center/preview', p),
@@ -288,3 +291,30 @@ export const engineFiles = {
   baselineTemplate: (month: string) => downloadEngineFile(`/baseline/template${q({ month })}`, `baseline_template_${month}.xlsx`),
   activeBaseline: (month: string) => downloadEngineFile(`/baseline/export-active${q({ month })}`, `baseline_${month}.xlsx`),
 };
+
+// ── Action Center v2 board (Group H, H6) ─────────────────────────────────────
+export interface FixView {
+  ref: string; source: 'together' | 'plan'; kind: string | null; name: string | null; label: string; classes: number; needed: number;
+  complete: boolean; needs_ok: boolean; safe: boolean; badges: string[]; first_date: string | null;
+}
+export interface BoardLever { kind: string; text: string; label: string; fixes: number; fixes_all: boolean; needs_ok: boolean; action: Record<string, any> }
+export interface BoardCard {
+  id: string; kind: string; cause: string; section: string; title: string; why: string; next?: string; detail?: string; category?: string;
+  student_id?: string | null; student_name?: string | null; level?: string; batch_type?: string; coach?: string | null; date?: string | null;
+  needed?: number; required?: number; scheduled?: number; urgent?: boolean; computing?: boolean; reasons?: string[];
+  recommended: FixView | null; alternatives: FixView[]; levers: BoardLever[]; can_resolve?: boolean; issue_ids?: string[];
+  fix?: any; messages?: string[]; group?: string;
+}
+export interface ActionBoard {
+  month: string; month_label: string; version: number;
+  health: { score: number; band: 'green' | 'amber' | 'red'; line: string };
+  counts: Record<string, any>;
+  sections: { id: string; label: string; hint: string; cards: BoardCard[] }[];
+  levers: { kind: string; text: string; label: string; students: number; classes: number; needs_ok: boolean; student_ids: string[] }[];
+  causes: Record<string, string>;
+  together: { status: 'none' | 'queued' | 'running' | 'ready' | 'failed'; students: number; of: number; seconds: number | null };
+  plans: { pending?: number };
+  waiting_error: string | null;
+  done_today: { done_id: string; title: string }[];
+}
+

@@ -44,7 +44,7 @@ const istEnd = (d: string) => new Date(new Date(`${d}T00:00:00+05:30`).getTime()
 /** The module of an API path (for refused requests). */
 export function moduleOfPath(path: string): string {
   const p = path.replace(/^\/api\//, '');
-  if (/^(student-tickets|absences|change-sets)/.test(p)) return 'action_center';
+  if (/^(student-tickets|absences|change-sets|action-center)/.test(p)) return 'action_center';
   if (/^(students|people|coaches|coach-priority|accounts|admin\/users)/.test(p)) return 'people';
   if (/^(schedule|holidays|tournaments|sessions|month-end|waiting-lists|engine-events)/.test(p)) return 'schedule';
   if (/^attendance/.test(p)) return 'attendance';

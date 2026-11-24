@@ -10,6 +10,8 @@ coaches (web/server/routes/enginePrefs.ts).
   POST /api/v2/events/repair          one event's neighbourhood repair as apply-many ops (H5; nothing applied)
   POST /api/v2/reschedule/options     a whole class to another date: free / busy slots with reasons (H5)
   POST /api/v2/reschedule/check       the slot the Admin picked, checked again (H5)
+  GET  /api/v2/action-center          the Action Center by what the Admin has to do (H6; nothing applied)
+  POST /api/v2/action-center/fix      one fix by reference: its classes as ops + the before / after (H6; nothing applied)
 """
 from typing import Any, Dict, List, Optional
 
@@ -180,6 +182,8 @@ def register_tasks() -> None:
     engine_queue.register_handler("shadow_run", _handle_shadow_run, emits_change=False)
     engine_queue.register_handler("shadow_apply", _handle_shadow_apply)
     register_shadow_hook()
+    from app.engine_v2.action_center import register_task
+    register_task()
 
 
 # ─── Golden hour, waiting lists, swaps (Group H, H4) ───
@@ -297,3 +301,40 @@ def reschedule_check_api(req: RescheduleRequest):
                             class_date=_date_ok(req.class_date, "The class date"))
     except RescheduleError as e:
         _reschedule_error(e)
+
+
+# ─── Action Center v2 (Group H, H6 part 1) ───
+# GET  /api/v2/action-center?month=   sections (This week / Needs you / Fix now / Waiting lists / For your info), cards by
+#                                     root cause, ONE recommended fix + up to 2 alternatives of a different kind, levers
+#                                     with counts, the health line; the joint solve runs in the background
+# POST /api/v2/action-center/fix      {month, student_id, ref, schedule_version}: the classes of that fix as apply-many ops
+#                                     with the diff, the before / after and the texts; 409 when the schedule changed
+#                                     ("recompute"). The web turns it into a change set (preview -> apply -> Undo).
+
+@router.get("/api/v2/action-center")
+def action_center_board_api(month: Optional[str] = None, compute: bool = False):
+    from app.engine_v2.action_center import board
+    if month:
+        _month_ok(month)
+    return board(month, compute)
+
+
+class FixRequest(BaseModel):
+    month: str
+    student_id: str
+    ref: str
+    schedule_version: Optional[int] = None
+
+
+@router.post("/api/v2/action-center/fix")
+@read_only_request
+def action_center_fix_api(req: FixRequest):
+    from app.engine_v2.action_center import FixError, resolve_fix
+    _month_ok(req.month)
+    if not (req.ref == "together" or (req.ref.replace("_", "").replace("-", "").isalnum() and len(req.ref) <= 80)):
+        raise HTTPException(status_code=400, detail="Not a valid fix.")
+    try:
+        return resolve_fix(req.month, req.student_id, req.ref, req.schedule_version)
+    except FixError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+

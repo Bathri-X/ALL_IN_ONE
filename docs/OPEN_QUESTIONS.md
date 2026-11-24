@@ -288,3 +288,8 @@ brackets.**
     the build should take substitutes for coach-away days by itself.]
 90. ✅ ANSWERED 2026-11-24 (owner: yes) — safe repairs (they only add classes and move nobody) apply by themselves, audited, with Undo; built with "Fix all safe ones" in H6 part 2. Original question: **A repair that only adds classes and moves nobody** ("safe": a new student placed, a returning student's old time). [Still
     applied by an Admin one at a time; H6 adds "Fix all safe ones" with one Undo. Say if such repairs should apply by themselves.]
+
+**Sixteenth round (2026-11-24) — Group H phase H6 part 1 (Action Center v2, the page). Work continues with the default in brackets.**
+
+91. **What counts as "This week" in the Action Center.** A student with **no class at all in the next 7 days**, or a problem dated in the next 7 days.
+    [Use 7 days. Say if you want another number, or if a student should be there as soon as their next class is more than 3 days away.]

@@ -8,7 +8,7 @@ Principle: **order by how often the job is done, not by data type.** Daily work 
 |---|---|---|---|---|
 | 1 | **Daily** | **Today** (landing page) | Command Center (see below) | many times a day |
 | 2 | | **Approvals** `badge = pending count` | Attendance requests inbox, direct attendance entry, Choose approvers. **Approvers only** (Super Admins + the Admins a Super Admin chose); other teaching staff get **My Requests** here instead | daily |
-| 3 | | **Schedule** | Day Planner (Reschedule a whole class) · Week · Month Plans · Action Center `badge` · Waiting lists · Changes (event log + repairs) · Coach Workload | daily |
+| 3 | | **Schedule** | Day Planner (Reschedule a whole class) · Week · Month Plans · Action Center `badge` (new default: This week · Needs you · Fix now · Waiting lists · For your info; "All plans (advanced)" = the detailed view) · Waiting lists · Changes (event log + repairs) · Coach Workload | daily |
 | 4 | | **Messages** | WhatsApp coach schedule · Daily class report · copy/share | daily |
 | 5 | **People** | **Students** | Current · Past · row actions Convert · Change preference time · Break · Student left (features/06) · → Student Profile (360°) | daily |
 | 6 | | **Coaches** | List · availability · scheduler rules · accounts (create, reset, activate) | weekly |
