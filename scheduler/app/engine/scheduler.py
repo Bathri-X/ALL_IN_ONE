@@ -175,6 +175,8 @@ def classify_students(
     baseline_ids = set(info_map.keys())
     for cls in absolute_source.get("classes", []):
         baseline_ids.update(cls.get("student_ids", []))
+    # owner Q87: a permanent change (a booked offer) is a weekly pattern even for a student who joined after that month
+    baseline_ids.update(sid for sid, days in patterns.items() if any(p.get("permanent") for p in days.values()))
     reschedule = set(reschedule_ids or [])
     kinds = {}
     for s in students:
@@ -394,7 +396,7 @@ def _run_engine(
         schedule_id = f"SCH_{uuid.uuid4().hex[:8].upper()}"
     target_dates = generate_date_range(start_date, end_date)
     source = load_absolute_source(month_key(target_dates[0])) if target_dates else load_absolute_source()
-    patterns, _ = derive_recurring_patterns(source.get("classes", []))
+    patterns, _ = derive_recurring_patterns(source.get("classes", []), source.get("routine_overrides"))
     info_map = source.get("students", {})
     student_map = {s.student_id: s for s in students}
     kinds = classify_students(students, source, patterns, reschedule_student_ids or [])

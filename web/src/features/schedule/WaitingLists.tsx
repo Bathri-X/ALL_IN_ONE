@@ -91,7 +91,7 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
     p.kind === 'swap' ? 'Swap prepared: tell both parents, then apply it below.' : 'Offer ready: send the text to the parent, then book it when they say yes.');
   const setStatus = (e: Entry, status: 'cancelled' | 'declined' | 'waiting', done: string) =>
     run(e.id, () => apiFetch(`/api/waiting-lists/${e.id}/status`, { method: 'POST', body: { status } }), done);
-  const book = (e: Entry) => run(e.id, () => changeSets.apply(e.change_set_id as string), `${e.name}'s seat is booked for the rest of the month (Undo: "Booked recently" below). Set their 1st-choice time to ${clock12(e.start_time)} in Students → Preferred times so the next months keep it.`);
+  const book = (e: Entry) => run(e.id, () => changeSets.apply(e.change_set_id as string), `${e.name}'s seat is booked at ${clock12(e.start_time)}; the next months keep this time too (Undo: "Booked recently" below).`);
 
   const undo = (e: Entry) => run(e.id, () => changeSets.undo(e.change_set_id as string, 'Undo from the waiting lists'),
     `Undone: ${e.name} is back in their earlier classes and waits again, first in line as before.`);

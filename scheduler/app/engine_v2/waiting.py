@@ -307,10 +307,13 @@ def _offer_for(board: _Board, entry: Dict[str, Any]) -> Optional[Dict[str, Any]]
     for d, c, other in plan:
         if other is not None:
             ops.append({"op": "remove_student", "class_id": other["class_id"], "month": str(d)[:7], "date": d, "student_ids": [sid],
-                        "subtype": "waiting_list", "reason": f"Waiting list: moved to {wd} {slot}", "label": f"{name} leaves {other.get('time_slot')} on {d}"})
+                        "subtype": "waiting_list", "reason": f"Waiting list: moved to {wd} {slot}", "label": f"{name} leaves {other.get('time_slot')} on {d}",
+                        "permanent": True})
             leaves.append({"date": d, "time_slot": other.get("time_slot"), "coach": _coach(other)})
+        # owner Q87: the booked time is the student's weekly time from now on (the next months keep it)
         ops.append({"op": "add_student", "class_id": c["class_id"], "month": str(d)[:7], "date": d, "student_ids": [sid],
-                    "subtype": "waiting_list", "reason": f"Waiting list: {wd} {slot}", "label": f"{name} joins {slot} on {d}"})
+                    "subtype": "waiting_list", "reason": f"Waiting list: {wd} {slot}", "label": f"{name} joins {slot} on {d}",
+                    "permanent": True})
     first = plan[0][0]
     offer = {
         "kind": "offer", "entry_id": entry["entry_id"], "student_id": sid, "student_name": name, "weekday": wd,
@@ -443,15 +446,19 @@ def propose_swaps(month: str, today: Optional[date] = None, pending_students: It
         for c, a in pairs:
             d = str(c["date"])
             ops.append({"op": "remove_student", "class_id": c["class_id"], "month": d[:7], "date": d, "student_ids": [f],
-                        "subtype": "golden_swap", "reason": f"Golden-hour swap: moves to {alt_slot}", "label": f"{fs.get('student_name')} leaves {slot} on {d}"})
+                        "subtype": "golden_swap", "reason": f"Golden-hour swap: moves to {alt_slot}", "label": f"{fs.get('student_name')} leaves {slot} on {d}",
+                        "permanent": True})
             ops.append({"op": "add_student", "class_id": a["class_id"], "month": d[:7], "date": d, "student_ids": [f],
-                        "subtype": "golden_swap", "reason": f"Golden-hour swap: from {slot}", "label": f"{fs.get('student_name')} joins {alt_slot} on {d}"})
+                        "subtype": "golden_swap", "reason": f"Golden-hour swap: from {slot}", "label": f"{fs.get('student_name')} joins {alt_slot} on {d}",
+                        "permanent": True})
             other = board.on_date.get((sid, d))
             if other is not None:
                 ops.append({"op": "remove_student", "class_id": other["class_id"], "month": d[:7], "date": d, "student_ids": [sid],
-                            "subtype": "golden_swap", "reason": f"Golden-hour swap: moved to {slot}", "label": f"{s_name(board, sid)} leaves {other.get('time_slot')} on {d}"})
+                            "subtype": "golden_swap", "reason": f"Golden-hour swap: moved to {slot}", "label": f"{s_name(board, sid)} leaves {other.get('time_slot')} on {d}",
+                            "permanent": True})
             ops.append({"op": "add_student", "class_id": c["class_id"], "month": d[:7], "date": d, "student_ids": [sid],
-                        "subtype": "golden_swap", "reason": f"Golden-hour swap: {wd} {slot}", "label": f"{s_name(board, sid)} joins {slot} on {d}"})
+                        "subtype": "golden_swap", "reason": f"Golden-hour swap: {wd} {slot}", "label": f"{s_name(board, sid)} joins {slot} on {d}",
+                        "permanent": True})
         first = str(pairs[0][0]["date"])
         sw = {
             "kind": "swap", "entry_id": w["entry_id"], "student_id": sid, "student_name": s_name(board, sid), "moved_student_id": f,

@@ -81,6 +81,17 @@ function touchedMonths(ctx: RouteContext): string[] {
  * about a minute. Re-publishing inside the request ran past the web function's time limit and answered 502.
  */
 
+/**
+ * Group H, H5: the class a Day Planner edit touched (date, time, coach, what was done) — it goes into the audit row, from
+ * which the database logs a "manual edit" event (Schedule → Changes checks it with the rule book). No names, no ids.
+ */
+function editedClass(rest: string, body: any): Record<string, string> | null {
+  if (!/^schedule\/exception\/apply$/.test(rest) || !body || typeof body !== 'object') return null;
+  const pick = (v: unknown) => String(v ?? '').slice(0, 40);
+  return { date: pick(body.date).slice(0, 10), time_slot: pick(body.time_slot), coach_name: pick(body.coach_name).toUpperCase(),
+           action_type: pick(body.action_type), class_id: pick(body.class_id || body.before?.class_id).slice(0, 80) };
+}
+
 /** Engine POSTs that only check or preview (nothing is saved). */
 const READ_ONLY_POSTS = [/^action-center\/preview$/, /^schedule\/exception\/validate$/, /^schedule\/[^/]+\/validate-override$/, /^plans\//,
   // a "Not saved" line for Recent changes (MKCA M2.19): it changes no class, so no re-publish
@@ -118,7 +129,8 @@ async function proxy(ctx: RouteContext): Promise<ApiResponse> {
   // Checks and previews are POSTs that change nothing: no audit entry, no re-publish (that made every Preview slow
   // and re-published the month for nothing).
   if (method !== 'GET' && r.status < 400 && !READ_ONLY_POSTS.some((re) => re.test(rest))) {
-    await audit(ctx.actor.id, 'scheduler.change', 'schedule', null, { method, path: `/${rest}`.slice(0, 200), status: r.status, source: 'scheduler', module: 'schedule' });
+    await audit(ctx.actor.id, 'scheduler.change', 'schedule', null, { method, path: `/${rest}`.slice(0, 200), status: r.status, source: 'scheduler', module: 'schedule',
+      ...(editedClass(rest, ctx.body) ? { class: editedClass(rest, ctx.body) } : {}) });
     await queueResync(touchedMonths(ctx), `Schedule change (${method} /${rest})`.slice(0, 200));
     if (seats) {
       await rpc('students_batch_follow', { p_actor: ctx.actor.id, p_batch_id: seats === '*' ? null : seats })

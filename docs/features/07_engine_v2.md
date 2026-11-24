@@ -307,6 +307,31 @@ ranked by students they already know, then priority; otherwise move the batch; o
 edits: rule-book checked, then locked. Tests per event type with expected proposals and time limits; replay a real week
 on a data copy.
 
+**Built 2026-11-24** (report: `docs/PROGRESS.md` "Group H — phase H5"; numbers: `scheduler/bench/RESULTS.md` "H5").
+- Event log: migration `20261209000000_engine_v2_events.sql` — `public.engine_events`, append-only, written by triggers on
+  `public.audit_logs` and `public.attendance_audit`, so every event is in the same transaction as the change's own audit
+  row and no path can forget it (break started / extended / resumed / cancelled, left, reactivated, new student, level
+  change, convert, preferred times, coach hours changed / added / removed, holiday, tournament, absence, waiting-list
+  booking, class rescheduled, manual edit; "Coach away" entered on Schedule → Changes). Ids, dates, levels and class
+  keys only. `public.engine_event_repairs` keeps each repair's state (proposed → applied → undone, dismissed with a reason).
+- `engine_v2/events.py`: one repair per event kind — seats freed (offers from the waiting lists; Clevermate's rule: no
+  seat held, never auto-resume) · return (old weekly time first where free, never over-filled, the rest placed by the
+  v2 solver) · new student · level change (classes the new level can't stay in come out, re-placed) · cover (coach
+  away / removed / new hours: a substitute the students know first, then priority; another time that day; else your
+  decision) · new capacity · manual edit (rule-book verdict, the edit stays) · info (handled by its own flow). The
+  neighbourhood solve is the v2 solver with every other class locked. All 13 measured events under 1.5 s (200 and 500
+  made-up students).
+- `move_class` op in apply-many (substitute coach, whole-class Reschedule; another month = dropped there, added here);
+  the shared rule check now refuses a class moved onto another class's exact date, start and coach (it used to replace
+  that class — also on the Day Planner's move).
+- Whole-class Reschedule (`engine_v2/reschedule.py`): every coach's time on a date, qualified first, every busy slot
+  with the rule book's reason and the clashing class, the next 14 days at a glance; Day Planner → Reschedule →
+  preview → apply → undo; an unqualified coach only with a reason (audit row `schedule.class_rescheduled`); a coach clash
+  saves nothing (the Action Center clash card is H6).
+- Owner Q87: a booked waiting-list offer or swap, and a coach's permanent change (removed, new hours), is kept by the
+  next months' weekly pattern (`reference_scheduler.routine_overrides`); every other change still never alters the
+  next month (N5).
+
 ### H6 — Action Center v2
 First list every feature of today's Action Center (issue types, Student changes tickets, Find a fix, three plan tabs,
 Preview → Save → Undo, Refresh, filters) in `FEATURE_MAP.md`; nothing is removed. Then: a health line; cards by root

@@ -53,6 +53,7 @@ The two old sites keep running untouched until go-live. Never point anything at 
   engine's own caches come on top, so a single build placing ~1,000 brand-new students would leave little of the 512 MB;
   a normal month places a few dozen. Migration `20261207000000_engine_v2_proposals.sql` adds the proposal column and lets
   the engine prune old comparisons — apply it (`cd web && npm run db:migrate`) **before** deploying this engine.
+- **Engine v2 events, fast repair, whole-class Reschedule (Group H, H5).** Migration `20261209000000_engine_v2_events.sql` (the append-only event log filled by triggers on `audit_logs` / `attendance_audit`, the repair state, change set kinds `event_repair` / `class_reschedule`). Apply it **before** deploying the web app; deploy the engine first (new endpoints `/api/v2/events/repair`, `/api/v2/reschedule/options`, `/api/v2/reschedule/check`, and the `move_class` op of apply-many). No new environment variable.
 - **Engine v2 golden hour, waiting lists, swaps (Group H, H4).** Migration `20261208000000_engine_v2_waiting_lists.sql`
   (waiting lists, the append-only moves log, two read-only engine views, change set kinds `waiting_offer` /
   `golden_swap`) — apply it **before** deploying the engine and the web app; the engine reads

@@ -232,7 +232,8 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
                        quotas: Optional[Dict[str, int]] = None, allowed_dates: Optional[Dict[str, Set[str]]] = None,
                        time_limit: float = 10.0, policy: Any = None, today: Optional[date] = None, seed: int = 0,
                        level_apart_ok: Optional[Set[str]] = None, waiting: Optional[List[Dict[str, Any]]] = None,
-                       strict_requests: Optional[List[Dict[str, Any]]] = None) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
+                       strict_requests: Optional[List[Dict[str, Any]]] = None,
+                       second_answer: bool = True) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
     t0 = time.perf_counter()
     if today is None:
         from app.engine import clock
@@ -340,7 +341,8 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
     bound = sum(min(s.quota, s.possible) for s in active)
     got_a = sum(min(s.quota, len(placed[s.sid])) for s in active)
     info["scores"]["routines"] = _score(mm, placed)
-    if (got_a < bound or ALWAYS_TRY_DATED) and _dated_units(mm, rules) <= DATED_MAX_UNITS:
+    # (H5: an event repair of several students skips it to stay under 1.5 s; a one- or two-student repair keeps it)
+    if second_answer and (got_a < bound or ALWAYS_TRY_DATED) and _dated_units(mm, rules) <= DATED_MAX_UNITS:
         t_b = time.perf_counter()
         releases_a = list(gctx.releases) if gctx is not None else []
         seats_b = GoldenSeats(gctx, config, seats.strict, seats.only_start)

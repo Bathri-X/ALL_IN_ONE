@@ -6,6 +6,10 @@ coaches (web/server/routes/enginePrefs.ts).
   POST /api/v2/rules/check            the rule book's verdict on one class as it would be after adding students
   POST /api/v2/prefs/infer            inferred preference records for students without a confirmed one (nothing saved)
   GET  /api/v2/shadow/{month}[/runs/{id}]  shadow comparisons v1 vs v2 and v2's proposal (H3; nothing applied)
+  POST /api/v2/waiting/board          auto-offers and golden-hour swaps (H4; nothing applied)
+  POST /api/v2/events/repair          one event's neighbourhood repair as apply-many ops (H5; nothing applied)
+  POST /api/v2/reschedule/options     a whole class to another date: free / busy slots with reasons (H5)
+  POST /api/v2/reschedule/check       the slot the Admin picked, checked again (H5)
 """
 from typing import Any, Dict, List, Optional
 
@@ -197,3 +201,99 @@ def waiting_board_api(req: WaitingBoardRequest):
     if req.pending_count < 0 or req.pending_count > 100 or len(req.pending_students) > 200:
         raise HTTPException(status_code=400, detail="Too many pending swaps.")
     return waiting_board(req.month, pending_students=req.pending_students, pending_count=req.pending_count)
+
+
+# ─── Events and fast repair, whole-class Reschedule (Group H, H5) ───
+# POST /api/v2/events/repair        the proposal for one event (what should change in its neighbourhood, everything
+#                                   else locked, < 1.5 s); read-only. The web keeps the event log
+#                                   (public.engine_events), turns a proposal into a change set and audits it.
+# POST /api/v2/reschedule/options   a whole class to another date: every start x coach on that date, free / busy with
+#                                   the rule book's reasons, qualified coaches first (+ the next days at a glance)
+# POST /api/v2/reschedule/check     the one slot the Admin picked, checked again (the web's preview)
+
+class RepairRequest(BaseModel):
+    type: str
+    month: Optional[str] = None
+    student_id: Optional[str] = None     # engine code
+    coach: Optional[str] = None          # engine key
+    from_date: Optional[str] = None
+    to_date: Optional[str] = None
+    class_ref: Optional[Dict[str, Any]] = None
+    seeds: List[Dict[str, Any]] = []     # the paused weekly schedule of a returning student
+    data: Dict[str, Any] = {}
+
+
+def _date_ok(v: Optional[str], what: str) -> Optional[str]:
+    from datetime import date as _d
+    if not v:
+        return None
+    try:
+        return _d.fromisoformat(str(v)[:10]).isoformat()
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"{what} is not a date.")
+
+
+@router.post("/api/v2/events/repair")
+@read_only_request
+def events_repair_api(req: RepairRequest):
+    from app.engine_v2.events import TYPES, repair
+    if req.type not in TYPES:
+        raise HTTPException(status_code=400, detail="Unknown event type.")
+    if req.month:
+        _month_ok(req.month)
+    if len(req.seeds) > 14:
+        raise HTTPException(status_code=400, detail="Too many weekly times.")
+    ev = {"type": req.type, "month": req.month, "student_id": (req.student_id or "").upper() or None, "coach": req.coach,
+          "from_date": _date_ok(req.from_date, "The start date"), "to_date": _date_ok(req.to_date, "The end date"),
+          "class_ref": req.class_ref or {}, "seeds": req.seeds, "data": req.data}
+    _m().ensure_active_data(max_age_s=5.0)
+    try:
+        return repair(ev)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+class RescheduleRequest(BaseModel):
+    month: str
+    class_id: str
+    class_date: Optional[str] = None
+    to_date: Optional[str] = None
+    days: int = 14                       # the overview of the next days (0 = none)
+    to_start: Optional[str] = None       # check: the slot picked
+    to_coach: Optional[str] = None
+
+
+def _reschedule_error(e):
+    raise HTTPException(status_code=e.status, detail=e.message)
+
+
+@router.post("/api/v2/reschedule/options")
+@read_only_request
+def reschedule_options_api(req: RescheduleRequest):
+    from app.engine_v2.reschedule import RescheduleError, dates_overview, options
+    _month_ok(req.month)
+    _m().ensure_active_data(max_age_s=5.0)
+    try:
+        out: Dict[str, Any] = {}
+        if req.to_date:
+            out = options(req.month, req.class_id, _date_ok(req.to_date, "The new date"), class_date=_date_ok(req.class_date, "The class date"))
+        if req.days:
+            out["dates"] = dates_overview(req.month, req.class_id, days=req.days, class_date=_date_ok(req.class_date, "The class date"))
+        return out
+    except RescheduleError as e:
+        _reschedule_error(e)
+
+
+@router.post("/api/v2/reschedule/check")
+@read_only_request
+def reschedule_check_api(req: RescheduleRequest):
+    from app.engine_v2.reschedule import RescheduleError, check_choice
+    _month_ok(req.month)
+    if not (req.to_date and req.to_start and req.to_coach):
+        raise HTTPException(status_code=400, detail="Pick a date, a time and a coach.")
+    _m().ensure_active_data(max_age_s=5.0)
+    try:
+        return check_choice(req.month, req.class_id, _date_ok(req.to_date, "The new date"), req.to_start, req.to_coach,
+                            class_date=_date_ok(req.class_date, "The class date"))
+    except RescheduleError as e:
+        _reschedule_error(e)

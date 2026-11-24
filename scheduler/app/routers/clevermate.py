@@ -6,6 +6,10 @@ one place their changes are saved — several exception records at once, all che
   POST /api/plans/holiday          what a holiday cancels + a suggested make-up for every student          read-only
   POST /api/plans/tournament       who a tournament on a date converts / could add                         read-only
   POST /api/exceptions/apply-many  save several changes (checked one after another, nothing saved on a problem)
+                                   ops: add_class · add_student · remove_student · delete_class · move_class (H5: a whole
+                                   class to another date / time / coach — a substitute coach, a whole-class Reschedule)
+                                   An op with "permanent": true (a booked waiting-list offer, a swap, a coach who left)
+                                   is also kept by the next months' weekly pattern (owner Q87).
   POST /api/exceptions/revert-many undo them (restores what the baseline had)
 
 Only web/server calls these (its change-set service keeps Clevermate's records in step); the browser proxy refuses
@@ -270,12 +274,74 @@ def _build(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[Dict[
     else:
         raise HTTPException(status_code=400, detail=f"Unknown change '{kind}'.")
     rec["after"]["change_set"] = dict(tag or {})
+    if op.get("permanent") and kind in ("add_student", "remove_student"):
+        rec["after"]["permanent"] = True
     return rec
+
+
+def _build_move(op: Dict[str, Any], tag: Dict[str, Any], user: str, prior: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    move_class (Group H, H5): the whole class (every student in it) to another date / start / coach, one occurrence.
+    Same month: one "move" record (the effective schedule moves the class, its id stays). Another month: the old month
+    drops it and the new month gets it as an added class (as the Day Planner's move does), so each month shows it once.
+    The rule checks of apply-many run on the result: two classes a day for a student, a coach in two classes at once and
+    a break day are never saved; an overridable break (a coach not qualified for the level) needs violated_rules + a reason.
+    """
+    today = clock.today().isoformat()
+    month = str(op.get("month") or str(op.get("date") or "")[:7])
+    cls = _find_class(month, str(op.get("class_id") or ""), prior)
+    if not cls:
+        raise HTTPException(status_code=409, detail=f"The class {op.get('class_id')} is no longer in the {month} schedule.")
+    if str(cls.get("date", "")) < today:
+        raise HTTPException(status_code=409, detail=f"The class on {cls.get('date')} has already happened; it can't be moved.")
+    to_date = str(op.get("to_date") or cls["date"])[:10]
+    try:
+        datetime.strptime(to_date, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="The new date is not a date.")
+    if to_date < today:
+        raise HTTPException(status_code=409, detail=f"{to_date} has passed; a class can only move to an upcoming date.")
+    old_start = normalize_start_time(cls.get("time_slot") or "")
+    old_coach = resolve_coach_canonical_name(cls.get("coach_name", ""))
+    to_start = normalize_start_time(op.get("to_start") or op.get("start_time") or old_start) or ""
+    to_coach = resolve_coach_canonical_name(op.get("to_coach") or op.get("coach") or old_coach)
+    if not (to_start and to_coach):
+        raise HTTPException(status_code=400, detail="A moved class needs a start time and a coach.")
+    if (to_date, to_start, to_coach) == (cls["date"], old_start, old_coach):
+        raise HTTPException(status_code=400, detail="The class is already at that date, time and coach.")
+    sids = [str(x) for x in cls.get("student_ids") or []]
+    if not sids:
+        raise HTTPException(status_code=409, detail="The class has no students to move.")
+    before = {"class_id": cls.get("class_id"), "date": cls["date"], "time_slot": cls.get("time_slot"),
+              "coach_name": cls.get("coach_name"), "student_ids": sids}
+    permanent = bool(op.get("permanent"))
+    if to_date[:7] == month:
+        rec = _base_rec(month, to_date, to_start, to_coach, "move", sids, tag, op, user)
+        rec["class_id"] = cls.get("class_id")
+        rec["before"] = before
+        rec["after"] = {"date": to_date, "time_slot": to_start, "coach_name": to_coach, "student_ids": sids,
+                        "change_set": dict(tag or {})}
+        if permanent:
+            rec["after"]["permanent"] = True
+        return [rec]
+    drop = _base_rec(month, cls["date"], old_start, old_coach, "delete", sids, tag, op, user)
+    drop["class_id"] = cls.get("class_id")
+    drop["before"] = before
+    drop["after"] = {"moved_to": to_date, "change_set": dict(tag or {})}
+    first = _student(sids[0])
+    add = _base_rec(to_date[:7], to_date, to_start, to_coach, "add", sids, tag, op, user)
+    add["after"] = {"student_level": cls.get("student_level") or first.get("student_level") or "Unassigned",
+                    "batch_type": normalize_batch_type(cls.get("batch_type") or first.get("batch_type")) or "G",
+                    "student_ids": sids, "day": datetime.strptime(to_date, "%Y-%m-%d").strftime("%A"),
+                    "moved_from": cls["date"], "change_set": dict(tag or {})}
+    if cls.get("batch_name"):
+        add["after"]["batch_name"] = cls["batch_name"]
+    return [drop, add]
 
 
 def _student_free(rec: Dict[str, Any], prior: List[Dict[str, Any]]) -> None:
     """One class per student per day (a student taken out of a class that day by an earlier op is free again)."""
-    if rec["action_type"] not in ("add", "add_student"):
+    if rec["action_type"] not in ("add", "add_student", "move"):
         return
     sched = _m().get_effective_schedule(rec["month"], pending_exceptions=prior or None)
     for sid in rec["affected_student_ids"]:
@@ -300,18 +366,22 @@ def apply_many_api(req: ApplyManyRequest):
     for i, op in enumerate(req.ops):
         prior = [p for p in pending if p["month"] == str(op.get("month") or op.get("date") or "")[:7]]
         try:
-            rec = _build(op, req.tag, req.user or "Admin", prior)
-            prior = [p for p in pending if p["month"] == rec["month"]]
-            _student_free(rec, prior)
-            m.check_exception_against_rules(rec, SimpleNamespace(violated_rules=rec["violated_rules"], reason=rec["reason"],
-                                                                 subtype=rec["subtype"]), prior=prior)
+            recs = _build_move(op, req.tag, req.user or "Admin", prior) if op.get("op") == "move_class" \
+                else [_build(op, req.tag, req.user or "Admin", prior)]
+            for rec in recs:
+                prior = [p for p in pending if p["month"] == rec["month"]]
+                _student_free(rec, prior)
+                m.check_exception_against_rules(rec, SimpleNamespace(violated_rules=rec["violated_rules"], reason=rec["reason"],
+                                                                     subtype=rec["subtype"]), prior=prior)
+                pending.append(rec)
         except HTTPException as e:
             raise HTTPException(status_code=e.status_code,
                                 detail=f"Change {i + 1} of {len(req.ops)}{(' (' + str(op.get('label')) + ')') if op.get('label') else ''}: "
                                        f"{e.detail} Nothing was saved.")
-        pending.append(rec)
+        rec = recs[-1]
         results.append({"index": i, "exception_id": rec["id"], "month": rec["month"], "date": rec["date"],
-                        "class_id": rec.get("class_id") or f"CLS_{rec['id']}"})
+                        "class_id": rec.get("class_id") or f"CLS_{rec['id']}",
+                        **({"exception_ids": [r["id"] for r in recs]} if len(recs) > 1 else {})})
     if req.dry_run:
         return {"status": "ok", "dry_run": True, "results": results}
     saved = []

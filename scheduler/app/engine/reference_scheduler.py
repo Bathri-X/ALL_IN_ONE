@@ -382,15 +382,78 @@ def _latest_locked_source(before_month: Optional[str]) -> Dict[str, Any]:
         print(f"[REFERENCE_ENGINE] Could not read the locked months: {e}")
     return {"source": "none", "month": None, "version": None, "file_name": "", "classes": [], "students": {}, "exceptions": []}
 
+def _months_between(first: str, before: str) -> List[str]:
+    """YYYY-MM from first up to (not including) before."""
+    out, y, m = [], int(first[:4]), int(first[5:7])
+    while f"{y:04d}-{m:02d}" < before and len(out) < 24:
+        out.append(f"{y:04d}-{m:02d}")
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def routine_overrides(from_month: Optional[str], before_month: Optional[str]) -> Dict[str, Dict[str, Optional[Dict[str, Any]]]]:
+    """
+    Owner Q87 (2026-11-24): "once a student gets the schedule, that schedule is permanent". A change saved as permanent
+    (a booked waiting-list offer, a golden-hour swap, a coach who left replaced by a substitute) is the student's weekly
+    time from then on, so the next months repeat it — every other change in a month still never alters the next month's
+    pattern (N5). Read from the active exception records flagged after.permanent in the months from the pattern source
+    (from_month) up to before_month, in saved order: the newest one per student and weekday wins. An Undo reverts the
+    record, so the pattern goes back too. Returns {student_id: {weekday: {"time_slot", "coach_name"} | None (dropped)}}.
+    """
+    out: Dict[str, Dict[str, Optional[Dict[str, Any]]]] = {}
+    if not (from_month and before_month) or from_month >= before_month:
+        return out
+    from app.config import canonical_coach_name
+    from app.engine.time_utils import normalize_start_time
+    from app.storage.database import get_exception_records_db
+    for month in _months_between(from_month, before_month):
+        try:
+            records = get_exception_records_db(month)
+        except Exception as e:
+            print(f"[REFERENCE_ENGINE] Could not read the {month} changes: {e}")
+            continue
+        for rec in records:
+            after = rec.get("after") or {}
+            if not after.get("permanent") or rec.get("status") != "active":
+                continue
+            action = rec.get("action_type")
+            if action == "add_student":
+                d_obj, sids = _class_date(rec), rec.get("affected_student_ids") or []
+                slot, coach = normalize_start_time(rec.get("start_time") or ""), canonical_coach_name(rec.get("coach_id"))
+                old_day = None
+            elif action == "move":
+                d_obj = _class_date({"date": after.get("date") or rec.get("date")})
+                sids = after.get("student_ids") or rec.get("affected_student_ids") or []
+                slot = normalize_start_time(after.get("time_slot") or rec.get("start_time") or "")
+                coach = canonical_coach_name(after.get("coach_name") or rec.get("coach_id"))
+                before_day = _class_date(rec.get("before") or {})
+                old_day = before_day.strftime("%A") if before_day else None
+            else:
+                continue                               # a remove is always paired with the add that says where they went
+            if not (d_obj and slot and coach):
+                continue
+            day = d_obj.strftime("%A")
+            for sid in sids:
+                days = out.setdefault(str(sid), {})
+                if old_day and old_day != day:
+                    days[old_day] = None
+                days[day] = {"time_slot": slot, "coach_name": coach}
+    return out
+
+
 def load_absolute_source(before_month: Optional[str] = None) -> Dict[str, Any]:
     """
     The schedule existing students' weekly patterns come from.
     MKCA: the absolute (October 2026) schedule, the ACTIVE baseline for ABSOLUTE_SCHEDULE_MONTH in the DB, read-only
     (the legacy reference_oct_schedule.json only when the DB has no such baseline).
-    Clevermate: the latest locked month before before_month (none yet = every student is placed as new).
+    Clevermate: the latest locked month before before_month (none yet = every student is placed as new), plus the
+    permanent changes since then (routine_overrides, owner Q87).
     """
     if _pattern_source_mode() == "latest_locked":
-        return _latest_locked_source(before_month)
+        src = _latest_locked_source(before_month)
+        if before_month and src.get("month"):
+            src["routine_overrides"] = routine_overrides(src["month"], before_month)
+        return src
     try:
         from app.storage.database import get_active_baseline_db
         base = get_active_baseline_db(ABSOLUTE_SCHEDULE_MONTH)
@@ -451,11 +514,15 @@ def _class_date(cls: Dict[str, Any]) -> Optional[datetime.date]:
     except ValueError:
         return None
 
-def derive_recurring_patterns(classes: List[Dict[str, Any]]) -> Tuple[Dict[str, Dict[str, Dict[str, Any]]], Dict[str, Dict[str, Dict[str, Any]]]]:
+def derive_recurring_patterns(classes: List[Dict[str, Any]],
+                              overrides: Optional[Dict[str, Dict[str, Optional[Dict[str, Any]]]]] = None
+                              ) -> Tuple[Dict[str, Dict[str, Dict[str, Any]]], Dict[str, Dict[str, Dict[str, Any]]]]:
     """
     Recurring weekly pattern of every student in the absolute schedule.
     A weekday recurs when the student had a class on it on at least MIN_RECURRING_OCCURRENCES dates; its
     (time, coach) is the most common pair (ties: earliest time, then coach name).
+    overrides (owner Q87, routine_overrides): permanent changes since that month win over what the month shows
+    (pattern marked "permanent"); None drops that weekday.
     Returns (patterns, one_offs): {student_id: {weekday: {"time_slot", "coach_name", "occurrences", "pair_count"}}},
     and the weekdays seen only once {student_id: {weekday: {"time_slot", "coach_name", "date"}}} (info only).
     """
@@ -495,6 +562,17 @@ def derive_recurring_patterns(classes: List[Dict[str, Any]]) -> Tuple[Dict[str, 
             elif entry["first"]:
                 d_str, start, coach = entry["first"]
                 one_offs.setdefault(sid, {})[day] = {"time_slot": start, "coach_name": coach, "date": d_str}
+    for sid in sorted(overrides or {}):
+        for day, val in sorted((overrides or {})[sid].items()):
+            (one_offs.get(sid) or {}).pop(day, None)
+            if val is None:
+                (patterns.get(sid) or {}).pop(day, None)
+                continue
+            patterns.setdefault(sid, {})[day] = {"time_slot": val["time_slot"], "coach_name": val["coach_name"],
+                                                 "occurrences": MIN_RECURRING_OCCURRENCES,
+                                                 "pair_count": MIN_RECURRING_OCCURRENCES, "permanent": True}
+        if sid in patterns and not patterns[sid]:
+            del patterns[sid]
     return patterns, one_offs
 
 def recurring_dates(weekdays: Any, dates: List[datetime.date]) -> List[datetime.date]:

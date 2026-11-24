@@ -1703,6 +1703,22 @@ def check_exception_against_rules(rec: Dict[str, Any], req: Any, prior: Optional
                 detail=f"Not saved. Coach Schedule Overlap: {rec['coach_id']} already has a class on {rec['date']} at "
                        f"{taken.get('time_slot')}. Add the student to that class instead."
             )
+    if rec["action_type"] in ("edit", "move", "reschedule"):
+        # Group H, H5: a class moved onto another class's exact date, start and coach would REPLACE that class in the
+        # effective schedule (same key), hiding the clash — a coach is never in two classes at once
+        start = normalize_start_time((rec.get("after") or {}).get("time_slot") or rec["start_time"])
+        to_coach = resolve_coach_canonical_name((rec.get("after") or {}).get("coach_name") or rec["coach_id"])
+        to_date = (rec.get("after") or {}).get("date") or rec["date"]
+        own = rec.get("class_id") or (rec.get("before") or {}).get("class_id")
+        taken = next((c for c in before_sched.get("scheduled_classes", [])
+                      if c.get("date") == to_date and normalize_start_time(c.get("time_slot", "")) == start
+                      and resolve_coach_canonical_name(c.get("coach_name", "")) == to_coach and c.get("class_id") != own), None)
+        if taken:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Not saved. Coach Schedule Overlap: {to_coach} already has a class on {to_date} at {taken.get('time_slot')}. "
+                       f"This rule can never be overridden."
+            )
     after_sched = get_effective_schedule(rec["month"], pending_exceptions=prior + [rec])
     after_cls = _resulting_class(after_sched)
     if after_cls is None:

@@ -64,6 +64,10 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/contacts/students` | — | — | 🔒 contacts | 🔒 contacts | Student contact list (completeness, missing required) |
 | `GET` | `/api/contacts/students/:id` | — | — | 🔒 contacts | 🔒 contacts | One student's contact details (Student Profile tab) |
 | `PUT` | `/api/contacts/students/:id` | — | — | 🔒 contacts | 🔒 contacts | Save a student's contact details |
+| `GET` | `/api/engine-events` | — | — | ✓ | ✓ | Schedule → Changes: the event log (every change that can touch the schedule), newest first, with each repair |
+| `POST` | `/api/engine-events/:id/dismiss` | — | — | ✓ | ✓ | No repair needed (with a reason; audited); a waiting proposal is discarded |
+| `POST` | `/api/engine-events/:id/repair` | — | — | ✓ | ✓ | Suggest a repair: the engine re-plans the change's neighbourhood (< 1.5 s); ops → a change set preview (audited) |
+| `POST` | `/api/engine-events/coach-away` | — | — | ✓ | ✓ | "Coach away": the coach and the days (logged, audited); its repair offers substitutes |
 | `POST` | `/api/engine/preferences/infer` | — | — | ✓ | ✓ | Guess preferred times from current routines: dry run first (apply: false), then apply; never over a confirmed answer |
 | `GET` | `/api/engine/rule-book` | — | — | ✓ | ✓ | The rule book in plain words: every hard rule once, with who may override it |
 | `GET` | `/api/engine/shadow` | — | — | 🔒 settings | 🔒 settings | Engine v2 shadow mode: the newest v1 vs v2 comparisons of a month (numbers only; nothing applied). ?task= polls a running comparison |
@@ -116,6 +120,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/schedule/engine/*` | — | — | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | ✓ (🔒 settings: Engine rules, Import summary, Clear all) | Scheduling engine proxy (PUT) |
 | `GET` | `/api/schedule/months` | — | — | ✓ | ✓ | Month lifecycle: built / published (locked) per month |
 | `POST` | `/api/schedule/publish` | — | — | ✓ | ✓ | Publish a month: lock it (no rebuild; changes through exceptions) + class sessions + quotas |
+| `POST` | `/api/schedule/reschedule/options` | — | — | ✓ | ✓ | Whole-class Reschedule: every coach's time on a date with the rule book's reasons, qualified coaches first (read-only) |
+| `POST` | `/api/schedule/reschedule/preview` | — | — | ✓ | ✓ | Whole-class Reschedule: the slot is checked again → a change set preview; a coach clash saves nothing and shows both classes |
 | `GET` | `/api/schedule/resync` | — | — | ✓ | ✓ | Re-sync state of every published month (Updating classes… / failed + why) |
 | `POST` | `/api/schedule/resync/retry` | — | — | ✓ | ✓ | Retry re-sync: mark published months again (audited) and wake the worker |
 | `POST` | `/api/schedule/resync/run` | — | — | ✓ | ✓ | Work the re-sync queue for one month inside this request (the page drives it when no background worker runs) |

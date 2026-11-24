@@ -15,13 +15,15 @@ import { schedulerFetch } from './scheduler';
 import { parseClock } from '../lib/sessions';
 
 export type ChangeSetKind = 'absence_reschedule' | 'holiday' | 'holiday_compensation' | 'tournament' | 'grand_tournament' | 'bulk' | 'student_change'
-  | 'waiting_offer' | 'golden_swap';
+  | 'waiting_offer' | 'golden_swap' | 'event_repair' | 'class_reschedule';
 
 /** Group H, H4: an offer to the first student on a waiting list, or a golden-hour swap (moves an existing student). */
 export const WAITING_KINDS = new Set<string>(['waiting_offer', 'golden_swap']);
+/** Group H, H5: an event's repair (Schedule → Changes) or a whole-class Reschedule (Day Planner). */
+export const EVENT_KINDS = new Set<string>(['event_repair', 'class_reschedule']);
 
 export interface EngineOp {
-  op: 'add_class' | 'add_student' | 'remove_student' | 'delete_class';
+  op: 'add_class' | 'add_student' | 'remove_student' | 'delete_class' | 'move_class';
   [k: string]: unknown;
 }
 
@@ -170,6 +172,9 @@ async function bookkeep(actor: Actor, cs: any, exIds: string[], results: any[]) 
   if (WAITING_KINDS.has(cs.kind)) {
     return rpc('engine_waiting_change_applied', { p_actor: actor.id, p_id: cs.id, p_exception_ids: exIds, p_result: { results } });
   }
+  if (EVENT_KINDS.has(cs.kind)) {
+    return rpc('engine_event_change_applied', { p_actor: actor.id, p_id: cs.id, p_exception_ids: exIds, p_result: { results } });
+  }
   const cases = (plan.cases || []).map((c: any) => ({
     case_id: c.case_id,
     compensation: { ...c.compensation, class_id: c.compensation?.class_id || classOf(c.op_index), exception_id: exOf(c.op_index) },
@@ -209,7 +214,8 @@ export async function undoChangeSet(actor: Actor, id: string, reason: string, re
     }
   }
   await engineRevertMany(actor, cs.exception_ids || [], [...months]);
-  const res = await rpc(tournament ? 'tournament_undone' : WAITING_KINDS.has(cs.kind) ? 'engine_waiting_change_undone' : 'change_set_undone', tournament
+  const res = await rpc(tournament ? 'tournament_undone' : WAITING_KINDS.has(cs.kind) ? 'engine_waiting_change_undone'
+    : EVENT_KINDS.has(cs.kind) ? 'engine_event_change_undone' : 'change_set_undone', tournament
     ? { p_actor: actor.id, p_change_set: id, p_reason: reason }
     : { p_actor: actor.id, p_id: id, p_reason: reason });
   await resync([...months]);

@@ -6,13 +6,14 @@
  * by the engine first; the Move dialog (Edit) stays for keyboards and phones.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarX2, GripVertical, Pencil, Plus, UserMinus, UserPlus, Users } from 'lucide-react';
+import { CalendarClock, CalendarX2, GripVertical, Pencil, Plus, UserMinus, UserPlus, Users } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Select, cx } from '../../components/ui';
 import { engine, EffectiveSchedule, EngineClass } from './engineApi';
 import { EngineView, useEngine } from './useEngine';
 import { batchLabel, ClassChips, DatePicker, dayLabel, monthOf, slotMinutes, todayISO } from './shared';
 import { absences, ClassStatus } from '../absences/api';
 import { ClassEditor, EditorState } from './ClassEditor';
+import { RescheduleDialog } from './RescheduleDialog';
 import { ClassMarkers, isChanged, isCompensation, StudentC } from './ClassMarkers';
 import { ChangeDialog } from './ChangeDialog';
 import { addStudentProposal, moveProposal, Proposal, removeStudentProposal } from './changes';
@@ -62,6 +63,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
   const [changedOnly, setChangedOnly] = useUrlState('changed');
   const [cOnly, setCOnly] = useUrlState('c');
   const [editing, setEditing] = useState<EditorState | null>(null);
+  const [rescheduling, setRescheduling] = useState<EngineClass | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [showMissing, setShowMissing] = useState(false);
@@ -259,6 +261,9 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                             <div className="flex flex-wrap gap-1 pt-1">
                               <Button size="sm" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'edit', cls: c })}>Edit</Button>
                               <Button size="sm" icon={<UserPlus className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'add_student', cls: c })}>Student</Button>
+                              {!c.is_tournament && c.date >= todayISO() && c.student_ids.length > 0 && (
+                                <Button size="sm" icon={<CalendarClock className="w-3.5 h-3.5" />} onClick={() => setRescheduling(c)}>Reschedule</Button>
+                              )}
                             </div>
                           </Card>
                         );
@@ -271,6 +276,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
             )}
 
             {editing && <ClassEditor state={editing} onClose={() => setEditing(null)} onSaved={done} />}
+            {rescheduling && <RescheduleDialog cls={rescheduling} onClose={() => setRescheduling(null)} onDone={() => { setRescheduling(null); done('Class rescheduled. Undo is in Recent changes.'); }} />}
             {pending && <ChangeDialog title={pending.title} message={pending.message} steps={pending.steps} reason={pending.reason} onClose={() => setPending(null)} onDone={done} />}
           </>
         );

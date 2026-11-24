@@ -424,3 +424,50 @@ change sets: every op is accepted by the engine's own apply-many check (dry run 
 
 ### Progress log
 - 2026-11-24 · H4 · golden hour on vs off: 500 → +63 classes, 5 fewer students with none; 1,000 → +211 classes; one-student Group / Squad classes −22 % (200); 7 PM test 360 / 360 in both orders (fixed from 340); +5–15 % time; zero rule breaks.
+
+## H5 — events and fast repair, whole-class Reschedule · 2026-11-24
+
+### How it was measured
+`python -m bench.events_h5 --students 200 --coaches 20` (and 500 / 30): a temp database, a made-up academy
+(`bench_v1.synthetic_academy`, Clevermate's default configuration; owner 2026-11-24: never the live data), March 2030 built
+by v2 and installed as the month, the clock on 25 Feb 2030, the engine warm (one repair first, not timed). Each event is
+repaired 3 times through `POST /api/v2/events/repair`; the time is the engine's own (it includes reading the month). Nothing
+is applied, so every run sees the same month. One laptop core, the same slow machine as H4 (so: ~3× slower than H3's runs).
+
+### Repair time per event (target: every event < 1.5 s, 07 §2)
+| Event | 200 students, 1,145 classes: median / worst s · ops | 500 students, 1,993 classes: median / worst s · ops |
+|---|---|---|
+| New student | 0.18 / 0.18 · 12 | 0.20 / 0.36 · 4 |
+| Back from a break (old time first) | 0.18 / 0.27 · 12 | 0.23 / 0.24 · 8 |
+| Reactivated | 0.18 / 0.18 · 12 | 0.20 / 0.32 · 5 |
+| Level changed | 0.05 / 0.05 · 0 | 0.07 / 0.07 · 0 |
+| Coach away, 2 days | 0.10 / 0.11 · 0 | 0.14 / 0.25 · 2 |
+| Coach away, 1 week | 0.19 / 0.33 · 1 | 0.28 / 0.30 · 2 |
+| Coach removed (rest of the month, the busiest coach: 79 / 101 classes) | 0.62 / 0.64 · 9 | 0.74 / 0.74 · 22 |
+| Coach's hours changed | 0.05 / 0.05 · 0 | 0.07 / 0.07 · 0 |
+| New coach (short students, 6 per repair) | 0.14 / 0.14 · 9 | 0.70 / 0.84 · 15 |
+| Student left · break started (seats freed) | 0.04 / 0.04 · 0 | 0.05–0.07 / 0.18 · 0 |
+| Manual edit (rule-book check) | 0.06 / 0.19 · 0 | 0.07 / 0.08 · 0 |
+| Info events (holiday, absence, …) | 0.00 · 0 | 0.00 · 0 |
+
+All 13 within 1.5 s at both sizes. In these made-up months most of the busiest coach's classes need **your decision**
+(9 of 79 covered at 200): the v2 build packs the coaches, and each level has as few as two qualified coaches — the other is
+at their daily limit or outside their hours (checked rule by rule). That is the backup-coach gap H9 upgrade 1 is for.
+
+### What it took to get there
+- "Coach removed" 1.46 s → 0.62 s (200): the coach rules and "who knows these students" counted once per repair, not per class.
+- "New coach" at 500: 12.2 s (40 students at once) → 2.9 s (12) → **0.70 s**: 6 students per repair (ask again for the
+  next), the second date-by-date answer skipped for repairs of more than two students (`solve_new_students(second_answer=)`;
+  builds and one- or two-student repairs keep it), and one pass over the month instead of one per student.
+- The first repair after a start pays the solver's import (~5 s once); the engine is warm in production (keep-awake).
+
+### Tests (`tests/test_h5_events.py`, 19)
+move_class (whole class, Undo, another month, coach clash / two classes a day / unqualified without a reason refused, past
+refused) · Reschedule options (current coach first, qualified first, busy with the clashing class, day blockers, Sunday,
+the next 14 days, the picked slot re-checked) · one test per event kind with the expected proposal and < 3 s in tests ·
+the returning student never over-fills · a made-up week replayed (four events applied one after another, zero rule-book
+breaks after each) · Q87: a permanent booking is repeated by April's build, Undo brings the old time back, the same change
+without "permanent" is not (N5).
+
+### Progress log
+- 2026-11-24 · H5 · all event repairs < 1.5 s on made-up 200 / 500-student months; zero rule breaks in the replayed week.

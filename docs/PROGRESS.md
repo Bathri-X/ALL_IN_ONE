@@ -2,6 +2,83 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H5 (events, fast repair, whole-class Reschedule) · 2026-11-24 · **waiting for the owner** (1 migration + deploy)
+
+> Plan: `docs/features/07_engine_v2.md` §5 H5 + "H5–H6 addition" · numbers: **`scheduler/bench/RESULTS.md` → "H5"** · Model:
+> Opus 5.5 (table: xhigh). Made-up academies and the test suite only. Owner answers first: **Q87** — a booked offer is the
+> student's permanent time (built); **Q88** — golden hour stays in v2 only; H4 committed and pushed (`90ff4f4`).
+
+**What it does**
+1. **Event log.** Every change that can touch the schedule is logged by the database in the same transaction as its own
+   audit row (a trigger on the audit tables, so no page can forget it): break started / extended / resumed / cancelled,
+   student left / reactivated / new, level change, convert, preferred times, coach hours changed / added / removed,
+   holiday, tournament, absence, waiting-list booking, class rescheduled, manual edit. Append-only, staff only.
+2. **Schedule → Changes** (new tab): the log, newest first. **Suggest a repair**: the engine re-plans only what that change
+   touches, everything else locked, and shows what it would do with the parents' / coaches' texts → **Apply** (checked,
+   all-or-nothing) → **Undo**; or **No repair needed** (with a reason). Clevermate's rules first: a break frees the seat at
+   once and never ends by itself; a returning student gets their **old weekly time first** where a seat is free and never
+   over-fills a class that filled up meanwhile; a manual edit is checked with the rule book and kept.
+3. **Coach away** (on Changes): every class gets a substitute — the coach the students know first, then the level's
+   priority list — else another time that day every student can come to, else "needs your decision" with the options.
+   A coach removed or with new hours is handled the same way and **kept in the next months**.
+4. **Day Planner → Reschedule** (whole class): the next 14 days at a glance, then every coach's time on the chosen day —
+   qualified coaches first (the current one first), every busy slot greyed with the reason (a student already has a class
+   that day, the coach teaches another class then — named —, outside their hours, over their daily limit …). A coach not
+   listed for the level only with a reason (kept in the audit row). A coach clash saves nothing. Preview → Apply → Undo.
+   The one-student make-up (Absences → Reschedule) is unchanged.
+5. **Q87:** a booked waiting-list offer or swap is repeated by the next months' builds; every other change still is not (N5).
+
+**Found and fixed** — moving a class onto another class's exact date, time and coach *replaced* that class (same key), so
+the clash was invisible. This also affected the Day Planner's move. It is now refused like every coach clash.
+
+**Files** — engine: `app/engine_v2/events.py` (new), `app/engine_v2/reschedule.py` (new), `app/engine_v2/api.py` (3 endpoints),
+`app/routers/clevermate.py` (`move_class`, `permanent`), `app/main.py` (the clash fix), `app/engine/reference_scheduler.py` +
+`scheduler.py` (Q87), `app/engine_v2/waiting.py` (offers / swaps permanent), `app/engine_v2/solver/place.py` (`second_answer`),
+`bench/events_h5.py` (new). Web: migration `supabase/migrations/20261209000000_engine_v2_events.sql` (new),
+`server/routes/engineEvents.ts` (new, 6 routes), `server/core/changeSets.ts`, `server/routes/{schedule,index,audit}.ts`,
+`src/features/schedule/{EngineChanges,RescheduleDialog}.tsx` (new), `DayPlanner.tsx`, `WaitingLists.tsx`, `src/pages/SchedulePage.tsx`.
+Tests: `scheduler/tests/test_h5_events.py` (new, 19), `web/scripts/db/engineEvents.test.ts` (new, 5). Docs: this section,
+RESULTS.md H5, 07 §5 H5, DECISIONS (7), OPEN_QUESTIONS (Q87 / Q88 answered, Q89, Q90), FEATURE_MAP I6, NAVIGATION, DEPLOYMENT,
+SECURITY_MATRIX (180 routes), ENGINE_V2_PROMPT log.
+
+**Numbers** (made-up months; worst of 3 runs; target < 1.5 s for every event)
+| Event | 200 students | 500 students |
+|---|---|---|
+| New student · back from a break · reactivated | 0.18–0.27 s | 0.24–0.36 s |
+| Coach away 2 days / 1 week | 0.11 / 0.33 s | 0.25 / 0.30 s |
+| Coach removed (rest of the month, the busiest coach) | 0.64 s | 0.74 s |
+| New coach (short students, 6 per repair) | 0.14 s | 0.84 s |
+| Level change · hours changed · left · break · manual edit | ≤ 0.19 s | ≤ 0.18 s |
+| Rule breaks after a replayed week of repairs | 0 | — |
+
+Before tuning: coach removed 1.46 s (200), new coach 12.2 s (500). In these packed made-up months most of the busiest
+coach's classes have no free qualified substitute (checked rule by rule), so they come back as "your decision".
+
+**Tests** — scheduler pytest **435 passed + 1 skipped** (was 416 + 1; +19), then H3 + H4 + H5 again after the last speed change
+(58 passed) · `npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline`: security 43 / 43 (coaches refused on all 157
+staff routes incl. the 6 new), unit 47 / 47, database **228 / 228** (+5: an event per change in the same transaction, append-only,
+browsers and coaches refused, Coach away checked and audited, propose → replace → apply → undo → dismiss audited, the
+unqualified reason in the Reschedule's audit row) · **not run**: the live security suite and `check:integrity` (hosting
+suspended, migration not applied).
+
+**What I checked in the running app** — the engine through its HTTP API on made-up months (every repair, Reschedule options
+and checks, apply-many of every proposal); the web through the type-check, the build and the offline security registry.
+**Not in a browser** (hosting suspended; the screens need the migration).
+
+**What you need to do**
+1. Apply the migration: `cd web && npm run db:migrate` (`20261209000000_engine_v2_events.sql`; additive) — or "run the migration".
+2. When Render and Netlify are back: deploy the engine **first**, then the web app.
+3. Click: **Schedule → Changes** → any change → **Suggest a repair** → Apply → Undo; **Coach away** → a coach and a day.
+   **Schedule → Day Planner** → a class → **Reschedule** → a day → a free slot → Preview → Apply.
+
+**Questions** — Q89 (coach away in a month not built yet [also declare the leave in Holidays]) and Q90 (repairs that only
+add classes [still one at a time by an Admin; H6 adds "Fix all safe ones"]) in `OPEN_QUESTIONS.md`. Work does not wait.
+
+**Still open from earlier** — CMG1001's 3 planned classes wait for the engine to run again (Render is suspended).
+
+**Next:** switch to **Sonnet 5.5 · high**, then send `Group H: do phase H6 part 1 (page)` (Action Center v2; part 2 "Fix all
+safe ones" on Opus 5.5 · high, with the Reschedule clash card).
+
 ## Group H — phase H4 (golden hour, waiting lists, swaps) · 2026-11-24 · **waiting for the owner** (1 migration + deploy)
 
 > Plan: `docs/features/07_engine_v2.md` §5 H4 · numbers: **`scheduler/bench/RESULTS.md` → "H4"** · Model: Opus 5.5 · high (as the

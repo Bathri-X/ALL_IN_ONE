@@ -280,3 +280,11 @@ brackets.**
     Engine v2 only, so it applies to the months built with Engine version "v2" (or shown by Compare in "shadow"). [Keep
     v1 unchanged until the switch-over (H8): v1 has no global view, so a held seat there would only leave seats empty.]
 
+**Fifteenth round (2026-11-24) — Group H phase H5 (events, fast repair, whole-class Reschedule). Work continues with the default in
+brackets.**
+
+89. ✅ ANSWERED 2026-11-24 (owner: yes) — for a month not built yet, also declare the leave in Schedule → Holidays (scope: some coaches); the Coach away form says so. Original question: **Coach away in a month not built yet.** "Coach away" finds substitutes in built months only. [For a month not built yet, also
+    declare the leave in Schedule → Holidays (scope: some coaches) so the build skips that coach; the Coach away form says so. Say if
+    the build should take substitutes for coach-away days by itself.]
+90. ✅ ANSWERED 2026-11-24 (owner: yes) — safe repairs (they only add classes and move nobody) apply by themselves, audited, with Undo; built with "Fix all safe ones" in H6 part 2. Original question: **A repair that only adds classes and moves nobody** ("safe": a new student placed, a returning student's old time). [Still
+    applied by an Admin one at a time; H6 adds "Fix all safe ones" with one Undo. Say if such repairs should apply by themselves.]
