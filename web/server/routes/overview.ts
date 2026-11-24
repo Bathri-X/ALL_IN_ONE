@@ -129,6 +129,17 @@ export const overviewRoutes: RouteDef[] = [
   },
   {
     method: 'GET',
+    path: '/api/students/:id/timeline',
+    auth: 'user',
+    summary: 'Group I, I4: the performance timeline, month by month (one database function, fixed columns: no contact, fee, note or evidence data); ?months=12',
+    handler: async (ctx) => {
+      if (!UUID.test(ctx.params.id)) throw new HttpError(400, 'Invalid student id.');
+      const months = Math.min(36, Math.max(1, Number(ctx.query.get('months') || 12) || 12));
+      return ok({ success: true, timeline: await rpc('student_timeline_for', { p_actor: ctx.actor.id, p_student: ctx.params.id, p_months: months }) });
+    },
+  },
+  {
+    method: 'GET',
     path: '/api/students/:id/syllabus',
     auth: 'staff',
     summary: 'Group I, I2: the current level syllabus — done / waiting / continuing / missed / remaining (any order), extra, Other, removed, marks',

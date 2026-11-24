@@ -167,6 +167,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/students/:id/syllabus/marks/:markId/undo` | — | — | ✓ | ✓ | Group I, I2: undo an Admin "Mark as learned" (kept as a reversal, never deleted); audited |
 | `GET` | `/api/students/:id/time-preferences` | — | — | ✓ | ✓ | A student's preferred times (ranked starts, strictness, day wishes, temporary changes, source) |
 | `PUT` | `/api/students/:id/time-preferences` | — | — | ✓ | ✓ | Save a student's preferred times (validated and audited by the database; the engine follows on its next read) |
+| `GET` | `/api/students/:id/timeline` | — | ✓ | ✓ | ✓ | Group I, I4: the performance timeline, month by month (one database function, fixed columns: no contact, fee, note or evidence data); ?months=12 |
 | `GET` | `/api/students/past` | — | — | ✓ | ✓ | Past Students: leaving date, reason, level at leaving, last class, Clevermate ID |
 | `GET` | `/api/students/status` | — | ✓ | ✓ | ✓ | Lifecycle of every student (Active / On break / Left); staff also get break dates and what is pending |
 | `GET` | `/api/supabase/status` | ✓ | ✓ | ✓ | ✓ | Database connection status |

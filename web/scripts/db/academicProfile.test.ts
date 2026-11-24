@@ -265,3 +265,41 @@ test('Egress: one open ≤ 50 KB and a month change ≤ 15 KB for a busy student
   assert.ok(open <= EGRESS_BUDGETS.student_profile_open.kb * 1024, `open is ${(open / 1024).toFixed(1)} KB`);
   assert.ok(month <= EGRESS_BUDGETS.student_profile_month.kb * 1024, `month is ${(month / 1024).toFixed(1)} KB`);
 });
+
+
+test('I4: the performance timeline matches the records month by month; coaches get no contact, fee, note or evidence data; ≤ 20 KB', async () => {
+  const tl = async (who: string, student: string, months = 12) => (await t.as(who, `select public.student_timeline($1, $2) r`, [student, months]))[0].r;
+  const p = await tl(coach2, s);
+  const by = (m: string) => p.months.find((x: any) => x.month === m);
+  // September: 2 regular classes (2nd, 16th) + 2 make-ups (an absence's and a holiday's); topics whose latest done date is in
+  // September (t1 on the 20th, t2 on the 16th, t3 on the 12th); no tournament
+  assert.deepEqual([by('2026-09').present, by('2026-09').compensatory, by('2026-09').topics], [2, 2, 3]);
+  // Tournaments by the month they were played: outside only, with awards
+  assert.deepEqual(by('2026-03').tournaments, { played: 1, certificates: 0, medals: 1, trophies: 0 });
+  assert.deepEqual(by('2026-05').tournaments, { played: 1, certificates: 1, medals: 0, trophies: 1 });
+  assert.deepEqual(by('2026-08').tournaments, { played: 1, certificates: 1, medals: 0, trophies: 0 });
+  assert.equal(by('2026-07')?.tournaments.played ?? 0, 0, 'the academy Sunday tournament is not counted');
+  // The level change of 1 April is in April; the joining row is not a change
+  assert.deepEqual(by('2026-04').levels, [4]);
+  assert.equal(by('2026-01')?.levels.length ?? 0, 0);
+  assert.deepEqual(p.months.map((x: any) => x.month), [...p.months.map((x: any) => x.month)].sort().reverse(), 'newest first');
+  // A shorter range cuts older months
+  const short = await tl(coach2, s, 2);
+  assert.ok(short.months.every((x: any) => x.month >= short.from));
+  // Security: no secret, no forbidden field, at any depth; refused without a sign-in
+  const text = JSON.stringify(p);
+  for (const secret of SECRETS) assert.ok(!text.includes(secret), `timeline leaks "${secret}"`);
+  assert.deepEqual(keysOf(p).filter((k) => FORBIDDEN_KEY.test(k)), []);
+  assert.equal(JSON.stringify(await tl(admin, s)), JSON.stringify(p), 'coaches and Admins get the same answer');
+  await assert.rejects(t.anon(`select public.student_timeline($1)`, [s]), /permission denied/);
+  await assert.rejects(t.as(inactive, `select public.student_timeline($1)`, [s]), /Sign in/);
+  await assert.rejects(t.as(coach, `select public.student_timeline_json($1)`, [s]), /permission denied/);
+  await assert.rejects(t.as(coach, `select public.student_timeline('00000000-0000-4000-8000-000000000000')`), /Student not found/);
+  // Size: a busy student, three years
+  const busy = (await t.service(`select id from public.students where student_code = 'PRF0099'`))[0]?.id;
+  if (busy) {
+    const n = (await t.as(coach, `select octet_length(public.student_timeline($1, 36)::text) n`, [busy]))[0].n;
+    if (process.env.EGRESS_MEASURE) console.log(`[egress] student_timeline: ${(n / 1024).toFixed(1)} KB (budget ${EGRESS_BUDGETS.student_timeline.kb} KB)`);
+    assert.ok(n <= EGRESS_BUDGETS.student_timeline.kb * 1024, `timeline is ${(n / 1024).toFixed(1)} KB`);
+  }
+});

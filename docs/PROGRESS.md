@@ -2,6 +2,32 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group I — part I4 (performance timeline) · 2026-11-24 · **waiting for the owner** (1 migration; Group I is complete)
+
+> Plan: `docs/features/08_student_profile_and_syllabus.md` "Performance timeline". Model: Sonnet 5.5 · medium (as the table says). Local PGlite only.
+
+**What it does.** In a student's profile (the panel, the coaches' page and the Admin tab) a new **Performance timeline** section, closed
+until you press **Show timeline**. Month by month, newest first: classes attended (regular and make-up, with a small bar), topics
+finished that month, outside tournaments with certificates / medals / trophies, and level changes. Last 6 / 12 / 24 / 36 months.
+Months with nothing are left out. Coaches and Admins see the same thing; there is no contact, fee, note or evidence data in it.
+
+**Files.** Database: `supabase/migrations/20261206000000_student_timeline.sql`. Server: `server/routes/overview.ts`
+(`GET /api/students/:id/timeline`, `auth: 'user'`, named in the offline security suite). Browser: `src/features/students/academicProfile.ts`,
+`AcademicProfileView.tsx`. Budget: `shared/egressBudgets.ts` (`student_timeline`, 20 KB). Test: one new test in `scripts/db/academicProfile.test.ts`
+(numbers match the records month by month, outside tournaments only, level change in its month, no secret leaks for a coach, refused when signed out, size).
+
+**Egress.** Loaded only when opened: 1.6 KB for the test student (budget 20 KB). It does not change the month forecast (2.08 GB).
+
+**Checks.** `npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline` ✅: security **43 / 43**, unit **47 / 47**, database **215 / 215** (+1) · scheduler pytest **383 passed + 1 skipped** · live security suite not run (waits for your OK).
+
+**What I checked in the running app.** Not in a browser (the migration is not in the live project). Checked: every number against the records on a local copy of all migrations, the type-check and the build.
+
+**What you need to do.** Run `cd web && npm run db:migrate` (or let me, now that the permission rule is set), then open a student's profile → **Show timeline**.
+
+**Questions:** none.
+
+**Next:** Group I is finished. Next is the engine: switch to **Opus 5.5 · max**, then send `Group H: do phase H3`. Before that I will release the 3 planned classes of CMG1001 (your instruction) once the engine can run.
+
 ## Group I — part I3 (I3a profile data + coach access, I3b profile screens) · 2026-11-23 · **waiting for the owner** (1 migration + deploy)
 
 > Plan: `docs/features/08_student_profile_and_syllabus.md` §2 P1–P6, A1–A4, T1–T3, §3, §4. I3a ran on Opus 5.5 and I3b on

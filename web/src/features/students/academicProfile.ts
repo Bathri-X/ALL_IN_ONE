@@ -72,6 +72,29 @@ async function load(studentId: string, month: string | null, parts: ProfilePart[
 export const fetchAcademicProfile = (studentId: string, month: string | null = null) =>
   shared(`academic:${studentId}:${month || 'now'}`, () => load(studentId, month, null));
 
+export interface TimelineMonth {
+  month: string; present: number; compensatory: number; topics: number;
+  tournaments: { played: number; certificates: number; medals: number; trophies: number };
+  levels: number[];
+}
+export interface Timeline { months: TimelineMonth[]; from: string; to: string }
+
+/** The performance timeline, month by month. Loaded only when the section is opened (≤ 20 KB). */
+export function fetchTimeline(studentId: string, months = 12): Promise<Timeline> {
+  return shared(`timeline:${studentId}:${months}`, async () => {
+    const supabase = getSupabase();
+    if (supabase) {
+      const { data, error } = await supabase.rpc('student_timeline', { p_student: studentId, p_months: months });
+      if (!error && data) return data as Timeline;
+      if (error && error.code !== 'PGRST202' && !/Could not find the function|does not exist|Failed to fetch/i.test(error.message || '')) {
+        throw new Error(error.message || 'The timeline could not be loaded.');
+      }
+    }
+    const r = await apiFetch<{ timeline: Timeline }>(`/api/students/${studentId}/timeline?months=${months}`);
+    return r.timeline;
+  });
+}
+
 /** Another month only (≤ 15 KB). */
 export const fetchAcademicMonth = (studentId: string, month: string) =>
   shared(`academic-month:${studentId}:${month}`, () => load(studentId, month, ['month']).then((p) => p.month as AcademicMonth));

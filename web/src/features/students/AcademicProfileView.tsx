@@ -12,7 +12,7 @@ import { apiFetch } from '../../lib/api';
 import { invalidateShared } from '../../lib/sharedCache';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { displayStudentName } from '../../../shared/names';
-import { AcademicMonth, AcademicProfile, ClassStatus, SyllabusMark, TopicStatus, fetchAcademicMonth, fetchAcademicProfile } from './academicProfile';
+import { AcademicMonth, AcademicProfile, ClassStatus, SyllabusMark, Timeline, TopicStatus, fetchAcademicMonth, fetchAcademicProfile, fetchTimeline } from './academicProfile';
 import { MarkDialog } from './SyllabusCard';
 
 const dmy = (d?: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -120,6 +120,7 @@ export const AcademicProfileView: React.FC<{ studentId: string; compact?: boolea
       <SyllabusSection p={p} studentId={studentId} staff={staff} onChanged={() => { invalidateShared(); load(); }} />
       <MonthSection months={p.months || []} month={month} busy={monthBusy} error={monthError} highlight={highlight} onPick={pickMonth} today={p.syllabus.today} />
       <TournamentSection t={p.tournaments} />
+      <TimelineSection studentId={studentId} />
     </div>
   );
 };
@@ -374,6 +375,77 @@ const TournamentSection: React.FC<{ t: NonNullable<AcademicProfile['tournaments'
             </li>
           ))}
         </ul>
+      )}
+    </Card>
+  );
+};
+
+
+/** Group I, I4: month by month. Nothing is requested until the section is opened (≤ 20 KB, one call). */
+const TimelineSection: React.FC<{ studentId: string }> = ({ studentId }) => {
+  const [open, setOpen] = useState(false);
+  const [t, setT] = useState<Timeline | null>(null);
+  const [error, setError] = useState('');
+  const [months, setMonths] = useState(12);
+  useEffect(() => {
+    setOpen(false);
+    setT(null);
+  }, [studentId]);
+  useEffect(() => {
+    if (!open) return;
+    setError('');
+    setT(null);
+    fetchTimeline(studentId, months).then(setT).catch((e) => setError(e.message));
+  }, [open, studentId, months]);
+  const most = t ? Math.max(1, ...t.months.map((m) => m.present + m.compensatory)) : 1;
+  return (
+    <Card>
+      <CardHeader
+        title="Performance timeline"
+        subtitle="Month by month: classes, topics finished, outside tournaments and level changes. Loaded when you open it."
+        action={<Button size="sm" variant={open ? 'ghost' : 'secondary'} onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? 'Hide' : 'Show timeline'}</Button>}
+      />
+      {open && (
+        <>
+          <div className="mb-3 flex items-center gap-2 text-xs text-fg-muted">
+            Last
+            <Select aria-label="Months shown" value={String(months)} onChange={(e) => setMonths(Number(e.target.value))} className="!w-auto">
+              {[6, 12, 24, 36].map((n) => <option key={n} value={n}>{n} months</option>)}
+            </Select>
+          </div>
+          {error && <Alert tone="danger">{error}</Alert>}
+          {!t && !error && <Skeleton lines={4} />}
+          {t && t.months.length === 0 && <EmptyState compact title={`Nothing recorded since ${monthName(t.from)}`} />}
+          {t && t.months.length > 0 && (
+            <ul className="divide-y divide-border" aria-label="Months, newest first">
+              {t.months.map((m) => {
+                const total = m.present + m.compensatory;
+                return (
+                  <li key={m.month} className="py-2.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-sm font-medium text-fg">{monthName(m.month)}</span>
+                      <span className="text-xs text-fg-muted tabular-nums">{total} class{total === 1 ? '' : 'es'}{m.compensatory ? ` (${m.compensatory} make-up)` : ''}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-neutral-200 overflow-hidden flex" role="img" aria-label={`${m.present} regular and ${m.compensatory} make-up classes`}>
+                      <div className="h-full bg-primary-600" style={{ width: `${(100 * m.present) / most}%` }} title={`Regular: ${m.present}`} />
+                      <div className="h-full bg-primary-300" style={{ width: `${(100 * m.compensatory) / most}%` }} title={`Make-up: ${m.compensatory}`} />
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                      {m.topics > 0 && <Badge tone="success">{m.topics} topic{m.topics === 1 ? '' : 's'} finished</Badge>}
+                      {m.tournaments.played > 0 && (
+                        <Badge tone="primary">
+                          {m.tournaments.played} tournament{m.tournaments.played === 1 ? '' : 's'}
+                          {m.tournaments.trophies ? ` · ${m.tournaments.trophies} trophy` : ''}{m.tournaments.medals ? ` · ${m.tournaments.medals} medal` : ''}{m.tournaments.certificates ? ` · ${m.tournaments.certificates} certificate` : ''}
+                        </Badge>
+                      )}
+                      {m.levels.length > 0 && <Badge tone="warning">Level {m.levels.join(' → ')}</Badge>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
     </Card>
   );

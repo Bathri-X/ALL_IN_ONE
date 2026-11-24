@@ -575,7 +575,7 @@ Every Clevermate feature in 07 §1 "must keep" is ✅ today and stays the refere
 
 ## J. Student Profile, syllabus tracking & page-lock timer (owner request 2026-11-23, prompt.md requirement 18, `docs/features/08_student_profile_and_syllabus.md`) — Step 11 / Group I
 
-**Planned 2026-11-23. I1, I2, I3a and I3b built 2026-11-23.** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
+**Planned 2026-11-23. I1, I2, I3a, I3b and I4 built 2026-11-23 / 24 (Group I complete).** Multi-branch is on hold; whole-class Reschedule is item I6/I7 territory (Engine v2 H5–H6).
 
 | # | Feature | In Clevermate today | Status | Part |
 |---|---|---|:-:|:-:|
@@ -590,7 +590,7 @@ Every Clevermate feature in 07 §1 "must keep" is ✅ today and stays the refere
 | J9 | Attendance per month: present / absent / compensatory with topics learned and missed; real % and classes given | I3a: `student_month_json` (Present, Absent, Compensatory for <date>, Waiting, Holiday, Upcoming; topics learned / continuing / missed; counts, real %, classes given of the promised); month list with Compensatory links, counts, real % and classes given | ✅ | I3a / I3b |
 | J10 | Outside tournaments: list with position and award, totals, level target bar (editable targets) | I3a: `student_tournaments_json` (outside only; totals; target since the level start) + Settings → Academy → targets (Super Admin, audited); I3b: tournaments list with position and award, totals, target bar ("4 of 3 ✓") | ✅ | I3a / I3b |
 | J11 | chess.com / lichess usernames, FIDE IDs and ratings visible to coaches | I3a: in the profile header for coaches and staff (no PIN), never with contacts, fees, notes or evidence | ✅ | I3a |
-| J12 | Performance timeline (month by month) | — | ❌ | I4 |
+| J12 | Performance timeline (month by month) | I4: `student_timeline` (classes, make-ups, topics finished, outside tournaments + awards, level changes), loaded only when the section is opened, ≤ 20 KB; same answer for coaches and Admins | ✅ | I4 |
 
 ## Appendix 1 — MKCA API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
 

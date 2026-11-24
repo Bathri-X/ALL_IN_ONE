@@ -165,10 +165,10 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   ];
   // Group I, I3a (owner 2026-11-23, CLAUDE.md rule 5): the ONE coach-reachable student route is the academic profile,
   // read-only, built by a database function with a fixed column list (no contact, fee, note or evidence data).
-  const COACH_SAFE = new Set(['GET /api/students/:id/academic']);
+  const COACH_SAFE = new Set(['GET /api/students/:id/academic', 'GET /api/students/:id/timeline']);
   const staffRoutes = all.filter((r) => !COACH_SAFE.has(`${r.method} ${r.path}`) && STAFF_ONLY.some(([m, re]) => (m === '*' || m === r.method) && re.test(r.path)));
-  const academic = all.filter((r) => r.path === '/api/students/:id/academic');
-  check('The coach-safe academic profile is the only coach route under /api/students, read-only, no page lock', academic.length === 1 && academic[0].method === 'GET' && academic[0].auth === 'user' && !academic[0].page && !academic[0].pageIf);
+  const academic = all.filter((r) => r.path === '/api/students/:id/academic' || r.path === '/api/students/:id/timeline');
+  check('The coach-safe academic profile and its timeline are the only coach routes under /api/students, read-only, no page lock', academic.length === 2 && academic.every((r) => r.method === 'GET' && r.auth === 'user' && !r.page && !r.pageIf));
   check('Admin-only modules are declared staff (or stricter)', staffRoutes.every((r) => r.auth === 'staff' || r.auth === 'approver' || r.auth === 'super_admin'), staffRoutes.filter((r) => r.auth === 'user' || r.auth === 'public').map((r) => `${r.method} ${r.path}`).join(', '));
 
   console.log('\n── Offline: guards (handlers replaced by spies) ──');
