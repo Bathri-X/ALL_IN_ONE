@@ -535,7 +535,7 @@ def _month_name(month: str) -> str:
 
 # ── Fix all safe ones (H6 part 2) ────────────────────────────────────────────
 
-FIX_ALL_MAX_CLASSES = 36   # per press: the web applies it inside one request (every class is checked again, all-or-nothing)
+FIX_ALL_MAX_CLASSES = 100  # per press (H7: every class is checked against one in-memory month, about 0.3 s per batch)
 
 
 def fix_all(month: str, schedule_version: Optional[int] = None, max_classes: int = FIX_ALL_MAX_CLASSES) -> Dict[str, Any]:

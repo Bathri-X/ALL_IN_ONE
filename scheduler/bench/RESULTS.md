@@ -509,3 +509,70 @@ the waiting-list section.
 
 ### Progress log
 - 2026-11-24 · H6 part 1 · board opens in 0.3 s (200) / 0.5 s (500); fix lookup 0.03 s; fix check 2.9 s / 5.5 s (apply-many, H7).
+
+## H7 — capacity, "No coach available", hiring, what-if, final speed · 2026-11-25
+
+### How it was measured
+Made-up academies only (`bench.capacity_h7`, `bench.action_center_h6`, `bench.bench_v1 --sections synthetic --engine v2`), the
+same machine as H4–H6, nothing beside it. The same months as H6: March 2030 built by v2 (clock 25 Feb), 12 / 20 students added
+afterwards, the board read on 10 Mar.
+
+### Capacity, what-if, hiring
+| | 200 students · 1,124 classes · 37 short (250 classes) | 500 students · 1,977 classes · 183 short (958 classes) |
+|---|---|---|
+| Capacity read (gaps, table, flags) | 0.45 s | 1.4 s (p95 target < 2 s) |
+| Gap kinds: no coach / batches full / window too narrow | 0 / 4 / 0 (the other 33 can be placed) | 0 / 15 / 0 |
+| Class hours with no free qualified backup coach | 206 | 419 |
+| What-if, one lever (queued task) | 3.7 s | 9.9 s |
+| Hiring advice, up to 3 virtual coaches (queued task) | 12.7 s — 3 coaches advised | 21.4 s — 3 coaches, +62 / +54 / +55 classes |
+
+The made-up months are deliberately short of coaches: most class hours have no free qualified backup, as MKCA found
+(277 of 416 December classes) — H9 upgrade 1 (backup-coach robustness) is about exactly that.
+
+### Final speed: the add-only check
+| | 200 students | 500 students |
+|---|---|---|
+| Fix check (12 classes), full per-op check (H6) | 2.9 s | 5.5 s |
+| Fix check, one in-memory month (H7) | **0.26 s** | **0.34 s** |
+| Action Center open / with the joint plan | 0.12 / 0.16 s | 0.30 / 0.34 s |
+| Fix lookup | 0.01 s | 0.02 s |
+| Joint plan (background) | 2.1 s | 5.7 s |
+
+### Every target of 07 §2 (warm engine; "here" = this machine, one core; Render is suspended, so nothing was measured there)
+| Action | Target | Measured | Where | Met? |
+|---|---|---|---|:-:|
+| Any page that reads the engine | < 1 s (p95 < 2 s) | 0.04 s warm, 0.4–0.5 s first read after a change (+ ~0.1–0.8 s of round trips on Render) | H1 | ✅ (p95) |
+| Action Center open | < 1 s | 0.12–0.34 s | H6 / H7 | ✅ |
+| Find a fix / preview / apply one fix | < 1 / < 2 / < 2 s | 0.01 s / 0.26–0.34 s / ≈ the preview + saving | H7 | ✅ |
+| Plans ready after any change | < 10 s | 0.4 s (30 students, H1); the joint plan 2.1–5.7 s | H1 / H7 | ✅ |
+| Break / Student left / Convert answer | < 3 s | engine step 0.2–0.3 s CPU + 35–41 round trips ≈ 2.7–3.1 s on Render (estimate) | H1 | ⚠️ not measured on Render |
+| Convert → Preview | < 3 s | 0.71 s + round trips ≈ 1.5–2.7 s | H1 | ✅ (estimate) |
+| Event repair (any type) | < 1.5 s | worst 0.84 s (500 students) | H5 | ✅ |
+| Month build, 200 students | < 10 s, same answer every time | 2.9 s; every student the same count in either order | H7 | ✅ |
+| Month build, 1,000 students / 30 coaches | < 60 s | 22.5 s | H7 | ✅ |
+| Requests through Netlify | never over 20 s | builds, comparisons, the joint plan, what-if, hiring and re-syncs are queued tasks | H1–H7 | ✅ |
+| Quality | same answer in any order; zero hard-rule breaks; better KPIs than v1 | see the history below | H3–H7 | ✅ |
+
+The one open item: the Break / Student left / Convert write steps make 35–41 database round trips; on Render (engine in
+Singapore, database in Tokyo) that is about 3 s. It was proposed for H5 (one write path per change) and is not done; it
+must be measured on Render when the hosting is back, and batching those writes is a small, separate job.
+
+### KPI history, v1 vs v2 (made-up academies; the same data per row)
+| Made-up academy | v1 (H0 / H1) | v2 H3 | v2 H4 (golden hour) | v2 H7 |
+|---|---|---|---|---|
+| 200 new students: classes placed | 2,373 / 2,400 (98.9 %), 28.4 s | 2,400 (100 %), 2.8 s | 2,400, 9.2–9.5 s (slow afternoon) | 2,400, 2.9 s |
+| 200: one-student Group / Squad classes | 415 | 403 | 315 | 315 |
+| 200, students renumbered: every count the same | no (6 students differ) | yes | yes | yes |
+| 500 (too few coaches): classes / no class | 5,109 / 38 | 5,062 / 11 | 5,125 / 6 | — |
+| 1,000 (too few coaches): classes / time | 8,054, 160 s | 8,214, 22.4 s | 8,425 | 8,425, 22.5 s |
+| 7 PM test (60 flexible + 30 7 PM-only), both orders | 155 or 360 by order | 360 / 360 | 360 / 360 | — |
+| Hard-rule breaks in placements | 0 | 0 | 0 | 0 |
+
+### Tests (`tests/test_h7_capacity.py`, 10)
+demand vs supply and "No coach available" in plain words · the three gap kinds · batches full · coaches far over their
+number · what-if: a coach's Friday hours place the Friday students, a lever that changes nothing says so, bad hours refused ·
+add a coach, one level apart, release golden seats · hiring stops when another coach adds nothing · what-if / hiring are
+queued tasks that apply nothing · the in-memory check gives the full check's verdict on eight cases, and saves the same.
+
+### Progress log
+- 2026-11-25 · H7 · capacity read 0.45 s / 1.4 s; fix check 2.9 → 0.26 s; builds 200 in 2.9 s, 1,000 in 22.5 s.

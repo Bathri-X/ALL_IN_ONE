@@ -2,6 +2,61 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H7 (capacity, "No coach available", hiring, what-if, final speed) · 2026-11-25 · **waiting for the owner** (deploy only: no migration)
+
+> Plan: `docs/features/07_engine_v2.md` §5 H7 · numbers + every §2 target + the v1 vs v2 KPI history: **`scheduler/bench/RESULTS.md` → "H7"** ·
+> Model: Opus 5.5 · high (as the table says). Made-up academies and the test suite only. H6 part 2 committed and pushed (`bee11be`).
+
+**What it does** — Schedule → **Capacity** (new tab; Admins and Super Admins only, owner Q71):
+1. **Why students are short**, student by student, in the three kinds: **no coach** · **batches full** · **window too narrow**, with
+   "No coach available for Level 3 on Fri at 6 PM: X already teaches then; Y is at their daily limit; Z does not work then".
+   Students the Action Center can place are not listed.
+2. **Demand and supply** per level, weekday and start: students who could come against free seats and coaches free to open a class.
+3. **Coaches**: anyone 50 %+ over their monthly number; class hours with no free qualified coach to cover.
+4. **What if …**: a coach works more hours · takes more classes a day · one level apart · add a coach · release the golden-hour seats
+   → "+N classes placed, +M students with every class". Nothing is applied.
+5. **Hiring advice**: a new coach for the levels most missed, planned in; repeated until another coach adds nothing.
+6. **Final speed**: a fix that only adds classes (every Action Center fix, placement repairs, offers) is now checked against one copy of
+   the month in memory — **fix preview 2.9 s → 0.26 s** (200 students), 5.5 → 0.34 s (500), with the same verdicts as the full
+   check (a test on eight cases). "Fix all safe ones" now takes up to 100 classes a press.
+
+**Numbers** (made-up months, one core; target in brackets)
+| | 200 students | 500 students |
+|---|---|---|
+| Capacity read (< 1 s, p95 < 2 s) | 0.45 s | 1.4 s |
+| What-if / hiring (queued tasks, no page waits) | 3.7 s / 12.7 s | 9.9 s / 21.4 s |
+| Fix check (< 2 s) | **0.26 s** (was 2.9) | **0.34 s** (was 5.5) |
+| Month build (200 < 10 s, 1,000 < 60 s) | 2.9 s | 1,000: 22.5 s |
+
+Every §2 target is met on this machine **except one I can't confirm**: Break / Student left / Convert. The engine step is 0.2–0.3 s, but
+it makes 35–41 database round trips, about 3 s on Render (Singapore ↔ Tokyo). H1 proposed batching those writes in H5; it was not done.
+It needs a measurement on Render when hosting is back.
+
+**Files** — engine: `app/engine_v2/capacity.py` (new), `app/engine_v2/api.py` (3 endpoints, 2 queued tasks), `app/routers/clevermate.py`
+(the in-memory check), `app/engine_v2/action_center.py` (100 a press), `bench/capacity_h7.py` (new). Web: `server/routes/planning.ts` (new, 4 routes),
+`server/routes/{index,audit}.ts`, `src/features/schedule/CapacityPanel.tsx` (new), `src/pages/SchedulePage.tsx`. Tests: `scheduler/tests/test_h7_capacity.py`
+(new, 10). Docs: this section, RESULTS.md H7 (targets table + KPI history), 07 §5 H7, FEATURE_MAP I8, DECISIONS (3), NAVIGATION, DEPLOYMENT,
+SECURITY_MATRIX (191 routes), ENGINE_V2_PROMPT log.
+
+**Tests** — scheduler pytest **459 passed + 1 skipped** (was 449 + 1) · `npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline`:
+security 43 / 43 (coaches refused on all 168 staff routes, the 4 new included), unit 48 / 48, database 231 / 231 · **not run**: the live security
+suite and `check:integrity` (hosting suspended).
+
+**What I checked** — the engine through its HTTP API on made-up months (capacity, what-if, hiring, the in-memory check against the full
+check); the web through the type-check, the build and the offline suites. **Not in a browser** (hosting suspended).
+
+**What you need to do**
+1. When Render and Netlify are back: deploy the engine **first**, then the web app. No migration.
+2. Click: **Schedule → Capacity** → read the gaps → **What if …** → "A coach works more hours" → a coach, a day, hours → **Try it**; **Hiring
+   advice** → **Work it out**.
+3. On Render, time a Break and a Student left once (the one target not measured there).
+
+**Questions** — none new.
+
+**Still open from earlier** — CMG1001's 3 planned classes wait for the engine to run again (Render is suspended).
+
+**Next:** switch to **Opus 5.5 · max**, then send `Group H: do phase H8` (shadow comparison of two built months and the switch-over check).
+
 ## Group H — phase H6 part 2 (Fix all safe ones, coach-clash card, safe repairs by themselves) · 2026-11-24 · **waiting for the owner** (1 migration + deploy)
 
 > Plan: `docs/features/07_engine_v2.md` §5 H6 + "H5–H6 addition" · Model: Opus 5.5 · high (as the table says). Made-up academies and the

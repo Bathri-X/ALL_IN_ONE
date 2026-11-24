@@ -352,6 +352,115 @@ def _student_free(rec: Dict[str, Any], prior: List[Dict[str, Any]]) -> None:
                                                             f"({c.get('time_slot')}, {c.get('coach_name')}). One class a day.")
 
 
+FAST_KINDS = ("add_student", "add_class")
+FAST_SKIP = ("STUDENT_MONTHLY_COUNT", "PUBLISHED_MONTH")    # counts and locks are the web's (change sets), as on the slow path
+
+
+def _fast_eligible(ops: List[Dict[str, Any]]) -> bool:
+    """A batch that only adds students to classes or opens classes, in one month, with no rule exception asked for."""
+    months = {str(op.get("month") or op.get("date") or "")[:7] for op in ops}
+    return len(ops) >= 2 and len(months) == 1 and all(op.get("op") in FAST_KINDS and not op.get("violated_rules") for op in ops)
+
+
+def _fast_check(req: ApplyManyRequest):
+    """
+    Group H, H7 (speed): the same all-or-nothing check for a pure "add" batch (Action Center fixes, placement repairs, offers)
+    against ONE copy of the month kept in memory: each op is checked with the rule book on the month as the earlier ops leave
+    it (a seat taken, a class opened, a student's day used) instead of rebuilding the whole month for every op. As on the slow
+    path only a break the change itself adds is refused (a class that already broke a rule can still get a student); the
+    never-overridable rules (two classes a day, a coach in two classes at once, batch types mixed, a break day) always are.
+    Returns (records, results) or raises the same kind of HTTPException as the slow path ("Change i of N ...: ... Nothing was saved.").
+    """
+    from datetime import date as _date
+    from app.engine_v2.rules import check, context_for_month, placement_for_class
+    from app.engine_v2.rules.base import Member, Placement
+    m = _m()
+    today = clock.today().isoformat()
+    month = str(req.ops[0].get("month") or req.ops[0].get("date") or "")[:7]
+    eff = m.get_effective_schedule(month)
+    classes = [dict(c, student_ids=list(c.get("student_ids") or [])) for c in eff.get("scheduled_classes", [])]
+    by_id = {c.get("class_id"): c for c in classes}
+    by_key = {(str(c.get("date"))[:10], normalize_start_time(c.get("time_slot") or ""), resolve_coach_canonical_name(c.get("coach_name", ""))): c
+              for c in classes}
+    students = {s["student_id"]: s for s in m.ACTIVE_DATA.get("students", [])}
+    rctx = context_for_month(m.CURRENT_CONFIG, classes, students.values(), m.ACTIVE_DATA.get("coaches", []), today=clock.today(),
+                             protected_months=(), mode="manual")
+    pending: List[Dict[str, Any]] = []
+    results: List[Dict[str, Any]] = []
+
+    def new_breaks(before, after):
+        old = {v.rule_id for v in check(rctx, before) if v.kind == "hard"} if before is not None else set()
+        return [v for v in check(rctx, after) if v.kind == "hard" and v.rule_id not in FAST_SKIP and v.rule_id not in old]
+
+    for i, op in enumerate(req.ops):
+        try:
+            sids = [str(x) for x in op.get("student_ids") or []]
+            if not sids:
+                raise HTTPException(status_code=400, detail="No student to add.")
+            if op["op"] == "add_student":
+                cls = by_id.get(str(op.get("class_id") or ""))
+                if cls is None:
+                    raise HTTPException(status_code=409, detail=f"The class {op.get('class_id')} is no longer in the {month} schedule.")
+                if str(cls.get("date", "")) < today:
+                    raise HTTPException(status_code=409, detail=f"The class on {cls.get('date')} has already happened; it can't be changed.")
+                d = str(cls["date"])[:10]
+                already = [x for x in sids if x in cls["student_ids"]]
+                if already:
+                    raise HTTPException(status_code=400, detail=f"Not saved. {', '.join(already)} is already in this class.")
+                before_p, after_p = placement_for_class(cls, students, []), placement_for_class(cls, students, sids)
+                rec = _build(op, req.tag, req.user or "Admin", [])
+            else:
+                d = str(op.get("date") or "")[:10]
+                start = normalize_start_time(op.get("start_time") or "") or ""
+                coach = resolve_coach_canonical_name(op.get("coach") or "")
+                if not (d and start and coach):
+                    raise HTTPException(status_code=400, detail="A new class needs a date, a start time and a coach.")
+                if d < today:
+                    raise HTTPException(status_code=409, detail=f"{d} has passed; a new class can only be added for an upcoming date.")
+                if (d, start, coach) in by_key:
+                    raise HTTPException(status_code=400, detail=f"Not saved. Coach Schedule Overlap: {coach} already has a class on {d} at {start}. "
+                                                                "Add the student to that class instead.")
+                rec = _build(op, req.tag, req.user or "Admin", [])
+                members = [Member(x, str((students.get(x) or {}).get("student_level") or rec["after"].get("student_level") or ""),
+                                  (students.get(x) or {}).get("batch_type") or rec["after"].get("batch_type")) for x in sids]
+                before_p = None
+                after_p = Placement(day=_date.fromisoformat(d), start_min=parse_time_to_minutes(start) or 0, coach=coach, members=members,
+                                    added=sids, batch_type=rec["after"].get("batch_type"), is_new_class=True, class_id=None)
+                cls = None
+            for x in sids:
+                busy = [cid for cid in rctx.student_dates.get(x, {}).get(d, []) if not cls or cid != cls.get("class_id")]
+                if busy:
+                    name = (students.get(x) or {}).get("student_name") or x
+                    raise HTTPException(status_code=409, detail=f"{name} already has a class on {d}. One class a day.")
+            bad = new_breaks(before_p, after_p)
+            if bad:
+                never = [v for v in bad if v.override == "never"]
+                raise HTTPException(status_code=400, detail="Not saved. " + "; ".join(v.text for v in bad)
+                                    + (". This rule can never be overridden." if never else ". To save it anyway, confirm it as a rule exception with a reason."))
+        except HTTPException as e:
+            raise HTTPException(status_code=e.status_code,
+                                detail=f"Change {i + 1} of {len(req.ops)}{(' (' + str(op.get('label')) + ')') if op.get('label') else ''}: "
+                                       f"{e.detail} Nothing was saved.")
+        if cls is not None:                             # the month as this op leaves it, for the next ones
+            cls["student_ids"].extend(sids)
+            cid = cls.get("class_id")
+        else:
+            cid = f"CLS_{rec['id']}"
+            new = {"class_id": cid, "date": d, "time_slot": rec["start_time"], "coach_name": rec["coach_id"], "student_ids": list(sids),
+                   "batch_type": rec["after"].get("batch_type"), "student_level": rec["after"].get("student_level")}
+            classes.append(new)
+            by_id[cid] = new
+            by_key[(d, normalize_start_time(rec["start_time"]) or "", rec["coach_id"])] = new
+            rctx.coach_starts[(rec["coach_id"], d)].append((parse_time_to_minutes(rec["start_time"]) or 0, cid))
+            rctx.coach_month[(rec["coach_id"], d[:7])] += 1
+        for x in sids:
+            rctx.student_dates[x][d].append(cid)
+            rctx.student_month[(x, d[:7])] += 1
+        pending.append(rec)
+        results.append({"index": i, "exception_id": rec["id"], "month": rec["month"], "date": rec["date"], "class_id": rec.get("class_id") or cid})
+    return pending, results
+
+
 @router.post("/api/exceptions/apply-many")
 def apply_many_api(req: ApplyManyRequest):
     """Every change is checked against the schedule as the earlier ones leave it; nothing is saved on a problem."""
@@ -363,7 +472,10 @@ def apply_many_api(req: ApplyManyRequest):
         raise HTTPException(status_code=413, detail="Too many changes at once (max 600).")
     pending: List[Dict[str, Any]] = []
     results = []
-    for i, op in enumerate(req.ops):
+    fast = _fast_check(req) if _fast_eligible(req.ops) else None
+    if fast is not None:                                # Group H, H7: one in-memory month instead of one rebuild per op
+        pending, results = fast
+    for i, op in enumerate(req.ops if fast is None else []):
         prior = [p for p in pending if p["month"] == str(op.get("month") or op.get("date") or "")[:7]]
         try:
             recs = _build_move(op, req.tag, req.user or "Admin", prior) if op.get("op") == "move_class" \

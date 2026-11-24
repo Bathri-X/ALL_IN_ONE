@@ -397,6 +397,23 @@ apart, add a coach, release golden seats) with KPI changes; flags for coaches 50
 with no backup coach. Hiring advice and what-if are for Admins / Super Admins only (Q71). All §2 targets met; KPI history
 table v1 vs v2.
 
+**Built 2026-11-25** (report: `docs/PROGRESS.md` "Group H — phase H7"; numbers: `scheduler/bench/RESULTS.md` "H7").
+- `engine_v2/capacity.py` (ported from MKCA's whatif.py, Clevermate's levels / batch types / hours / coaches): `capacity()` —
+  demand (students missing classes who can come) against supply (free seats + coaches free to open a class) per level × weekday
+  × start, read for the next date of each weekday; "No coach available for Level 3 on Fri at 6 PM: X already teaches then; Y is
+  at their daily limit; Z does not work then"; the three gap kinds per student; coaches 50 %+ over their monthly number;
+  class hours with no free qualified backup (`events.substitutes`). `what_if()` — the students who are short planned again
+  (v2 solver, everything else locked, the 40 furthest behind) with one lever: open a coach's hours, raise a daily limit,
+  one level apart (Mixed for the trial), add a virtual coach, release golden seats; `hire()` — a virtual coach for the
+  level most missed and its neighbours (isolated levels alone), repeated until another adds nothing (up to 3).
+- API `GET /api/v2/capacity`, `POST /api/v2/planning/whatif` and `/hiring` (queued tasks: they can take longer than a
+  request). Web `server/routes/planning.ts` (staff = Admins / Super Admins, Q71), Schedule → **Capacity** tab.
+- **Final speed**: apply-many checks an add-only batch (Action Center fixes, placement repairs, offers) against ONE copy of
+  the month in memory with the rule book (`routers/clevermate._fast_check`), with the full per-op check's verdicts (test:
+  fits / full / two a day / coach busy at the same or an overlapping start / not qualified / already in / past); anything
+  else keeps the full check. Fix preview 2.9 → 0.26 s (200 students), 5.5 → 0.34 s (500); "Fix all safe ones" now up to
+  100 classes a press.
+
 ### H8 — Switch-over check
 Shadow results for the agreed period (Q67): per month, v1 vs v2 KPIs (classes placed, students with 0 classes,
 first-choice times, one-student classes, hard-rule breaks, run time), every difference explained. Integrity check

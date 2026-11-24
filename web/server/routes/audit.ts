@@ -46,7 +46,7 @@ export function moduleOfPath(path: string): string {
   const p = path.replace(/^\/api\//, '');
   if (/^(student-tickets|absences|change-sets|action-center)/.test(p)) return 'action_center';
   if (/^(students|people|coaches|coach-priority|accounts|admin\/users)/.test(p)) return 'people';
-  if (/^(schedule|holidays|tournaments|sessions|month-end|waiting-lists|engine-events)/.test(p)) return 'schedule';
+  if (/^(schedule|holidays|tournaments|sessions|month-end|waiting-lists|engine-events|planning)/.test(p)) return 'schedule';
   if (/^attendance/.test(p)) return 'attendance';
   if (/^fees/.test(p)) return 'fees';
   if (/^records/.test(p)) return 'records';

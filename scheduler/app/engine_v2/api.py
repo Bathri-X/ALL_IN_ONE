@@ -184,6 +184,8 @@ def register_tasks() -> None:
     register_shadow_hook()
     from app.engine_v2.action_center import register_task
     register_task()
+    from app.engine_v2.capacity import register_tasks as _capacity_tasks
+    _capacity_tasks()
 
 
 # ─── Golden hour, waiting lists, swaps (Group H, H4) ───
@@ -343,7 +345,7 @@ def action_center_fix_api(req: FixRequest):
 class FixAllRequest(BaseModel):
     month: str
     schedule_version: Optional[int] = None
-    max_classes: int = 36
+    max_classes: int = 100
 
 
 @router.post("/api/v2/action-center/fix-all")
@@ -352,7 +354,7 @@ def action_center_fix_all_api(req: FixAllRequest):
     from app.engine_v2.action_center import FixError, fix_all
     _month_ok(req.month)
     try:
-        return fix_all(req.month, req.schedule_version, max(1, min(int(req.max_classes), 60)))
+        return fix_all(req.month, req.schedule_version, max(1, min(int(req.max_classes), 150)))
     except FixError as e:
         raise HTTPException(status_code=e.status, detail=e.message)
 
@@ -370,4 +372,49 @@ def reschedule_clash_api(req: RescheduleRequest):
                              class_date=_date_ok(req.class_date, "The class date"))
     except RescheduleError as e:
         _reschedule_error(e)
+
+
+# ─── Capacity, "No coach available", what-if, hiring (Group H, H7) ───
+# GET  /api/v2/capacity?month=        demand vs supply per level / weekday / start, the three gap kinds, the coach flags
+# POST /api/v2/planning/whatif        {month, lever} -> a queued task (the KPI change of one lever); poll /api/engine/tasks/{id}
+# POST /api/v2/planning/hiring        {month, max_coaches} -> a queued task (virtual coaches until another adds nothing)
+# Read-only. Admins / Super Admins only (Q71): the web's routes are staff-only, coaches never reach the engine.
+
+@router.get("/api/v2/capacity")
+def capacity_api(month: str):
+    from app.engine_v2.capacity import capacity
+    _month_ok(month)
+    _m().ensure_active_data(max_age_s=5.0)
+    return capacity(month)
+
+
+class WhatIfRequest(BaseModel):
+    month: str
+    lever: Dict[str, Any]
+
+
+@router.post("/api/v2/planning/whatif")
+@read_only_request
+def whatif_api(req: WhatIfRequest):
+    from app.engine.engine_queue import engine_queue
+    from app.engine_v2.capacity import LEVERS
+    _month_ok(req.month)
+    if req.lever.get("type") not in LEVERS:
+        raise HTTPException(status_code=400, detail=f"The lever must be one of {', '.join(LEVERS)}.")
+    task = engine_queue.enqueue_task("v2_whatif", {"month": req.month, "lever": req.lever, "scope": f"whatif:{req.month}:{sorted(req.lever.items())}"})
+    return {"task": task.to_dict()}
+
+
+class HiringRequest(BaseModel):
+    month: str
+    max_coaches: int = 3
+
+
+@router.post("/api/v2/planning/hiring")
+@read_only_request
+def hiring_api(req: HiringRequest):
+    from app.engine.engine_queue import engine_queue
+    _month_ok(req.month)
+    task = engine_queue.enqueue_task("v2_hiring", {"month": req.month, "max_coaches": max(1, min(int(req.max_coaches), 5))})
+    return {"task": task.to_dict()}
 
