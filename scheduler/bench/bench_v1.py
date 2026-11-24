@@ -236,8 +236,11 @@ def drop_sundays(students: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 def _v2_all_new(students, coaches, first, last, cfg) -> Dict[str, Any]:
     """Everyone placed as new by Engine v2 on an empty month (the v2 twin of run_dynamic_scheduler)."""
     from app.engine.time_utils import generate_date_range
+    from app.engine_v2.prefs.models import EnginePolicy
     from app.engine_v2.solver.place import solve_new_students
-    state, results, info = solve_new_students(students, coaches, generate_date_range(first, last), cfg, [], {})
+    # H4: the golden hour is on by default (Q65); BENCH_GOLDEN=off gives H3's behaviour for a before / after on the same data
+    policy = EnginePolicy(golden_enabled=os.environ.get("BENCH_GOLDEN", "on") != "off")
+    state, results, info = solve_new_students(students, coaches, generate_date_range(first, last), cfg, [], {}, policy=policy, waiting=[])
     classes = [c.to_scheduled_class(None, cfg) for c in sorted(state.classes, key=lambda c: (c.date, c.start_min, c.coach_key))]
     return {"scheduled_classes": [c.model_dump() for c in classes if c], "unscheduled_records": [], "start_date": first.isoformat(),
             "end_date": last.isoformat(), "v2": {k: info.get(k) for k in ("status", "seconds", "removed_by_check")}}
@@ -548,12 +551,19 @@ def main():
     ap.add_argument("--cpus", type=float, default=None, help="run each case at most on this share of a CPU (Render Starter 0.5, free 0.1)")
     ap.add_argument("--mem-mb", type=int, default=None, help="and with at most this much memory (Render: 512)")
     ap.add_argument("--no-sunday", action="store_true", help="drop Sunday times (both engines on the Q78 rule)")
+    ap.add_argument("--golden-off", action="store_true", help="v2 without the golden-hour policy (H3's behaviour; H4 before / after)")
     ap.add_argument("--case", default=None, help=argparse.SUPPRESS)
     args = ap.parse_args()
+    if args.golden_off:
+        os.environ["BENCH_GOLDEN"] = "off"     # inherited by every child case
     if args.db:
         args.db = refuse_unsafe(args.db)
 
     if args.case:  # child
+        if os.environ.get("BENCH_GOLDEN") == "off":   # every v2 build of this case without the golden-hour policy (H3's behaviour)
+            import app.engine_v2.api as _api
+            from app.engine_v2.prefs.models import EnginePolicy as _EP
+            _api.load_policy = lambda: _EP(golden_enabled=False)
         pinned = None if args.no_pin else pin_one_core()
         limited = limit_like_render(args.cpus, args.mem_mb)
         if limited:
@@ -618,7 +628,7 @@ def main():
             ra["order_check"] = {"against": b, "same_classes": ra.get("signature") == rb.get("signature"), "students_count_changed": diff}
     for r in results:
         r.pop("per_student", None)
-    out = {"bench": args.engine, "cpus": args.cpus, "mem_mb": args.mem_mb, "no_sunday": args.no_sunday, "run_at": datetime.datetime.now().isoformat(timespec="seconds"), "month": args.month, "now": args.now,
+    out = {"bench": args.engine, "golden": not args.golden_off, "cpus": args.cpus, "mem_mb": args.mem_mb, "no_sunday": args.no_sunday, "run_at": datetime.datetime.now().isoformat(timespec="seconds"), "month": args.month, "now": args.now,
            "machine": env_info(), "results": results}
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

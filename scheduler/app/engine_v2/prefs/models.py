@@ -166,7 +166,45 @@ class EnginePolicy(BaseModel):
     makeup_policy: Literal["none", "within_month", "next_month"] = "within_month"
     churn_moves_per_month: int = 3        # Q69
     churn_months_per_student: int = 3     # Q69
+    # H4 (blueprint A6): release mode (an Admin opens the held seats of a weekday or a whole month, logged) and pressure
+    # scaling of the golden premium (x quiet factor when a weekday had no golden-only request in the last N days, x
+    # waiting factor while someone waits for that weekday's golden time)
+    release_mode_weekdays: List[str] = Field(default_factory=list)
+    release_mode_months: List[str] = Field(default_factory=list)
+    pressure_quiet_days: int = 60
+    pressure_quiet_factor: float = 0.5
+    pressure_waiting_factor: float = 1.5
     weights: Dict[str, Weight] = Field(default_factory=default_weights)
+
+    @field_validator("release_mode_weekdays")
+    @classmethod
+    def _rm_days(cls, v):
+        return sorted(set(_days(v)), key=WEEKDAYS.index)
+
+    @field_validator("release_mode_months")
+    @classmethod
+    def _rm_months(cls, v):
+        out = sorted({str(x).strip()[:7] for x in v or [] if str(x).strip()})
+        bad = [m for m in out if not re.match(r"^\d{4}-(0[1-9]|1[0-2])$", m)]
+        if bad:
+            raise ValueError(f"months are YYYY-MM: {bad}")
+        if len(out) > 24:
+            raise ValueError("at most 24 months")
+        return out
+
+    @field_validator("pressure_quiet_days")
+    @classmethod
+    def _quiet(cls, v):
+        if int(v) < 1 or int(v) > 365:
+            raise ValueError("must be between 1 and 365 days")
+        return int(v)
+
+    @field_validator("pressure_quiet_factor", "pressure_waiting_factor")
+    @classmethod
+    def _factor(cls, v):
+        if float(v) < 0 or float(v) > 5:
+            raise ValueError("must be between 0 and 5")
+        return round(float(v), 2)
 
     @field_validator("golden_slots")
     @classmethod

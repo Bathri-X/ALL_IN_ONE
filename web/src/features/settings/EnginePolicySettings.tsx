@@ -95,6 +95,50 @@ const PolicyEditor: React.FC = () => {
               <Input id="gh-order" value={(draft.flexible_order || []).join(', ')}
                 onChange={(e) => set('flexible_order', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} />
             </Field>
+            <Toggle checked={!!draft.flexible_order_auto} onChange={(v) => set('flexible_order_auto', v)} label="Auto order by pressure"
+              description="Flexible students fill the time with the least demand from 'only this time' students first" />
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <Field label="Protection for flexible students" htmlFor="gh-strength" hint="The extra cost of a golden seat for someone who could come at another time">
+                <Select id="gh-strength" value={draft.protection_strength || 'normal'} onChange={(e) => set('protection_strength', e.target.value)}>
+                  <option value="strong">Strong</option>
+                  <option value="normal">Normal</option>
+                  <option value="off">Off (only the order above)</option>
+                </Select>
+              </Field>
+              <Field label="Quiet weekday after … days" htmlFor="gh-quiet" hint="No 'only this time' request for that long: the extra cost is lowered">
+                <Input id="gh-quiet" inputMode="numeric" value={String(draft.pressure_quiet_days ?? '')}
+                  onChange={(e) => set('pressure_quiet_days', e.target.value === '' ? 1 : Number(e.target.value.replace(/\D/g, '')))} />
+              </Field>
+              <Field label="Quiet weekday: cost ×" htmlFor="gh-qf" hint="e.g. 0.5 halves it">
+                <Input id="gh-qf" inputMode="decimal" value={String(draft.pressure_quiet_factor ?? '')}
+                  onChange={(e) => set('pressure_quiet_factor', e.target.value === '' ? 0 : Number(e.target.value))} />
+              </Field>
+              <Field label="Someone waiting: cost ×" htmlFor="gh-wf" hint="While that weekday's golden waiting list is not empty">
+                <Input id="gh-wf" inputMode="decimal" value={String(draft.pressure_waiting_factor ?? '')}
+                  onChange={(e) => set('pressure_waiting_factor', e.target.value === '' ? 0 : Number(e.target.value))} />
+              </Field>
+            </div>
+            <div>
+              <p className="text-sm font-medium">Release mode</p>
+              <p className="text-xs text-fg-muted mb-2">Opens the held seats to every student on these weekdays or in these months. Each seat opened this way is logged in the engine's result.</p>
+              <div className="flex flex-wrap gap-3">
+                {WEEKDAYS.slice(0, 6).map((d) => {
+                  const on = ((draft.release_mode_weekdays || []) as string[]).includes(d);
+                  return (
+                    <label key={d} className="inline-flex items-center gap-1.5 text-sm">
+                      <input type="checkbox" checked={on} disabled={draft.golden_enabled === false}
+                        onChange={(e) => set('release_mode_weekdays', e.target.checked
+                          ? [...(draft.release_mode_weekdays || []), d] : (draft.release_mode_weekdays || []).filter((x: string) => x !== d))} />
+                      {d}
+                    </label>
+                  );
+                })}
+              </div>
+              <Field label="Months (YYYY-MM, comma separated)" htmlFor="gh-rm-months" className="mt-2">
+                <Input id="gh-rm-months" placeholder="e.g. 2027-01" value={(draft.release_mode_months || []).join(', ')} disabled={draft.golden_enabled === false}
+                  onChange={(e) => set('release_mode_months', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} />
+              </Field>
+            </div>
           </fieldset>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {NUMBERS.map(([k, l, h]) => (

@@ -53,6 +53,11 @@ The two old sites keep running untouched until go-live. Never point anything at 
   engine's own caches come on top, so a single build placing ~1,000 brand-new students would leave little of the 512 MB;
   a normal month places a few dozen. Migration `20261207000000_engine_v2_proposals.sql` adds the proposal column and lets
   the engine prune old comparisons — apply it (`cd web && npm run db:migrate`) **before** deploying this engine.
+- **Engine v2 golden hour, waiting lists, swaps (Group H, H4).** Migration `20261208000000_engine_v2_waiting_lists.sql`
+  (waiting lists, the append-only moves log, two read-only engine views, change set kinds `waiting_offer` /
+  `golden_swap`) — apply it **before** deploying the engine and the web app; the engine reads
+  `scheduler.engine_waiting_list` / `scheduler.engine_moves` and treats a missing view as "nobody waiting". No new
+  environment variable.
 
 ## 3. Web (Netlify)
 

@@ -178,3 +178,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/tournaments` | — | — | ✓ | ✓ | Tournaments of a month: the engine's Sunday tournaments and the academy's own (with Undo) |
 | `POST` | `/api/tournaments/plan` | — | — | ✓ | ✓ | Who a tournament on a date converts and who could be added (engine, nothing saved) |
 | `POST` | `/api/tournaments/preview` | — | — | ✓ | ✓ | Preview a tournament (conversion + chosen additions), checked by the engine — nothing saved |
+| `GET` | `/api/waiting-lists` | — | — | ✓ | ✓ | Waiting lists: who waits for which weekday and time, in request order (open entries; ?all=1 adds the last 90 days) |
+| `POST` | `/api/waiting-lists` | — | — | ✓ | ✓ | Put a student on the waiting list for a weekday and start time (audited) |
+| `POST` | `/api/waiting-lists/:id/status` | — | — | ✓ | ✓ | Waiting-list entry: cancel, the parent said no (declined) or withdraw the offer (back to waiting); its preview is discarded |
+| `GET` | `/api/waiting-lists/board` | — | — | ✓ | ✓ | The month's auto-offers (first in line, a seat is free) and golden-hour swaps within the churn budget (read-only) |
+| `POST` | `/api/waiting-lists/prepare` | — | — | ✓ | ✓ | Send an offer / prepare a swap: the engine checks every change (a change set preview); the entry becomes "offered" (audited) |

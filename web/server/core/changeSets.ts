@@ -14,7 +14,11 @@ import { getAdmin, rpc } from './supabase';
 import { schedulerFetch } from './scheduler';
 import { parseClock } from '../lib/sessions';
 
-export type ChangeSetKind = 'absence_reschedule' | 'holiday' | 'holiday_compensation' | 'tournament' | 'grand_tournament' | 'bulk' | 'student_change';
+export type ChangeSetKind = 'absence_reschedule' | 'holiday' | 'holiday_compensation' | 'tournament' | 'grand_tournament' | 'bulk' | 'student_change'
+  | 'waiting_offer' | 'golden_swap';
+
+/** Group H, H4: an offer to the first student on a waiting list, or a golden-hour swap (moves an existing student). */
+export const WAITING_KINDS = new Set<string>(['waiting_offer', 'golden_swap']);
 
 export interface EngineOp {
   op: 'add_class' | 'add_student' | 'remove_student' | 'delete_class';
@@ -125,6 +129,10 @@ export async function applyChangeSet(actor: Actor, id: string, resync: (months: 
   if (cs.status !== 'preview') throw new HttpError(409, `This change was already ${cs.status}.`, 'conflict');
   const plan = cs.plan || {};
   const ops: EngineOp[] = plan.ops || [];
+  if (cs.kind === 'golden_swap') {
+    // Q69 before anything is saved (checked again under a lock when it is recorded)
+    await rpc('engine_churn_check', { p_moves: plan.moves || [] });
+  }
   let applied: { exception_ids?: string[]; results: any[] } = { exception_ids: [], results: [] };
   if (ops.length) {
     try {
@@ -158,6 +166,9 @@ async function bookkeep(actor: Actor, cs: any, exIds: string[], results: any[]) 
     t.groups = (t.groups || []).map((g: any) => ({ ...g, session_key: classOf(g.op_index), exception_id: exOf(g.op_index) }));
     const cases = (plan.cases || []).map((c: any) => ({ ...c, compensation: { ...c.compensation, class_id: classOf(c.op_index) } }));
     return rpc('tournament_applied', { p_actor: actor.id, p_change_set: cs.id, p_exception_ids: exIds, p_result: { results }, p_t: t, p_cases: cases });
+  }
+  if (WAITING_KINDS.has(cs.kind)) {
+    return rpc('engine_waiting_change_applied', { p_actor: actor.id, p_id: cs.id, p_exception_ids: exIds, p_result: { results } });
   }
   const cases = (plan.cases || []).map((c: any) => ({
     case_id: c.case_id,
@@ -198,7 +209,7 @@ export async function undoChangeSet(actor: Actor, id: string, reason: string, re
     }
   }
   await engineRevertMany(actor, cs.exception_ids || [], [...months]);
-  const res = await rpc(tournament ? 'tournament_undone' : 'change_set_undone', tournament
+  const res = await rpc(tournament ? 'tournament_undone' : WAITING_KINDS.has(cs.kind) ? 'engine_waiting_change_undone' : 'change_set_undone', tournament
     ? { p_actor: actor.id, p_change_set: id, p_reason: reason }
     : { p_actor: actor.id, p_id: id, p_reason: reason });
   await resync([...months]);

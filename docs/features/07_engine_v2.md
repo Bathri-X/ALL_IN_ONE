@@ -276,6 +276,26 @@ auto-offers; swap proposals within the churn budget. The golden times come from 
 Tests: identical results in both registration orders; no flexible student in a held seat unless a release rule says so;
 auto-offer; churn budget.
 
+**Built 2026-11-24** (report: `docs/PROGRESS.md` "Group H — phase H4"; numbers: `scheduler/bench/RESULTS.md` "H4").
+- `engine_v2/golden.py`: kinds strict / prefers_golden / flexible; the flexible fill order (policy: 6 PM 0, 8 PM 10,
+  7 PM 25) or "auto by pressure"; the golden premium (strict 0, prefers 30, flexible 200 strong / 100 normal / 0 off) ×
+  0.5 on a quiet weekday (no golden-only request in 60 days) × 1.5 while that weekday's golden list is not empty; held
+  seats (1 per golden **Group** class) and the three release rules; release mode per weekday or month. Everything from
+  the policy (Q65), switchable off (then H3's behaviour exactly).
+- Solver: every option's cost carries the time choice + premium (`model.py`); the held seats are hard limits for
+  non-strict students in every CP-SAT pass and in the greedy start (`cpsat.py`); Layer 2, make-ups and the rescue check
+  them date by date with the releases, logged (`place.py` `GoldenSeats`); a final check (`_held_check`) holds for both
+  answers — the date-by-date one knows nothing of held seats and is corrected by it.
+- `engine_v2/waiting.py` (read-only): auto-offers (the first student in request order, one offer per list at a time, a
+  student with a class that weekday is moved, never doubled, the month's count holds, the rule book checks every class)
+  and swaps (a strict student waiting for a full golden class; a flexible student in it with a free seat at another
+  time inside their own times) within the churn budget (applied moves + pending swaps; once in M months).
+  `POST /api/v2/waiting/board`.
+- Web: migration `20261208000000_engine_v2_waiting_lists.sql`; `server/routes/waitingLists.ts` (list, add, status,
+  board, prepare → change set preview); apply / undo through the generic change-set routes (`engine_waiting_change_applied`
+  re-checks the churn budget under a lock); Schedule → **Waiting lists** tab; Settings → Engine rules: release mode,
+  protection strength, auto order, pressure factors.
+
 ### H5 — Events and fast repair
 An append-only event log and one repair path for every change Clevermate already makes: break start / extend / resume
 / cancel, student left / reactivated, new student, convert, level change, coach absence / removed / added / hours

@@ -135,6 +135,10 @@ def compute_shadow(month: str, level_mixing: Optional[str] = None, store: bool =
                            "removed_by_check": sum(len(i.get("removed_by_check") or []) for i in infos),
                            "rescued": sum(len(i.get("rescued") or []) for i in infos),
                            "answer": "/".join(sorted({str(i.get("answer") or "routines") for i in infos})) or None,
+                           "golden": {"strict": sum((i.get("golden") or {}).get("strict", 0) for i in infos),
+                                      "held_classes": sum((i.get("golden") or {}).get("held_classes", 0) for i in infos),
+                                      "releases": sum(len((i.get("golden") or {}).get("releases") or []) for i in infos)}
+                                     if any(i.get("golden") for i in infos) else None,
                            "passes": [{k2: p.get(k2) for k2 in ("pass", "status", "seconds")} for i in infos for p in i.get("passes", [])][:8]}
         out[engine] = k
         built[engine] = res

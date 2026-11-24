@@ -14,7 +14,11 @@ exact-level answer (a pass of its own in cpsat.py); Straight never mixes. Coach 
 **no regular class is planned on a Sunday** (owner, Q78: Sundays are tournaments; a Sunday class is made by hand); no
 class on a break day, a coach's leave, an academy holiday (already out of the dates), before the start date or in the
 past; a confirmed strict time = the 1st choice only; a confirmed temporary change takes its dates out of the weekly
-routine (Layer 2 fills them with the temporary times). Golden-hour seats are H4.
+routine (Layer 2 fills them with the temporary times).
+Golden hour (H4, golden.py): every option's cost holds the student's time choice (ranked, or the policy's fill order for
+flexible students) plus the golden premium; each golden Group session keeps its held seats for strict students (the
+solver lets the others take only the rest), released - and logged - by release mode or when holding them would leave the
+batch under the minimum. The time-based release ("within 7 days, nobody waiting") is decided per date in place.py.
 
 Nothing here names a coach or a student. Everything is built in a stable order (sorted keys), so the same input always
 gives the same model, whatever order the students arrive in.
@@ -82,6 +86,7 @@ class StudentIn:
     model: Any                                  # the StudentModel
     extra_dates: Dict[str, List[int]] = field(default_factory=dict)   # dates of a temporary change -> its starts
     seed: Set[Tuple[str, int, str]] = field(default_factory=set)
+    kind: str = "flexible"                      # golden hour: strict | prefers_golden | flexible
     possible: int = 0
     reason: Optional[str] = None
 
@@ -100,6 +105,8 @@ class Session:
     members_min: int = 0
     class_by_date: Dict[str, Any] = field(default_factory=dict)
     min_size: int = 0                           # the batch type's minimum (Academy Configuration)
+    held: int = 0                               # golden Group class: seats held for strict students (H4)
+    allowed_ns: Optional[int] = None            # join: seats the other students may take (free minus held)
 
 
 @dataclass
@@ -111,6 +118,7 @@ class Option:
     level_rank: int
     cost: int
     parts: Dict[str, int] = field(default_factory=dict)
+    held_ok: bool = False                       # H4: may use a held golden seat (strict, or this is their only time that day)
 
 
 @dataclass
@@ -128,6 +136,46 @@ class MonthModel:
     notes: List[str] = field(default_factory=list)
     mixed: bool = False                         # Mixed build: one level apart allowed when nothing else fits
     duration: int = 60                          # class length in minutes (Academy Configuration)
+    golden: Optional["GoldenContext"] = None    # H4: the golden-hour policy of this build (None = switched off)
+
+
+@dataclass
+class GoldenContext:
+    """The golden-hour policy as one build reads it (golden.py): times, premium factors, fill orders, releases."""
+    policy: Any
+    starts: Dict[str, Set[int]]
+    factors: Dict[str, float]
+    today: date
+    month: str
+    waiting_keys: Set[Tuple[str, str, str]] = field(default_factory=set)   # (weekday, HH:MM, level) someone waits for
+    orders: Dict[str, List[int]] = field(default_factory=dict)
+    releases: List[Dict[str, Any]] = field(default_factory=list)            # held seats opened, with the reason (logged)
+
+    def summary(self) -> Dict[str, Any]:
+        return {"times": {wd: [format_minutes_to_slot_time(t) for t in sorted(v)] for wd, v in self.starts.items()},
+                "factors": {wd: f for wd, f in self.factors.items() if wd in self.starts and f != 1.0},
+                "orders": {wd: [format_minutes_to_slot_time(t) for t in o] for wd, o in self.orders.items() if wd in PLAN_DAYS}}
+
+
+def golden_context(policy: Any, today: date, month: str, strict_requests=None, waiting=None) -> Optional[GoldenContext]:
+    """None when the policy is missing or the golden hour is switched off (H3's behaviour)."""
+    from app.engine_v2 import golden as G
+    if not G.enabled(policy):
+        return None
+    starts = G.golden_starts(policy)
+    waiting = [w for w in (waiting or []) if w.get("status") in ("waiting", "offered")]
+    keys = {(str(w.get("weekday")), str(w.get("start"))[:5], str(w.get("level") or "")) for w in waiting if w.get("status") == "waiting"}
+    return GoldenContext(policy=policy, starts=starts, factors=G.pressure_factors(policy, strict_requests or [], waiting, today),
+                         today=today, month=month, waiting_keys=keys)
+
+
+def golden_only(s: "StudentIn", weekday: str, start: int) -> bool:
+    """
+    May this student take a held golden seat on that weekday? A confirmed strict student (only their 1st choice), and a
+    student whose own weekly times allow no other start that day (H4: holding the seat against them would only leave it
+    empty — measured: the 7 PM test lost 20 of 360 classes without this).
+    """
+    return bool(s.strict) or s.starts_by_wd.get(weekday) == [start]
 
 
 def level_mixing_of(config: Any) -> bool:
@@ -170,13 +218,16 @@ def _prefs(student: Any):
 def build_month_model(students: List[Any], coaches: List[Any], target_dates: List[date], config: Any,
                       state: PlacementState, rules: NewPlacementCoachRules, quotas: Optional[Dict[str, int]] = None,
                       allowed_dates: Optional[Dict[str, Set[str]]] = None, costs: Optional[Dict[str, int]] = None,
-                      today: Optional[date] = None, level_apart_ok: Optional[Set[str]] = None) -> MonthModel:
+                      today: Optional[date] = None, level_apart_ok: Optional[Set[str]] = None,
+                      golden: Optional[GoldenContext] = None) -> MonthModel:
     from app.engine.closures import coach_closed
     from app.engine.scheduler import _is_tournament_class
     from app.engine.student_status import is_blocked_on
     from app.engine.suggestion_engine import student_day_starts
+    from app.engine_v2 import golden as G
     from app.engine_v2.prefs.models import to_minutes
     costs = {**DEFAULT_COSTS, **(costs or {})}
+    gstarts = golden.starts if golden is not None else {}
     level_apart_ok = set(level_apart_ok or ())
     mixed = level_mixing_of(config)
     duration = int(getattr(state, "duration", 60) or 60)
@@ -239,7 +290,8 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                         dates_by_wd=by_wd, starts_by_wd=starts_wd, k=k, max_slots=min(n_wd, k + 1), strict=strict, ranked=ranked,
                         rank_weight=(1.0 if confirmed else 0.5) if ranked else 0.0,
                         preferred_days=set(p.preferred_days) if p is not None else set(),
-                        avoid_back_to_back=bool(p is not None and p.avoid_back_to_back), model=st, extra_dates=extra)
+                        avoid_back_to_back=bool(p is not None and p.avoid_back_to_back), model=st, extra_dates=extra,
+                        kind=G.student_kind(strict, ranked, gstarts))
         if q <= 0:
             sin.reason = "QUOTA_NOT_GIVEN: No monthly class count was given for this student, so nothing was placed."
         elif lnum is None:
@@ -283,10 +335,18 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
         if not open_dates:
             continue
         levels = sorted({m.level for c in clss for m in c.members if m.level})
-        sessions.append(Session(idx=len(sessions), kind="join", weekday=wd, start=start, coach=coach, btype=bt,
-                                level=levels[0] if len(levels) == 1 else "MIXED", dates=open_dates,
-                                cap=min(free[d] for d in open_dates), members_min=min(c.size for c in clss if c.date in open_dates),
-                                class_by_date={c.date: c for c in clss}, min_size=_min_size(bt, config)))
+        sess = Session(idx=len(sessions), kind="join", weekday=wd, start=start, coach=coach, btype=bt,
+                       level=levels[0] if len(levels) == 1 else "MIXED", dates=open_dates,
+                       cap=min(free[d] for d in open_dates), members_min=min(c.size for c in clss if c.date in open_dates),
+                       class_by_date={c.date: c for c in clss}, min_size=_min_size(bt, config))
+        if golden is not None:
+            held, why = G.held_for(golden.policy, wd, start, bt, golden.month, gstarts)
+            allowed, why2 = G.allowed_non_strict(sess.cap, sess.members_min, held, golden.policy)
+            sess.held, sess.allowed_ns = (held if allowed < sess.cap else 0), allowed
+            if why or why2:
+                golden.releases.append({"weekday": wd, "start": format_minutes_to_slot_time(start), "coach": coach,
+                                        "dates": open_dates, "reason": why or why2, "where": "existing class"})
+        sessions.append(sess)
 
     # ── Possible new weekly classes ───────────────────────────────────────────
     needs: Dict[Tuple[str, str], List[StudentIn]] = defaultdict(list)
@@ -316,8 +376,13 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                     left = min(cap_cache[ck] - state.coach_classes_on(coach, d) for d in free_dates)
                     key = (coach, wd)
                     coach_day_cap[key] = min(coach_day_cap[key], left) if key in coach_day_cap else left
-                    sessions.append(Session(idx=len(sessions), kind="new", weekday=wd, start=t, coach=coach, btype=bt, level=lvl,
-                                            dates=free_dates, cap=batch_max_capacity(bt, config), min_size=_min_size(bt, config)))
+                    sess = Session(idx=len(sessions), kind="new", weekday=wd, start=t, coach=coach, btype=bt, level=lvl,
+                                   dates=free_dates, cap=batch_max_capacity(bt, config), min_size=_min_size(bt, config))
+                    if golden is not None:
+                        held, _ = G.held_for(golden.policy, wd, t, bt, golden.month, gstarts)
+                        # a new class: the hold opens when it would leave the batch under the minimum (release mode: none held)
+                        sess.held = held if held and not G.under_min_release(golden.policy, sess.cap, 0, held) else 0
+                    sessions.append(sess)
 
     # ── Options: every (student, session) pair that passes the hard rules ─────
     options: List[Option] = []
@@ -326,6 +391,17 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     sess_index: Dict[Tuple[str, int, str], List[Session]] = defaultdict(list)
     for sess in sessions:
         sess_index[(sess.weekday, sess.start, sess.btype)].append(sess)
+    if golden is not None:
+        # The fill order of flexible students per weekday: the policy's, or lowest pressure first ("auto": strict
+        # demand at that time / seats there)
+        for wd in PLAN_DAYS:
+            pressure: Dict[int, float] = {}
+            if getattr(golden.policy, "flexible_order_auto", False):
+                for t in sorted({x.start for x in sessions if x.weekday == wd}):
+                    seats = sum(x.cap for x in sessions if x.weekday == wd and x.start == t) or 1
+                    demand = sum(1 for st in active if st.kind == "strict" and t in st.starts_by_wd.get(wd, []))
+                    pressure[t] = demand / seats
+            golden.orders[wd] = G.flexible_order(golden.policy, pressure)
     for s in active:
         candidates = [sess for wd in PLAN_DAYS if wd in s.dates_by_wd for t in s.starts_by_wd[wd]
                       for sess in sess_index.get((wd, t, s.btype), [])]
@@ -353,8 +429,9 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                     my_dates.append(d)
             if not my_dates:
                 continue
-            cost, parts = _option_cost(s, sess, level_rank, rules, costs, duration)
-            o = Option(idx=len(options), s=s.idx, sess=sess.idx, dates=my_dates, level_rank=level_rank, cost=cost, parts=parts)
+            cost, parts = _option_cost(s, sess, level_rank, rules, costs, duration, golden)
+            o = Option(idx=len(options), s=s.idx, sess=sess.idx, dates=my_dates, level_rank=level_rank, cost=cost, parts=parts,
+                       held_ok=golden_only(s, sess.weekday, sess.start))
             options.append(o)
             by_student[s.idx].append(o.idx)
             by_session[sess.idx].append(o.idx)
@@ -397,7 +474,11 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     used = {o.sess for o in options}
     mm = MonthModel(students=sins, sessions=sessions, options=options, by_student=dict(by_student), by_session=dict(by_session),
                     coach_day_cap=coach_day_cap, coach_month_max=coach_month_max, coach_month_now=coach_month_now, costs=costs,
-                    weeks=weeks, notes=notes, mixed=mixed, duration=duration)
+                    weeks=weeks, notes=notes, mixed=mixed, duration=duration, golden=golden)
+    if golden is not None:
+        held_n = sum(1 for x in sessions if x.held and x.idx in used)
+        mm.notes.append(f"golden hour: {sum(1 for x in active if x.kind == 'strict')} strict, "
+                        f"{sum(1 for x in active if x.kind == 'prefers_golden')} prefer it, {held_n} golden Group classes hold seats")
     mm.notes.append(f"{len(active)} students to place, {sum(1 for x in sessions if x.kind == 'join')} existing weekly classes, "
                     f"{sum(1 for x in sessions if x.kind == 'new' and x.idx in used)} possible new weekly classes, {len(options)} options")
     return mm
@@ -409,9 +490,14 @@ def _min_size(bt: str, config: Any) -> int:
 
 
 def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlacementCoachRules, costs: Dict[str, int],
-                 duration: int = 60):
+                 duration: int = 60, golden: Optional[GoldenContext] = None):
     parts: Dict[str, int] = {}
-    if s.ranked and not s.strict:
+    if golden is not None:
+        from app.engine_v2 import golden as G
+        parts.update(G.time_parts(s.kind, s.ranked, s.rank_weight, sess.start, sess.weekday, golden.policy, golden.starts,
+                                  golden.factors, golden.orders.get(sess.weekday, []),
+                                  [costs["rank_1st"], costs["rank_2nd"], costs["rank_3rd"], costs["rank_other"]]))
+    elif s.ranked and not s.strict:
         rank = s.ranked.index(sess.start) if sess.start in s.ranked else 3
         key = ("rank_1st", "rank_2nd", "rank_3rd", "rank_other")[rank]
         parts["time_choice"] = int(round(costs[key] * s.rank_weight))

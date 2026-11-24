@@ -11,7 +11,10 @@ outputs — so the month build writes exactly the records today's pages read (th
   3. Rescue   a student still short tries every other qualified coach as their main coach, using only free seats and
               free coach hours (nobody else moves); the coach that gives the most classes wins, ties keep the first
               answer (H3: weekly routines alone left 14 of 200 synthetic students short whom another coach could take)
-  4. Check    every placement re-checked with the rule book (engine mode); a break is taken out and reported
+  4. Check    every placement re-checked with the rule book (engine mode); a break is taken out and reported. Golden
+              hour (H4): a student who is not strict sits in a held seat of a golden Group class only when a release
+              rule says so (release mode, the batch would stay under its minimum, or the class is within N days and
+              nobody waits for that time); every release is logged in the result (info["golden"]["releases"])
   5. Second   when that answer leaves a student below what they could get and the month is small enough, a second
      answer  answer is worked out on its own copy of the month: the date-by-date method of today's engine (one main
               coach + one exception, weekly spread, joins first) with Engine v2's rules (no regular Sunday class, Q78;
@@ -35,7 +38,7 @@ from app.engine.coach_selector import NewPlacementCoachRules
 from app.engine.dynamic_scheduler import PlacementState
 from app.engine.time_utils import format_minutes_to_slot_time, get_day_name
 from app.engine_v2.solver.cpsat import class_weights, solve_month_model
-from app.engine_v2.solver.model import PLAN_DAYS, TYPE_ORDER, StudentIn, build_month_model, costs_from_policy
+from app.engine_v2.solver.model import PLAN_DAYS, TYPE_ORDER, GoldenContext, StudentIn, build_month_model, costs_from_policy, golden_context
 
 ENGINE_LABEL = "Engine v2"
 # The second (date-by-date) answer is worked out only for months up to this much work: students x their dates x their
@@ -130,11 +133,106 @@ class _BuildChecks:
         return v
 
 
+class GoldenSeats:
+    """
+    Held seats of golden Group classes, date by date (H4). A student who can only come then (confirmed strict, or their
+    own times allow no other start that weekday) may always take a seat; anyone else only a seat that is not held, or a
+    held one a release rule opens (logged once per class and date).
+    """
+
+    def __init__(self, gctx: Optional[GoldenContext], config: Any, strict_ids: Set[str],
+                 only_start: Optional[Dict[Tuple[str, str], int]] = None):
+        self.g, self.config, self.strict = gctx, config, set(strict_ids)
+        self.only_start = dict(only_start or {})
+        self._logged: Set[Tuple[str, str]] = set()
+
+    def entitled(self, sid: str, weekday: str, start: int) -> bool:
+        return sid in self.strict or self.only_start.get((sid, weekday)) == start
+
+    def held(self, cls: EngineClass) -> int:
+        if self.g is None:
+            return 0
+        from app.engine_v2 import golden as G
+        types = [t for t in cls.distinct_batch_types() if t]
+        bt = types[0] if len(types) == 1 else None
+        if bt != "G":
+            return 0
+        held, _ = G.held_for(self.g.policy, cls.day, cls.start_min, bt, cls.date[:7], self.g.starts)
+        return held
+
+    def _cap(self) -> int:
+        from app.config import batch_max_capacity
+        return batch_max_capacity("G", self.config)
+
+    def non_strict(self, cls: EngineClass) -> int:
+        return sum(1 for m in cls.members if not self.entitled(m.student_id, cls.day, cls.start_min))
+
+    def release_reason(self, cls: EngineClass, levels: Set[str]) -> Optional[str]:
+        from app.engine_v2 import golden as G
+        from app.engine_v2.prefs.models import to_hhmm
+        held = self.held(cls)
+        why = G.under_min_release(self.g.policy, self._cap(), len(cls.members), held)
+        if why:
+            return why
+        hhmm = to_hhmm(cls.start_min)
+        waiting = any((cls.day, hhmm, lv) in self.g.waiting_keys for lv in levels)
+        return G.release_within_days(self.g.policy, cls.date, self.g.today, waiting)
+
+    def may_take(self, sid: str, level: str, cls: EngineClass) -> Tuple[bool, Optional[str]]:
+        """(may this student take a seat in the class now, the release reason when it is a held seat)."""
+        held = self.held(cls)
+        if not held or self.entitled(sid, cls.day, cls.start_min):
+            return True, None
+        if self.non_strict(cls) + 1 <= self._cap() - held:
+            return True, None
+        why = self.release_reason(cls, {level} | {m.level for m in cls.members if m.level})
+        return (True, why) if why else (False, None)
+
+    def log(self, cls: EngineClass, sid: str, reason: str, where: str) -> None:
+        if self.g is None or not reason:
+            return
+        key = (cls.class_id, cls.date)
+        if key in self._logged:
+            return
+        self._logged.add(key)
+        self.g.releases.append({"date": cls.date, "weekday": cls.day, "start": cls.time_slot, "coach": cls.coach_key,
+                                "student_id": sid, "reason": reason, "where": where})
+
+
+def _strict_requests(students: List[Any], gctx_starts) -> List[Dict[str, Any]]:
+    """Strict students whose 1st choice is a golden time, for the premium's pressure (golden.pressure_factors)."""
+    from app.engine_v2.prefs.models import prefs_of, to_minutes
+    out = []
+    for st in students or []:
+        d = st if isinstance(st, dict) else st.model_dump()
+        p = prefs_of(d)
+        if p is None or p.source != "confirmed" or p.strictness != "strict" or not p.ranked_starts:
+            continue
+        first = to_minutes(p.ranked_starts[0])
+        days = sorted(wd for wd, starts in gctx_starts.items() if first in starts)
+        if days:
+            out.append({"weekdays": days, "updated_at": str((d.get("schedule_prefs") or {}).get("updated_at") or "")})
+    return out
+
+
+def _academy_students(fallback: List[Any]) -> List[Any]:
+    """Every student the engine knows (the premium's pressure is the academy's, not only this build's)."""
+    try:
+        from app import main as m
+        rows = m.ACTIVE_DATA.get("students") or []
+        if rows:
+            return rows
+    except Exception:
+        pass
+    return fallback
+
+
 def solve_new_students(students: List[Any], coaches: List[Any], target_dates: List[date], config: Any,
                        existing_classes: Optional[List[EngineClass]] = None, derived_availability: Optional[Dict[str, dict]] = None,
                        quotas: Optional[Dict[str, int]] = None, allowed_dates: Optional[Dict[str, Set[str]]] = None,
                        time_limit: float = 10.0, policy: Any = None, today: Optional[date] = None, seed: int = 0,
-                       level_apart_ok: Optional[Set[str]] = None) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
+                       level_apart_ok: Optional[Set[str]] = None, waiting: Optional[List[Dict[str, Any]]] = None,
+                       strict_requests: Optional[List[Dict[str, Any]]] = None) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
     t0 = time.perf_counter()
     if today is None:
         from app.engine import clock
@@ -146,8 +244,20 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
     state = PlacementState(_clone_classes(base_classes), config)
     rules = CachedRules(NewPlacementCoachRules(coaches, config, derived_availability))
     checks = _BuildChecks(config)
+    month = min(target_dates).isoformat()[:7] if target_dates else today.isoformat()[:7]
+    gctx = None
+    from app.engine_v2 import golden as G
+    if G.enabled(policy):
+        if waiting is None:
+            from app.engine_v2.waiting import load_waiting
+            waiting = load_waiting()
+        if strict_requests is None:
+            strict_requests = _strict_requests(_academy_students(students), G.golden_starts(policy))
+        gctx = golden_context(policy, today, month, strict_requests, waiting)
     mm = build_month_model(students, coaches, target_dates, config, state, rules, quotas, allowed_dates,
-                           costs=costs_from_policy(policy), today=today, level_apart_ok=level_apart_ok)
+                           costs=costs_from_policy(policy), today=today, level_apart_ok=level_apart_ok, golden=gctx)
+    seats = GoldenSeats(gctx, config, {s.sid for s in mm.students if s.strict},
+                        {(s.sid, wd): v[0] for s in mm.students for wd, v in s.starts_by_wd.items() if len(v) == 1})
     t_model = time.perf_counter() - t0
     sol = solve_month_model(mm, time_limit=time_limit, seed=seed)
     info: Dict[str, Any] = {"engine": "v2", "status": sol.status, "passes": sol.passes, "model": mm.notes,
@@ -182,7 +292,11 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
                 cls = sess.class_by_date.get(d)
                 if cls is None or cls.join_compatibility(s.level, s.btype, config)[0] is None:
                     continue
+                ok_seat, why = seats.may_take(s.sid, s.level, cls)
+                if not ok_seat:
+                    continue
                 add(s, d, cls)
+                seats.log(cls, s.sid, why, "weekly routine")
                 continue
             cls = new_by_key.get((sess.idx, d))
             if cls is None:
@@ -199,23 +313,27 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
                 new_by_key[(sess.idx, d)] = cls
             elif cls.size >= sess.cap or cls.join_compatibility(s.level, s.btype, config)[0] is None:
                 continue
+            ok_seat, why = seats.may_take(s.sid, s.level, cls)
+            if not ok_seat:
+                continue
             add(s, d, cls)
+            seats.log(cls, s.sid, why, "weekly routine")
 
     # ── Layer 2: make-ups (strict students first, then the student furthest behind) ──
     def short_order():
         return sorted((s for s in mm.students if s.reason is None and len(placed[s.sid]) < s.quota),
                       key=lambda s: (0 if s.strict else 1, len(placed[s.sid]) / max(1, s.quota), s.idx))
     for s in short_order():
-        _fill(s, placed, state, rules, config, add, level_ok, checks)
+        _fill(s, placed, state, rules, config, add, level_ok, checks, seats=seats)
 
     # ── Rescue: another main coach for a student who is still short (free seats only; nobody moves) ──
     for s in short_order():
-        r = _rescue(s, placed, state, rules, config, add, level_ok, checks)
+        r = _rescue(s, placed, state, rules, config, add, level_ok, checks, seats)
         if r:
             info["rescued"].append(r)
 
     # ── Check every placement with the rule book ───────────────────────────────
-    info["removed_by_check"] = _verify(mm, placed, state, coaches, config, today, level_ok)
+    info["removed_by_check"] = _verify(mm, placed, state, coaches, config, today, level_ok) + _held_check(mm, placed, state, seats)
 
     # ── A second answer, date by date, when a student is still below what they could get (small months) ──
     active = [s for s in mm.students if s.reason is None]
@@ -224,12 +342,19 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
     info["scores"]["routines"] = _score(mm, placed)
     if (got_a < bound or ALWAYS_TRY_DATED) and _dated_units(mm, rules) <= DATED_MAX_UNITS:
         t_b = time.perf_counter()
+        releases_a = list(gctx.releases) if gctx is not None else []
+        seats_b = GoldenSeats(gctx, config, seats.strict, seats.only_start)
         state_b, placed_b = _dated_answer(mm, base_classes, config, rules, today)
-        removed_b = _verify(mm, placed_b, state_b, coaches, config, today, level_ok)
+        if gctx is not None:
+            gctx.releases[:] = [r for r in releases_a if r.get("where") == "existing class"]
+        removed_b = _verify(mm, placed_b, state_b, coaches, config, today, level_ok) + _held_check(mm, placed_b, state_b, seats_b)
+        releases_b = list(gctx.releases) if gctx is not None else []
         info["scores"]["dated"] = _score(mm, placed_b)
         info["seconds_dated"] = round(time.perf_counter() - t_b, 2)
         if info["scores"]["dated"] > info["scores"]["routines"]:
             state, placed, info["removed_by_check"], info["answer"] = state_b, placed_b, removed_b, "dated"
+        elif gctx is not None:
+            gctx.releases[:] = releases_a
     sol_for_words = sol if info["answer"] == "routines" else None
 
     from app.engine_v2.explain.explain import explain_gap, explain_placement, gap_sentence
@@ -253,6 +378,10 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
             cls.warnings.append(f"New placement ({ENGINE_LABEL}): {s.name} ({s.sid}) {how} {cls.time_slot} class with {cls.coach_key}.")
         results[s.sid] = r
         info["students"][s.sid] = student_info
+    if gctx is not None:
+        info["golden"] = {**gctx.summary(), "strict": sum(1 for s in mm.students if s.kind == "strict"),
+                          "held_classes": sorted({(c.date, c.time_slot, c.coach_key) for c in state.classes if seats.held(c)}).__len__(),
+                          "releases": gctx.releases[:200]}
     info["seconds"] = round(time.perf_counter() - t0, 2)
     info["placed_total"] = sum(r["placed"] for r in results.values())
     info["quota_total"] = sum(r["quota"] for r in results.values())
@@ -320,9 +449,10 @@ def _starts_on(s: StudentIn, d: str, wd: str) -> List[int]:
 
 
 def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level_ok: Set[str], checks: "_BuildChecks",
-          primary_override: Optional[str] = None):
+          primary_override: Optional[str] = None, seats: Optional[GoldenSeats] = None):
     """Make-ups on the student's free dates: join a class first, open a one-off class second (never on a Sunday).
-    primary_override: the main coach to build around (the rescue tries each qualified coach)."""
+    primary_override: the main coach to build around (the rescue tries each qualified coach). A held golden seat only
+    when a release rule opens it (logged)."""
     got = placed[s.sid]
     used = Counter(c.coach_key for _, c in got)
     primary = primary_override or (used.most_common(1)[0][0] if used else None)
@@ -354,9 +484,14 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
             comp, _ = cls.join_compatibility(s.level, s.btype, config)
             if comp is None or (comp == "adjacent" and s.sid not in level_ok):
                 continue
+            release = None
+            if seats is not None:
+                ok_seat, release = seats.may_take(s.sid, s.level, cls)
+                if not ok_seat:
+                    continue
             key = (0 if comp == "exact" else 2, 0, 1 if other else 0, rank.get(cls.start_min, 9), cls.start_min, rules.priority_rank(coach, s.level), coach)
             if best_key is None or key < best_key:
-                best, best_key = ("join", cls, other), key
+                best, best_key = ("join", cls, other, release), key
         for coach in candidates:
             other = primary is not None and coach != primary
             if (other and exception_used) or checks.closed(d, coach):
@@ -370,13 +505,15 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
                     continue
                 key = (1, 1, 1 if other else 0, rank.get(t, 9), t, rules.priority_rank(coach, s.level), coach)
                 if best_key is None or key < best_key:
-                    best, best_key = ("new", (coach, t), other), key
+                    best, best_key = ("new", (coach, t), other, None), key
         if best is None:
             continue
-        kind, what, other = best
+        kind, what, other, release = best
         if kind == "join":
             add(s, d, what)
             coach = what.coach_key
+            if seats is not None and release:
+                seats.log(what, s.sid, release, "make-up")
         else:
             coach, t = what
             slot = format_minutes_to_slot_time(t)
@@ -410,7 +547,8 @@ def _restore(s: StudentIn, old: List[Tuple[str, EngineClass, bool]], placed, sta
         placed[s.sid].append((d, cls))
 
 
-def _rescue(s: StudentIn, placed, state: PlacementState, rules, config, add, level_ok: Set[str], checks: "_BuildChecks") -> Optional[Dict[str, Any]]:
+def _rescue(s: StudentIn, placed, state: PlacementState, rules, config, add, level_ok: Set[str], checks: "_BuildChecks",
+            seats: Optional[GoldenSeats] = None) -> Optional[Dict[str, Any]]:
     """
     A student still short tries every other qualified coach as the main coach, on free seats and free coach hours only
     (no other student moves). The coach giving the most classes wins; a tie keeps the answer the student already has.
@@ -426,7 +564,12 @@ def _rescue(s: StudentIn, placed, state: PlacementState, rules, config, add, lev
         if coach == primary or not rules.is_active(coach):
             continue
         old = _release(s, placed, state)
-        _fill(s, placed, state, rules, config, add, level_ok, checks, primary_override=coach)
+        n_rel = len(seats.g.releases) if seats is not None and seats.g is not None else 0
+        logged = set(seats._logged) if seats is not None else set()
+        _fill(s, placed, state, rules, config, add, level_ok, checks, primary_override=coach, seats=seats)
+        if seats is not None and seats.g is not None:  # a trial logs nothing
+            del seats.g.releases[n_rel:]
+            seats._logged = logged
         n = len(placed[s.sid])
         _release(s, placed, state)          # undo the trial
         _restore(s, old, placed, state)     # and put the student back as they were
@@ -438,7 +581,7 @@ def _rescue(s: StudentIn, placed, state: PlacementState, rules, config, add, lev
         return None
     before = len(placed[s.sid])
     _release(s, placed, state)
-    _fill(s, placed, state, rules, config, add, level_ok, checks, primary_override=best_coach)
+    _fill(s, placed, state, rules, config, add, level_ok, checks, primary_override=best_coach, seats=seats)
     return {"student_id": s.sid, "from_coach": primary, "to_coach": best_coach, "classes_before": before, "classes_after": len(placed[s.sid])}
 
 
@@ -473,3 +616,58 @@ def _verify(mm, placed, state: PlacementState, coaches, config, today: Optional[
                 placed[sid].remove((d, cls))
                 removed.append({"student_id": sid, "date": d, "class_id": cls.class_id, "rules": ["STUDENT_MONTHLY_COUNT"], "why": ["above the month's class count"]})
     return removed
+
+
+def _held_check(mm, placed, state: PlacementState, seats: GoldenSeats) -> List[Dict[str, Any]]:
+    """
+    Golden hour (H4): no student who is not strict in a held seat unless a release rule opens it. Checked for every
+    answer (the date-by-date one knows nothing of held seats). A class above its limit loses the build's latest
+    non-strict students first (by the model's stable order); every opened seat is logged, every removal reported.
+    """
+    if seats.g is None:
+        return []
+    from app.engine_v2.prefs.models import to_hhmm
+    order = {s.sid: s.idx for s in mm.students}
+    level = {s.sid: s.level for s in mm.students}
+    by_class: Dict[int, List[str]] = defaultdict(list)
+    cls_of: Dict[int, EngineClass] = {}
+    for sid, got in placed.items():
+        for d, cls in got:
+            by_class[id(cls)].append(sid)
+            cls_of[id(cls)] = cls
+    removed: List[Dict[str, Any]] = []
+    for key in sorted(by_class, key=lambda k: (cls_of[k].date, cls_of[k].start_min, cls_of[k].coach_key, cls_of[k].class_id)):
+        cls = cls_of[key]
+        held = seats.held(cls)
+        if not held:
+            continue
+        limit = seats._cap() - held
+        if seats.non_strict(cls) <= limit:
+            continue
+        added_ns = [sid for sid in by_class[key] if not seats.entitled(sid, cls.day, cls.start_min)]
+        existing = len(cls.members) - len(by_class[key])
+        probe = copy_class_size(cls, existing)
+        why = seats.release_reason(probe, {level.get(x, "") for x in by_class[key]} | {m.level for m in cls.members if m.level})
+        if why:
+            seats.log(cls, added_ns[0] if added_ns else "", why, "check")
+            continue
+        for sid in sorted(added_ns, key=lambda x: -order.get(x, 0)):
+            if seats.non_strict(cls) <= limit:
+                break
+            state.remove_member(cls, sid)
+            placed[sid].remove((cls.date, cls))
+            removed.append({"student_id": sid, "date": cls.date, "class_id": cls.class_id, "rules": ["GOLDEN_HELD_SEAT"],
+                            "why": [f"the {to_hhmm(cls.start_min)} {cls.day} class keeps {held} seat(s) for students who can only "
+                                    f"come at that time, and no release rule applies"]})
+        if cls.origin == "new" and not cls.members:
+            state.remove_class(cls)
+    return removed
+
+
+def copy_class_size(cls: EngineClass, members: int) -> EngineClass:
+    """A stand-in of the class with only its first `members` members (the release rules read the size before the build)."""
+    import copy
+    k = copy.copy(cls)
+    k.members = list(cls.members)[:max(0, members)]
+    return k
+

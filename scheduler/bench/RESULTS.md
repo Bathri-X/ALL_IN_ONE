@@ -373,3 +373,54 @@ best possible, v2 2,181 → the gap that led to the second answer above (with it
 
 ### Progress log
 - 2026-11-24 · H3 · v2 200 made-up students 2.8 s (v1 28.4 s), 100 % placed; 7 PM test identical in both orders and as good as v1's luckiest order; Starter-like 200 in 4.7 s, 1,000 in 42 s; free-plan-like 32 s / 4.4 min.
+
+## H4 — golden hour, waiting lists, swaps · 2026-11-24
+
+### How it was measured
+The H3 commands, made-up academies only, one pinned core: `python -m bench.bench_v1 --engine v2 --sections synthetic
+--sizes 200,500,1000 [--golden-off] [--cpus 0.5]` and `python -m bench.golden_synthetic [--confirmed] [--golden-off]`.
+`--golden-off` (new) builds with the golden-hour policy switched off = H3's behaviour, on the same data.
+**Timing caveat:** this laptop ran ~2–3× slower in the afternoon than when H3 was measured (H3's own code, golden off:
+200 students 2.8 s in the morning, 5.7–8.6 s now; today's engine in the 7 PM test 1.8 s → 3.7 s). So only times measured
+back to back in the same session are compared below; the H3 absolute times stay the reference until a quiet re-run.
+
+### 1. Quality, golden hour on vs off (same data, same code otherwise)
+| Students | Golden hour | Classes placed | All their classes | No class | One-student G / S | Rule breaks |
+|---|---|---|---|---|---|---|
+| 200 | off (= H3) | 2,400 / 2,400 | 200 | 0 | 403 | 0 |
+| 200 | **on** | 2,400 / 2,400 | 200 | 0 | **315** | 0 |
+| 500 | off (= H3) | 5,062 (84.4 %) | 311 | 11 | 240 | 0 |
+| 500 | **on** | **5,125 (85.4 %)** | 315 | **6** | **197** | 0 |
+| 1,000 | off (= H3) | 8,214 (68.5 %) | 449 | 169 | 82 | 0 |
+| 1,000 | **on** | **8,425 (70.2 %)** | **498** | 172 | **68** | 0 |
+The "off" rows reproduce H3's numbers exactly (the switch is clean). With the fill order, flexible students cluster at 6 PM
+and 8 PM (200: 7 PM classes 633 → 620, 5 PM 179 → 46), so classes fill better: fewer one-student Group / Squad classes and,
+in the short-of-coaches months, more classes placed. 200 students renumbered: every student the same count (on and off).
+
+### 2. Golden hour (7 PM) test — `bench.golden_synthetic`
+| Students | Engine | Flexible first | 7 PM-only first |
+|---|---|---|---|
+| 60 flexible + 30 7 PM-only | v1 | 720 / 720 · **155 / 360** | 720 / 720 · 360 / 360 |
+| 60 + 30 | **v2, H4** (windows only, and `--confirmed`) | **720 / 720 · 360 / 360** | **720 / 720 · 360 / 360** |
+| 48 + 24 | v1 | 576 / 576 · **215 / 288** | 576 / 576 · 288 / 288 |
+| 48 + 24 | **v2, H4** (both) | **576 / 576 · 288 / 288** | **576 / 576 · 288 / 288** |
+**Found and fixed during H4:** with MKCA's rule (a held seat only for a parent-*confirmed* strict student), the 7 PM-only
+students entered by their windows alone could not use the held seats — v2 placed **340 / 360** of their classes and took
+13–15 s (vs ~3 s). Now a student whose own times allow no other start that day may take the held seat too (DECISIONS);
+360 / 360 again, in both orders.
+
+### 3. Time, golden hour on vs off, back to back (slow afternoon, see the caveat)
+| 200 new students | One core | Starter-like (0.5 CPU) |
+|---|---|---|
+| off (= H3) | 8.3–8.6 s | 10.7–12.2 s |
+| on | 9.2–9.5 s | 12.0–12.1 s |
+The golden hour adds roughly 5–15 % (the held-seat limits and the extra cost terms). Memory unchanged (~195 MB for 200,
+~380 MB for 1,000). The 07 §2 target (200 < 10 s at Starter) was met in H3's quiet measurement (4.7 s); it needs a
+quiet re-run to confirm with H4 (expected ~5–5.5 s from the ratio above) — H7 ends with the final speed run anyway.
+
+### 4. Waiting lists and swaps (tests, `tests/test_h4_golden.py`, made-up months)
+The board (offers + swaps) is read-only; on a made-up month it answers in well under a second. Offers and swaps are
+change sets: every op is accepted by the engine's own apply-many check (dry run in the tests).
+
+### Progress log
+- 2026-11-24 · H4 · golden hour on vs off: 500 → +63 classes, 5 fewer students with none; 1,000 → +211 classes; one-student Group / Squad classes −22 % (200); 7 PM test 360 / 360 in both orders (fixed from 340); +5–15 % time; zero rule breaks.

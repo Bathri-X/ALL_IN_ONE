@@ -65,7 +65,7 @@ def run_case(n_flex: int, n_strict: int, strict_first: bool, engine: str, confir
         state, _ = place_new_students(S, C, dates, cfg, [], {})
         info = {}
     else:
-        state, _, info = solve_new_students(S, C, dates, cfg, [], {}, time_limit=10.0, policy=EnginePolicy(), today=datetime.date(2026, 11, 22))
+        state, _, info = solve_new_students(S, C, dates, cfg, [], {}, time_limit=10.0, policy=EnginePolicy(golden_enabled=os.environ.get("BENCH_GOLDEN", "on") != "off"), today=datetime.date(2026, 11, 22), waiting=[])
     secs = time.perf_counter() - t
     got = {"flex": 0, "strict": 0, "strict_at_7": 0}
     per: dict = {}
@@ -88,7 +88,10 @@ def main():
     ap.add_argument("--cpus", type=float, default=None)
     ap.add_argument("--sizes", default="60:30,48:24")
     ap.add_argument("--confirmed", action="store_true")
+    ap.add_argument("--golden-off", action="store_true", help="v2 without the golden-hour policy (H3's behaviour)")
     args = ap.parse_args()
+    if args.golden_off:
+        os.environ["BENCH_GOLDEN"] = "off"
     os.environ["MK_BACKGROUND_PLANS"] = "0"
     os.environ.pop("SCHEDULER_DB_URL", None)
     os.environ["CHESS_DB_PATH"] = os.path.join(tempfile.mkdtemp(prefix="clevermate_golden_"), "bench.db")

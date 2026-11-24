@@ -6,6 +6,7 @@ fixed-order passes. A lower goal can never buy a higher one.
           student who has few of their possible classes, so the next seat goes to whoever is furthest behind — the
           owner's "most reasonable and perfect matching" (Q76), never the registration order
   Pass 2  keep pass 1, then give strict-time students (only their 1st choice works) as many classes as possible
+          (golden hour, H4: their held seats in golden Group classes are closed to the others in every pass)
   Pass 2b Mixed builds only: keep both, then as few one-level-apart classes as possible ("only when nothing else fits")
   Pass 3  keep all, then the lowest total cost (time choice, join before open, class sizes, coach list, ...)
 
@@ -73,6 +74,7 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
     """Students with the fewest choices first; each takes the routine with the most classes, then the lowest cost."""
     sessions, options = mm.sessions, mm.options
     taken: Counter = Counter()
+    taken_ns: Counter = Counter()          # seats taken by students who are not strict (golden held seats, H4)
     opened: Set[int] = set()
     day_new: Counter = Counter()
     busy: Dict[Tuple[str, str], List[int]] = defaultdict(list)
@@ -81,6 +83,8 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
 
     def usable(oi: int) -> bool:
         sess = sessions[options[oi].sess]
+        if sess.held and not options[oi].held_ok and taken_ns[sess.idx] >= non_strict_limit(sess):
+            return False
         if sess.kind == "join" or sess.idx in opened:
             return taken[sess.idx] < sess.cap
         key = (sess.coach, sess.weekday)
@@ -124,7 +128,18 @@ def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
                 day_new[(sess.coach, sess.weekday)] += 1
                 busy[(sess.coach, sess.weekday)].append(sess.start)
             taken[sess.idx] += 1
+            if not options[oi].held_ok:
+                taken_ns[sess.idx] += 1
     return chosen, opened
+
+
+def non_strict_limit(sess) -> int:
+    """Seats a student who is not strict may take in a session that holds seats (golden Group class)."""
+    if not sess.held:
+        return sess.cap
+    if sess.kind == "join":
+        return sess.allowed_ns if sess.allowed_ns is not None else sess.cap
+    return max(0, sess.cap - sess.held)
 
 
 def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, params: Optional[Dict] = None) -> SolveResult:
@@ -172,12 +187,15 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
             continue
         members = Sum([u[i] for i in oids])
         n_dates = max(1, len(sess.dates))
+        ns = [u[i] for i in oids if not options[i].held_ok] if sess.held else []
         if sess.kind == "new":
             g_open = sess.idx in g_opened
             ob = var_bool(f"open{sess.idx}", g_open)
             opens[sess.idx] = ob
             m.add(members <= sess.cap * ob)
             m.add(ob <= members)
+            if ns:  # golden Group class: the held seats are for students who can only come then
+                m.add(Sum(ns) <= non_strict_limit(sess) * ob)
             if sess.btype in ("G", "L") and sess.cap > 1:
                 one = var_bool(f"one{sess.idx}", g_open and g_members[sess.idx] == 1)
                 m.add(one >= 2 * ob - members)
@@ -188,6 +206,8 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
                 cost(under, costs["group_under_min"] * n_dates)
         else:
             m.add(members <= sess.cap)
+            if ns:
+                m.add(Sum(ns) <= non_strict_limit(sess))
             if sess.min_size > 1 and sess.btype in ("G", "L") and sess.members_min < sess.min_size:
                 short = sess.min_size - sess.members_min
                 under = var_int(0, short, f"under{sess.idx}", short - g_members[sess.idx])

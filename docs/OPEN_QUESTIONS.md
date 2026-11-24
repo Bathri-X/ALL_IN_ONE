@@ -268,3 +268,15 @@ brackets.**
     and comparisons are queued tasks (no page waits on them), and a comparison runs both engines. [Stay on the free plan
     for now; if you move the engine to a paid plan anyway (the free hours ran out on 2026-11-23), Starter meets the
     targets.]
+
+**Fourteenth round (2026-11-24) — Group H phase H4 (golden hour, waiting lists, swaps). Work continues with the default in
+brackets.**
+
+87. ✅ ANSWERED 2026-11-24 (owner: "yes — once a student gets the schedule, that schedule is permanent, almost 99 %") — a booked offer becomes the student's permanent time: the engine carries it into the next months by itself (built with H5). Original question: **After a waiting-list offer, the next months.** An accepted offer books the rest of the current month in the new class.
+    The next months are planned from the student's own times. [Default: after booking, set the student's 1st-choice
+    time (Students → the student → Preferred times) to the new time so the next builds keep it; the booking message
+    reminds you. Say if the engine should do this by itself.]
+88. ✅ ANSWERED 2026-11-24 (owner: "ok") — v1 stays unchanged; the golden hour works in Engine v2 only. Original question: **Golden hour in today's engine (v1).** The golden-hour policy (held seats, premiums, waiting-list pressure) works in
+    Engine v2 only, so it applies to the months built with Engine version "v2" (or shown by Compare in "shadow"). [Keep
+    v1 unchanged until the switch-over (H8): v1 has no global view, so a held seat there would only leave seats empty.]
+

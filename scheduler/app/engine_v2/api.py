@@ -176,3 +176,24 @@ def register_tasks() -> None:
     engine_queue.register_handler("shadow_run", _handle_shadow_run, emits_change=False)
     engine_queue.register_handler("shadow_apply", _handle_shadow_apply)
     register_shadow_hook()
+
+
+# ─── Golden hour, waiting lists, swaps (Group H, H4) ───
+# POST /api/v2/waiting/board   the month's auto-offers (first in line, a seat is free) and swap proposals within the
+#                              churn budget; read-only. The web server owns the lists (public.engine_waiting_list), turns
+#                              an offer or a swap into a change set on an Admin's OK, and audits it.
+
+class WaitingBoardRequest(BaseModel):
+    month: str
+    pending_students: List[str] = []     # students in swaps already waiting for an OK (they may not be moved twice)
+    pending_count: int = 0               # those swaps (they count against the month's churn budget)
+
+
+@router.post("/api/v2/waiting/board")
+@read_only_request
+def waiting_board_api(req: WaitingBoardRequest):
+    from app.engine_v2.waiting import waiting_board
+    _month_ok(req.month)
+    if req.pending_count < 0 or req.pending_count > 100 or len(req.pending_students) > 200:
+        raise HTTPException(status_code=400, detail="Too many pending swaps.")
+    return waiting_board(req.month, pending_students=req.pending_students, pending_count=req.pending_count)

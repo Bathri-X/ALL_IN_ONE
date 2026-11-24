@@ -2,6 +2,89 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H4 (golden hour, waiting lists, swaps) · 2026-11-24 · **waiting for the owner** (1 migration + deploy)
+
+> Plan: `docs/features/07_engine_v2.md` §5 H4 · numbers: **`scheduler/bench/RESULTS.md` → "H4"** · Model: Opus 5.5 · high (as the
+> table says). Made-up academies and the test suite only (owner, 2026-11-24). Owner answers first: **Q85 yes** (Apply and
+> Engine version "v2" switched on, `ENGINE_V2_APPLY`; v1 stays the default), **Q86** no plan change; H3 committed and pushed (`3401459`).
+
+**What it does**
+1. **Golden hour inside Engine v2** (Q65 times from Settings → Engine rules; can be switched off = H3 exactly). Flexible
+   students fill 6 PM, then 8 PM, 7 PM last (or "auto": the time with the least demand first); a golden seat costs a
+   flexible student extra (strong / normal / off), halved on a weekday with no "only 7 PM" request in 60 days and raised by
+   half while someone waits for it. Each golden **Group** class keeps 1 seat for students who can only come then; anyone
+   else takes it only through a **logged release** (release mode for a weekday or a month; the batch would stay under its
+   minimum; the class is within 7 days and nobody waits). A class delivered still counts first.
+2. **Schedule → Waiting lists** (new tab). Add a student for a weekday and time; the list is kept in request order.
+   **Seats free now**: whenever a matching class has a seat the engine offers it to the first student in line (one offer
+   per list at a time), with the parent's WhatsApp text (Copy). A student who has a class that day is moved, never doubled;
+   the month's count holds. **Send offer** → preview (the engine checks every change) → **Parent said yes — book it** (with
+   **Undo** under "Booked recently") or **Parent said no** (the next student gets the next offer) / **Withdraw**.
+3. **Golden-hour swaps**: a parent-confirmed "only 7 PM" student waits for a full class, and a flexible student in it has a
+   free seat at another time inside their own times → a proposal with both parents' texts. **Churn budget** (Q69): 3 moves a
+   month incl. swaps waiting for an OK, each student once in 3 months — proposed only within it and **checked again in the
+   database under a lock** when the swap is applied. Undo frees the budget.
+4. Settings → Engine rules: release mode (weekdays, months), protection strength, auto order, pressure factors.
+
+**Found and fixed during H4** — with MKCA's held-seat rule (confirmed strict students only), 7 PM-only students entered by
+their windows left the held seats empty: 340 / 360 of their classes and 13–15 s. A student whose own times allow no other
+start that day may now take it (DECISIONS); 360 / 360 again. A check after every answer removes anyone in a held seat
+without a release — needed because the date-by-date second answer (H3) knows nothing of held seats (test).
+
+**Files** — engine: `app/engine_v2/golden.py` (new), `app/engine_v2/waiting.py` (new), `app/engine_v2/solver/{model,cpsat,place}.py`,
+`app/engine_v2/prefs/models.py` (release mode, pressure), `app/engine_v2/{api.py (POST /api/v2/waiting/board), shadow.py (golden
+numbers)}`; bench `bench/{bench_v1,golden_synthetic}.py` (`--golden-off`). Web: migration
+`supabase/migrations/20261208000000_engine_v2_waiting_lists.sql` (new), `server/routes/waitingLists.ts` (new, 5 routes),
+`server/core/changeSets.ts` (kinds `waiting_offer` / `golden_swap`: churn pre-check, bookkeeping, undo), `server/routes/{index,audit}.ts`,
+`shared/features.ts` (Q85), `src/features/schedule/WaitingLists.tsx` (new), `src/pages/SchedulePage.tsx`,
+`src/features/settings/EnginePolicySettings.tsx`. Tests: `scheduler/tests/test_h4_golden.py` (new, 21), `web/scripts/db/engineWaiting.test.ts`
+(new, 6). Docs: this section, RESULTS.md H4, 07 §5 H4, DECISIONS (9), OPEN_QUESTIONS (Q85 / Q86 answered, Q87, Q88), FEATURE_MAP I4 / I5,
+DEPLOYMENT §2, SECURITY_MATRIX (174 routes), ENGINE_V2_PROMPT log.
+
+**Numbers** (made-up academies; golden hour on vs off on the same data — off reproduces H3 exactly)
+| What | Off (= H3) | On (H4) |
+|---|---|---|
+| 200 new students: classes · one-student Group / Squad classes | 2,400 / 2,400 · 403 | 2,400 / 2,400 · **315** |
+| 500 (too few coaches): classes · no class | 5,062 · 11 | **5,125 · 6** |
+| 1,000 (too few coaches): classes · all their classes | 8,214 · 449 | **8,425 · 498** |
+| 7 PM test, 60 flexible + 30 7 PM-only, both orders | 360 / 360 | **360 / 360** (v1: 155 or 360 by order) |
+| Time, 200 students, back to back | 8.3–8.6 s | 9.2–9.5 s (**+5–15 %**) |
+| Rule breaks | 0 | 0 |
+
+Times were measured on a laptop running ~3× slower than for H3 (H3's own code: 2.8 s then, 8.4 s now), so only on vs off
+is compared; the Starter target (200 < 10 s, H3: 4.7 s) needs a quiet re-run — H7 ends with the final speed run.
+
+**Tests** — scheduler pytest **416 passed + 1 skipped** (was 395 + 1; +21: fill order from the policy, switched off = H3,
+identical answers in both registration orders with strict students all at 7 PM, the held seat for strict / only-7 PM students,
+release mode (weekday, month) logged, the 7-day release only when nobody waits, the under-minimum release, a random-academy
+property (zero held-seat breaks, zero rule-book breaks, the same answer in any order), the date-by-date answer corrected,
+offers to the first in line / one per list / declined → next / moved not doubled / never into a held seat, every op accepted
+by apply-many, swaps within 3 a month and once in 3 months incl. pending ones, policy validation, pressure factors) ·
+`npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline`: security 43 / 43, unit 47 / 47, database **223 / 223** (+6: browsers
+and coaches refused, audited, one open entry per student and time, offered → placed → undo, declined / withdraw / cancel only,
+churn budget in the database and freed by Undo, the policy's numbers used, no data-version bump, the engine sees codes only)
+· **not run**: the live security suite and `check:integrity` (live project; hosting suspended; the migration is not applied).
+
+**What I checked in the running app** — the engine through its HTTP API on made-up months (the board, offers, swaps, the
+apply-many dry run of every offer / swap); the web through the type-check, the build and the offline security registry.
+**Not in a browser**: the hosting is suspended and the screen needs the migration on the live project.
+
+**What you need to do**
+1. Apply the migration: `cd web && npm run db:migrate` (adds `20261208000000_engine_v2_waiting_lists.sql`; additive) — or tell
+   me "run the migration".
+2. When Render and Netlify are back: deploy the engine **first**, then the web app.
+3. Click: **Schedule → Waiting lists** → add a student for a weekday and time that is full → when a seat frees, the offer
+   appears under "Seats free now" → Copy the text → **Send offer** → **Parent said yes — book it** (Undo under "Booked
+   recently"). Golden settings: Settings (PIN) → Engine rules → Golden hour (release mode at the bottom). The golden hour
+   works in builds with Engine version **v2** (or in Compare with **Shadow**).
+
+**Questions** — Q87 (after an offer, the next months [you set the 1st-choice time; the booking message reminds you]) and Q88
+(golden hour only in Engine v2 [keep v1 unchanged until H8]) in `OPEN_QUESTIONS.md`. Work does not wait.
+
+**Still open from earlier** — CMG1001's 3 planned classes wait for the engine to run again (Render is suspended).
+
+**Next:** switch to **Opus 5.5 · xhigh**, then send `Group H: do phase H5` (events + fast repair, whole-class Reschedule).
+
 ## Group H — phase H3 (Engine v2: the CP-SAT solver in shadow mode) · 2026-11-24 · **waiting for the owner** (1 migration + deploy)
 
 > Plan: `docs/features/07_engine_v2.md` §5 H3 · numbers: **`scheduler/bench/RESULTS.md` → "H3"** · Model: Opus 5.5 · max (as the
