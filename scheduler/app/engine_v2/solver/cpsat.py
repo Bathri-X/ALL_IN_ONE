@@ -226,6 +226,20 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         cap = mm.coach_day_cap.get((coach, wd))
         if cap is not None and cap < len(sids):
             m.add(Sum([opens[i] for i in sids]) <= cap)
+    # H9 upgrade 1 (backup-coach robustness): a class whose every possible cover coach is teaching at that time too
+    if costs.get("no_backup") and mm.backup_of:
+        g_busy = {(sessions[i].coach, sessions[i].weekday, sessions[i].start) for i in g_opened}
+        for si in sorted(opens):
+            cands = mm.backup_of.get(si)
+            if cands is None:
+                continue
+            sess = sessions[si]
+            busy = [opens[j] for c2 in cands for j in by_coach_day.get((c2, sess.weekday), [])
+                    if abs(sessions[j].start - sess.start) < mm.duration]
+            g_nb = si in g_opened and all((c2, sess.weekday, sess.start) in g_busy for c2 in cands)
+            nb = var_bool(f"nb{si}", g_nb)
+            m.add(nb >= opens[si] - len(cands) + Sum(busy))
+            cost(nb, costs["no_backup"] * max(1, len(sess.dates)))
     by_coach: Dict[str, List[int]] = defaultdict(list)
     for si in sorted(opens):
         by_coach[sessions[si].coach].append(si)

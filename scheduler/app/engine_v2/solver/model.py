@@ -24,6 +24,7 @@ Nothing here names a coach or a student. Everything is built in a stable order (
 gives the same model, whatever order the students arrive in.
 """
 import math
+import os
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -44,6 +45,9 @@ DEFAULT_COSTS = {
     "join": -60, "new_class": 60, "one_level_apart": 120, "not_wished_coach": 15, "coach_rank_step": 3, "pref_miss": 6,
     "one_student_class": 40, "group_under_min": 20, "above_monthly_target": 2, "two_days_in_a_row": 4,
     "extra_weekly_slot": 30, "routine_continuity": -15, "preferred_day_miss": 5, "coach_preferred_miss": 8,
+    # H9 upgrade 1 (backup-coach robustness): a class at a time when no other qualified coach could cover it
+    # tried and measured 2026-11-25: no gain yet (the daily limits decide most cover), so off by default (RESULTS.md H9 1)
+    "no_backup": int(os.environ.get("ENGINE_V2_NO_BACKUP_COST", "0")),
 }
 
 
@@ -137,6 +141,7 @@ class MonthModel:
     mixed: bool = False                         # Mixed build: one level apart allowed when nothing else fits
     duration: int = 60                          # class length in minutes (Academy Configuration)
     golden: Optional["GoldenContext"] = None    # H4: the golden-hour policy of this build (None = switched off)
+    backup_of: Dict[int, List[str]] = field(default_factory=dict)   # H9 1: new session -> coaches who could cover it
 
 
 @dataclass
@@ -227,6 +232,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     from app.engine_v2 import golden as G
     from app.engine_v2.prefs.models import to_minutes
     costs = {**DEFAULT_COSTS, **(costs or {})}
+    backup = _backup_finder(state, rules, duration=int(getattr(state, "duration", 60) or 60)) if costs.get("no_backup") else None
     gstarts = golden.starts if golden is not None else {}
     level_apart_ok = set(level_apart_ok or ())
     mixed = level_mixing_of(config)
@@ -481,12 +487,40 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                         f"{sum(1 for x in active if x.kind == 'prefers_golden')} prefer it, {held_n} golden Group classes hold seats")
     mm.notes.append(f"{len(active)} students to place, {sum(1 for x in sessions if x.kind == 'join')} existing weekly classes, "
                     f"{sum(1 for x in sessions if x.kind == 'new' and x.idx in used)} possible new weekly classes, {len(options)} options")
+    if backup is not None:
+        # H9 upgrade 1: per new class the coaches who could cover it (qualified, working then, not already teaching then);
+        # the solver pays "no_backup" for a class whose every such coach ends up teaching at that time too
+        for sess in sessions:
+            if sess.kind == "new" and mm.by_session.get(sess.idx):
+                mm.backup_of[sess.idx] = backup(sess.weekday, sess.start, sess.level, sess.coach)
     return mm
 
 
 def _min_size(bt: str, config: Any) -> int:
     b = (getattr(config, "batch_types", None) or {}).get(bt)
     return int(getattr(b, "min_capacity", 0) or 0) if b is not None else 0
+
+
+def _backup_finder(state: PlacementState, rules: NewPlacementCoachRules, duration: int = 60):
+    """
+    H9 upgrade 1: is there another coach who could cover a class at (weekday, start) for that level — qualified, active,
+    working then, and not teaching at that time on that weekday in the classes already there? Worked out once per key.
+    A class with no such coach costs a little more (DEFAULT_COSTS["no_backup"]), so of two equal choices the one a
+    substitute could cover wins; it never outweighs placing a class.
+    """
+    busy: Dict[Tuple[str, str], List[int]] = defaultdict(list)
+    for c in state.classes:
+        busy[(c.coach_key, c.day)].append(c.start_min)
+    memo: Dict[tuple, List[str]] = {}
+
+    def candidates(weekday: str, start: int, level: str, coach: str) -> List[str]:
+        key = (weekday, start, level, coach)
+        if key not in memo:
+            memo[key] = [other for other in rules.qualified_coaches(level)
+                         if other != coach and not any(abs(t - start) < duration for t in busy.get((other, weekday), ()))
+                         and rules.check_new_class(other, weekday, start, classes_that_day=0, classes_this_month=0)[0]]
+        return memo[key]
+    return candidates
 
 
 def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlacementCoachRules, costs: Dict[str, int],

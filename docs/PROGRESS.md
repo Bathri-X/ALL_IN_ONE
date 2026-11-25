@@ -2,6 +2,24 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H9 upgrade 1 (backup-coach robustness) · 2026-11-25 · **measured, not shipped**
+
+> Plan: 07 §6 item 1 — "a cost for every class with no free qualified substitute"; ship only if KPIs improve and rule breaks stay at zero.
+> Model: Opus 5.5 · high. Made-up academies only.
+
+**Result** — the new KPI **classes no coach could cover** is built and now appears in every "Compare v1 and v2" and in the Switch-over check
+(made-up months: 496 of 1,270 classes at 200 students, 1,614 of 1,993 at 500 — far too few cover coaches, as MKCA found). The solver cost was
+tried two ways and changed nothing (same classes, same KPI): in these months the coaches' daily limits decide whether anyone can cover, and
+the solver's cover check does not model a cover coach's day. So, by 07 §6, it is **switched off** (`no_backup` = 0) and nothing in any
+build changes. Details: `scheduler/bench/RESULTS.md` → "H9 upgrade 1".
+
+**Files** — `scheduler/app/engine_v2/solver/{model,cpsat}.py` (the hook, off), `app/engine_v2/switchover.py` (`without_backup` KPI + words),
+`app/engine_v2/shadow.py`, `bench/backup_h9.py` (new), `tests/test_h9_backup.py` (new, 1), web `EnginePolicySettings.tsx` (the KPI row).
+**Tests** — scheduler pytest **464 passed + 1 skipped** · `npm run lint` ✅.
+
+**Next (your choice)** — `Group H: do phase H9 upgrade 1 again (daily limits)` for a second attempt that counts a cover coach's day inside the
+solver, or `Group H: do phase H9 upgrade 2` (re-optimise existing students within the churn budget). Opus 5.5 · high for either.
+
 ## Group H — phase H8 (switch-over check) · 2026-11-25 · **built** (deploy only: no migration) · Group H H0–H8 complete
 
 > Plan: `docs/features/07_engine_v2.md` §5 H8 · numbers: **`scheduler/bench/RESULTS.md` → "H8"** · Model: Opus 5.5 · high (owner: "high is

@@ -127,8 +127,9 @@ def compute_shadow(month: str, level_mixing: Optional[str] = None, store: bool =
         secs = time.perf_counter() - t
         k = month_kpis(res, students, cfg, m.ACTIVE_DATA.get("coaches", []), secs)
         try:                                          # H8: an independent integrity check of each engine's build
-            from app.engine_v2.switchover import integrity_of
+            from app.engine_v2.switchover import integrity_of, without_backup
             k["integrity"] = integrity_of(res, students, cfg, m.ACTIVE_DATA.get("coaches", []))
+            k["classes_without_backup"] = without_backup(res, students, cfg, m.ACTIVE_DATA.get("coaches", []))
         except Exception as e:
             k["integrity"] = None
             print(f"[SHADOW] integrity check failed: {type(e).__name__}: {e}", flush=True)

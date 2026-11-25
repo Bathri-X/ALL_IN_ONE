@@ -397,7 +397,7 @@ const SwitchoverCheck: React.FC = () => {
   const load = () => { setError(null); apiFetch<any>('/api/engine/switchover').then(setData).catch((e) => setError(e.message)); };
   useEffect(() => { load(); }, []);
   const cols: [string, string][] = [['classes_placed', 'Classes placed'], ['students_with_0', 'Students with no class'], ['students_fully_placed', 'Students with every class'],
-    ['first_choice_pct', 'First-choice times %'], ['one_student_group_squad_classes', 'One-student Group / Squad classes'], ['hard_rule_findings', 'Hard-rule findings'], ['seconds', 'Run time (s)']];
+    ['first_choice_pct', 'First-choice times %'], ['one_student_group_squad_classes', 'One-student Group / Squad classes'], ['hard_rule_findings', 'Hard-rule findings'], ['classes_without_backup', 'Classes no coach could cover'], ['seconds', 'Run time (s)']];
   return (
     <Card>
       <CardHeader title="Switch-over check" subtitle="Two built months compared side by side (Q67). When both pass, switch Engine version to v2 above; v1 stays one click away."

@@ -597,3 +597,23 @@ That is the intended trade-off (H3), shown and explained, not a blocking check.
 ### Tests (`tests/test_h8_switchover.py`, 4)
 both builds checked and clean · the integrity check finds two-a-day, oversize, a coach in two classes and rule breaks · two months that
 pass make v2 ready, one month is not enough (Q67), every difference explained · a month where v2 does worse blocks the switch.
+
+## H9 upgrade 1 — backup-coach robustness · 2026-11-25 · **not shipped (no gain yet)**
+
+`python -m bench.backup_h9 --students 200` (and 500), made-up academies, 30 coaches, March 2030 built by Engine v2 twice from the same data.
+New KPI **classes with no coach free to cover them** (another coach qualified for every level, working then, under their daily limit,
+not teaching then — the rule book's coach rules), now in every comparison and in the switch-over report.
+
+| | 200 students: cost off → on | 500 students: cost off → on |
+|---|---|---|
+| Classes placed | 2,400 → 2,400 | 5,125 → 5,125 |
+| Classes no coach could cover | 496 → 496 (of 1,270) | 1,614 → 1,614 (of 1,993) |
+| One-student Group / Squad classes | 315 → 315 | 197 → 197 |
+| Rule-book breaks | 0 → 0 | 0 → 0 |
+
+Tried twice: (1) a per-option cost when no other qualified coach is free at that weekday and time among the classes already there —
+in an all-new build nothing exists yet, so almost no option got it; (2) inside CP-SAT, a cost when every possible cover coach is
+teaching at that time in the same answer — no change either: in these months it is the coaches' **daily limits**, not their other
+classes at that hour, that leave most classes without cover, and the solver's cover check does not model a cover coach's day.
+07 §6 ships an upgrade only when the KPIs improve, so the cost stays **off** (`no_backup` = 0, `ENGINE_V2_NO_BACKUP_COST` to try it);
+the KPI stays. A second attempt would count the cover coach's classes that day against their limit inside the solver.

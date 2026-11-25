@@ -103,6 +103,9 @@ def _explain(v1: Dict[str, Any], v2: Dict[str, Any], changes: Dict[str, Any]) ->
         out.append(f"{abs(d('one_student_group_squad_classes'))} {'more' if d('one_student_group_squad_classes') > 0 else 'fewer'} "
                    f"Group / Squad classes with only one student ({v2.get('one_student_group_squad_classes')} against "
                    f"{v1.get('one_student_group_squad_classes')}): joining existing classes is preferred.")
+    if d("classes_without_backup"):
+        out.append(f"{abs(d('classes_without_backup'))} {'more' if d('classes_without_backup') > 0 else 'fewer'} classes with no coach free to "
+                   f"cover them ({v2.get('classes_without_backup')} against {v1.get('classes_without_backup')}).")
     if d("hard_rule_findings"):
         out.append(f"Hard-rule findings {v2.get('hard_rule_findings')} against {v1.get('hard_rule_findings')}.")
     if v1.get("seconds") is not None and v2.get("seconds") is not None:
@@ -144,7 +147,44 @@ def _month_report(month: str) -> Optional[Dict[str, Any]]:
 
 
 KPI_KEYS = ("classes_needed", "classes_placed", "placed_pct", "students_fully_placed", "students_with_0", "first_choice_pct",
-            "one_student_group_squad_classes", "classes_under_minimum", "hard_rule_findings", "classes", "seconds")
+            "one_student_group_squad_classes", "classes_under_minimum", "hard_rule_findings", "classes_without_backup", "classes", "seconds")
+
+
+def without_backup(res: Dict[str, Any], students: List[Any], config: Any, coaches: List[Any]) -> int:
+    """
+    H9 upgrade 1 (KPI): classes (dated, not tournaments) with no other coach who could cover them — qualified for every level
+    in it, active, inside their hours, under their daily limit, not teaching at that time that day (the rule book's coach rules).
+    """
+    from app.engine_v2.events import COACH_RULES
+    from app.engine_v2.rules import check, context_for_month
+    from app.engine_v2.rules.base import Member, Placement
+    from app.engine.rule_engine import parse_time_to_minutes, resolve_coach_canonical_name
+    classes = [c for c in res.get("scheduled_classes", []) if c.get("date") and not (c.get("tournament") or c.get("is_tournament"))]
+    sdict = {}
+    for s in students:
+        d = s.model_dump() if hasattr(s, "model_dump") else dict(s)
+        sdict[d["student_id"]] = d
+    ctx = context_for_month(config, classes, sdict.values(), coaches, today=date(1970, 1, 1), protected_months=(), mode="engine")
+    names = sorted(ctx.coaches)
+    n = 0
+    for c in classes:
+        own = resolve_coach_canonical_name(c.get("coach_name") or "")
+        t = parse_time_to_minutes(c.get("time_slot") or "")
+        if t is None:
+            continue
+        members = [Member(x, str((sdict.get(x) or {}).get("student_level") or c.get("student_level") or ""),
+                          (sdict.get(x) or {}).get("batch_type") or c.get("batch_type")) for x in c.get("student_ids") or []]
+        covered = False
+        for other in names:
+            if other == own:
+                continue
+            p = Placement(day=date.fromisoformat(str(c["date"])[:10]), start_min=t, coach=other, members=members, added=[],
+                          batch_type=c.get("batch_type"), is_new_class=True, class_id=None)
+            if not [v for v in check(ctx, p, only=COACH_RULES) if v.kind == "hard"]:
+                covered = True
+                break
+        n += 0 if covered else 1
+    return n
 
 
 def compared_months(limit: int = 6) -> List[str]:
