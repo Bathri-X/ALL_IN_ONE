@@ -426,7 +426,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                             <div key={`${r.id}-absent-${a.student_id}`} data-report-absent={a.student_name}
                               className="rounded-lg border border-red-200 bg-red-50/40 px-3 py-2 text-xs flex flex-wrap items-center gap-2">
                               <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold uppercase">Absent</span>
-                              <span className="font-bold text-slate-900">{displayStudentName(a.student_name)}</span>
+                              <StudentName id={a.student_id} className="font-bold text-slate-900">{displayStudentName(a.student_name)}</StudentName>
                               {a.student_code && <span className="font-mono text-[10px] text-slate-500">{a.student_code}</span>}
                               <span className="text-slate-600">{a.label}</span>
                             </div>
@@ -523,7 +523,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                   <div key={key} data-search-student={g.student.name} className="bg-slate-100/70 border border-slate-200 rounded-lg p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-sm font-extrabold text-slate-900">
-                        {g.student.name}
+                        <StudentName id={g.student.student?.id}>{g.student.name}</StudentName>
                         {g.student.student && <span className="ml-2 text-[11px] font-bold text-slate-500">Level {g.student.student.level}</span>}
                       </div>
                       <span className="text-[11px] text-slate-500">{g.items.length} class{g.items.length === 1 ? '' : 'es'} found</span>

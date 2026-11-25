@@ -19,6 +19,7 @@ import { useCoaches } from '../features/schedule/lookups';
 import { useUrlState } from '../lib/navigation';
 import { displayCoachName, displayStudentName } from '../../shared/names';
 import { WEEKDAYS } from '../../shared/academyConfig';
+import { StudentName, StudentNames } from '../features/students/StudentPanel';
 
 interface Batch {
   batch_id: string;
@@ -112,7 +113,7 @@ export const BatchesPage: React.FC = () => {
                           <Badge tone={TONE[st]}>{st}</Badge>
                         </div>
                         <div className="text-xs text-fg-muted">{b.level} · {c?.name || b.batch_type} · {(b.student_ids || []).length} / {max} · trainer {b.fixed_trainer && b.fixed_trainer !== 'Unassigned' ? displayCoachName(b.fixed_trainer) : 'not fixed'}</div>
-                        <div className="text-xs">{(b.student_ids || []).slice(0, 8).map((id) => displayStudentName(String(nameOf.get(id) || id))).join(', ')}{(b.student_ids || []).length > 8 ? ' …' : ''}</div>
+                        <div className="text-xs"><StudentNames people={((b.student_ids || []) as string[]).slice(0, 8).map((id) => ({ code: id, label: displayStudentName(String(nameOf.get(id) || id)) }))} />{(b.student_ids || []).length > 8 ? ' …' : ''}</div>
                         <div className="flex gap-1 pt-1">
                           <Button size="sm" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing(b)}>Edit</Button>
                           <Button size="sm" variant="ghost" className="text-danger-700" icon={<Trash2 className="w-3.5 h-3.5" />} onClick={() => setArchive(b)}>Archive</Button>

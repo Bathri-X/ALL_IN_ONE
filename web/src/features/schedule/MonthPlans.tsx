@@ -9,6 +9,7 @@ import { addMonths, monthLabel } from './shared';
 import { BuildScheduleDialog, BuildSummaryCard } from './BuildScheduleDialog';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { ResyncNotice } from './ResyncNotice';
+import { StudentName, StudentNames } from '../students/StudentPanel';
 
 /**
  * Month plans: the protected (absolute) schedule of each month. Upload → draft → activate; generate next
@@ -354,7 +355,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }>
               {sRows.slice(0, 500).map((x, i) => (
                 <tr key={`${x.student_id}-${i}`} className="border-t border-border">
                   <td className="py-1 pr-2 text-fg-muted">{i + 1}</td>
-                  <td className="pr-2 font-medium">{x.student_name}</td>
+                  <td className="pr-2 font-medium"><StudentName code={x.student_id}>{x.student_name}</StudentName></td>
                   <td className="pr-2">{x.student_id}</td>
                   <td className="pr-2">{x.student_level}</td>
                   <td className="pr-2">{x.batch_type === 'L' ? 'S' : x.batch_type}</td>
@@ -381,7 +382,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }>
                   <td className="pr-2">{displayCoachName(c.coach_name || '')}</td>
                   <td className="pr-2">{c.batch_name || c.student_level}</td>
                   <td className="pr-2">{c.batch_type === 'L' ? 'S' : c.batch_type}</td>
-                  <td className="text-xs">{(c.student_names || []).join(', ') || '—'}</td>
+                  <td className="text-xs"><StudentNames people={((c.student_names || []) as string[]).map((n, k) => ({ code: c.student_ids?.[k], label: n }))} empty="—" /></td>
                 </tr>
               ))}
             </tbody>

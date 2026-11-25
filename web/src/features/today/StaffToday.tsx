@@ -13,6 +13,7 @@ import { inr } from '../../pages/FeesPage';
 import { ScheduleCard } from './ScheduleCard';
 import { MonthHealthCards } from './MonthHealth';
 import { useLiveVersion } from '../../lib/useLiveVersion';
+import { StudentName, StudentNames } from '../students/StudentPanel';
 
 interface TodayData {
   today: string;
@@ -69,7 +70,7 @@ export const StaffToday: React.FC = () => {
   useLiveVersion(load, ['schedule', 'config', 'attendance']);
 
   const fees = useLocked<{ summary: { paid_students: number; pending_students: number; collected: number; pending_amount: number } }>(settings?.fees_module_enabled === false ? null : `/api/fees/summary?year=${ym.y}&month=${ym.m}`);
-  const records = useLocked<{ rows: { id: string; student_name: string | null; tournament_name: string | null; tournament_date: string | null; position: number | null }[] }>('/api/records');
+  const records = useLocked<{ rows: { id: string; student_id: string | null; student_name: string | null; tournament_name: string | null; tournament_date: string | null; position: number | null }[] }>('/api/records');
   const birthdays = useLocked<{ birthdays: { kind: string; id: string; full_name: string; age: number | null }[] }>(`/api/contacts/birthdays?date=${todayStr}`);
 
   const approveMatching = async () => {
@@ -177,8 +178,8 @@ export const StaffToday: React.FC = () => {
             <CardHeader title="Quota alerts" subtitle="This month" />
             {d.quota.low_count + d.quota.zero_count === 0 ? <Done text="No quota alerts" /> : (
               <div className="space-y-2 text-sm">
-                {d.quota.zero_count > 0 && <div><Badge tone="danger">{d.quota.zero_count} at 0 · renewal due</Badge><div className="text-fg-muted mt-1 truncate">{d.quota.zero.map((q) => displayStudentName(q.full_name)).join(', ')}</div></div>}
-                {d.quota.low_count > 0 && <div><Badge tone="warning">{d.quota.low_count} with ≤ 2 left</Badge><div className="text-fg-muted mt-1 truncate">{d.quota.low.map((q) => `${displayStudentName(q.full_name)} (${q.remaining})`).join(', ')}</div></div>}
+                {d.quota.zero_count > 0 && <div><Badge tone="danger">{d.quota.zero_count} at 0 · renewal due</Badge><div className="text-fg-muted mt-1 truncate"><StudentNames people={d.quota.zero.map((q) => ({ id: q.student_id, label: displayStudentName(q.full_name) }))} /></div></div>}
+                {d.quota.low_count > 0 && <div><Badge tone="warning">{d.quota.low_count} with ≤ 2 left</Badge><div className="text-fg-muted mt-1 truncate"><StudentNames people={d.quota.low.map((q) => ({ id: q.student_id, label: displayStudentName(q.full_name), after: ` (${q.remaining})` }))} /></div></div>}
                 <Link to="/attendance"><Button size="sm">Attendance & Quota</Button></Link>
               </div>
             )}
@@ -207,8 +208,8 @@ export const StaffToday: React.FC = () => {
                 if (!upcoming.length && !recent.length) return <Done text="Nothing recent" />;
                 return (
                   <ul className="text-sm space-y-1">
-                    {upcoming.map((x) => <li key={x.id} className="truncate"><Badge tone="primary">upcoming</Badge> {x.tournament_name} · {displayStudentName(x.student_name)}</li>)}
-                    {recent.map((x) => <li key={x.id} className="truncate text-fg">{displayStudentName(x.student_name)} · {x.tournament_name}{x.position ? ` · ${x.position}${['th', 'st', 'nd', 'rd'][(x.position % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][x.position % 100] || 'th'}` : ''}</li>)}
+                    {upcoming.map((x) => <li key={x.id} className="truncate"><Badge tone="primary">upcoming</Badge> {x.tournament_name} · <StudentName id={x.student_id}>{displayStudentName(x.student_name)}</StudentName></li>)}
+                    {recent.map((x) => <li key={x.id} className="truncate text-fg"><StudentName id={x.student_id}>{displayStudentName(x.student_name)}</StudentName> · {x.tournament_name}{x.position ? ` · ${x.position}${['th', 'st', 'nd', 'rd'][(x.position % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][x.position % 100] || 'th'}` : ''}</li>)}
                   </ul>
                 );
               }}
@@ -219,7 +220,7 @@ export const StaffToday: React.FC = () => {
             <CardHeader icon={<CakeSlice className="w-4 h-4" />} title="Birthdays today" />
             <LockedBody s={birthdays} to="/contacts">
               {(b) => (b.birthdays.length === 0 ? <Done text="No birthdays today" /> : (
-                <ul className="text-sm space-y-1">{b.birthdays.map((x) => <li key={x.id} className="text-fg">{x.kind === 'staff' ? displayCoachName(x.full_name) : displayStudentName(x.full_name)}{x.age ? ` turns ${x.age}` : ''} <span className="text-fg-muted text-xs">{x.kind === 'staff' ? 'coach' : ''}</span></li>)}</ul>
+                <ul className="text-sm space-y-1">{b.birthdays.map((x) => <li key={x.id} className="text-fg">{x.kind === 'staff' ? displayCoachName(x.full_name) : <StudentName id={x.id}>{displayStudentName(x.full_name)}</StudentName>}{x.age ? ` turns ${x.age}` : ''} <span className="text-fg-muted text-xs">{x.kind === 'staff' ? 'coach' : ''}</span></li>)}</ul>
               ))}
             </LockedBody>
           </Card>

@@ -8,6 +8,7 @@ import type { Column } from '../components/ui';
 import { AttendanceRecord, attendanceApi, QuotaRow } from '../features/attendance/api';
 import { MonthPicker, monthOf, todayISO } from '../features/schedule/shared';
 import { useClassStatuses } from '../features/schedule/PersonSchedule';
+import { StudentName } from '../features/students/StudentPanel';
 
 /** Attendance & Quota (NAVIGATION.md #9): quota per student, completed, remaining, pending, completion %. */
 export const AttendancePage: React.FC = () => {
@@ -48,7 +49,7 @@ export const AttendancePage: React.FC = () => {
   const totalDone = all.reduce((s, r) => s + r.completed, 0);
 
   const columns: Column<QuotaRow>[] = [
-    { key: 'name', header: 'Student', sortValue: (r) => r.full_name, render: (r) => <span className="font-medium">{displayStudentName(r.full_name)}{r.student_code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{r.student_code}</span>}{r.status === 'past' && <Badge className="ml-2">past</Badge>}</span> },
+    { key: 'name', header: 'Student', sortValue: (r) => r.full_name, render: (r) => <span className="font-medium"><StudentName id={r.student_id}>{displayStudentName(r.full_name)}</StudentName>{r.student_code && <span className="ml-1.5 text-xs font-mono text-fg-muted">{r.student_code}</span>}{r.status === 'past' && <Badge className="ml-2">past</Badge>}</span> },
     { key: 'coach', header: 'Coach', hideOnMobile: true, sortValue: (r) => r.coach_name, render: (r) => (r.coach_name ? displayCoachName(r.coach_name) : <span className="text-fg-subtle">—</span>) },
     { key: 'quota', header: 'Quota', align: 'right', sortValue: (r) => r.quota ?? -1, render: (r) => (r.quota === null ? <span className="text-fg-muted text-xs">No quota set</span> : <span className="tabular-nums">{r.quota}{r.quota_source === 'manual' && <span className="text-fg-subtle" title="Set by hand"> ✎</span>}</span>) },
     { key: 'done', header: 'Completed', align: 'right', sortValue: (r) => r.completed, render: (r) => <span className="tabular-nums">{r.completed}</span> },

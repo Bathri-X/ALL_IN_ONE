@@ -13,6 +13,7 @@ import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
 import { screenMonth } from '../../lib/scheduleMonth';
 import { monthLabel } from '../schedule/shared';
 import { ENGINE_V2_APPLY, ENGINE_V2_SHADOW } from '../../../shared/features';
+import { StudentName } from '../students/StudentPanel';
 
 interface Weight { value: number; label: string }
 type Policy = Record<string, any> & { weights?: Record<string, Weight> };
@@ -348,7 +349,7 @@ const CompareEngines: React.FC = () => {
                   return (
                     <li key={p.student_id} className="p-3 space-y-1 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{p.name}</span><span className="text-xs text-fg-muted tabular-nums">{p.student_id}</span>
+                        <StudentName code={p.student_id} className="font-medium">{p.name}</StudentName><span className="text-xs text-fg-muted tabular-nums">{p.student_id}</span>
                         <Badge tone={p.classes_after > p.classes_before ? 'success' : p.classes_after < p.classes_before ? 'warning' : 'neutral'}>
                           {p.classes_before} → {p.classes_after} classes{p.quota ? ` of ${p.quota}` : ''}
                         </Badge>

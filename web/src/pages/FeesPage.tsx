@@ -8,6 +8,7 @@ import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch } from '../lib/api';
 import { PaidPendingDonut } from '../features/fees/PaidPendingDonut';
 import { todayISO } from '../features/schedule/shared';
+import { StudentProfileButton } from '../features/students/StudentPanel';
 
 type CellState = 'not_enrolled' | 'no_fee' | 'free' | 'paid' | 'partial' | 'unpaid';
 interface Payment { id: string; instalment_no: number; amount: number | null; paid_on: string | null; remarks: string | null }
@@ -140,6 +141,7 @@ const FeesBody: React.FC = () => {
                 <tr key={r.student_id} className="border-t border-border">
                   <td className="px-3 py-1.5 sticky left-0 bg-surface">
                     <button className="text-left font-medium text-fg hover:underline cursor-pointer" onClick={() => setHistory(r)}>{displayStudentName(r.full_name)}</button>
+                    <StudentProfileButton id={r.student_id} name={displayStudentName(r.full_name)} className="ml-1" />
                     {r.status === 'past' && <Badge className="ml-1">past</Badge>}
                   </td>
                   <td className="px-2 py-1.5 text-right whitespace-nowrap">

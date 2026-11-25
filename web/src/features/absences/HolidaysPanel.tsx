@@ -14,6 +14,7 @@ import { PersonPicker } from '../../components/people/PersonPicker';
 import { displayCoachName } from '../../../shared/names';
 import { Holiday, HolidayPlanClass, changeSets, clock12, holidays, shortDate } from './api';
 import { todayISO } from '../schedule/shared';
+import { StudentName } from '../students/StudentPanel';
 
 type Mode = 'day' | 'range' | 'dates';
 type Preview = Awaited<ReturnType<typeof holidays.preview>>;
@@ -189,7 +190,7 @@ const PlanView: React.FC<{ preview: Preview; onApply: () => void; onDiscard: () 
               </div>
               <div className="text-xs text-fg-muted mt-0.5">
                 {c.group_makeup ? <>Make-up: {c.group_makeup.text}</> : c.students.map((st) => (
-                  <span key={st.student_id} className="mr-3">{st.student_name}: {st.suggestion ? `${shortDate(st.suggestion.date)} ${clock12(st.suggestion.start_time)} ${displayCoachName(st.suggestion.coach)}` : 'no slot'}</span>
+                  <span key={st.student_id} className="mr-3"><StudentName code={st.student_id}>{st.student_name}</StudentName>: {st.suggestion ? `${shortDate(st.suggestion.date)} ${clock12(st.suggestion.start_time)} ${displayCoachName(st.suggestion.coach)}` : 'no slot'}</span>
                 ))}
               </div>
             </li>

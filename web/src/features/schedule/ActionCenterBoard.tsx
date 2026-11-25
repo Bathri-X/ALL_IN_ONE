@@ -23,6 +23,7 @@ import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { changeSets } from '../absences/api';
 import { ClashCards, FixAllDialog, runAutoRepairs } from './actionCenter/BoardExtras';
+import { StudentName, StudentProfileButton } from '../students/StudentPanel';
 
 interface Preview {
   change_set_id: string; title: string; student_name: string;
@@ -77,7 +78,7 @@ const FixDialog: React.FC<{ target: Target; month: string; version: number; onCl
   };
   const k = data?.kpis;
   return (
-    <Modal open onClose={() => close(false)} size="lg" title={`Fix for ${target.card.student_name}`} description={target.fix.label}
+    <Modal open onClose={() => close(false)} size="lg" title={<>Fix for <StudentName code={target.card.student_id}>{target.card.student_name}</StudentName></>} description={target.fix.label}
       footer={error ? <Button variant="primary" onClick={() => close(error.recompute)}>{error.recompute ? 'Refresh the Action Center' : 'Close'}</Button>
         : <><Button variant="ghost" onClick={() => close(false)} disabled={busy}>Cancel</Button><Button variant="primary" icon={<Check className="w-4 h-4" />} loading={busy} disabled={!data} onClick={apply}>Apply</Button></>}>
       <div className="space-y-3">
@@ -216,7 +217,10 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                     {c.why && <p className="text-sm text-fg-muted break-words">{c.why}</p>}
                     {c.next && !c.recommended && <p className="text-xs text-fg-muted mt-0.5">{c.next}</p>}
                   </div>
-                  {c.urgent && <Badge tone="danger">No class in the next 7 days</Badge>}
+                  <span className="flex items-center gap-1.5">
+                    {c.student_id && <StudentProfileButton code={c.student_id} name={c.student_name || c.student_id} />}
+                    {c.urgent && <Badge tone="danger">No class in the next 7 days</Badge>}
+                  </span>
                 </div>
                 {c.kind === 'missing' && c.recommended && <FixBox fix={c.recommended} recommended busy={busy} onOpen={() => setTarget({ card: c, fix: c.recommended! })} />}
                 {c.kind === 'missing' && !c.recommended && c.computing && <Spinner label="Working out the best fix…" />}

@@ -21,6 +21,7 @@ import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useUrlState } from '../../lib/navigation';
 import { useAcademyConfig } from '../academy/api';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { StudentName } from '../students/StudentPanel';
 
 type Drag =
   | { kind: 'class'; cls: EngineClass }
@@ -202,7 +203,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                   {missing.map((r: any) => (
                     <li key={r.student_id} draggable onDragStart={() => (dragging = { kind: 'missing', id: r.student_id, name: r.student_name || r.student_id })} onDragEnd={() => setOver(null)}
                       className="inline-flex items-center gap-1 text-xs bg-warning-50 border border-warning-200 rounded-full pl-1 pr-2 py-0.5 cursor-grab">
-                      <GripVertical className="w-3 h-3" /> {displayStudentName(r.student_name || r.student_id)} · {r.remaining_classes} left
+                      <GripVertical className="w-3 h-3" /> <StudentName code={r.student_id}>{displayStudentName(r.student_name || r.student_id)}</StudentName> · {r.remaining_classes} left
                     </li>
                   ))}
                 </ul>
@@ -239,7 +240,7 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                               {c.student_ids.map((id, i) => (
                                 <li key={id} draggable onDragStart={(e) => (e.stopPropagation(), (dragging = { kind: 'student', cls: c, id, name: c.student_names[i] || id }))} onDragEnd={() => setOver(null)}
                                   className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5 cursor-grab">
-                                  {displayStudentName(c.student_names[i] || id)}
+                                  <StudentName code={id}>{displayStudentName(c.student_names[i] || id)}</StudentName>
                                   <span className="font-mono text-[10px] text-fg-muted">{id}</span>
                                   <StudentC c={c} id={id} />
                                   {(() => {

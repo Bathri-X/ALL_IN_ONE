@@ -16,6 +16,7 @@ import { availabilitySummary } from '../../../shared/academyConfig';
 import { PlanChooser } from './StudentActions';
 import { StudentTicket, TICKET_LABEL, TicketKind, TicketPlans, addDaysISO, istToday, lifecycle, niceDate } from './lifecycle';
 import { apiFetch } from '../../lib/api';
+import { StudentName } from './StudentPanel';
 
 const ORDER: TicketKind[] = ['break_end_reached', 'break_ends_soon', 'resume_reassign', 'conversion_pending', 'preference_change'];
 const TONE: Record<TicketKind, 'danger' | 'warning' | 'primary' | 'neutral'> = {
@@ -134,7 +135,7 @@ export const StudentChangesSection: React.FC<{ onCount?: (n: number) => void }> 
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={TONE[t.kind]}>{TICKET_LABEL[t.kind]}</Badge>
-                      <Link to={`/students/${t.student_id}`} className="font-medium hover:underline"><PersonName kind="student" name={t.full_name} keepExact={t.name_keep_exact} code={t.student_code} /></Link>
+                      <StudentName id={t.student_id} className="font-medium"><PersonName kind="student" name={t.full_name} keepExact={t.name_keep_exact} code={t.student_code} /></StudentName>
                       <span className="text-xs text-fg-muted">Level {t.level}{t.due_on ? ` · ${niceDate(t.due_on)}` : ''}</span>
                     </div>
                     <p className="text-sm text-fg-muted mt-1">{detail(t)}</p>
@@ -151,7 +152,7 @@ export const StudentChangesSection: React.FC<{ onCount?: (n: number) => void }> 
         <ul className="divide-y divide-border text-sm">
           {recent.map((t) => (
             <li key={t.id} className="py-1.5 flex flex-wrap justify-between gap-2">
-              <span><Badge>{TICKET_LABEL[t.kind]}</Badge> {t.full_name} · {t.status === 'closed' ? `closed (${(t.closed_reason || '').replace(/_/g, ' ')})` : `${(t.decision || '').replace(/_/g, ' ')}${t.decided_by_name ? ` by ${t.decided_by_name}` : ''}`}</span>
+              <span><Badge>{TICKET_LABEL[t.kind]}</Badge> <StudentName id={t.student_id}>{t.full_name}</StudentName> · {t.status === 'closed' ? `closed (${(t.closed_reason || '').replace(/_/g, ' ')})` : `${(t.decision || '').replace(/_/g, ' ')}${t.decided_by_name ? ` by ${t.decided_by_name}` : ''}`}</span>
               {t.status === 'decided' && <Button size="sm" variant="ghost" icon={<Undo2 className="w-4 h-4" />} loading={busy} onClick={() => run(() => lifecycle.undo(t.id, 'Undone from the Action Center'), 'Undone: the item is open again.')}>Undo</Button>}
             </li>
           ))}

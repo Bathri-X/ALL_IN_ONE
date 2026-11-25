@@ -332,6 +332,8 @@ const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: string }> =
 );
 
 const AWARD: Record<string, string> = { trophy: 'Trophy', medal: 'Medal', certificate: 'Certificate' };
+/** "1 trophy", "2 trophies", "1 medal", "3 certificates". */
+const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const CAT: Record<string, string> = { district: 'District', state: 'State', fide: 'FIDE' };
 const TournamentSection: React.FC<{ t: NonNullable<AcademicProfile['tournaments']> }> = ({ t }) => {
   const tg = t.target;
@@ -434,8 +436,12 @@ const TimelineSection: React.FC<{ studentId: string }> = ({ studentId }) => {
                       {m.topics > 0 && <Badge tone="success">{m.topics} topic{m.topics === 1 ? '' : 's'} finished</Badge>}
                       {m.tournaments.played > 0 && (
                         <Badge tone="primary">
-                          {m.tournaments.played} tournament{m.tournaments.played === 1 ? '' : 's'}
-                          {m.tournaments.trophies ? ` · ${m.tournaments.trophies} trophy` : ''}{m.tournaments.medals ? ` · ${m.tournaments.medals} medal` : ''}{m.tournaments.certificates ? ` · ${m.tournaments.certificates} certificate` : ''}
+                          {[
+                            counted(m.tournaments.played, 'tournament'),
+                            m.tournaments.trophies ? counted(m.tournaments.trophies, 'trophy', 'trophies') : '',
+                            m.tournaments.medals ? counted(m.tournaments.medals, 'medal') : '',
+                            m.tournaments.certificates ? counted(m.tournaments.certificates, 'certificate') : '',
+                          ].filter(Boolean).join(' · ')}
                         </Badge>
                       )}
                       {m.levels.length > 0 && <Badge tone="warning">Level {m.levels.join(' → ')}</Badge>}

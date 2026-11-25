@@ -8,6 +8,7 @@ import { displayStudentName } from '../../../../shared/names';
 import { AlertTriangle, Check, PlusCircle, Users } from 'lucide-react';
 import { Alert, Button, Field, Modal, Skeleton, Textarea, cx } from '../../../components/ui';
 import type { FixPreviewResult } from '../engineApi';
+import { StudentName } from '../../students/StudentPanel';
 
 export const EXCEPTION_KINDS = [
   { id: 'rule_exception', label: 'Rule exception', desc: 'You allow this rule to be broken for this one time' },
@@ -140,7 +141,7 @@ export const BulkPreview: React.FC<{
         {entries.map((e) => (
           <li key={e.id} className="flex gap-2 px-3 py-2">
             <Check className="w-4 h-4 mt-0.5 text-success-600 shrink-0" />
-            <span className="font-medium w-40 shrink-0">{displayStudentName(e.student_name)}</span>
+            <span className="font-medium w-40 shrink-0"><StudentName code={e.student_id}>{displayStudentName(e.student_name)}</StudentName></span>
             <span>{e.label}</span>
           </li>
         ))}

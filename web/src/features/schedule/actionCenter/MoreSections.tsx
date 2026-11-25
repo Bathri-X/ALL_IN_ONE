@@ -14,6 +14,7 @@ import { EngineView, useEngine } from '../useEngine';
 import { displayCoachName, displayStudentName } from '../../../../shared/names';
 import { batchLabel } from '../shared';
 import { useCoaches } from '../lookups';
+import { StudentName, StudentNames } from '../../students/StudentPanel';
 
 export type MoreId = 'issues' | 'coach_free' | 'deleted' | 'exceptions' | 'smart' | 'merge' | 'trainer';
 export const MORE_TITLES: Record<MoreId, string> = {
@@ -194,7 +195,7 @@ const Smart: React.FC<{ month: string }> = ({ month }) => {
             {rows.map((o) => (
               <li key={o.opportunity_id} className="py-2">
                 <div className="font-medium flex flex-wrap items-center gap-2">{o.title} <Badge tone="primary">Resolves {o.student_count ?? (o.student_ids || []).length} students</Badge></div>
-                {(o.student_names || []).length > 0 && <div className="text-xs text-fg">Students: {(o.student_names as string[]).join(', ')}</div>}
+                {(o.student_names || []).length > 0 && <div className="text-xs text-fg">Students: <StudentNames people={(o.student_names as string[]).map((n, i) => ({ code: o.student_ids?.[i], label: n }))} /></div>}
                 <div className="text-fg-muted">{o.suggestion || o.impact_summary}</div>
                 <div className="text-xs text-fg-muted">
                   {o.student_level} · {batchLabel(o.batch_type)} · {o.student_count ?? (o.student_ids || []).length} students
@@ -320,7 +321,7 @@ const TrainerAssignment: React.FC<{ month: string; onChanged: () => void }> = ({
               <li key={r.item.id} className="py-2 flex items-start gap-2">
                 <input type="checkbox" className="mt-1" checked={sel.has(r.item.id)} onChange={() => setSel((s) => { const x = new Set(s); x.has(r.item.id) ? x.delete(r.item.id) : x.add(r.item.id); return x; })} />
                 <span className="flex-1">
-                  <span className="font-medium">{displayStudentName(r.item.student_name)}</span> <span className="text-fg-muted">· {r.item.level} · missing {r.item.needed}</span>
+                  <StudentName code={r.item.student_id} className="font-medium">{displayStudentName(r.item.student_name)}</StudentName> <span className="text-fg-muted">· {r.item.level} · missing {r.item.needed}</span>
                   <span className="block text-xs text-fg-muted">{r.option.pattern_text || r.option.title} — covers {r.option.classes_covered} of {r.item.needed}{r.option.needs_ok ? ' · needs your OK' : ''}</span>
                 </span>
                 {!r.option.is_complete && <Badge tone="warning">Partial</Badge>}
@@ -398,7 +399,7 @@ const IssueRows: React.FC<{ issues: any[]; q: string; setQ: (v: string) => void;
             {g.list.slice(0, 200).map((i) => (
               <li key={i.id} className="rounded-md border border-border px-3 py-2 text-sm flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5"><Badge>{catLabel(i.category)}</Badge>{i.date && <span className="text-xs text-fg-muted">{i.date}</span>}{i.coach && <span className="text-xs text-fg-muted">· {displayCoachName(i.coach)}</span>}{i.student_name && <span className="text-xs text-fg-muted">· {i.student_name} {i.student_id ? `(${i.student_id})` : ''}</span>}</div>
+                  <div className="flex flex-wrap items-center gap-1.5"><Badge>{catLabel(i.category)}</Badge>{i.date && <span className="text-xs text-fg-muted">{i.date}</span>}{i.coach && <span className="text-xs text-fg-muted">· {displayCoachName(i.coach)}</span>}{i.student_name && <span className="text-xs text-fg-muted">· <StudentName code={i.student_id}>{i.student_name}</StudentName> {i.student_id ? `(${i.student_id})` : ''}</span>}</div>
                   <div className="text-fg mt-0.5">{i.message}</div>
                 </div>
                 <Button size="sm" variant="ghost" loading={busy === i.id} onClick={() => onResolve(i.id)}>Resolve</Button>

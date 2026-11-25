@@ -8,6 +8,7 @@ import { ClassSession, clock, rosterName, sessionsApi } from '../sessions/api';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../attendance/api';
 import { FinishClassForm } from '../attendance/FinishClassForm';
 import { addDays, todayISO } from '../schedule/shared';
+import { StudentName, StudentNames } from '../students/StudentPanel';
 
 /** Coach landing page: today's classes in time order, each with Finish class; what still needs submitting. */
 export const CoachToday: React.FC = () => {
@@ -57,7 +58,7 @@ export const CoachToday: React.FC = () => {
         <span className="w-20 font-semibold text-fg">{clock(s.start_time)}</span>
         <span className="flex-1 min-w-0">
           <span className="block text-sm text-fg">{s.kind === 'tournament' ? '🏆 ' : ''}{s.tournament?.label || s.batch_label || s.level_name}</span>
-          <span className="block text-xs text-fg-muted truncate">{s.students.map(rosterName).join(', ') || 'No students listed'}</span>
+          <span className="block text-xs text-fg-muted truncate"><StudentNames people={s.students.map((x) => ({ id: x.id, label: rosterName(x) }))} empty="No students listed" /></span>
         </span>
         {req ? <Badge tone={STATUS_TONE[req.status]}>{STATUS_LABEL[req.status]}</Badge> : ended(s) ? <Badge tone="warning">Not submitted</Badge> : <Badge>Upcoming</Badge>}
         {(!req || req.status === 'pending') && (
@@ -117,7 +118,7 @@ export const CoachToday: React.FC = () => {
                     <span className="min-w-0">
                       <span className="block truncate text-fg">{r.batch_label || 'Class'} · {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
                       {r.students.some((s) => s.decision === 'rejected') && (
-                        <span className="block text-xs text-danger-700 truncate">{r.students.filter((s) => s.decision === 'rejected').map((s) => `${displayStudentName(s.full_name)}: ${s.reject_reason}`).join('; ')}</span>
+                        <span className="block text-xs text-danger-700 truncate">{r.students.filter((s) => s.decision === 'rejected').map((s, i) => <React.Fragment key={s.id}>{i ? '; ' : ''}<StudentName id={s.id}>{displayStudentName(s.full_name)}</StudentName>: {s.reject_reason}</React.Fragment>)}</span>
                       )}
                     </span>
                     <Badge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Badge>

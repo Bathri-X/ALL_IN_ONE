@@ -16,6 +16,7 @@ import { batchLabel } from './shared';
 import { levelNumber, useCoaches, useStartTimes } from './lookups';
 import { useAcademyConfig } from '../academy/api';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { StudentName } from '../students/StudentPanel';
 
 export type EditorMode = 'edit' | 'new' | 'add_student';
 export interface EditorState {
@@ -190,7 +191,7 @@ export const ClassEditor: React.FC<{ state: EditorState; onClose: () => void; on
             <ul className="flex flex-wrap gap-1">
               {roster.map((r) => (
                 <li key={r.id} className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5">
-                  {displayStudentName(r.name)}
+                  <StudentName code={r.id}>{displayStudentName(r.name)}</StudentName>
                   {(mode === 'edit' || mode === 'add_student' || mode === 'new') && (
                     <button type="button" aria-label={`Remove ${r.name}`} className="p-0.5 rounded-full hover:bg-danger-100 text-fg-muted hover:text-danger-700 cursor-pointer"
                       onClick={() => setRoster((x) => x.filter((y) => y.id !== r.id))}>
@@ -313,7 +314,7 @@ const Candidates: React.FC<{ date: string; level: string; btype: string; have: s
         <ul className="max-h-48 overflow-y-auto divide-y divide-border">
           {list.map((c) => (
             <li key={c.id} className="px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-medium text-fg">{displayStudentName(c.name)}</span>
+              <StudentName code={c.id} className="font-medium text-fg">{displayStudentName(c.name)}</StudentName>
               <span className="text-fg-muted">{c.id} · {c.level} · {batchLabel(c.type)}</span>
               {c.missing > 0 && <Badge tone="danger">missing {c.missing}</Badge>}
               {c.notes.map((n) => <Badge key={n} tone="warning">{n}</Badge>)}

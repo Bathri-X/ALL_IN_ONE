@@ -17,6 +17,7 @@ import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Selec
 import { apiFetch } from '../../lib/api';
 import { useAcademyConfig } from '../academy/api';
 import { monthLabel } from './shared';
+import { StudentName } from '../students/StudentPanel';
 
 interface Row { level: string; weekday: string; start: string; time_slot: string; students: number; free_seats: number; coaches_free: string[]; supply: number; no_coach_available: boolean; text: string | null }
 interface Gap { student_id: string; student_name: string; needed: number; text: string; reasons?: string[] }
@@ -109,7 +110,7 @@ const HorizonResult: React.FC<{ h: Horizon }> = ({ h }) => (
       <ul className="text-sm space-y-1">
         {h.fairness.repeat.map((r) => (
           <li key={r.student_id} className="flex flex-wrap justify-between gap-2 border-b border-border pb-1">
-            <span className="break-words">{r.student_name}</span>
+            <span className="break-words"><StudentName code={r.student_id}>{r.student_name}</StudentName></span>
             <span className="text-fg-muted">{r.short_by_month.map((n, i) => `${monthLabel(h.months[i]).split(' ')[0]}: ${n ? `−${n}` : '✓'}`).join(' · ')}</span>
           </li>
         ))}

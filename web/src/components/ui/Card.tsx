@@ -18,15 +18,16 @@ export const CardHeader: React.FC<{ title: React.ReactNode; subtitle?: React.Rea
   action,
   icon,
 }) => (
-  <div className="flex items-start justify-between gap-3 mb-3">
-    <div className="min-w-0">
+  // On a narrow screen a wide action (a month picker, buttons) moves under the title instead of squeezing it
+  <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+    <div className="min-w-0 flex-1 basis-48">
       <h3 className="text-sm font-semibold text-fg flex items-center gap-2">
         {icon && <span className="text-fg-muted">{icon}</span>}
         {title}
       </h3>
       {subtitle && <p className="text-xs text-fg-muted mt-0.5">{subtitle}</p>}
     </div>
-    {action && <div className="shrink-0">{action}</div>}
+    {action && <div className="shrink-0 max-w-full">{action}</div>}
   </div>
 );
 

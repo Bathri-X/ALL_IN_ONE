@@ -8,6 +8,7 @@ import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch, ApiError } from '../lib/api';
 import { getSupabase } from '../lib/supabase';
 import { contactErrors, ContactKind, EmergencyContact, emailSuggestion, FIELD_LABELS, REQUIRED, resizeImage } from '../features/contacts/validation';
+import { StudentProfileButton } from '../features/students/StudentPanel';
 
 type Tab = 'students' | 'coaches';
 
@@ -89,7 +90,7 @@ const ContactsBody: React.FC = () => {
         <span className="flex items-center gap-3">
           <Avatar url={r.photo_url} />
           <span>
-            <span className="block font-medium text-fg">{displayName(tab === 'students' ? 'student' : 'coach', r.full_name)}</span>
+            <span className="block font-medium text-fg">{displayName(tab === 'students' ? 'student' : 'coach', r.full_name)}{tab === 'students' && <StudentProfileButton id={r.id} name={displayName('student', r.full_name)} className="ml-1" />}</span>
             <span className="block text-xs text-fg-muted">{r.sub}</span>
           </span>
         </span>

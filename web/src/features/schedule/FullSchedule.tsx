@@ -16,6 +16,7 @@ import { moveProposal, Proposal } from './changes';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useUrlState } from '../../lib/navigation';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
+import { StudentNames } from '../students/StudentPanel';
 
 type SortKey = 'date' | 'coach' | 'level' | 'size';
 
@@ -130,7 +131,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
                         <td className="font-medium">{displayCoachName(c.coach_name)}</td>
                         <td>{c.student_level} · {batchLabel(c.batch_type)}</td>
                         <td className="text-right pr-3 tabular-nums">{c.student_ids.length}</td>
-                        <td className="text-fg-muted max-w-xs">{c.student_names.map((n, i) => `${displayStudentName(n)} (${c.student_ids[i]})${c.compensation_for?.[c.student_ids[i]] ? ' C' : ''}`).join(', ')}</td>
+                        <td className="text-fg-muted max-w-xs"><StudentNames people={c.student_names.map((n, i) => ({ code: c.student_ids[i], label: `${displayStudentName(n)} (${c.student_ids[i]})`, after: c.compensation_for?.[c.student_ids[i]] ? ' C' : '' }))} /></td>
                         <td>{c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : <span className="text-success-700 inline-flex items-center gap-1 text-xs"><CheckCircle2 className="w-3.5 h-3.5" /> Compatible</span>}</td>
                         <td><Button size="sm" variant="ghost" icon={<Pencil className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'edit', cls: c })}>Edit</Button></td>
                       </tr>

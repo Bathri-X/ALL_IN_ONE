@@ -8,6 +8,7 @@ import { attendanceApi } from './api';
 import { ClassSession, clock, sessionsApi } from '../sessions/api';
 import { DatePicker, todayISO } from '../schedule/shared';
 import type { CoachDirectoryEntry } from '../../types';
+import { StudentProfileButton } from '../students/StudentPanel';
 
 /**
  * Admin / Super Admin: record attendance directly (bypasses the coach request). Same anti-double-count
@@ -122,6 +123,7 @@ export const DirectEntry: React.FC = () => {
                     }
                   />
                   {displayStudentName(s.full_name)}
+                  <StudentProfileButton id={s.id} name={displayStudentName(s.full_name)} className="ml-auto" />
                 </label>
               </li>
             ))}

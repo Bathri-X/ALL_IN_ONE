@@ -19,6 +19,7 @@ import { copyToClipboard } from '../../lib/reportUtils';
 import { clock12, WEEKDAYS } from '../../../shared/academyConfig';
 import { changeSets } from '../absences/api';
 import { monthLabel } from './shared';
+import { StudentName } from '../students/StudentPanel';
 
 interface Entry {
   id: string; student_id: string; student_code: string | null; name: string; level: number | null; batch_type: string | null;
@@ -120,7 +121,7 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
           <ul className="divide-y divide-border">
             {offered.map((e) => (
               <li key={e.id} className="py-2 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
-                <span className="text-sm"><b>{e.name}</b> · {e.weekday_name}s {clock12(e.start_time)}</span>
+                <span className="text-sm"><b><StudentName id={e.student_id}>{e.name}</StudentName></b> · {e.weekday_name}s {clock12(e.start_time)}</span>
                 <span className="flex flex-wrap gap-2">
                   <Button size="sm" variant="primary" icon={<Check className="w-4 h-4" />} loading={busy === e.id} disabled={!e.change_set_id || !!busy}
                     onClick={() => book(e)}>Parent said yes — book it</Button>
@@ -172,7 +173,7 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
           <ul className="divide-y divide-border">
             {booked.map((e) => (
               <li key={e.id} className="py-2 flex flex-col sm:flex-row sm:items-center gap-2 justify-between text-sm">
-                <span><b>{e.name}</b> · {e.weekday_name}s {clock12(e.start_time)}</span>
+                <span><b><StudentName id={e.student_id}>{e.name}</StudentName></b> · {e.weekday_name}s {clock12(e.start_time)}</span>
                 <Button size="sm" variant="ghost" loading={busy === e.id} disabled={!!busy} onClick={() => undo(e)}>Undo</Button>
               </li>
             ))}
@@ -197,7 +198,7 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
                   {rows.map((e, i) => (
                     <li key={e.id} className="px-3 py-2 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 justify-between text-sm">
                       <span className="min-w-0">
-                        <span className="text-fg-muted mr-2">{i + 1}.</span><b>{e.name}</b>
+                        <span className="text-fg-muted mr-2">{i + 1}.</span><b><StudentName id={e.student_id}>{e.name}</StudentName></b>
                         {e.student_code && <span className="ml-1 text-xs text-fg-muted font-mono">{e.student_code}</span>}
                         <span className="ml-2 text-xs text-fg-muted">Level {e.level ?? '—'} · asked {fmtDate(e.requested_at)}</span>
                         {e.note && <span className="block text-xs text-fg-muted">{e.note}</span>}

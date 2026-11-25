@@ -2,6 +2,28 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group I — gap fix: the Student Profile completed · 2026-11-26 · **waiting for the owner** (commit + deploy)
+
+> The owner asked to check that `STUDENT_PROFILE_PROMPT.md` was fully done and to fix what was missing. Model: Sonnet 5.5.
+
+| Found | Fixed |
+|---|---|
+| Only 6 screens opened the profile from a name (plan: every name) | Every screen that shows a student: names are clickable, or have a profile icon where the name already does something else |
+| A coach's search opened nothing and found only assigned students | finds every student and opens the profile |
+| Timeline said "2 medal" | "2 medals", "1 trophy / 2 trophies", "certificates" |
+| "Open full page" landed on the Admin Overview tab | opens the "Classes & curriculum" (academic) tab |
+| **A signed-in coach could read Admin notes straight from the database** | refused by the database (migration `20261212000000`) |
+| Escape closed a dialog and the panel over it together; narrow card headers squeezed titles on phones | Escape closes the top one only; header actions wrap under the title |
+
+**Database.** The 6 pending migrations (`20261206…`–`20261211…`) and `20261212000000` were applied to the new project on the
+owner's instruction; read-only check afterwards: 0 pending, `students.notes` unreadable by the browser role, 39 columns
+readable, anon reads nothing, the timeline function present.
+
+**Tests.** New `scripts/db/studentNotes.test.ts` (4; failed before the fix) and a live-suite check. `npm run lint` ✅ ·
+`npm run build` ✅ · offline security 43 / 43 · unit 48 / 48 · database 236 / 236. **Browser** (headless, every answer made
+up, nothing sent to the database): 20 / 20 — coach and Admin flows, panel over a dialog, keyboard, Day Planner, phone
+width. Not run: scheduler tests (no engine file changed), the live security suite, `check:integrity`.
+
 ## Group H — phase H9 upgrade 3 (rolling 2–3 month horizon, fairness across months) · 2026-11-25 · **horizon shipped; fairness off by default**
 
 > Plan: 07 §6 item 3 — a rolling 2–3 month horizon with fairness across months (a student shorted this month goes first next month); ship only

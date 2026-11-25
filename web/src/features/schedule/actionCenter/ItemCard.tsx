@@ -4,6 +4,7 @@ import { ArrowRight, BellOff, Check, CheckCircle2, ChevronDown, Eye, Lightbulb, 
 import { Badge, Button, Card, Skeleton, cx } from '../../../components/ui';
 import { OptionSets } from './OptionSets';
 import type { PlanOption } from '../engineApi';
+import { StudentProfileButton } from '../../students/StudentPanel';
 
 export type AcItem = any;
 
@@ -47,7 +48,10 @@ export const ItemCard: React.FC<{
         ) : (
           <h3 className="text-sm font-semibold text-fg">{item.title}</h3>
         )}
-        <Badge tone={g.tone}>{g.label}</Badge>
+        <span className="flex items-center gap-1.5">
+          {item.student_id && <StudentProfileButton code={item.student_id} name={item.student_name || item.student_id} />}
+          <Badge tone={g.tone}>{g.label}</Badge>
+        </span>
       </div>
       {item.why && <p className="text-xs text-fg-muted">{item.why}</p>}
       {item.dates?.length > 0 && <p className="text-xs text-fg-muted">Dates: {item.dates.join(', ')}</p>}

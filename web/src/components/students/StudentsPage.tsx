@@ -374,7 +374,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
               <div key={s.id} data-student-card={s.full_name} className="bg-white border border-slate-200 rounded-lg p-3 text-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-bold text-sm text-slate-900">{displayStudentName(s.full_name, s.name_keep_exact)} {s.student_code && <span className="font-mono text-[10px] text-slate-500">{s.student_code}</span>}</div>
+                    <div className="font-bold text-sm text-slate-900"><StudentName id={s.id}>{displayStudentName(s.full_name, s.name_keep_exact)}</StudentName> {s.student_code && <span className="font-mono text-[10px] text-slate-500">{s.student_code}</span>}</div>
                     <div className="text-slate-500 mt-0.5">
                       Joined {fmtDate(s.joining_date)}
                       {s.status === 'past' && ` · Left ${fmtDate(past.get(s.id)?.left_on || s.left_on || s.left_at)}`}

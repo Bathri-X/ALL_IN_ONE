@@ -2,10 +2,27 @@ import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cx } from './cx';
 
+/** Open dialogs and drawers, newest last: Escape closes only the one on top (e.g. a student panel over a dialog). */
+const openOverlays: symbol[] = [];
+
 function useEscape(open: boolean, onClose: () => void) {
+  const me = useRef<symbol>(Symbol('overlay'));
+  // The place in the stack depends only on opening and closing, not on a new onClose function on every render
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const id = me.current;
+    openOverlays.push(id);
+    return () => {
+      openOverlays.splice(openOverlays.lastIndexOf(id), 1);
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || openOverlays[openOverlays.length - 1] !== me.current) return;
+      e.stopImmediatePropagation(); // closing the top one must not let the one below see the same key press
+      onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);

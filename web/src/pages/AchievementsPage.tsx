@@ -8,6 +8,7 @@ import type { Column } from '../components/ui';
 import { LockGate, useLockGate } from '../features/locks/LockGate';
 import { apiFetch, ApiError } from '../lib/api';
 import { getSupabase } from '../lib/supabase';
+import { StudentName } from '../features/students/StudentPanel';
 
 export interface RecordRow {
   id: string;
@@ -92,7 +93,7 @@ export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }
   );
 
   const columns: Column<RecordRow>[] = [
-    ...(!studentId ? [{ key: 'student', header: 'Student', sortValue: (r: RecordRow) => r.student_name, render: (r: RecordRow) => r.student_name || <span className="text-fg-subtle">No student yet</span> }] : []),
+    ...(!studentId ? [{ key: 'student', header: 'Student', sortValue: (r: RecordRow) => r.student_name, render: (r: RecordRow) => r.student_name ? <StudentName id={r.student_id}>{r.student_name}</StudentName> : <span className="text-fg-subtle">No student yet</span> }] : []),
     { key: 'tournament', header: 'Tournament', sortValue: (r) => r.tournament_name, render: (r) => <span><span className="font-medium text-fg">{r.tournament_name || '—'}</span><span className="block text-xs text-fg-muted">{r.location || ''}</span></span> },
     { key: 'cat', header: 'Category', sortValue: (r) => r.category, render: (r) => (r.category ? <Badge tone={r.category === 'fide' ? 'primary' : 'neutral'}>{CAT[r.category]}{r.fide_format ? ` · ${FMT[r.fide_format]}` : ''}</Badge> : '—') },
     { key: 'pos', header: 'Position', align: 'right', sortValue: (r) => r.position ?? 99999, render: (r) => (r.position ? <span className="font-semibold">{ordinal(r.position)}</span> : '—') },
@@ -163,7 +164,7 @@ export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }
           {byStudent.map(([name, list]) => (
             <Card key={name}>
               <div className="flex justify-between mb-2">
-                <span className="font-semibold text-fg">{name}</span>
+                <StudentName id={list[0].student_id} className="font-semibold text-fg">{name}</StudentName>
                 <span className="text-xs text-fg-muted">{list.length} record{list.length > 1 ? 's' : ''} · best {Math.min(...list.map((r) => r.position || 99999)) < 99999 ? ordinal(Math.min(...list.map((r) => r.position || 99999))) : '—'}</span>
               </div>
               <ul className="text-sm divide-y divide-border">

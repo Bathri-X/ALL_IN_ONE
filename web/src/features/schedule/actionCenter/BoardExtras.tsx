@@ -9,6 +9,7 @@ import { Alert, Badge, Button, Card, Field, Modal, Spinner, Textarea, toast } fr
 import { apiFetch } from '../../../lib/api';
 import { copyToClipboard } from '../../../lib/reportUtils';
 import { changeSets } from '../../absences/api';
+import { StudentName } from '../../students/StudentPanel';
 
 interface FixAll {
   change_set_id: string; title: string; classes: number; more: number;
@@ -61,7 +62,7 @@ export const FixAllDialog: React.FC<{ month: string; version: number; onClose: (
             <p className="text-sm font-medium">{data.title}</p>
             <ul className="divide-y divide-border rounded-md border border-border text-sm">
               {data.students.map((s) => (
-                <li key={s.student_id} className="px-3 py-2 flex flex-wrap justify-between gap-2"><span className="font-medium">{s.student_name}</span><span className="text-fg-muted min-w-0 break-words">{s.classes} classes · {s.label}</span></li>
+                <li key={s.student_id} className="px-3 py-2 flex flex-wrap justify-between gap-2"><StudentName code={s.student_id} className="font-medium">{s.student_name}</StudentName><span className="text-fg-muted min-w-0 break-words">{s.classes} classes · {s.label}</span></li>
               ))}
             </ul>
             <div className="rounded-md bg-surface-muted p-2 text-sm"><span className="text-xs text-fg-muted block">Academy: missing classes</span>{data.kpis.missing_before} → <strong>{data.kpis.missing_after}</strong></div>

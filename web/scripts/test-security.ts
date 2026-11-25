@@ -697,6 +697,8 @@ async function main() {
     const coachRead = await coachA.client.from('students').select(cols).in('id', [s1.id, s2.id]);
     check('A Coach can see the students and their chess.com / lichess IDs',
       coachRead.data?.length === 2 && coachRead.data.some((x) => x.chesscom_username === `ZzCc_${tag}` && x.lichess_username === `zzli_${tag}`), coachRead.error?.message);
+    const coachNotes = await coachA.client.from('students').select('notes').limit(1);
+    check('A Coach cannot read Admin notes on students', Boolean(coachNotes.error), 'the notes column was readable');
     const coachUpd = await coachA.client.from('students').update({ level: 9 }).eq('id', s1.id).select('id');
     const afterCoachUpd = await service.from('students').select('level').eq('id', s1.id).single();
     check('A Coach cannot edit a student', (coachUpd.data?.length || 0) === 0 && afterCoachUpd.data?.level === 3);

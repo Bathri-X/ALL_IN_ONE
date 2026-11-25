@@ -9,7 +9,7 @@ import { DirectEntry } from '../features/attendance/DirectEntry';
 import { ChooseApprovers } from '../features/attendance/ChooseApprovers';
 import { clock } from '../features/sessions/api';
 import { addDays, todayISO } from '../features/schedule/shared';
-import { StudentName } from '../features/students/StudentPanel';
+import { StudentName, StudentNames } from '../features/students/StudentPanel';
 
 type Tab = 'inbox' | 'direct' | 'reviewed';
 
@@ -242,7 +242,7 @@ const Inbox: React.FC = () => {
                           })}
                           {r.flags.absent.map((a) => (
                             <li key={a.id} className="text-sm text-fg-muted pl-6">
-                              {displayStudentName(a.full_name)} <span className="text-xs">— scheduled, not marked present</span>
+                              <StudentName id={a.id}>{displayStudentName(a.full_name)}</StudentName> <span className="text-xs">— scheduled, not marked present</span>
                             </li>
                           ))}
                         </ul>
@@ -361,7 +361,7 @@ const Reviewed: React.FC = () => {
           <li key={r.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="min-w-0">
               <span className="font-medium text-fg">{displayCoachName(r.coach_name)}</span> · {fmtDay(r.class_date)} · {clock(r.start_time)} · {r.batch_label || 'Class'}
-              <span className="block text-xs text-fg-muted">{r.students.map((s) => `${displayStudentName(s.full_name)}${s.decision === 'rejected' ? ` ✗ ${s.reject_reason || ''}` : ''}`).join(', ')}</span>
+              <span className="block text-xs text-fg-muted"><StudentNames people={r.students.map((s) => ({ id: s.id, label: displayStudentName(s.full_name), after: s.decision === 'rejected' ? ` ✗ ${s.reject_reason || ''}` : '' }))} /></span>
               {r.coach_note && <span className="block text-xs text-fg-muted mt-1">Coach's note: {r.coach_note}</span>}
               {r.review_note && <span className="block text-xs text-fg-muted mt-0.5">Note to the coach: {r.review_note}</span>}
             </span>

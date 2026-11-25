@@ -23,6 +23,7 @@ import { useCoaches } from './lookups';
 import { absences, ClassStatus } from '../absences/api';
 import { lifecycle as studentLifecycle, niceDate, type PausedClass } from '../students/lifecycle';
 import { splitTimetables, timetableRows } from './timetables';
+import { StudentName } from '../students/StudentPanel';
 
 /**
  * Fix round 1 (4.1): the banner of a student on break — "On break from … — classes paused" and their paused schedule
@@ -121,7 +122,7 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
             <Card className="space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <div className="text-lg font-semibold"><PersonName kind="student" name={rec.student_name} code={rec.student_id} /></div>
+                  <div className="text-lg font-semibold"><StudentName code={rec.student_id}><PersonName kind="student" name={rec.student_name} code={rec.student_id} /></StudentName></div>
                   <div className="text-sm text-fg-muted">{rec.student_level} · {batchLabel(rec.batch_type)}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -282,7 +283,7 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
               {rows.slice(0, 400).map((r) => (
                 <tr key={r.id} className="border-t border-border">
                   <td className="py-1.5 pr-3">
-                    <span className="font-medium">{displayStudentName(r.name)}</span>{' '}
+                    <StudentName code={r.id} className="font-medium">{displayStudentName(r.name)}</StudentName>{' '}
                     <button type="button" className="text-xs text-fg-muted hover:text-fg inline-flex items-center gap-0.5 cursor-pointer" title="Copy the Clevermate ID"
                       onClick={async () => { if (await copyToClipboard(r.id)) { setCopied(r.id); setTimeout(() => setCopied(''), 1500); } }}>
                       {r.id} {copied === r.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
@@ -311,7 +312,7 @@ const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen:
             {onBreak.map((r) => (
               <li key={r.id} className="py-1.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0">
-                  <span className="font-medium">{displayStudentName(r.name)}</span> <span className="text-xs text-fg-muted">{r.id} · {r.level} · {batchLabel(r.type)}</span>
+                  <StudentName code={r.id} className="font-medium">{displayStudentName(r.name)}</StudentName> <span className="text-xs text-fg-muted">{r.id} · {r.level} · {batchLabel(r.type)}</span>
                 </span>
                 <span className="flex items-center gap-2">
                   <Badge tone="warning" title={r.breakEnd ? `Expected back ${niceDate(r.breakEnd)}` : undefined}>On break since {niceDate(r.breakStart)} · paused schedule</Badge>

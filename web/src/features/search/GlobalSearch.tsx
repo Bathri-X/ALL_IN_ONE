@@ -16,11 +16,12 @@ interface Hit {
 }
 
 /**
- * Ctrl/⌘ + K: jump to a page, student, coach or action. Respects role: coaches only see their pages
- * and their own students; locked pages are listed but open their PIN screen (the route enforces it).
+ * Ctrl/⌘ + K: jump to a page, student, coach or action. Respects role: coaches only see their pages; they can find any
+ * student (Group I, P2: the academic profile covers every student) and open the view-only profile; locked pages are
+ * listed but open their PIN screen (the route enforces it).
  */
 export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
-  const { isStaff, profile } = useAuth();
+  const { isStaff } = useAuth();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [people, setPeople] = useState<Hit[]>([]);
@@ -47,8 +48,8 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
       const supabase = getSupabase();
       if (!supabase) return;
       const like = `%${term.replace(/[%_\\]/g, '\\$&')}%`;
-      let sq = supabase.from('students').select('id, full_name, level, status, student_code, assigned_coach_id').ilike('full_name', like).limit(8);
-      if (!isStaff && profile) sq = sq.eq('assigned_coach_id', profile.id);
+      const sq = supabase.from('students').select('id, full_name, level, status, student_code').ilike('full_name', like)
+        .order('status').order('full_name').limit(8);
       const [{ data: st }, coaches] = await Promise.all([
         sq,
         isStaff ? supabase.rpc('student_coach_directory') : Promise.resolve({ data: [] as any[] }),
@@ -58,7 +59,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
         kind: 'student',
         label: s.full_name,
         detail: `Level ${s.level}${s.student_code ? ` · ${s.student_code}` : ''}${s.status === 'past' ? ' · past' : ''}`,
-        to: isStaff ? `/students/${s.id}` : `/my-students?student=${s.id}`,
+        to: `/students/${s.id}`,
       }));
       if (isStaff) {
         const lower = term.toLowerCase();
@@ -73,7 +74,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
       setPeople(hits);
     }, 200);
     return () => window.clearTimeout(t);
-  }, [q, open, isStaff, profile]);
+  }, [q, open, isStaff]);
 
   const pages: Hit[] = useMemo(() => {
     const nav = isStaff ? STAFF_NAV : [...COACH_NAV, ...COACH_MORE.map((m) => ({ ...m }))];

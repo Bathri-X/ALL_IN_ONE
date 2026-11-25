@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { Undo2 } from 'lucide-react';
 import { Badge, Button } from '../../components/ui';
 import { engine, EngineClass } from './engineApi';
+import { StudentName } from '../students/StudentPanel';
 
 const KIND: Record<string, string> = {
   rule_exception: 'Rule exception', compensation: 'Compensation', manual: 'Manual change', normal_assignment: 'Placed by the engine plan',
@@ -61,7 +62,7 @@ export const ClassMarkers: React.FC<{ c: EngineClass; onReverted?: () => void }>
       {open && (m || comp) && (
         <div role="dialog" className="absolute z-30 top-full left-0 mt-1 w-72 rounded-md border border-border bg-surface shadow-lg p-3 text-xs space-y-1">
           {comp && Object.entries(c.compensation_for || {}).map(([sid, info]) => (
-            <div key={sid} className="text-success-800">{c.student_names[c.student_ids.indexOf(sid)] || sid}: {compensationText(info)}</div>
+            <div key={sid} className="text-success-800"><StudentName code={sid}>{c.student_names[c.student_ids.indexOf(sid)] || sid}</StudentName>: {compensationText(info)}</div>
           ))}
           {m && <>
           <div className="font-semibold text-sm">{KIND[m.subtype || ''] || 'Change'}</div>

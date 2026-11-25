@@ -14,6 +14,7 @@ import { PersonPicker } from '../../components/people/PersonPicker';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { monthLabel } from '../schedule/shared';
 import { TournamentInput, TournamentPlan, changeSets, clock12, shortDate, tournaments } from './api';
+import { StudentNames, StudentProfileButton } from '../students/StudentPanel';
 
 type Kind = 'manual' | 'grand';
 
@@ -229,7 +230,7 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
                   <ul className="space-y-1">{g.convert.map((r) => r.student_id && (
                     <li key={r.student_id}><label className="flex items-start gap-2 cursor-pointer">
                       <input type="checkbox" checked={!skip.has(r.student_id)} onChange={() => flip(skip, setSkip, r.student_id!)} />
-                      <span>{displayStudentName(r.student_name)} <span className="text-xs text-fg-muted">{r.student_level} · {r.batch_type}{r.replaces ? ` · was ${clock12(r.replaces.time_slot)} ${displayCoachName(r.replaces.coach)}` : ''}</span></span>
+                      <span>{displayStudentName(r.student_name)} <StudentProfileButton code={r.student_code || r.student_id} name={displayStudentName(r.student_name)} /> <span className="text-xs text-fg-muted">{r.student_level} · {r.batch_type}{r.replaces ? ` · was ${clock12(r.replaces.time_slot)} ${displayCoachName(r.replaces.coach)}` : ''}</span></span>
                     </label></li>
                   ))}</ul>
                 </div>
@@ -238,10 +239,10 @@ const TournamentForm: React.FC<{ kind: Kind; month: string; grand: any; onClose:
                   <ul className="space-y-1">{g.optional.map((r) => r.student_id && (
                     <li key={r.student_id}><label className="flex items-start gap-2 cursor-pointer">
                       <input type="checkbox" checked={add.has(r.student_id)} onChange={() => flip(add, setAdd, r.student_id!)} />
-                      <span>{displayStudentName(r.student_name)} <span className="text-xs text-fg-muted">{r.student_level} · {r.replaces ? `instead of ${shortDate(r.replaces.date)} ${clock12(r.replaces.time_slot)}` : r.at_quota ? 'already has 12 — would be over quota' : 'fills a missing class'}</span></span>
+                      <span>{displayStudentName(r.student_name)} <StudentProfileButton code={r.student_code || r.student_id} name={displayStudentName(r.student_name)} /> <span className="text-xs text-fg-muted">{r.student_level} · {r.replaces ? `instead of ${shortDate(r.replaces.date)} ${clock12(r.replaces.time_slot)}` : r.at_quota ? 'already has 12 — would be over quota' : 'fills a missing class'}</span></span>
                     </label></li>
                   ))}</ul>
-                  {g.skipped.length > 0 && <p className="text-xs text-fg-muted mt-1">Not offered: {g.skipped.map((s) => `${s.student_name} (${s.why})`).join(', ')}</p>}
+                  {g.skipped.length > 0 && <p className="text-xs text-fg-muted mt-1">Not offered: <StudentNames people={g.skipped.map((s) => ({ code: s.student_code || s.student_id, label: s.student_name, after: ` (${s.why})` }))} /></p>}
                 </div>
               </div>
             </div>

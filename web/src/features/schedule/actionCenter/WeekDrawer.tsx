@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Drawer, Skeleton } from '../../../components/ui';
 import { engine } from '../engineApi';
 import { addDays, weekStart } from '../shared';
 import { displayStudentName } from '../../../../shared/names';
+import { StudentName } from '../../students/StudentPanel';
 
 export interface WeekTarget { type: 'student' | 'coach'; id: string; name?: string }
 
@@ -31,7 +32,7 @@ export const WeekDrawer: React.FC<{ target: WeekTarget | null; month: string; on
   }, [target, month, start]);
   if (!target) return null;
   const first = data?.days?.[0]?.date;
-  const title = target.type === 'student' ? displayStudentName(data?.student_name || target.name || target.id) : String(target.name || target.id).toUpperCase();
+  const title = target.type === 'student' ? <StudentName code={target.id}>{displayStudentName(data?.student_name || target.name || target.id)}</StudentName> : String(target.name || target.id).toUpperCase();
   return (
     <Drawer
       open

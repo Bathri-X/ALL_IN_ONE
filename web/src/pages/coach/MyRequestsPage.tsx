@@ -3,6 +3,7 @@ import { CheckSquare } from 'lucide-react';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, FilterBar, PageHeader, Select, Skeleton } from '../../components/ui';
 import { AttendanceRequest, attendanceApi, STATUS_LABEL, STATUS_TONE } from '../../features/attendance/api';
 import { clock } from '../../features/sessions/api';
+import { StudentName } from '../../features/students/StudentPanel';
 
 /** Coach: status history of my attendance requests (Pending amber, Approved green, Rejected red with reason). */
 export const MyRequestsPage: React.FC = () => {
@@ -70,7 +71,7 @@ export const MyRequestsPage: React.FC = () => {
                   {r.students.map((s) => (
                     <li key={s.id}>
                       <Badge tone={s.decision === 'approved' ? 'success' : s.decision === 'rejected' ? 'danger' : 'neutral'} title={s.reject_reason || undefined}>
-                        {s.full_name}
+                        <StudentName id={s.id}>{s.full_name}</StudentName>
                         {s.decision === 'rejected' && s.reject_reason ? ` — ${s.reject_reason}` : ''}
                       </Badge>
                     </li>

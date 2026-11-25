@@ -16,6 +16,7 @@ import { copyToClipboard } from '../../lib/reportUtils';
 import { changeSets } from '../absences/api';
 import { monthLabel } from './shared';
 import { runAutoRepairs } from './actionCenter/BoardExtras';
+import { StudentName } from '../students/StudentPanel';
 
 interface Repair {
   kind: string; label: string; month: string; summary: string; why: string[]; notes: string[]; handled_by: string | null; safe: boolean;
@@ -44,13 +45,13 @@ const STATUS: Record<string, { text: string; tone: 'neutral' | 'primary' | 'succ
 const fmt = (iso: string | null) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-function subject(e: EventRow) {
-  const who = e.student_name ? `${e.student_name}${e.student_code ? ` (${e.student_code})` : ''}` : e.coach_name || e.coach_key || '';
+function subject(e: EventRow): React.ReactNode {
+  const who = e.student_name ? <StudentName code={e.student_code}>{`${e.student_name}${e.student_code ? ` (${e.student_code})` : ''}`}</StudentName> : e.coach_name || e.coach_key || '';
   const dates = e.from_date ? (e.to_date && e.to_date !== e.from_date ? `${fmt(e.from_date)} – ${fmt(e.to_date)}` : fmt(e.from_date)) : '';
   const extra = e.type === 'level_changed' && e.data?.to ? `Level ${e.data.from} → ${e.data.to}`
     : e.type === 'manual_edit' && e.data?.class?.date ? `${e.data.class.time_slot || ''} ${fmt(e.data.class.date)}`
       : e.type === 'holiday' && e.data?.name ? e.data.name : '';
-  return [who, extra, dates].filter(Boolean).join(' · ');
+  return [who, extra, dates].filter(Boolean).map((part, i) => <React.Fragment key={i}>{i ? ' · ' : ''}{part}</React.Fragment>);
 }
 
 const CopyText: React.FC<{ label: string; text: string }> = ({ label, text }) => (

@@ -27,6 +27,7 @@ import { changeSets } from '../absences/api';
 import { absences as absencesApi, CaseCounts } from '../absences/api';
 import { StudentChangesSection } from '../students/StudentChangesSection';
 import { lifecycle } from '../students/lifecycle';
+import { StudentName } from '../students/StudentPanel';
 
 type SectionId = 'schedule' | AbsenceSection | 'students';
 const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' }[] = [
@@ -433,7 +434,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
 
               {stickyItem && (
                 <div className="md:hidden sticky bottom-0 z-20 -mx-4 px-4 py-2 bg-surface border-t border-border-strong shadow-lg flex items-center gap-2">
-                  <span className="flex-1 min-w-0 truncate text-xs text-fg-muted">{stickyItem.student_name || String(stickyItem.title).split(' — ')[0]}</span>
+                  <span className="flex-1 min-w-0 truncate text-xs text-fg-muted"><StudentName code={stickyItem.student_id}>{stickyItem.student_name || String(stickyItem.title).split(' — ')[0]}</StudentName></span>
                   <Button variant="primary" className="flex-1 justify-center" disabled={busy} onClick={() => runFix(stickyItem)}>Accept</Button>
                 </div>
               )}
@@ -465,7 +466,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
       )}
       {bulk && (
         <BulkPreview
-          entries={bulk.map((it) => ({ id: it.id, student_name: it.student_name, label: it.best_fix.label, classes: it.best_fix.items?.length || 0 }))}
+          entries={bulk.map((it) => ({ id: it.id, student_id: it.student_id, student_name: it.student_name, label: it.best_fix.label, classes: it.best_fix.items?.length || 0 }))}
           saving={busy} onClose={() => setBulk(null)} onSave={saveBulk}
         />
       )}
