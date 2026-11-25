@@ -1,10 +1,10 @@
 fastapi>=0.100.0
 starlette>=0.46  # GZipMiddleware leaves text/event-stream (live updates) uncompressed
-uvicorn>=0.22.0
+uvicorn>=0.54.0
 pandas>=2.0.0
-openpyxl>=3.1.0
-pydantic>=2.0.0
-python-multipart>=0.0.6
+openpyxl>=3.1.5
+pydantic>=2.14.3
+python-multipart>=0.0.33
 pytest>=7.0.0
 aiofiles>=23.0.0
 psycopg[binary]>=3.2
