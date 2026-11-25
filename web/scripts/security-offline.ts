@@ -153,6 +153,7 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   const STAFF_ONLY: [string, RegExp][] = [
     ['*', /^\/api\/admin\//],
     ['*', /^\/api\/schedule\//],
+    ['*', /^\/api\/planning\//],          // Capacity, what-if, hiring, months ahead (H7, H9 upgrade 3): Admins only (Q71)
     ['*', /^\/api\/sessions$/],
     ['*', /^\/api\/students\/[^/]+\//],
     ['*', /^\/api\/attendance\/requests\/[^/]+\/review$/],

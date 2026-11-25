@@ -633,3 +633,32 @@ then the better places within the default budget (3 a month, Q69) applied throug
 
 No 1st-choice moves here: the made-up students have no confirmed 1st-choice time; the tests cover that kind. The budget keeps the
 gain small by design (Q69: at most 3 moves a month, each student once in 3 months, every move approved).
+
+## H9 upgrade 3 — rolling 2–3 month horizon, fairness across months · 2026-11-25 · **horizon shipped; fairness measured, off by default**
+
+`python -m bench.horizon_h9 --students 200 --coaches N --seed S` — a made-up academy (no published month, so every student is placed by
+Engine v2 each month), March–May 2030 built one after the other in memory (`horizon.plan`), once with "Fair across months" off and once on.
+Owner rule (07 §6): ship only if the KPIs improve and hard-rule breaks stay at zero.
+
+Final variant (the owed classes break ties at the same share of a student's classes inside the solver, in make-ups and in the date-by-date
+order; the pick between the routines answer and the date-by-date answer ignores them):
+
+| Academy (200 students) | short in 2+ months | short in any month | short every month | classes placed (3 months) | students with no class (Mar / Apr / May) | hard-rule findings |
+|---|---|---|---|---|---|---|
+| 8 coaches (seed 7) | 122 → 80 | 142 → 94 | 73 → 76 | 4767 → 4835 | 52 / 28 / 25 → 52 / 42 / 51 | 0 / 0 |
+| 10 coaches (seed 11) | 64 → 65 | 74 → 75 | 59 → 57 | 5446 → 5446 | 29 / 27 / 26 → 29 / 27 / 26 | 0 / 0 |
+| 12 coaches (seed 7) | 91 → 60 | 114 → 106 | 45 → 47 | 5731 → 5758 | 5 / 5 / 18 → 5 / 21 / 18 | 0 / 0 |
+
+Earlier variants, same academies: counting owed classes as missing classes outright (uncapped) placed **103 fewer classes** (one owed class
+outweighed two others); capped, it placed more but left up to **twice as many students with no class at all** in a month; owed students first
+in the date-by-date answer did the same.
+
+**Why there is no clean gain.** The routines pass is time-limited and far from its bound on these months (pass 1 ≈ 1.55 M of a 3.2 M bound,
+status "feasible"); any change to its weights moves its answer by ±10 % of classes, and the date-by-date answer then wins. The fewer students
+short twice are a side effect of which answer wins, not of the carry itself, and they come with more students with no class in a month — a
+KPI the switch-over check (H8) blocks on. A weekly routine also gives one student every date of a time or none, so the carry can only decide
+WHO gets a full seat, not split it.
+
+**Decision:** the 2–3 month horizon (read-only, nothing saved) ships — Schedule → Capacity → **Months ahead**; the carry is kept in the code,
+`fair_across_months` **off by default** (Settings → Engine rules → Fair across months), so no build changes. Revisit with H9 upgrade 7 (a
+persistent solver with time to converge). Each horizon month takes ~45 s at 200 students with 8 coaches on one core (a background task).

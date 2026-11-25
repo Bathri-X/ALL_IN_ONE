@@ -233,7 +233,7 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
                        time_limit: float = 10.0, policy: Any = None, today: Optional[date] = None, seed: int = 0,
                        level_apart_ok: Optional[Set[str]] = None, waiting: Optional[List[Dict[str, Any]]] = None,
                        strict_requests: Optional[List[Dict[str, Any]]] = None,
-                       second_answer: bool = True) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
+                       second_answer: bool = True, owed: Optional[Dict[str, int]] = None) -> Tuple[PlacementState, Dict[str, Dict[str, Any]], Dict[str, Any]]:
     t0 = time.perf_counter()
     if today is None:
         from app.engine import clock
@@ -256,7 +256,7 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
             strict_requests = _strict_requests(_academy_students(students), G.golden_starts(policy))
         gctx = golden_context(policy, today, month, strict_requests, waiting)
     mm = build_month_model(students, coaches, target_dates, config, state, rules, quotas, allowed_dates,
-                           costs=costs_from_policy(policy), today=today, level_apart_ok=level_apart_ok, golden=gctx)
+                           costs=costs_from_policy(policy), today=today, level_apart_ok=level_apart_ok, golden=gctx, owed=owed)
     seats = GoldenSeats(gctx, config, {s.sid for s in mm.students if s.strict},
                         {(s.sid, wd): v[0] for s in mm.students for wd, v in s.starts_by_wd.items() if len(v) == 1})
     t_model = time.perf_counter() - t0
@@ -323,7 +323,7 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
     # ── Layer 2: make-ups (strict students first, then the student furthest behind) ──
     def short_order():
         return sorted((s for s in mm.students if s.reason is None and len(placed[s.sid]) < s.quota),
-                      key=lambda s: (0 if s.strict else 1, len(placed[s.sid]) / max(1, s.quota), s.idx))
+                      key=lambda s: (0 if s.strict else 1, len(placed[s.sid]) / max(1, s.quota), -s.owed, s.idx))
     for s in short_order():
         _fill(s, placed, state, rules, config, add, level_ok, checks, seats=seats)
 
@@ -391,7 +391,11 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
 
 
 def _score(mm, placed) -> tuple:
-    """The solver's own measure for an answer: classes delivered, worst-served first (pass 1's weights), then classes."""
+    """
+    The solver's own measure for an answer: classes delivered, worst-served first (pass 1's weights), then classes.
+    Without the owed classes (H9 upgrade 3, measured 2026-11-25): with them, picking between the two answers leaned to the
+    one that served last month's short students and left more students with no class at all this month.
+    """
     fair = total = 0
     for s in mm.students:
         if s.reason is not None or s.quota <= 0:
@@ -427,7 +431,7 @@ def _dated_answer(mm, base_classes: List[EngineClass], config, rules, today: Opt
 
     def slots(s: StudentIn) -> int:
         return sum(len(v) * len(s.starts_by_wd.get(wd, [])) for wd, v in s.dates_by_wd.items())
-    for s in sorted((s for s in mm.students if s.reason is None and s.quota > 0), key=lambda s: (TYPE_ORDER.get(s.btype, 3), s.lnum, slots(s), s.idx)):
+    for s in sorted((s for s in mm.students if s.reason is None and s.quota > 0), key=lambda s: (TYPE_ORDER.get(s.btype, 3), s.lnum, slots(s), -s.owed, s.idx)):
         dates = sorted({d for v in s.dates_by_wd.values() for d in v})
         if not dates:
             continue

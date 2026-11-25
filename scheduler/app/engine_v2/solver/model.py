@@ -93,6 +93,7 @@ class StudentIn:
     kind: str = "flexible"                      # golden hour: strict | prefers_golden | flexible
     possible: int = 0
     reason: Optional[str] = None
+    owed: int = 0                               # H9 upgrade 3: classes short in the last months (priority only, never extra classes)
 
 
 @dataclass
@@ -224,7 +225,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                       state: PlacementState, rules: NewPlacementCoachRules, quotas: Optional[Dict[str, int]] = None,
                       allowed_dates: Optional[Dict[str, Set[str]]] = None, costs: Optional[Dict[str, int]] = None,
                       today: Optional[date] = None, level_apart_ok: Optional[Set[str]] = None,
-                      golden: Optional[GoldenContext] = None) -> MonthModel:
+                      golden: Optional[GoldenContext] = None, owed: Optional[Dict[str, int]] = None) -> MonthModel:
     from app.engine.closures import coach_closed
     from app.engine.scheduler import _is_tournament_class
     from app.engine.student_status import is_blocked_on
@@ -297,7 +298,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
                         rank_weight=(1.0 if confirmed else 0.5) if ranked else 0.0,
                         preferred_days=set(p.preferred_days) if p is not None else set(),
                         avoid_back_to_back=bool(p is not None and p.avoid_back_to_back), model=st, extra_dates=extra,
-                        kind=G.student_kind(strict, ranked, gstarts))
+                        kind=G.student_kind(strict, ranked, gstarts), owed=int((owed or {}).get(sid, 0) or 0))
         if q <= 0:
             sin.reason = "QUOTA_NOT_GIVEN: No monthly class count was given for this student, so nothing was placed."
         elif lnum is None:

@@ -6,6 +6,8 @@
  *   POST /api/planning/whatif            one lever (open a coach's hours, raise a daily limit, one level apart, add a coach,
  *                                        release golden seats) → a queued engine task: the KPI change; nothing is applied
  *   POST /api/planning/hiring            virtual coaches until another one adds nothing → a queued engine task
+ *   POST /api/planning/horizon           H9 upgrade 3: this month and the next one or two built by Engine v2 in memory, each
+ *                                        month knowing who the months before left short → a queued engine task; read-only
  *   GET  /api/planning/tasks/:id         the task's state and answer
  * Admins and Super Admins only (owner Q71): staff routes; coaches are refused here and never reach the engine. No contact
  * or fee data.
@@ -19,7 +21,7 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WINDOW = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
 const TASK = /^TASK_[0-9A-F]{8}$/;
-const PLANNING_TASKS = new Set(['v2_whatif', 'v2_hiring']);
+const PLANNING_TASKS = new Set(['v2_whatif', 'v2_hiring', 'v2_horizon']);
 
 const month = (v: unknown) => {
   const m = String(v || '');
@@ -95,10 +97,22 @@ export const planningRoutes: RouteDef[] = [
     },
   },
   {
+    method: 'POST',
+    path: '/api/planning/horizon',
+    auth: 'staff',
+    summary: 'The next 2–3 months planned together (fair across months) → a queued engine task (Admins / Super Admins; nothing saved)',
+    handler: async (ctx) => {
+      const n = Number(ctx.body?.months ?? 3);
+      if (!Number.isInteger(n) || n < 2 || n > 3) throw new HttpError(400, 'Plan 2 or 3 months.');
+      const r = await enginePost<any>('/api/v2/planning/horizon', { month: month(ctx.body?.month), months: n }, ctx.actor, 'start the months ahead');
+      return ok({ success: true, task_id: r.task?.task_id });
+    },
+  },
+  {
     method: 'GET',
     path: '/api/planning/tasks/:id',
     auth: 'staff',
-    summary: 'A what-if / hiring task: queued, running, completed (with the answer) or failed',
+    summary: 'A what-if / hiring / months-ahead task: queued, running, completed (with the answer) or failed',
     handler: async (ctx) => {
       const id = String(ctx.params.id || '');
       if (!TASK.test(id)) throw new HttpError(400, 'Not a valid task.');

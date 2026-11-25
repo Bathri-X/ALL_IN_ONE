@@ -166,6 +166,9 @@ class EnginePolicy(BaseModel):
     makeup_policy: Literal["none", "within_month", "next_month"] = "within_month"
     churn_moves_per_month: int = 3        # Q69
     churn_months_per_student: int = 3     # Q69
+    # H9 upgrade 3: a student the engine could not give every class goes first in the next months (priority only)
+    fair_across_months: bool = False      # measured 2026-11-25: no clear gain yet (RESULTS.md H9 3), so off by default
+    fair_months_back: int = 2
     # H4 (blueprint A6): release mode (an Admin opens the held seats of a weekday or a whole month, logged) and pressure
     # scaling of the golden premium (x quiet factor when a weekday had no golden-only request in the last N days, x
     # waiting factor while someone waits for that weekday's golden time)
@@ -216,6 +219,13 @@ class EnginePolicy(BaseModel):
                 raise ValueError(f"unknown weekday '{d}'")
             out[day] = [check_time(t) for t in times or []]
         return out
+
+    @field_validator("fair_months_back")
+    @classmethod
+    def _fair_back(cls, v):
+        if int(v) < 1 or int(v) > 3:
+            raise ValueError("must be between 1 and 3 months")
+        return int(v)
 
     @field_validator("flexible_order")
     @classmethod

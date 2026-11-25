@@ -443,6 +443,8 @@ For each: benchmark before / after on the data copy; ship only if KPIs improve a
 2. **Re-optimise existing students** within a churn budget (merge small batches, move people to their first choice), every
    move approved (Q69).
 3. **Rolling 2–3 month horizon** with fairness across months (a student shorted this month goes first next month).
+   *Built 2026-11-25:* Schedule → Capacity → Months ahead (read-only, `engine_v2/horizon.py`); the carry is built but off by
+   default — measured, no clean gain yet (RESULTS.md "H9 upgrade 3").
 4. **Demand forecast + proactive hiring** from Clevermate's history of joins per level and time.
 5. **Learning from history**: accepted / rejected proposals and refused offers tune the weights and the real strictness.
 6. **Parent self-service** for windows, ranking and offers: signed one-time links, nothing shown but the child's own

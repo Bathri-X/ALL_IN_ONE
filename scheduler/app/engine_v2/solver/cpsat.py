@@ -64,10 +64,20 @@ def _status(code) -> str:
     return {cp_model.OPTIMAL: "optimal", cp_model.FEASIBLE: "feasible"}.get(code, "none")
 
 
-def class_weights(quota: int, possible: int) -> List[int]:
-    """Value of a student's 1st, 2nd, ... class: 1,000 each plus a bonus shrinking as the student fills up."""
+def class_weights(quota: int, possible: int, owed: int = 0) -> List[int]:
+    """
+    Value of a student's 1st, 2nd, ... class: 1,000 each plus a bonus shrinking as the student fills up.
+    H9 upgrade 3 (fairness across months): `owed` = classes the student was short in the last months. Of two students
+    with the same share of their classes this month, the one left short before takes the next seat — but a student
+    further behind THIS month still goes first (the owed extra is under one step), and the bonus never exceeds
+    FAIR_BONUS, so priority never costs a class. Measured 2026-11-25 (RESULTS.md H9 3): counting owed classes as missing
+    classes outright left more students with no class at all, and uncapped it placed fewer classes in all.
+    """
     p = max(1, possible)
-    return [1000 + int(round(FAIR_BONUS * (1 - (k / p)))) if k < p else 1000 for k in range(quota)]
+    o = max(0, min(int(owed or 0), p))
+    step = FAIR_BONUS / p
+    extra = step * (0.5 + 0.4 * o / p) if o else 0.0
+    return [1000 + int(round(min(FAIR_BONUS, FAIR_BONUS * (1 - (k / p)) + (extra if k else 0)))) if k < p else 1000 for k in range(quota)]
 
 
 def greedy(mm: MonthModel) -> Tuple[Dict[int, List[int]], Set[int]]:
@@ -297,7 +307,7 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         for k in range(1, len(steps)):
             m.add_implication(steps[k], steps[k - 1])
         steps_all += steps
-        steps_w += class_weights(len(steps), s.possible)
+        steps_w += class_weights(len(steps), s.possible, s.owed)
         if s.strict:
             strict_steps += steps
         delivered[s.idx] = steps

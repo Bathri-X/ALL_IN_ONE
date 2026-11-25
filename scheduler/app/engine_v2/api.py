@@ -186,6 +186,8 @@ def register_tasks() -> None:
     register_task()
     from app.engine_v2.capacity import register_tasks as _capacity_tasks
     _capacity_tasks()
+    from app.engine_v2.horizon import register_tasks as _horizon_tasks
+    _horizon_tasks()
 
 
 # ─── Golden hour, waiting lists, swaps (Group H, H4) ───
@@ -416,6 +418,24 @@ def hiring_api(req: HiringRequest):
     from app.engine.engine_queue import engine_queue
     _month_ok(req.month)
     task = engine_queue.enqueue_task("v2_hiring", {"month": req.month, "max_coaches": max(1, min(int(req.max_coaches), 5))})
+    return {"task": task.to_dict()}
+
+
+# ─── Rolling horizon, fairness across months (Group H, H9 upgrade 3) ───
+# POST /api/v2/planning/horizon   {month, months: 2-3} -> a queued task: the months built one after the other by v2 in
+#                                 memory (each knowing what the months before could not give); read-only, nothing saved
+class HorizonRequest(BaseModel):
+    month: str
+    months: int = 3
+
+
+@router.post("/api/v2/planning/horizon")
+@read_only_request
+def horizon_api(req: HorizonRequest):
+    from app.engine.engine_queue import engine_queue
+    _month_ok(req.month)
+    n = max(2, min(int(req.months or 3), 3))
+    task = engine_queue.enqueue_task("v2_horizon", {"month": req.month, "months": n, "scope": f"horizon:{req.month}:{n}"})
     return {"task": task.to_dict()}
 
 

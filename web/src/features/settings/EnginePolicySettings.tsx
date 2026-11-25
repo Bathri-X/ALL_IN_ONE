@@ -24,6 +24,7 @@ const NUMBERS: [string, string, string][] = [
   ['churn_moves_per_month', 'Moves of existing students a month (most)', 'Each move approved by an Admin (Q69)'],
   ['churn_months_per_student', 'A student is moved at most once in … months', 'Q69'],
   ['break_hold_days', 'Hold a seat on a break for … days', '0 = freed at once (Clevermate\'s rule, Q68)'],
+  ['fair_months_back', 'Fair across months: look back … months', '1–3; a student short in these months goes first'],
 ];
 
 export const EnginePolicySettings: React.FC = () => (
@@ -147,6 +148,10 @@ const PolicyEditor: React.FC = () => {
                 <Input id={`ep-${k}`} inputMode="numeric" value={String(draft[k] ?? '')} onChange={(e) => set(k, e.target.value === '' ? 0 : Number(e.target.value.replace(/\D/g, '')))} />
               </Field>
             ))}
+            <div className="sm:col-span-2 lg:col-span-3">
+              <Toggle checked={draft.fair_across_months !== false} onChange={(v) => set('fair_across_months', v)} label="Fair across months"
+                description="A student the new engine could not give every class goes first next month. Priority only, never an extra class." />
+            </div>
             <Field label="Make-up classes" htmlFor="ep-makeup">
               <Select id="ep-makeup" value={draft.makeup_policy || 'within_month'} onChange={(e) => set('makeup_policy', e.target.value)}>
                 <option value="within_month">Within the same month</option>

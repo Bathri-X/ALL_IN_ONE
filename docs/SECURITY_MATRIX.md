@@ -111,7 +111,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/people/search` | — | ✓ | ✓ | ✓ | Person picker: students or coaches by name / Clevermate ID (no contacts, fees or records) |
 | `GET` | `/api/planning/capacity` | — | — | ✓ | ✓ | Capacity: demand vs supply per level / weekday / start, "No coach available", the gap kinds, coach flags (read-only) |
 | `POST` | `/api/planning/hiring` | — | — | ✓ | ✓ | Hiring advice: virtual coaches until another one adds nothing → a queued engine task (Admins / Super Admins) |
-| `GET` | `/api/planning/tasks/:id` | — | — | ✓ | ✓ | A what-if / hiring task: queued, running, completed (with the answer) or failed |
+| `POST` | `/api/planning/horizon` | — | — | ✓ | ✓ | The next 2–3 months planned together (fair across months) → a queued engine task (Admins / Super Admins; nothing saved) |
+| `GET` | `/api/planning/tasks/:id` | — | — | ✓ | ✓ | A what-if / hiring / months-ahead task: queued, running, completed (with the answer) or failed |
 | `POST` | `/api/planning/whatif` | — | — | ✓ | ✓ | What-if: one lever → a queued engine task with the KPI change (Admins / Super Admins; nothing applied) |
 | `GET` | `/api/recent-changes` | — | — | ✓ | ✓ | Recent changes (MKCA feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused |
 | `GET` | `/api/records` | — | — | 🔒 records | 🔒 records | Tournament & achievement records (optionally one student) |

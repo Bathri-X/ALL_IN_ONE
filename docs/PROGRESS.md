@@ -2,6 +2,33 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H9 upgrade 3 (rolling 2–3 month horizon, fairness across months) · 2026-11-25 · **horizon shipped; fairness off by default**
+
+> Plan: 07 §6 item 3 — a rolling 2–3 month horizon with fairness across months (a student shorted this month goes first next month); ship only
+> if KPIs improve and hard-rule breaks stay at zero. Model: Opus 5.5 · high. Made-up academies only.
+
+**What it does** — Schedule → Capacity → **Months ahead** (2 or 3 months): the new engine builds this month and the next ones one after the other,
+in memory, and shows per month the classes placed of those needed and who is short, then who would be short in more than one month (with the
+classes they miss each month) and how many engine-placed students would get a different time next month. Nothing is saved or published; a
+published month replays as it is. Settings → Engine rules gains **Fair across months** and **look back … months** (1–3).
+
+**Result** — the carry (classes a student was short in the last months break ties at the same share of their classes; capped so it never costs
+a class) did not give a clean gain on three made-up academies: fewer students short twice in two of them, but more students with no class at
+all in a month in both of those (the third did not change), and the effect came from which of the engine's two answers won, not from the carry. By 07 §6 it is therefore
+**off by default** (no build changes); the horizon ships. Details: `scheduler/bench/RESULTS.md` → "H9 upgrade 3".
+
+**Files** — engine `app/engine_v2/horizon.py` (new), `app/engine_v2/solver/cpsat.py` (`class_weights(owed)`), `solver/model.py`, `solver/place.py`,
+`app/engine/scheduler.py` (owed per month, in-run shortfall), `app/engine_v2/prefs/models.py` (`fair_across_months`, `fair_months_back`),
+`app/engine_v2/api.py` (`POST /api/v2/planning/horizon`, task `v2_horizon`), `bench/horizon_h9.py` (new); web `server/routes/planning.ts`
+(`POST /api/planning/horizon`), `src/features/schedule/CapacityPanel.tsx` (Months ahead), `src/features/settings/EnginePolicySettings.tsx`,
+`scripts/security-offline.ts` (`/api/planning/*` must be staff). Tests: `scheduler/tests/test_h9_horizon.py` (new, 5).
+
+**Tests** — scheduler 473 passed, 1 skipped (new: `test_h9_horizon.py`, 5); web lint (tsc) 0 errors; build OK; offline security 43 passed, unit 48 passed, DB 232 passed; SECURITY_MATRIX 195 routes.
+
+**What you need to do** — nothing until hosting is back; then deploy engine then web (no migration) and open Schedule → Capacity → Months ahead.
+
+**Next:** `Group H: do phase H9 upgrade 4` (demand forecast + proactive hiring from Clevermate's history of joins per level and time), Opus 5.5 · high.
+
 ## Group H — phase H9 upgrade 2 (re-optimise placed students within the churn budget) · 2026-11-25 · **shipped** (1 migration + deploy)
 
 > Plan: 07 §6 item 2 — re-optimise existing students within a churn budget (merge small batches, move people to their first choice), every

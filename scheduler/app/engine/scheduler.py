@@ -385,7 +385,8 @@ def _run_engine(
     reschedule_student_ids: Optional[Iterable[str]] = None,
     engine: str = "v1",
     collector: Optional[Dict[str, Any]] = None,
-    v2_time_limit: float = 10.0
+    v2_time_limit: float = 10.0,
+    owed: Optional[Dict[str, int]] = None
 ) -> ScheduleResult:
     """engine: 'v1' (today's placer) or 'v2' (Group H, H3: the CP-SAT solver places the same students in the same
     months; everything else — replay, recurring routines, tournaments, accountability — is shared). collector receives
@@ -483,6 +484,8 @@ def _run_engine(
     running = existing
     state = None
     placement: Dict[str, Dict[str, Any]] = {}
+    run_short: Dict[str, Dict[str, int]] = {}      # H9 upgrade 3: what each month of this run could not give (v2)
+    v2_policy = None
     for m_dates in month_runs:
         m_quotas = {sid: len(recurring_dates(patterns[sid].keys(), m_dates)) for sid in quotas}
         m_place = list(to_place)
@@ -501,8 +504,22 @@ def _run_engine(
             m_allowed[sid] = {d.strftime("%Y-%m-%d") for d in m_dates}
         if engine == "v2":
             from app.engine_v2.solver.place import solve_new_students
+            from app.engine_v2 import horizon as HZ
+            mk = month_key(m_dates[0]) if m_dates else ""
+            if v2_policy is None:
+                from app.engine_v2.api import load_policy
+                v2_policy = load_policy()
+            # fairness across months: the classes a student was short in the last months put them first (priority only)
+            if owed is not None and not run_short:
+                m_owed = dict(owed)
+            else:
+                m_owed = HZ.owed_for(mk, v2_policy, run_short) if mk and clevermate else {}
             state, m_placement, v2_info = solve_new_students(m_place, coaches, m_dates, config, running, derived, m_quotas, m_allowed,
-                                                             time_limit=v2_time_limit)
+                                                             time_limit=v2_time_limit, policy=v2_policy, owed=m_owed)
+            v2_info["month"] = mk
+            v2_info["owed"] = {"students": sum(1 for v in m_owed.values() if v > 0), "classes": sum(m_owed.values())}
+            if mk:
+                run_short[mk] = HZ.shortfall_of([v2_info])
             if collector is not None:
                 collector.setdefault("v2", []).append(v2_info)
         else:
@@ -617,7 +634,8 @@ def run_scheduler(
     schedule_id: Optional[str] = None,
     reschedule_student_ids: Optional[Iterable[str]] = None,
     engine: str = "v1",
-    collector: Optional[Dict[str, Any]] = None
+    collector: Optional[Dict[str, Any]] = None,
+    owed: Optional[Dict[str, int]] = None
 ) -> ScheduleResult:
     """
     Main entry point for Clevermate scheduler. engine 'v1' (default) or 'v2' (Group H: the solver places new students).
@@ -648,7 +666,7 @@ def run_scheduler(
         )
 
     res = _run_engine(students, coaches, start_date, end_date, config, schedule_id, True, reschedule_student_ids,
-                      engine=engine, collector=collector)
+                      engine=engine, collector=collector, owed=owed)
 
     violations = validate_schedule_integrity(students, coaches, res, config)
     if violations:

@@ -28,6 +28,17 @@ interface Capacity {
 interface Kpi { classes_needed: number; classes_placed: number; students_fully_placed: number; students: number }
 interface WhatIf { words: string; text: string; before: Kpi; after: Kpi; change: { classes_placed: number; students_fully_placed: number }; seconds: number }
 interface Hiring { before: Kpi; after: Kpi; advice: { coach: string; levels: string[]; text: string; classes_added: number; students_helped: number }[]; stopped: string; seconds: number }
+interface HorizonMonth {
+  month: string; protected: boolean; students: number; classes_needed: number; classes_placed: number; placed_pct: number | null;
+  students_short: number; classes_short: number; students_with_0: number; hard_rule_findings: number; carried_in: { students: number; classes: number };
+}
+interface Horizon {
+  months: string[]; fair_across_months: boolean; months_back: number; per_month: HorizonMonth[];
+  fairness: { students_short_twice_or_more: number; worst_total_short: number; students_short_any_month: number; classes_short_total: number;
+    repeat: { student_id: string; student_name: string; short_by_month: number[] }[] };
+  routine_changes: { count: number; students: { student_id: string; student_name: string; weekdays: string[] }[] };
+  hard_rule_findings: number; seconds: number; note: string;
+}
 
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const GAP_WORDS: Record<string, { title: string; hint: string }> = {
@@ -72,6 +83,45 @@ const KpiLine: React.FC<{ before: Kpi; after: Kpi }> = ({ before, after }) => (
   </div>
 );
 
+const HorizonResult: React.FC<{ h: Horizon }> = ({ h }) => (
+  <div className="mt-3 space-y-3">
+    {!h.fair_across_months && <Alert tone="warning">Fair across months is off (Settings → Engine rules): each month was planned on its own.</Alert>}
+    {h.hard_rule_findings > 0 && <Alert tone="danger">{h.hard_rule_findings} rule finding(s) in the months ahead. Check the builds before publishing.</Alert>}
+    <div className="grid gap-2 sm:grid-cols-3">
+      {h.per_month.map((r) => (
+        <div key={r.month} className="rounded-md bg-surface-muted p-2 text-sm space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <strong>{monthLabel(r.month)}</strong>
+            {r.protected && <Badge tone="neutral">Published</Badge>}
+          </div>
+          <div>{r.classes_placed} of {r.classes_needed} classes{r.placed_pct !== null ? ` (${r.placed_pct}%)` : ''}</div>
+          <div className="text-fg-muted">{r.students_short === 0 ? 'Every student gets every class' : `${r.students_short} student(s) short by ${r.classes_short} class(es)`}</div>
+          {r.carried_in.students > 0 && <div className="text-xs text-fg-muted">{r.carried_in.students} student(s) left short before went first</div>}
+        </div>
+      ))}
+    </div>
+    <p className="text-sm">
+      {h.fairness.students_short_twice_or_more === 0
+        ? 'Nobody is short in more than one of these months.'
+        : `${h.fairness.students_short_twice_or_more} student(s) would be short in more than one month (most: ${h.fairness.worst_total_short} classes in all). More coach hours at their times is the fix (see What if … and Hiring advice).`}
+    </p>
+    {h.fairness.repeat.length > 0 && (
+      <ul className="text-sm space-y-1">
+        {h.fairness.repeat.map((r) => (
+          <li key={r.student_id} className="flex flex-wrap justify-between gap-2 border-b border-border pb-1">
+            <span className="break-words">{r.student_name}</span>
+            <span className="text-fg-muted">{r.short_by_month.map((n, i) => `${monthLabel(h.months[i]).split(' ')[0]}: ${n ? `−${n}` : '✓'}`).join(' · ')}</span>
+          </li>
+        ))}
+      </ul>
+    )}
+    {h.routine_changes.count > 0 && (
+      <p className="text-xs text-fg-muted">{h.routine_changes.count} student(s) placed by the engine would get a different time or coach next month on some weekday. Once a time is booked it stays (Q87), so this shows only before booking.</p>
+    )}
+    <p className="text-xs text-fg-muted">{h.note} Worked out in {h.seconds} s.</p>
+  </div>
+);
+
 export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
   const [data, setData] = useState<Capacity | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +131,8 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
   const [lever, setLever] = useState<Record<string, any>>({ type: 'open_hours', weekday: 'Friday', window: '18:00-20:00', cap: 4, levels: [] });
   const whatIf = useTask<WhatIf>();
   const hiring = useTask<Hiring>();
+  const ahead = useTask<Horizon>();
+  const [aheadMonths, setAheadMonths] = useState(3);
   const [showAll, setShowAll] = useState(false);
 
   const load = async () => {
@@ -228,6 +280,22 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
             <p className="text-xs text-fg-muted">Stopped: {hiring.state.result.stopped}.</p>
           </div>
         )}
+      </Card>
+
+      <Card>
+        <CardHeader title="Months ahead" subtitle="This month and the next ones planned together by the new engine. A student left short one month goes first the next. Nothing is saved or published." />
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Months" htmlFor="cap-ahead">
+            <Select id="cap-ahead" value={String(aheadMonths)} onChange={(e) => setAheadMonths(Number(e.target.value))}>
+              <option value="2">2 months</option>
+              <option value="3">3 months</option>
+            </Select>
+          </Field>
+          <Button icon={<RefreshCw className="w-4 h-4" />} loading={ahead.state.status === 'running'} onClick={() => ahead.run('/api/planning/horizon', { month, months: aheadMonths })}>Plan ahead</Button>
+          {ahead.state.status === 'running' && <span className="text-xs text-fg-muted">Building {aheadMonths} months, one after the other…</span>}
+        </div>
+        {ahead.state.status === 'error' && <Alert tone="danger" className="mt-2">{ahead.state.error}</Alert>}
+        {ahead.state.status === 'done' && ahead.state.result && <HorizonResult h={ahead.state.result} />}
       </Card>
     </div>
   );
