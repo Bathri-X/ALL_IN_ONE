@@ -168,6 +168,14 @@ export const enginePrefsRoutes: RouteDef[] = [
   },
   {
     method: 'GET',
+    path: '/api/engine/switchover',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Engine v2 switch-over check (H8): per compared month v1 vs v2 with every difference explained, the integrity check, the verdict (Q67: two months)',
+    handler: async () => ok({ success: true, ...(await engineGet<any>('/api/v2/switchover', 'load the switch-over check')) }),
+  },
+  {
+    method: 'GET',
     path: '/api/engine/shadow',
     auth: 'staff',
     page: 'settings',

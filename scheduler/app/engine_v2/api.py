@@ -418,3 +418,17 @@ def hiring_api(req: HiringRequest):
     task = engine_queue.enqueue_task("v2_hiring", {"month": req.month, "max_coaches": max(1, min(int(req.max_coaches), 5))})
     return {"task": task.to_dict()}
 
+
+# ─── Switch-over check (Group H, H8) ───
+# GET /api/v2/switchover?months=YYYY-MM,YYYY-MM   per month v1 vs v2 (KPIs, every difference explained, v2's integrity check)
+#                                                 and the verdict (Q67: the latest two compared months pass). Read-only.
+@router.get("/api/v2/switchover")
+def switchover_api(months: Optional[str] = None):
+    from app.engine_v2.switchover import readiness
+    picked = [x.strip() for x in (months or "").split(",") if x.strip()]
+    for x in picked:
+        _month_ok(x)
+    if len(picked) > 12:
+        raise HTTPException(status_code=400, detail="At most 12 months.")
+    return readiness(picked or None)
+

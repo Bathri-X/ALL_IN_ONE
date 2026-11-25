@@ -30,6 +30,7 @@ export const EnginePolicySettings: React.FC = () => (
   <div className="space-y-4">
     <PolicyEditor />
     {ENGINE_V2_SHADOW && <CompareEngines />}
+    {ENGINE_V2_SHADOW && <SwitchoverCheck />}
     <InferPrefs />
     <RuleBook />
   </div>
@@ -385,6 +386,44 @@ const CompareEngines: React.FC = () => {
       <ConfirmDialog open={confirmApply} danger={false} title={`Apply the new engine's plan to ${monthLabel(month)}?`} confirmLabel="Apply" busy={busy}
         message={<ul className="list-disc ml-5 space-y-1"><li>The month (a draft, not published) is built again with the new engine; it is saved only if the result is exactly the plan shown here.</li><li>If anything changed since this comparison, nothing is saved: compare again.</li><li>It writes the same records as a v1 build. Build again with v1 any time. A published month is never rebuilt.</li></ul>}
         onClose={() => setConfirmApply(false)} onConfirm={apply} />
+    </Card>
+  );
+};
+
+/** H8: the switch-over check — per compared month v1 vs v2, every difference explained, v2's integrity check, the verdict. */
+const SwitchoverCheck: React.FC = () => {
+  const [data, setData] = useState<any | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = () => { setError(null); apiFetch<any>('/api/engine/switchover').then(setData).catch((e) => setError(e.message)); };
+  useEffect(() => { load(); }, []);
+  const cols: [string, string][] = [['classes_placed', 'Classes placed'], ['students_with_0', 'Students with no class'], ['students_fully_placed', 'Students with every class'],
+    ['first_choice_pct', 'First-choice times %'], ['one_student_group_squad_classes', 'One-student Group / Squad classes'], ['hard_rule_findings', 'Hard-rule findings'], ['seconds', 'Run time (s)']];
+  return (
+    <Card>
+      <CardHeader title="Switch-over check" subtitle="Two built months compared side by side (Q67). When both pass, switch Engine version to v2 above; v1 stays one click away."
+        action={<Button size="sm" variant="ghost" onClick={load}>Refresh</Button>} />
+      {error && <Alert tone="danger">{error}</Alert>}
+      {!data && !error && <Spinner label="Reading the comparisons…" />}
+      {data && (
+        <div className="space-y-3">
+          <Alert tone={data.ready ? 'success' : 'warning'}>{data.verdict} <span className="block text-xs mt-1">Engine version now: {data.engine_version}.</span></Alert>
+          {(data.months || []).map((m: any) => (
+            <div key={m.month} className="rounded-md border border-border p-2 space-y-2">
+              <div className="flex flex-wrap items-center gap-2"><strong className="text-sm">{monthLabel(m.month)}</strong>
+                <Badge tone={m.passes ? 'success' : 'warning'}>{m.passes ? 'Passes' : 'Does not pass yet'}</Badge>
+                <span className="text-xs text-fg-muted">compared {String(m.compared_at || '').replace('T', ' ').slice(0, 16)}</span></div>
+              <div className="overflow-x-auto"><table className="w-full text-sm min-w-[22rem]">
+                <thead><tr className="text-left text-xs text-fg-muted"><th className="p-1">Number</th><th className="p-1">Today's engine (v1)</th><th className="p-1">Engine v2</th></tr></thead>
+                <tbody className="divide-y divide-border">{cols.map(([k, label]) => <tr key={k}><td className="p-1">{label}</td><td className="p-1 tabular-nums">{m.v1?.[k] ?? '—'}</td><td className="p-1 tabular-nums">{m.v2?.[k] ?? '—'}</td></tr>)}</tbody>
+              </table></div>
+              <p className="text-xs text-fg-muted">Integrity check of v2's build: {m.integrity_v2 ? (m.integrity_v2.clean ? 'clean (rule book, one class a day, class sizes, coaches, month counts)'
+                : `${m.integrity_v2.rule_book_breaks} rule-book breaks, ${m.integrity_v2.two_classes_a_day} two-a-day, ${m.integrity_v2.over_capacity} over size, ${m.integrity_v2.coach_double_booked} coach double-booked`) : 'not checked (compared before the switch-over check: compare again)'}</p>
+              <ul className="list-disc pl-5 text-sm space-y-0.5">{(m.explained || []).map((w: string, i: number) => <li key={i} className="break-words">{w}</li>)}</ul>
+              {!m.passes && <p className="text-xs text-danger-700">Missing: {(m.failed || []).join(', ')}</p>}
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 };

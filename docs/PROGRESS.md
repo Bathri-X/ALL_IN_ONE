@@ -2,6 +2,52 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H8 (switch-over check) · 2026-11-25 · **built** (deploy only: no migration) · Group H H0–H8 complete
+
+> Plan: `docs/features/07_engine_v2.md` §5 H8 · numbers: **`scheduler/bench/RESULTS.md` → "H8"** · Model: Opus 5.5 · high (owner: "high is
+> enough"). Owner: hosting stays off while building — everything is proven on made-up data and the offline suites. H7 pushed (`b092670`).
+
+**What it does**
+1. Every **Compare v1 and v2** now also checks both builds independently: the rule book on every student in every class, plus two classes
+   a day, a class over its size, a coach in two classes at once, a student over their month's count.
+2. Settings → Engine rules → **Switch-over check**: per compared month, today's engine against Engine v2 (classes placed, students with no
+   class, students with every class, first-choice times, one-student classes, hard-rule findings, run time), every difference explained in
+   words, and the verdict. **Ready** when the latest two compared months (Q67) both pass six checks: at least as many classes, no more
+   students with nothing, zero hard-rule findings, integrity clean, deterministic, no build error.
+3. The switch is yours: Engine version → v2 (Settings PIN, audited); v1 stays one click away.
+
+**Numbers** (made-up academies, March + April) — **ready on both**. 200 students: v2 places 2,400 / 2,400 (v1 2,373 and 2,372), every
+student complete (v1: 192 / 193), 100 and 18 fewer one-student classes, 5–13 s against 58–68 s. 500 students (too few coaches): v2 places
+16–17 more classes and leaves 6–8 students with no class instead of 38, in 18–19 s against 177 s. v2's builds: zero rule-book breaks;
+v1's: 72–265, all "a regular class on a Sunday" (Q78), left as they are until the switch.
+
+**Files** — engine: `app/engine_v2/switchover.py` (new), `app/engine_v2/shadow.py` (integrity per build), `app/engine_v2/api.py`
+(`GET /api/v2/switchover`), `bench/switchover_h8.py` (new). Web: `server/routes/enginePrefs.ts` (`GET /api/engine/switchover`, Settings PIN),
+`src/features/settings/EnginePolicySettings.tsx` (the card). Tests: `scheduler/tests/test_h8_switchover.py` (new, 4). Docs: this section,
+RESULTS.md H8, 07 §5 H8, FEATURE_MAP I1 / I9, DECISIONS (2), DEPLOYMENT, SECURITY_MATRIX, ENGINE_V2_PROMPT log.
+
+**Tests** — scheduler pytest **463 passed + 1 skipped** (was 459 + 1; +4) · `npm run lint` ✅ · `npm run build` ✅ · `npm run test:offline`: security 43 / 43, unit 48 / 48, database 231 / 231 · SECURITY_MATRIX 192 routes · **not run**: the live security suite and `check:integrity` (hosting off, owner's choice).
+
+**What is left** (nothing else in the plans is unbuilt; every FEATURE_MAP row is ✅ except I1, which only waits for a measurement on Render)
+1. **Needs hosting back on (Render + Netlify + the live Supabase project)**: apply 4 migrations (`20261207` proposals, `20261208` waiting
+   lists, `20261209` events, `20261210` clash cards — or say "run the migration"); deploy engine then web; the live security suite,
+   `npm run check:integrity`, a browser pass of the screens built since H3 (Compare / Switch-over, Waiting lists, Changes, Reschedule,
+   Action Center board, Capacity) at desktop and phone width; time Break / Student left / Convert on Render (estimate ~3 s, target 3 s);
+   CMG1001's 3 planned classes.
+2. **The switch to Engine v2 on the real academy**: build two months on the hosted app, Compare v1 and v2, read the Switch-over check,
+   then switch (yours).
+3. **Small optional job**: batch the Break / Left / Convert writes into one transaction (only if Render shows > 3 s).
+4. **H9 "Beyond MKCA"** (07 §6), one upgrade at a time, each only with your OK: backup-coach robustness · re-optimise existing students
+   within the churn budget · a 2–3 month horizon · demand forecast · learning from history · parent self-service links (Q70: only after
+   your yes and a security review) · a persistent incremental solver · "smallest change" explanations · coach fairness limits · a
+   simulation sandbox · a KPI regression gate.
+5. **Waiting on you, not on code**: final UI / branding (Q12: logo, colours, fonts — tokens are ready); multi-branch (on hold); the older
+   questions in `OPEN_QUESTIONS.md` built on their default (e.g. Q3 over quota, Q5 mid-month joiners, Q7 PIN length, Q9 e-mail provider,
+   Q10 fees, Q29–Q34) — confirm or change any of them.
+
+**Next:** when hosting is back, "run the migration" and deploy; otherwise `Group H: do phase H9 upgrade 1` (Opus 5.5 · high) when you want
+the first beyond-MKCA upgrade.
+
 ## Group H — phase H7 (capacity, "No coach available", hiring, what-if, final speed) · 2026-11-25 · **waiting for the owner** (deploy only: no migration)
 
 > Plan: `docs/features/07_engine_v2.md` §5 H7 · numbers + every §2 target + the v1 vs v2 KPI history: **`scheduler/bench/RESULTS.md` → "H7"** ·

@@ -420,6 +420,19 @@ first-choice times, one-student classes, hard-rule breaks, run time), every diff
 (`npm run check:integrity`) clean on v2's proposals. The owner switches Settings → Engine version to v2; v1 stays one
 click away.
 
+**Built 2026-11-25** (report: `docs/PROGRESS.md` "Group H — phase H8"; numbers: `scheduler/bench/RESULTS.md` "H8").
+- `engine_v2/switchover.py`: `integrity_of()` — an independent check of a build (the rule book on every student in every
+  class with one rule context, plus two classes a day, a class over its size, a coach in two classes at once, a student over
+  their month's count), stored with every comparison for v1 and v2; `readiness()` — per compared month the KPIs side by side,
+  every difference in words, six checks for v2 (at least as many classes placed, no more students with no class, zero
+  hard-rule findings, integrity clean, deterministic, built without error) and the verdict: ready when the latest two
+  compared months pass (Q67). `GET /api/v2/switchover`; web `GET /api/engine/switchover` (Settings PIN); Settings → Engine
+  rules → **Switch-over check**.
+- The web's `npm run check:integrity` (published months against the engine) still runs on the hosted app; the engine-side
+  check above covers v2's proposals before any switch.
+- **The switch itself is the owner's**: Settings → Engine rules → Engine version → v2 (behind the Settings PIN, audited);
+  v1 stays one click away. On the real academy this needs two built months compared on the hosted app.
+
 ---
 
 ## 6. Beyond MKCA (H9), one at a time with the owner's OK between each

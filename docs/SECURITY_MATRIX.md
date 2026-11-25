@@ -82,6 +82,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/engine/shadow/apply/:taskId` | — | — | 🔒 settings | 🔒 settings | Progress / result of applying an Engine v2 plan (records and audits the build once) |
 | `POST` | `/api/engine/shadow/run` | — | — | 🔒 settings | 🔒 settings | Compare v1 and v2 for a month now (a queued, read-only engine task; poll GET /api/engine/shadow?task=...) |
 | `GET` | `/api/engine/shadow/runs/:runId` | — | — | 🔒 settings | 🔒 settings | One comparison with the Engine v2 proposal: KPIs before / after, who gets a different schedule and why, alternatives, WhatsApp texts |
+| `GET` | `/api/engine/switchover` | — | — | 🔒 settings | 🔒 settings | Engine v2 switch-over check (H8): per compared month v1 vs v2 with every difference explained, the integrity check, the verdict (Q67: two months) |
 | `GET` | `/api/fees/grid` | — | — | 🔒 fees | 🔒 fees | Fee table January–December for a year |
 | `GET` | `/api/fees/history` | — | — | 🔒 fees | 🔒 fees | A student's fee plans and payments |
 | `POST` | `/api/fees/payments` | — | — | 🔒 fees | 🔒 fees | Mark a month paid (or add an instalment) |

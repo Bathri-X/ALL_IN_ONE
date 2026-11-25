@@ -576,3 +576,24 @@ queued tasks that apply nothing · the in-memory check gives the full check's ve
 
 ### Progress log
 - 2026-11-25 · H7 · capacity read 0.45 s / 1.4 s; fix check 2.9 → 0.26 s; builds 200 in 2.9 s, 1,000 in 22.5 s.
+
+## H8 — switch-over check · 2026-11-25
+
+`python -m bench.switchover_h8 --students 200` (and 500), made-up academies (owner: never the live data), 30 coaches, clock on 20 Feb
+2030; March and April each compared ("Compare v1 and v2": both engines build the month from the same data), then the report.
+
+| Month | Classes placed v1 → v2 | No class v1 → v2 | Every class v1 → v2 | One-student G / S v1 → v2 | Rule-book breaks v1 / v2 | Time v1 → v2 |
+|---|---|---|---|---|---|---|
+| 200 · Mar | 2,373 → **2,400** / 2,400 | 0 → 0 | 192 → **200** | 415 → **315** | 103 / **0** | 58.4 → **13.0 s** |
+| 200 · Apr | 2,372 → **2,400** | 0 → 0 | 193 → **200** | 376 → **358** | 72 / **0** | 68.3 → **5.3 s** |
+| 500 · Mar (too few coaches) | 5,109 → **5,125** / 6,000 | 38 → **6** | 391 → 315 | 509 → **197** | 265 / **0** | 177 → **19.2 s** |
+| 500 · Apr | 5,109 → **5,126** | 38 → **8** | 389 → 328 | 447 → **173** | 186 / **0** | 177 → **17.7 s** |
+
+**Verdict on both academies: ready** (both months pass all six checks). Every v1 rule-book break is the same rule — a regular class on
+a Sunday (owner Q78: the engine plans only tournaments then); v1 is left as it is until the switch. At 500 students (deliberately short
+of coaches) v2 gives fewer students *every* class but far fewer students *no* class: the next seat goes to whoever is furthest behind.
+That is the intended trade-off (H3), shown and explained, not a blocking check.
+
+### Tests (`tests/test_h8_switchover.py`, 4)
+both builds checked and clean · the integrity check finds two-a-day, oversize, a coach in two classes and rule breaks · two months that
+pass make v2 ready, one month is not enough (Q67), every difference explained · a month where v2 does worse blocks the switch.
