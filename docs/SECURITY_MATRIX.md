@@ -201,3 +201,5 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/waiting-lists/:id/status` | — | — | ✓ | ✓ | Waiting-list entry: cancel, the parent said no (declined) or withdraw the offer (back to waiting); its preview is discarded |
 | `GET` | `/api/waiting-lists/board` | — | — | ✓ | ✓ | The month's auto-offers (first in line, a seat is free) and golden-hour swaps within the churn budget (read-only) |
 | `POST` | `/api/waiting-lists/prepare` | — | — | ✓ | ✓ | Send an offer / prepare a swap: the engine checks every change (a change set preview); the entry becomes "offered" (audited) |
+| `GET` | `/api/waiting-lists/reoptimise` | — | — | ✓ | ✓ | Better places for students already placed (merge a one-student class, the 1st-choice time), within the churn budget (read-only) |
+| `POST` | `/api/waiting-lists/reoptimise/prepare` | — | — | ✓ | ✓ | Prepare a better place: the engine checks every change (a change set preview of kind reoptimise; apply / undo through the change-set routes) |

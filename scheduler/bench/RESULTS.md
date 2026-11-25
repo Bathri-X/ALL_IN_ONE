@@ -617,3 +617,19 @@ teaching at that time in the same answer — no change either: in these months i
 classes at that hour, that leave most classes without cover, and the solver's cover check does not model a cover coach's day.
 07 §6 ships an upgrade only when the KPIs improve, so the cost stays **off** (`no_backup` = 0, `ENGINE_V2_NO_BACKUP_COST` to try it);
 the KPI stays. A second attempt would count the cover coach's classes that day against their limit inside the solver.
+
+## H9 upgrade 2 — re-optimise placed students within the churn budget · 2026-11-25 · **shipped**
+
+`python -m bench.reoptimise_h9 --students 200 --coaches 20 --short 1` (and 500 / 30), made-up academies: March built by v2 and installed,
+then the better places within the default budget (3 a month, Q69) applied through apply-many (each also passed its dry run).
+
+| | 200 students | 500 students |
+|---|---|---|
+| Proposals within the budget (3 a month) | 3 merges, 0.34 s | 3 merges, 0.49 s |
+| One-student Group / Squad class dates, before → after | 267 → **254** | 198 → **185** |
+| Classes in the month (coach hours freed) | 1,145 → **1,136** | 1,993 → 1,984 (3 merges × 3 dates) |
+| Rule breaks | 0 (every op accepted by apply-many) | 0 |
+| With a budget of 20 (information) | 8 merges | (after the 3 above) 1 more |
+
+No 1st-choice moves here: the made-up students have no confirmed 1st-choice time; the tests cover that kind. The budget keeps the
+gain small by design (Q69: at most 3 moves a month, each student once in 3 months, every move approved).

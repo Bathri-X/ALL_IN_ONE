@@ -2,6 +2,32 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H9 upgrade 2 (re-optimise placed students within the churn budget) · 2026-11-25 · **shipped** (1 migration + deploy)
+
+> Plan: 07 §6 item 2 — re-optimise existing students within a churn budget (merge small batches, move people to their first choice), every
+> move approved (Q69). Model: Opus 5.5 · high. Made-up academies only.
+
+**What it does** — Schedule → **Waiting lists** → **Better places for students already placed**: (1) **Into a group** — a student alone in a
+Group / Squad class every week joins another class of their level at a time they can come; the empty class closes and the coach's hour is
+free; (2) **1st-choice time** — a seat is free at the student's confirmed 1st-choice time. Each shows why and the parent's text; **Prepare
+the move** (the engine checks every change) → **Parent agreed — move** → Undo. Never past the churn budget (3 a month counting moves
+waiting for an OK, each student once in 3 months), checked again in the database under a lock. The next months keep the move (Q87).
+
+**Numbers** (made-up months) — within the budget 3 merges a month: one-student class dates 267 → 254 (200 students), 198 → 185 (500); 9 coach
+hours freed; zero rule breaks; proposals in 0.3–0.5 s. Details: `scheduler/bench/RESULTS.md` → "H9 upgrade 2".
+
+**Files** — engine `app/engine_v2/reoptimise.py` (new), `app/engine_v2/api.py` (`POST /api/v2/reoptimise/board`), `bench/reoptimise_h9.py` (new);
+web migration `supabase/migrations/20261211000000_engine_v2_reoptimise.sql` (new: kind `reoptimise`), `server/core/changeSets.ts`,
+`server/routes/waitingLists.ts` (2 routes), `src/features/schedule/WaitingLists.tsx`. Tests: `scheduler/tests/test_h9_reoptimise.py` (new, 4),
+`web/scripts/db/reoptimise.test.ts` (new, 1).
+
+**Tests** — scheduler 468 passed, 1 skipped (new: `test_h9_reoptimise.py`, 4); web lint (tsc) 0 errors; build OK; offline security 43 passed, unit 48 passed, DB 232 passed (new: `reoptimise.test.ts`); SECURITY_MATRIX 194 routes.
+
+**What you need to do** — when hosting is back: apply the migrations (now 5: `20261207`–`20261211`), deploy engine then web, click Schedule →
+Waiting lists → Better places.
+
+**Next:** `Group H: do phase H9 upgrade 3` (a rolling 2–3 month horizon with fairness across months), Opus 5.5 · high.
+
 ## Group H — phase H9 upgrade 1 (backup-coach robustness) · 2026-11-25 · **measured, not shipped**
 
 > Plan: 07 §6 item 1 — "a cost for every class with no free qualified substitute"; ship only if KPIs improve and rule breaks stay at zero.

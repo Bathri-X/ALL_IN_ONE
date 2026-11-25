@@ -113,6 +113,7 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
   return (
     <div className="space-y-4">
       <AddEntry onAdded={load} />
+      <BetterPlaces month={month} />
       {offered.length > 0 && (
         <Card>
           <CardHeader title="Waiting for the parent's answer" subtitle="The offer or swap is checked and held as a preview; nothing is booked yet." />
@@ -215,6 +216,67 @@ export const WaitingLists: React.FC<{ month: string }> = ({ month }) => {
         </div>
       </Card>
     </div>
+  );
+};
+
+/**
+ * H9 upgrade 2: better places for students already placed — a one-student class merged into a group, or the student's
+ * confirmed 1st-choice time — within the churn budget (Q69). Prepare (the engine checks every change) → Apply → Undo.
+ */
+interface Better { id: string; kind: 'merge' | 'first_time'; student_name: string; weekday: string; summary: string; why: string[]; messages: string[]; changes: string[] }
+const BetterPlaces: React.FC<{ month: string }> = ({ month }) => {
+  const [data, setData] = useState<{ proposals: Better[]; budget: Board['budget']; more: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [ready, setReady] = useState<Record<string, string>>({});
+  const load = useCallback(async () => {
+    setError(null);
+    try { setData(await apiFetch(`/api/waiting-lists/reoptimise?month=${month}`)); } catch (e: any) { setError(e.message); }
+  }, [month]);
+  useEffect(() => { setData(null); void load(); }, [load]);
+  const prepare = async (p: Better) => {
+    setBusy(p.id);
+    try {
+      const r = await apiFetch<{ change_set_id: string }>('/api/waiting-lists/reoptimise/prepare', { method: 'POST', body: { month, id: p.id } });
+      setReady((x) => ({ ...x, [p.id]: r.change_set_id }));
+    } catch (e: any) { toast.show(e.message, { tone: 'danger' }); } finally { setBusy(null); }
+  };
+  const apply = async (p: Better) => {
+    const id = ready[p.id];
+    setBusy(p.id);
+    try {
+      await changeSets.apply(id);
+      toast.show(`Moved: ${p.summary}`, { tone: 'success', onUndo: () => changeSets.undo(id, 'Undo a better place').then(load) });
+      setReady((x) => { const n = { ...x }; delete n[p.id]; return n; });
+      await load();
+    } catch (e: any) { toast.show(e.message, { tone: 'danger' }); } finally { setBusy(null); }
+  };
+  return (
+    <Card>
+      <CardHeader title="Better places for students already placed"
+        subtitle={data?.budget ? `Within the churn budget: ${data.budget.left} of ${data.budget.per_month} moves left this month; a student is moved at most once in ${data.budget.months_per_student} months. Every move needs your OK; the next months keep it.` : 'Within the churn budget; every move needs your OK.'}
+        action={<Button size="sm" variant="ghost" icon={<RefreshCw className="w-4 h-4" />} onClick={load}>Refresh</Button>} />
+      {error && <Alert tone="danger">{error}</Alert>}
+      {!data && !error && <Spinner label="Looking for better places…" />}
+      {data && !data.proposals.length && <EmptyState title="Nothing to improve" message={data.budget?.stopped ? `The churn budget for the month is used up.` : 'No one-student class can be merged and nobody is waiting for their 1st-choice time with a seat free.'} />}
+      {data && data.proposals.length > 0 && (
+        <ul className="divide-y divide-border">
+          {data.proposals.map((p) => (
+            <li key={p.id} className="py-3 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2"><Badge tone={p.kind === 'merge' ? 'primary' : 'success'}>{p.kind === 'merge' ? 'Into a group' : '1st-choice time'}</Badge>
+                <span className="text-sm font-medium break-words">{p.summary}</span></div>
+              {p.why.map((w, i) => <p key={i} className="text-sm text-fg-muted break-words">{w}</p>)}
+              {p.messages.map((m, i) => <CopyText key={i} label="Text for the parent" text={m} />)}
+              <div className="flex flex-wrap gap-2">
+                {!ready[p.id] ? <Button size="sm" loading={busy === p.id} onClick={() => prepare(p)}>Prepare the move</Button>
+                  : <Button size="sm" variant="primary" icon={<Check className="w-4 h-4" />} loading={busy === p.id} onClick={() => apply(p)}>Parent agreed — move</Button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && data.more > 0 && <p className="text-xs text-fg-muted mt-2">{data.more} more student{data.more === 1 ? '' : 's'} could move once the budget allows.</p>}
+    </Card>
   );
 };
 

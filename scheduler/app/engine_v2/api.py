@@ -432,3 +432,15 @@ def switchover_api(months: Optional[str] = None):
         raise HTTPException(status_code=400, detail="At most 12 months.")
     return readiness(picked or None)
 
+
+# ─── Re-optimise existing students within the churn budget (Group H, H9 upgrade 2) ───
+@router.post("/api/v2/reoptimise/board")
+@read_only_request
+def reoptimise_board_api(req: WaitingBoardRequest):
+    from app.engine_v2.reoptimise import proposals
+    _month_ok(req.month)
+    if req.pending_count < 0 or req.pending_count > 100 or len(req.pending_students) > 200:
+        raise HTTPException(status_code=400, detail="Too many pending moves.")
+    _m().ensure_active_data(max_age_s=5.0)
+    return proposals(req.month, pending_students=req.pending_students, pending_count=req.pending_count)
+

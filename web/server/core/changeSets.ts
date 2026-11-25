@@ -15,10 +15,12 @@ import { schedulerFetch } from './scheduler';
 import { parseClock } from '../lib/sessions';
 
 export type ChangeSetKind = 'absence_reschedule' | 'holiday' | 'holiday_compensation' | 'tournament' | 'grand_tournament' | 'bulk' | 'student_change'
-  | 'waiting_offer' | 'golden_swap' | 'event_repair' | 'class_reschedule';
+  | 'waiting_offer' | 'golden_swap' | 'event_repair' | 'class_reschedule' | 'reoptimise';
 
 /** Group H, H4: an offer to the first student on a waiting list, or a golden-hour swap (moves an existing student). */
-export const WAITING_KINDS = new Set<string>(['waiting_offer', 'golden_swap']);
+export const WAITING_KINDS = new Set<string>(['waiting_offer', 'golden_swap', 'reoptimise']);
+/** Kinds that move a student already placed: the churn budget (Q69) is checked before and again under a lock. */
+export const CHURN_KINDS = new Set<string>(['golden_swap', 'reoptimise']);
 /** Group H, H5: an event's repair (Schedule → Changes) or a whole-class Reschedule (Day Planner). */
 export const EVENT_KINDS = new Set<string>(['event_repair', 'class_reschedule']);
 
@@ -131,7 +133,7 @@ export async function applyChangeSet(actor: Actor, id: string, resync: (months: 
   if (cs.status !== 'preview') throw new HttpError(409, `This change was already ${cs.status}.`, 'conflict');
   const plan = cs.plan || {};
   const ops: EngineOp[] = plan.ops || [];
-  if (cs.kind === 'golden_swap') {
+  if (CHURN_KINDS.has(cs.kind)) {
     // Q69 before anything is saved (checked again under a lock when it is recorded)
     await rpc('engine_churn_check', { p_moves: plan.moves || [] });
   }

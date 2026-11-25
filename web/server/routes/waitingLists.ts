@@ -33,7 +33,7 @@ const uuid = (v: unknown) => {
 
 /** Swaps already waiting for an OK in the month: they count against the churn budget and their students are not moved twice. */
 async function pendingSwaps(month: string) {
-  const { data, error } = await getAdmin().from('change_sets').select('id, plan').eq('kind', 'golden_swap').eq('status', 'preview')
+  const { data, error } = await getAdmin().from('change_sets').select('id, plan').in('kind', ['golden_swap', 'reoptimise']).eq('status', 'preview')
     .contains('months', [month]).limit(100);
   if (error) throw new HttpError(500, 'Could not load the pending swaps.');
   const codes = new Set<string>();
@@ -142,6 +142,49 @@ export const waitingListRoutes: RouteDef[] = [
         throw e;
       }
       return ok({ success: true, change_set_id: csId, title, proposal: view(p) });
+    },
+  },
+  // ───────────── H9 upgrade 2: better places for students already placed (within the churn budget, Q69) ─────────────
+  {
+    method: 'GET',
+    path: '/api/waiting-lists/reoptimise',
+    auth: 'staff',
+    summary: 'Better places for students already placed (merge a one-student class, the 1st-choice time), within the churn budget (read-only)',
+    handler: async (ctx) => {
+      const month = monthOf(ctx.query.get('month'));
+      const pending = await pendingSwaps(month);
+      const b = await enginePost<any>('/api/v2/reoptimise/board', { month, pending_students: pending.codes, pending_count: pending.count }, ctx.actor,
+        'look for better places', 60_000);
+      return ok({ success: true, month, budget: b.budget || null, more: b.more || 0,
+                  proposals: (b.proposals || []).map((p: any) => ({ id: p.proposal_id, kind: p.kind, student_name: p.student_name, weekday: p.weekday,
+                    from: p.from, to: p.to, dates: p.dates || [], summary: p.summary, why: p.why || [], messages: (p.messages || []).map((m: any) => m.text),
+                    changes: (p.ops || []).map((o: any) => o.label).filter(Boolean).slice(0, 20) })) });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/waiting-lists/reoptimise/prepare',
+    auth: 'staff',
+    summary: 'Prepare a better place: the engine checks every change (a change set preview of kind reoptimise; apply / undo through the change-set routes)',
+    handler: async (ctx) => {
+      const month = monthOf(ctx.body?.month);
+      const pid = String(ctx.body?.id || '');
+      if (!/^REO_[0-9A-F]{12}$/.test(pid)) throw new HttpError(400, 'Choose a proposal.');
+      const pending = await pendingSwaps(month);
+      const b = await enginePost<any>('/api/v2/reoptimise/board', { month, pending_students: pending.codes, pending_count: pending.count }, ctx.actor,
+        'look for better places', 60_000);
+      const p = (b.proposals || []).find((x: any) => x.proposal_id === pid);
+      if (!p) throw new HttpError(409, 'The schedule or the budget changed since you looked: refresh and look again. Nothing was changed.', 'stale');
+      const who = await identity();
+      const moves = (p.students_moved || []).map((code: string) => {
+        const id = who.idByCode(code);
+        if (!id) throw new HttpError(409, 'That student is no longer in Clevermate. Refresh.', 'stale');
+        return { student_id: id, month };
+      });
+      const title = String(p.summary || 'Better place').slice(0, 300);
+      const csId = await previewChangeSet(ctx.actor, 'reoptimise', title, [month], { proposal_id: pid },
+        { ops: p.ops || [], moves, moved_codes: p.students_moved || [], messages: p.messages || [], why: p.why || [] });
+      return ok({ success: true, change_set_id: csId, title });
     },
   },
 ];
