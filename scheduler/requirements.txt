@@ -1,5 +1,5 @@
 fastapi>=0.100.0
-starlette>=0.46  # GZipMiddleware leaves text/event-stream (live updates) uncompressed
+starlette>=1.10.0  # GZipMiddleware leaves text/event-stream (live updates) uncompressed
 uvicorn>=0.54.0
 pandas>=2.0.0
 openpyxl>=3.1.5
