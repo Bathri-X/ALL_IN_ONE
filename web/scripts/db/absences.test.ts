@@ -155,6 +155,8 @@ test('holiday: cancels sessions, opens holiday cases (quota stays 12), closure r
   ];
   const month3 = day(3).slice(0, 7);
   await publish(month3, hs);
+  // In the last days of a month the holiday falls in the next one, which has no quota yet
+  if (month3 !== MONTH) for (const s of [s2, s3, other]) await rpc('set_monthly_quota', [admin, s, month3, 12]);
   const cs = await rpc('change_set_create', [admin, 'holiday', 'Festival', `{${month3}}`, '{}', '{}', null]);
   const holiday = {
     name: 'Festival', dates: [day(3)], scope: 'academy', coach_ids: [],
