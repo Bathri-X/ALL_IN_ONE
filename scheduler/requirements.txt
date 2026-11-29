@@ -8,7 +8,7 @@ python-multipart>=0.0.34
 pytest>=7.0.0
 aiofiles>=23.0.0
 psycopg[binary]>=3.2
-httpx>=0.27.0  # FastAPI / Starlette TestClient (tests)
+httpx>=0.29.0  # FastAPI / Starlette TestClient (tests)
 # Group H, H3: Engine v2 (CP-SAT solver; wheels for the Dockerfile's Python 3.12 checked) and property tests
 ortools==9.15.6755
 hypothesis==6.170.17
