@@ -1,6 +1,7 @@
 import copy
 import os
 import sys
+import time
 import pytest
 
 # No background plan computation in tests (it would run threads against the test databases)
@@ -49,6 +50,39 @@ def _reset_postgres_between_tests():
             if role:
                 c.execute(f'set role "{role}"')
     yield
+
+
+def _wait_for_engine_queue(timeout_s=120.0):
+    """Waits until the background engine worker has nothing queued or running."""
+    module = sys.modules.get("app.engine.engine_queue")
+    if module is None:
+        return
+    tasks = module.engine_queue._task_queue
+    deadline = time.monotonic() + timeout_s
+    while tasks.unfinished_tasks and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not tasks.unfinished_tasks, "a background engine task was still running after the test"
+
+
+@pytest.fixture(autouse=True)
+def isolate_engine_globals():
+    """
+    A test may leave a background task running (the what-if, hiring and months-ahead endpoints queue one), and that
+    task can activate its academy's Clevermate config after the test's own fixtures have put the old one back. A later
+    test whose database has no saved config would keep it. So: wait for the worker, then restore the MKCA default.
+    """
+    from app.engine.suggestion_engine import ENGINE_SETTINGS
+    settings = copy.deepcopy(ENGINE_SETTINGS)
+    yield
+    _wait_for_engine_queue()
+    main = sys.modules.get("app.main")
+    if main is not None and main.CURRENT_CONFIG.profile == "clevermate":
+        from app import clevermate_config
+        from app.config import DEFAULT_CONFIG
+        main.set_current_config(DEFAULT_CONFIG)
+        clevermate_config._CACHE["key"] = None  # the next Clevermate test builds its settings again
+        ENGINE_SETTINGS.clear()
+        ENGINE_SETTINGS.update(settings)
 
 
 def _saved_config_row():
