@@ -117,6 +117,10 @@ def test_priority_matrix_move_rank():
 ])
 def test_absolute_schedule_loads_correct_month(month_key, min_classes, min_students):
     """Verify selecting Sep, Oct, Nov, Dec 2026 loads their actual persisted schedule."""
+    # The past month (September) is seeded only once October's absolute schedule exists, so load October first
+    # (an earlier test did this by chance on SQLite; the Postgres reset empties the baselines before every test)
+    from app.engine.rule_engine import ABSOLUTE_SCHEDULE_MONTH
+    assert client.get(f"/api/effective-schedule/{ABSOLUTE_SCHEDULE_MONTH}").status_code == 200
     res = client.get(f"/api/effective-schedule/{month_key}")
     assert res.status_code == 200
     data = res.json()

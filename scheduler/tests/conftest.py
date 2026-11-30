@@ -30,6 +30,7 @@ truncate scheduler.schedules, scheduler.batches, scheduler.active_metadata, sche
          scheduler.exception_records, scheduler.assignments_layer, scheduler.deleted_records,
          scheduler.activity_log, scheduler.historical_coaches, scheduler.coach_rules restart identity;
 delete from scheduler.student_prefs;
+delete from scheduler.engine_shadow_runs;
 delete from public.class_session_students;
 delete from public.students;
 -- This throw-away database runs MKCA's academy (the "mkca_legacy" profile); Clevermate tests set their own config.
@@ -49,6 +50,23 @@ def _reset_postgres_between_tests():
             c.execute(_PG_RESET_SQL)
             if role:
                 c.execute(f'set role "{role}"')
+        # The tests fill the waiting list and moves through waiting.sqlite_add_waiting / sqlite_add_move (a side file).
+        # In Postgres mode the engine reads scheduler.engine_waiting_list / engine_moves instead (written by the web
+        # server), so here it reads the side file. A context, not a `monkeypatch` parameter: that parameter would
+        # change the fixture order of every test.
+        from app.engine_v2 import waiting as W
+
+        def _side_rows(sql, args=()):
+            conn = W._sqlite()
+            try:
+                return list(conn.execute(sql, args).fetchall())
+            finally:
+                conn.close()
+
+        with pytest.MonkeyPatch.context() as only_postgres:
+            only_postgres.setattr(W, "_rows", _side_rows)
+            yield
+        return
     yield
 
 

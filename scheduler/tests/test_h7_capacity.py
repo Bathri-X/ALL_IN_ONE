@@ -139,9 +139,10 @@ def _both(api, monkeypatch, ops):
     """The verdict of the fast (in-memory) check and of the full per-op check, on the same ops (dry run)."""
     from app.routers import clevermate as C
     fast = apply(api, ops, dry=True)
-    monkeypatch.setattr(C, "_fast_eligible", lambda ops: False)
-    slow = apply(api, ops, dry=True)
-    monkeypatch.undo()
+    # Only the fast-check switch is undone here: monkeypatch.undo() would also drop the test's clock and database
+    with monkeypatch.context() as only_here:
+        only_here.setattr(C, "_fast_eligible", lambda ops: False)
+        slow = apply(api, ops, dry=True)
     return fast, slow
 
 
@@ -167,6 +168,13 @@ def test_the_fast_check_agrees_with_the_full_check(h5, monkeypatch):
         "already in": [join("S1"), join("Q7")],
         "past": [{**join("Q8"), "class_id": tue["class_id"]}, opened("Q9", d="2030-02-20")],
     }
+    # Each case must be refused for its own reason (an earlier version passed because every op was refused as "no
+    # longer in the schedule" once the test's clock and database had been dropped)
+    reasons = {
+        "full": "the most allowed is", "two a day": "One class a day", "coach busy (same start)": "already has a class on",
+        "coach busy (overlapping start)": "already teaches at", "not qualified": "is not listed for",
+        "already in": "is already in this class", "past": "has passed",
+    }
     for name, ops in cases.items():
         fast, slow = _both(h5, monkeypatch, ops)
         assert (fast.status_code == 200) == (slow.status_code == 200), (name, fast.text, slow.text)
@@ -174,6 +182,7 @@ def test_the_fast_check_agrees_with_the_full_check(h5, monkeypatch):
             assert fast.status_code == 200
         else:
             assert fast.status_code in (400, 409) and "Nothing was saved" in fast.json()["detail"], (name, fast.text)
+            assert reasons[name] in fast.json()["detail"], (name, fast.text)
 
 
 def test_the_fast_check_is_used_for_add_only_batches_and_saves_like_the_full_check(h5, monkeypatch):
