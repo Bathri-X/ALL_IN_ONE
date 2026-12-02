@@ -13,6 +13,8 @@
  *                                        virtual-coach advice → a queued engine task; read-only, nobody is hired
  *   POST /api/planning/smallest-change   H9 upgrade 8: for one short student, the one changes that would place them, smallest
  *                                        first, each tried by the engine (read-only; a few seconds, answered at once)
+ *   POST /api/planning/sandbox           H9 upgrade 10: the month built twice (as now / with 1–5 changes) and compared → a queued
+ *                                        engine task; read-only, nothing saved or published
  *   GET  /api/planning/tasks/:id         the task's state and answer
  * Admins and Super Admins only (owner Q71): staff routes; coaches are refused here and never reach the engine. No contact
  * or fee data.
@@ -27,7 +29,7 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 const WINDOW = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
 const TASK = /^TASK_[0-9A-F]{8}$/;
 const STUDENT_CODE = /^[A-Za-z0-9_-]{1,40}$/;       // the engine's Student ID (as the Capacity gaps list it)
-const PLANNING_TASKS = new Set(['v2_whatif', 'v2_hiring', 'v2_horizon', 'v2_forecast']);
+const PLANNING_TASKS = new Set(['v2_whatif', 'v2_hiring', 'v2_horizon', 'v2_forecast', 'v2_sandbox']);
 
 const month = (v: unknown) => {
   const m = String(v || '');
@@ -67,6 +69,29 @@ function lever(body: any): Record<string, unknown> {
     default:
       throw new HttpError(400, 'Choose a lever.');
   }
+}
+
+/** A sandbox change: a what-if lever (not the golden-hour release: the build reads the saved policy), a coach away all month,
+ *  or a coach's limits (H9 9). Only the fields each may carry, checked. */
+function sandboxChange(body: any): Record<string, unknown> {
+  const t = String(body?.type || '');
+  const coach = String(body?.coach || '').trim().toUpperCase().slice(0, 40);
+  if (t === 'coach_away') {
+    if (!coach) throw new HttpError(400, 'Choose the coach who is away.');
+    return { type: t, coach };
+  }
+  if (t === 'coach_limits') {
+    const lim = (v: unknown, hi: number, what: string) => {
+      if (v === null || v === undefined || v === '') return null;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1 || n > hi) throw new HttpError(400, `${what}: 1–${hi}, or empty for no limit.`);
+      return n;
+    };
+    if (!coach) throw new HttpError(400, 'Choose the coach.');
+    return { type: t, coach, in_a_row: lim(body?.in_a_row, 12, 'Most classes in a row'), per_week: lim(body?.per_week, 60, 'Most classes a week') };
+  }
+  if (t === 'release_golden') throw new HttpError(400, "The golden-hour release can't be tried in the sandbox: use What if … instead.");
+  return lever(body);
 }
 
 export const planningRoutes: RouteDef[] = [
@@ -123,6 +148,19 @@ export const planningRoutes: RouteDef[] = [
       const n = Number(ctx.body?.months ?? 3);
       if (!Number.isInteger(n) || n < 1 || n > 3) throw new HttpError(400, 'Forecast 1 to 3 months.');
       const r = await enginePost<any>('/api/v2/planning/forecast', { month: month(ctx.body?.month), months: n }, ctx.actor, 'start the demand forecast');
+      return ok({ success: true, task_id: r.task?.task_id });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/planning/sandbox',
+    auth: 'staff',
+    summary: 'H9 upgrade 10: the month built twice in memory — as now and with 1–5 changes — and compared → a queued engine task (Admins / Super Admins; nothing saved)',
+    handler: async (ctx) => {
+      const list = Array.isArray(ctx.body?.changes) ? ctx.body.changes : [];
+      if (!list.length || list.length > 5) throw new HttpError(400, 'Try 1 to 5 changes at a time.');
+      const r = await enginePost<any>('/api/v2/planning/sandbox', { month: month(ctx.body?.month), changes: list.map(sandboxChange) }, ctx.actor,
+        'start the sandbox', 45_000);
       return ok({ success: true, task_id: r.task?.task_id });
     },
   },

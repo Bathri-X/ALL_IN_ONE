@@ -476,6 +476,10 @@ For each: benchmark before / after on the data copy; ship only if KPIs improve a
    they bind. The fair-share (golden / weekend) and idle-hour costs changed nothing in a month build: built, off by default
    (RESULTS.md "H9 upgrade 9").
 10. **Simulation sandbox**: copy next month, try changes, compare KPIs, publish only when better.
+   *Built 2026-12-02:* Schedule → Capacity → **Sandbox** (`engine_v2/sandbox.py`, `POST /api/v2/planning/sandbox`, queued task
+   `v2_sandbox`): up to 5 changes (the what-if levers, a coach away all month, a coach's limits) tried together; the month built twice
+   in memory and compared with a verdict and the real changes to make. Its prediction equalled the real build after the changes on every
+   number (200 and 500 students). A published month is refused; publishing stays Schedule → Month plans (RESULTS.md "H9 upgrade 10").
 11. **KPI regression gate**: a test fails the build if quality drops below the last accepted benchmark.
 
 (Multi-branch is deliberately not in this list.)

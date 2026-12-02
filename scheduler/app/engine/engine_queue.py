@@ -86,8 +86,12 @@ class EngineQueueManager:
         with self._lock:
             # Reconcile duplicate pending tasks of same type and month
             month = payload.get("month", "2026-10")
+            # H9 upgrade 10: a task that names its scope (what-if, hiring, months ahead, sandbox …) is merged only into a queued
+            # task of the SAME scope — two different questions about one month each get their own answer
+            scope = payload.get("scope")
             for t in self._tasks.values():
-                if t.status == "queued" and t.task_type == task_type and t.payload.get("month") == month:
+                if t.status == "queued" and t.task_type == task_type and t.payload.get("month") == month \
+                        and t.payload.get("scope") == scope:
                     # Update payload of existing queued task rather than duplicating
                     t.payload.update(payload)
                     logger.info(f"Reconciled existing queued task {t.task_id} for month {month}")

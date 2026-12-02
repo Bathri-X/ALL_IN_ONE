@@ -2,6 +2,35 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H9 upgrade 10 (simulation sandbox) + migrations applied + commit · 2026-12-02 · **shipped — waiting for the owner** (push + deploy)
+
+> Owner 2026-12-02: "run the migrations, commit and push to both repositories, next is H9 upgrade 10". Model: Opus 5.5 · high.
+
+**Migrations applied** to the live project: `20261217000000` (learning views) and `20261218000000` (coach weekly limit); checked after
+(the engine reads the views, browsers nothing; the coaches view returns all 30 coaches, 29 with the new field — the 30th comes from the
+engine's own coach rules table, which has no such field). **Committed** `0b4f973` (upgrades 5, 7, 8, 9 and the Group J pass).
+**Not pushed**: `.claude/settings.json` blocks `git push` for Claude (the owner's own rule); the commands are in the hand-over.
+
+**Upgrade 10 — what it does** — Schedule → Capacity → **Sandbox** (Admins / Super Admins): line up to 5 changes (from What if … with
+"Add to the sandbox", or a coach away all month / a coach's limits), press **Compare**: the month is planned twice in memory — as now and
+with the changes — and the numbers are shown side by side with a verdict (better / worse / same / mixed) and the real changes to make.
+Nothing is saved or published; a published month is refused.
+
+**Verified** (RESULTS.md "H9 upgrade 10"): after making the same changes for real, the real build equalled the sandbox's prediction on every
+number (200 and 500 students); a change that changes nothing gives identical builds. 30–90 s a comparison (a queued task). Also fixed: the
+engine queue merged two different questions about one month (a what-if could get another's answer); it now merges only the same question.
+
+**Files** — engine `app/engine_v2/sandbox.py` (new), `app/engine_v2/capacity.py` (`apply_to`, the levers on copies; same behaviour),
+`app/engine_v2/api.py` (`POST /api/v2/planning/sandbox`, task `v2_sandbox`), `app/engine/engine_queue.py` (merge by scope),
+`bench/sandbox_h9.py` (new); web `server/routes/planning.ts` (`POST /api/planning/sandbox`, staff, every change checked),
+`src/features/schedule/CapacityPanel.tsx` (Sandbox card, "Add to the sandbox"). Tests: `scheduler/tests/test_h9_sandbox.py` (new, 4).
+
+**Tests** — scheduler SQLite **524 passed, 1 skipped**; Postgres mode **525 passed** · web lint ✅ · build ✅ · offline security 43 / 43 · unit 68 / 68 · database 252 / 252 · SECURITY_MATRIX 212 routes. Not run: the live security suite, `check:integrity`, a browser check.
+
+**What you need to do** — push (commands in the hand-over), deploy the engine and the web app. No migration.
+
+**Next:** `Group H: do phase H9 upgrade 11` (KPI regression gate — the last H9 upgrade), Opus 5.5 · high.
+
 ## Group H — phase H9 upgrade 9 (coach fairness and burnout limits) · 2026-12-02 · **limits shipped — waiting for the owner** (1 migration + deploy)
 
 > Plan: 07 §6 item 9 — golden hours and weekends spread fairly, compact days, classes in a row, weekly hours. Model: Opus 5.5 · high.

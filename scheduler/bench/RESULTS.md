@@ -839,3 +839,22 @@ not reach. By 07 §6 they are **off by default** (`ENGINE_V2_GOLDEN_SHARE_COST`,
 = 0). Compact days already hold without them (0–8 idle hours a month).
 
 ### Tests (`tests/test_h9_coach_load.py`, 3; `web/scripts/db/coachLimits.test.ts`, 2)
+## H9 upgrade 10 — simulation sandbox · 2026-12-02 · **shipped (deploy only)**
+
+`python -m bench.sandbox_h9 --students N --coaches C` — a made-up academy, March 2030 not built, the clock on 25 Feb. (1) A change that
+changes nothing: the two builds must be identical. (2) Two changes together — the busiest coach at most 2 classes in a row and 10 a
+week, the next coach away all month — tried in the sandbox, then made FOR REAL (the limits saved, the coach deactivated) and the month
+built for real. One run each, this PC.
+
+| | 200 students, 10 coaches | 500 students, 20 coaches |
+|---|---|---|
+| No change: verdict / builds identical | same / yes | same / yes |
+| Two changes: verdict | worse (classes 1,844 → 1,691) | worse (classes 4,506 → 4,386) |
+| Sandbox "with the changes" vs the real build after the changes | **identical on every number** | **identical on every number** |
+| Hard-rule findings (both builds) | 0 | 0 |
+| Seconds (two builds) | 83–92 | 32–35 |
+
+The verdict's rule: a hard-rule finding, fewer classes or more students with no class is "worse"; better on some numbers and worse on
+none is "better"; nothing changed is "same"; else "mixed".
+
+### Tests (`tests/test_h9_sandbox.py`, 4)

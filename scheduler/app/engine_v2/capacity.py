@@ -63,12 +63,18 @@ def _academy_window(config: Any, weekday: str) -> Optional[str]:
 
 
 def apply_lever(ctx: E.Ctx, lever: Dict[str, Any]) -> E.Ctx:
-    kind = lever.get("type")
-    if kind not in LEVERS:
-        raise ValueError(f"lever type must be one of {', '.join(LEVERS)}")
     config = ctx.config.model_copy(deep=True)
     policy = ctx.board.policy.model_copy(deep=True) if hasattr(ctx.board.policy, "model_copy") else copy.deepcopy(ctx.board.policy)
     coaches = list(ctx.coach_models)
+    apply_to(config, coaches, policy, lever)
+    return _variant(ctx, config=config, coaches=coaches, policy=policy)
+
+
+def apply_to(config: Any, coaches: List[Any], policy: Any, lever: Dict[str, Any]) -> None:
+    """One lever, in place, on COPIES of the config, the coach list and the policy (what-if, hiring and the sandbox)."""
+    kind = lever.get("type")
+    if kind not in LEVERS:
+        raise ValueError(f"lever type must be one of {', '.join(LEVERS)}")
     if kind in ("open_hours", "raise_cap"):
         coach = canonical_coach_name(lever.get("coach"))
         if not coach:
@@ -98,7 +104,6 @@ def apply_lever(ctx: E.Ctx, lever: Dict[str, Any]) -> E.Ctx:
         if not levels:
             raise ValueError("Choose the levels the new coach would teach.")
         add_virtual_coach(config, coaches, lever.get("name") or "NEW COACH", levels, lever.get("daily_cap") or 4, lever.get("windows"))
-    return _variant(ctx, config=config, coaches=coaches, policy=policy)
 
 
 def add_virtual_coach(config: Any, coaches: List[Any], name: str, levels: List[str], daily_cap: int = 4,

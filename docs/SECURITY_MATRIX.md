@@ -125,6 +125,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/planning/forecast` | — | — | ✓ | ✓ | Demand forecast + proactive hiring: the next 1–3 months with the expected new students → a queued engine task (Admins / Super Admins; nothing saved) |
 | `POST` | `/api/planning/hiring` | — | — | ✓ | ✓ | Hiring advice: virtual coaches until another one adds nothing → a queued engine task (Admins / Super Admins) |
 | `POST` | `/api/planning/horizon` | — | — | ✓ | ✓ | The next 2–3 months planned together (fair across months) → a queued engine task (Admins / Super Admins; nothing saved) |
+| `POST` | `/api/planning/sandbox` | — | — | ✓ | ✓ | H9 upgrade 10: the month built twice in memory — as now and with 1–5 changes — and compared → a queued engine task (Admins / Super Admins; nothing saved) |
 | `POST` | `/api/planning/smallest-change` | — | — | ✓ | ✓ | H9 upgrade 8: the one changes that would place a student who is short of classes, smallest first, each tried by the engine (read-only) |
 | `GET` | `/api/planning/tasks/:id` | — | — | ✓ | ✓ | A what-if / hiring / months-ahead / forecast task: queued, running, completed (with the answer) or failed |
 | `POST` | `/api/planning/whatif` | — | — | ✓ | ✓ | What-if: one lever → a queued engine task with the KPI change (Admins / Super Admins; nothing applied) |

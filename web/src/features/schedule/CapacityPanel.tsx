@@ -144,6 +144,56 @@ const HorizonResult: React.FC<{ h: Horizon }> = ({ h }) => (
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+interface SandboxResult {
+  published: boolean; verdict: 'better' | 'worse' | 'same' | 'mixed' | null; text: string; seconds?: number; note?: string;
+  kpis?: { key: string; label: string; now: number | null; with_changes: number | null; better: boolean | null }[];
+  to_do_for_real?: string[];
+}
+
+/** One sandbox change in words (H9 upgrade 10). */
+function changeWords(c: Record<string, any>): string {
+  switch (c.type) {
+    case 'open_hours': return `${c.coach || 'A coach'} works ${String(c.weekday || '').slice(0, 3)} ${c.window}`;
+    case 'raise_cap': return `${c.coach || 'A coach'} takes up to ${c.cap} classes on ${c.weekday}s`;
+    case 'level_apart': return 'Allow one level apart when nothing else fits';
+    case 'add_coach': return `A new coach for ${(c.levels || []).join(', ') || '(choose the levels)'}`;
+    case 'coach_away': return `${c.coach} is away all month`;
+    case 'coach_limits': return `${c.coach}: most ${c.in_a_row ?? 'any number of'} in a row, ${c.per_week ?? 'any number'} a week`;
+    default: return String(c.type);
+  }
+}
+
+const SandboxView: React.FC<{ r: SandboxResult }> = ({ r }) => {
+  if (r.published) return <Alert tone="info" className="mt-3">{r.text}</Alert>;
+  const tone = r.verdict === 'better' ? 'success' : r.verdict === 'worse' ? 'danger' : r.verdict === 'mixed' ? 'warning' : 'info';
+  return (
+    <div className="mt-3 space-y-3">
+      <Alert tone={tone}><strong className="capitalize">{r.verdict}.</strong> {r.text}</Alert>
+      <div className="overflow-x-auto -mx-1">
+        <table className="w-full text-sm min-w-[20rem]">
+          <thead><tr className="text-left text-xs text-fg-muted"><th className="p-1.5">Number</th><th className="p-1.5 text-right">As now</th><th className="p-1.5 text-right">With the changes</th></tr></thead>
+          <tbody className="divide-y divide-border">
+            {(r.kpis || []).map((k) => (
+              <tr key={k.key}>
+                <td className="p-1.5">{k.label}</td>
+                <td className="p-1.5 text-right tabular-nums">{k.now ?? '—'}</td>
+                <td className={cx('p-1.5 text-right tabular-nums', k.better === true && 'text-success-700 font-semibold', k.better === false && 'text-danger-700 font-semibold')}>{k.with_changes ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {(r.to_do_for_real || []).length > 0 && (
+        <div className="text-sm">
+          <p className="font-medium">To make these changes for real:</p>
+          <ul className="list-disc pl-5 text-fg-muted">{r.to_do_for_real!.map((t, i) => <li key={i} className="break-words">{t}</li>)}</ul>
+        </div>
+      )}
+      <p className="text-xs text-fg-muted">{r.note} Worked out in {r.seconds} s.</p>
+    </div>
+  );
+};
+
 interface Smallest {
   needed: number; placed_now: number; text: string; tried: number; seconds: number;
   changes: { kind: string; text: string; ask: string; size_words: string; needs_ok: boolean; classes_after: number; every_class: boolean }[];
@@ -272,6 +322,9 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
   const [aheadMonths, setAheadMonths] = useState(3);
   const forecast = useTask<Forecast>(300);
   const [forecastMonths, setForecastMonths] = useState(3);
+  const [sandbox, setSandbox] = useState<Record<string, any>[]>([]);
+  const [extra, setExtra] = useState<Record<string, any>>({ type: 'coach_away', coach: '', in_a_row: '', per_week: '' });
+  const sb = useTask<SandboxResult>(300);
   const [showAll, setShowAll] = useState(false);
 
   const load = async () => {
@@ -396,6 +449,7 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button variant="primary" icon={<Lightbulb className="w-4 h-4" />} loading={whatIf.state.status === 'running'} onClick={() => whatIf.run('/api/planning/whatif', { month, lever })}>Try it</Button>
+          <Button disabled={lever.type === 'release_golden' || sandbox.length >= 5} onClick={() => setSandbox([...sandbox, { ...lever }])}>Add to the sandbox</Button>
           {whatIf.state.status === 'running' && <span className="text-xs text-fg-muted">The engine is planning the month again…</span>}
         </div>
         {whatIf.state.status === 'error' && <Alert tone="danger" className="mt-2">{whatIf.state.error}</Alert>}
@@ -453,6 +507,51 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
         </div>
         {forecast.state.status === 'error' && <Alert tone="danger" className="mt-2">{forecast.state.error}</Alert>}
         {forecast.state.status === 'done' && forecast.state.result && <ForecastResult f={forecast.state.result} />}
+      </Card>
+
+      <Card>
+        <CardHeader title="Sandbox" subtitle="Try up to 5 changes together: the month is planned twice (as now and with the changes) and compared. Nothing is saved or published — make the changes for real only if it is better, then build the month." />
+        {sandbox.length === 0 ? (
+          <p className="text-sm text-fg-muted">Add changes with “Add to the sandbox” in What if …, or below.</p>
+        ) : (
+          <ol className="list-decimal pl-5 text-sm space-y-1">
+            {sandbox.map((c, i) => (
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-words">{changeWords(c)}</span>
+                <Button size="sm" variant="ghost" onClick={() => setSandbox(sandbox.filter((_, j) => j !== i))}>Remove</Button>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="mt-3 grid gap-3 sm:grid-cols-4 items-end">
+          <Field label="Also try">
+            <Select value={extra.type} onChange={(e) => setExtra({ ...extra, type: e.target.value })}>
+              <option value="coach_away">A coach is away all month</option>
+              <option value="coach_limits">A coach's limits</option>
+            </Select>
+          </Field>
+          <Field label="Coach">
+            <Select value={extra.coach} onChange={(e) => setExtra({ ...extra, coach: e.target.value })}>
+              <option value="">Choose the coach</option>
+              {coaches.map((c) => <option key={c.engine_key} value={c.engine_key}>{c.full_name || c.engine_key}</option>)}
+            </Select>
+          </Field>
+          {extra.type === 'coach_limits' && (
+            <>
+              <Field label="Most in a row"><Input inputMode="numeric" value={extra.in_a_row} placeholder="No limit" onChange={(e) => setExtra({ ...extra, in_a_row: e.target.value.replace(/\D/g, '').slice(0, 2) })} /></Field>
+              <Field label="Most a week"><Input inputMode="numeric" value={extra.per_week} placeholder="No limit" onChange={(e) => setExtra({ ...extra, per_week: e.target.value.replace(/\D/g, '').slice(0, 2) })} /></Field>
+            </>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button disabled={!extra.coach || sandbox.length >= 5} onClick={() => setSandbox([...sandbox, extra.type === 'coach_away' ? { type: 'coach_away', coach: extra.coach }
+            : { type: 'coach_limits', coach: extra.coach, in_a_row: extra.in_a_row ? Number(extra.in_a_row) : null, per_week: extra.per_week ? Number(extra.per_week) : null }])}>Add</Button>
+          <Button variant="primary" icon={<RefreshCw className="w-4 h-4" />} disabled={!sandbox.length} loading={sb.state.status === 'running'}
+            onClick={() => sb.run('/api/planning/sandbox', { month, changes: sandbox })}>Compare</Button>
+          {sb.state.status === 'running' && <span className="text-xs text-fg-muted">Planning the month twice; this can take a few minutes…</span>}
+        </div>
+        {sb.state.status === 'error' && <Alert tone="danger" className="mt-2">{sb.state.error}</Alert>}
+        {sb.state.status === 'done' && sb.state.result && <SandboxView r={sb.state.result} />}
       </Card>
     </div>
   );

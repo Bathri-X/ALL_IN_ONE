@@ -192,6 +192,8 @@ def register_tasks() -> None:
     _horizon_tasks()
     from app.engine_v2.forecast import register_tasks as _forecast_tasks
     _forecast_tasks()
+    from app.engine_v2.sandbox import register_tasks as _sandbox_tasks
+    _sandbox_tasks()
 
 
 # ─── Golden hour, waiting lists, swaps (Group H, H4) ───
@@ -440,6 +442,37 @@ def horizon_api(req: HorizonRequest):
     _month_ok(req.month)
     n = max(2, min(int(req.months or 3), 3))
     task = engine_queue.enqueue_task("v2_horizon", {"month": req.month, "months": n, "scope": f"horizon:{req.month}:{n}"})
+    return {"task": task.to_dict()}
+
+
+# ─── Simulation sandbox (Group H, H9 upgrade 10) ───
+# POST /api/v2/planning/sandbox   {month, changes: [1-5]} -> every change checked at once (unknown coach, bad value: 400), then a
+#                                 queued task: the month built twice in memory (as now / with the changes) and compared; read-only
+class SandboxRequest(BaseModel):
+    month: str
+    changes: List[Dict[str, Any]]
+
+
+@router.post("/api/v2/planning/sandbox")
+@read_only_request
+def sandbox_api(req: SandboxRequest):
+    from app.engine.engine_queue import engine_queue
+    from app.engine_v2.sandbox import MAX_CHANGES, apply_change
+    from app.models.coach import CoachModel
+    _month_ok(req.month)
+    if not req.changes or len(req.changes) > MAX_CHANGES:
+        raise HTTPException(status_code=400, detail=f"Try 1 to {MAX_CHANGES} changes at a time.")
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    records = list(m.ACTIVE_DATA.get("coaches", []))
+    cfg, coaches = m.CURRENT_CONFIG.model_copy(deep=True), [CoachModel(**c) for c in records]
+    try:
+        for ch in req.changes:
+            apply_change(cfg, coaches, records, dict(ch))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    task = engine_queue.enqueue_task("v2_sandbox", {"month": req.month, "changes": req.changes,
+                                                     "scope": "sandbox:" + req.month + ":" + __import__("json").dumps(req.changes, sort_keys=True, default=str)})
     return {"task": task.to_dict()}
 
 
