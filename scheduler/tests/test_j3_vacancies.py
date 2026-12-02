@@ -91,6 +91,45 @@ def test_the_board_follows_every_change_at_once(h5):
     assert v and v["open_seats"] == 0 and v["open_seats_some_dates"] == 2 and [d["free"] for d in v["dates"]] == [0, 1, 2, 2]
 
 
+def test_the_board_is_kept_only_while_nothing_changes(h5, monkeypatch):
+    """Speed pass 2026-12-02: a second read with nothing saved in between is not worked out again; any saved change, the
+    engine policy included (held golden seats), and SCHEDULER_READ_CACHE=0 make the next read work it out."""
+    from app.engine_v2 import vacancies as V, waiting as W
+    from app.storage.database import set_metadata_json_db, using_postgres
+    x = [stu(f"X{i}") for i in range(2)]
+    install(x, weekly("Tuesday", "06:00 PM", "COACH BETA", x))
+    built = []
+    real = W._Board
+
+    class Counting(real):
+        def __init__(self, *a, **k):
+            built.append(1)
+            super().__init__(*a, **k)
+
+    monkeypatch.setattr(W, "_Board", Counting)
+    V.clear_board_cache()
+    first = board(h5)
+    again = board(h5)
+    assert first == again and len(built) == 1, "nothing changed: worked out once"
+    again["batches"].clear()
+    assert board(h5) == first, "every caller gets its own copy"
+    cls = [c for c in eff(h5) if c["day"] == "Tuesday"]
+    r = apply(h5, [{"op": "remove_student", "class_id": cls[0]["class_id"], "month": MONTH, "date": cls[0]["date"], "student_ids": ["X0"],
+                    "subtype": "manual", "reason": "test"}])
+    assert r.status_code == 200, r.text
+    after = board(h5)
+    assert len(built) == 2 and [d["free"] for d in batch(after)["dates"]][0] == 7, "a saved change shows at once"
+    if not using_postgres():                       # Postgres: the web saves the policy (public.engine_policy bumps the version)
+        set_metadata_json_db("engine_policy", {"golden_enabled": False})
+        board(h5)
+        assert len(built) == 3, "the engine policy is read by the board: saving it moves the board on"
+    n = len(built)
+    monkeypatch.setenv("SCHEDULER_READ_CACHE", "0")
+    board(h5)
+    board(h5)
+    assert len(built) == n + 2, "switched off: every read works it out"
+
+
 def test_suggestions_are_only_students_who_still_need_classes_and_fit(h5):
     x = [stu("X1"), stu("X2")]
     n1 = stu("N1")                                                     # needs 4, free every Tuesday evening

@@ -33,6 +33,10 @@ class CoachModel(BaseModel):
     availability: Dict[str, Any] = Field(default_factory=dict, description="Multi-window availability per weekday")
     is_flex: bool = Field(False, description="Flex flag (Bathrinath, Prakash, Dhaanush)")
     tournament_role: str = Field("Regular + Tournament", description="Tournament role: Regular + Tournament | Tournament only | Last-resort tier | Excluded")
+    # H9 upgrade 9 (burnout limits, set in Coaches → Scheduling rules; None = no limit). max_in_a_row came with H2 but was not
+    # read by the engine until now (the field was dropped here: extra="ignore").
+    max_in_a_row: Optional[int] = Field(None, ge=1, le=12, description="Most classes back to back in a day")
+    max_per_week: Optional[int] = Field(None, ge=1, le=60, description="Most classes in a week (Monday–Sunday)")
 
     def get_daily_max(self, day_name: str) -> int:
         day_map = {

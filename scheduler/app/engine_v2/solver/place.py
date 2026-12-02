@@ -102,6 +102,25 @@ class CachedRules:
                           lambda: self._r.check_new_class(coach_key, day_name, start_min, classes_that_day=classes_that_day,
                                                           classes_this_month=classes_this_month, sunday_tournament=sunday_tournament))
 
+    # H9 upgrade 9: the coaches' burnout limits for a class the placer opens itself (the rule book checks them too, at the end)
+    limits: Dict[str, Tuple[Optional[int], Optional[int]]] = {}
+
+    def limits_ok(self, state: "PlacementState", coach: str, d: str, start: int) -> bool:
+        """A new class at (d, start) keeps the coach within their most classes in a row and in a week."""
+        lim = self.limits.get(coach)
+        if not lim:
+            return True
+        in_a_row, per_week = lim
+        from app.engine_v2.rules.families import coach_run, week_dates
+        if in_a_row:
+            starts = [c.start_min for c in state.coach_day.get((coach, d), [])]
+            if coach_run(starts, start, int(getattr(state, "duration", 60) or 60)) > in_a_row:
+                return False
+        if per_week:
+            if sum(len(state.coach_day.get((coach, x), [])) for x in week_dates(date.fromisoformat(d))) >= per_week:
+                return False
+        return True
+
     def __getattr__(self, name):
         return getattr(self._r, name)
 
@@ -244,6 +263,8 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
     base_classes = list(existing_classes or [])
     state = PlacementState(_clone_classes(base_classes), config)
     rules = CachedRules(NewPlacementCoachRules(coaches, config, derived_availability))
+    rules.limits = {c.canonical_name(): (getattr(c, "max_in_a_row", None), getattr(c, "max_per_week", None)) for c in coaches
+                    if getattr(c, "max_in_a_row", None) or getattr(c, "max_per_week", None)}
     checks = _BuildChecks(config)
     month = min(target_dates).isoformat()[:7] if target_dates else today.isoformat()[:7]
     gctx = None
@@ -305,7 +326,7 @@ def solve_new_students(students: List[Any], coaches: List[Any], target_dates: Li
                     continue
                 ok, _ = rules.check_new_class(sess.coach, sess.weekday, sess.start, classes_that_day=state.coach_classes_on(sess.coach, d),
                                               classes_this_month=state.coach_classes_in_month(sess.coach, d[:7]), sunday_tournament=False)
-                if not ok:
+                if not ok or not rules.limits_ok(state, sess.coach, d, sess.start):
                     continue
                 slot = format_minutes_to_slot_time(sess.start)
                 cls = EngineClass(class_id=state.new_class_id(d, sess.coach, slot), date=d, day=sess.weekday, start_min=sess.start,
@@ -507,7 +528,7 @@ def _fill(s: StudentIn, placed, state: PlacementState, rules, config, add, level
                     continue
                 ok, _ = rules.check_new_class(coach, wd, t, classes_that_day=state.coach_classes_on(coach, d),
                                               classes_this_month=state.coach_classes_in_month(coach, d[:7]), sunday_tournament=False)
-                if not ok:
+                if not ok or not rules.limits_ok(state, coach, d, t):
                     continue
                 key = (1, 1, 1 if other else 0, rank.get(t, 9), t, rules.priority_rank(coach, s.level), coach)
                 if best_key is None or key < best_key:

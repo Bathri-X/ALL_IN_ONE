@@ -74,7 +74,11 @@ EVENT_TYPES = tuple(TYPES)
 LEVEL_RULES = ["BATCH_TYPE_MATCH", "LEVEL_KNOWN", "LEVEL_ISOLATED", "LEVEL_MIX", "COACH_QUALIFIED"]
 # Rules a substitute coach must pass (the students, the time and the date stay the same)
 COACH_RULES = ["COACH_ACTIVE", "COORDINATOR_NO_REGULAR", "COACH_QUALIFIED", "COACH_NO_OVERLAP", "COACH_ON_LEAVE",
-               "COACH_WORKING_HOURS", "COACH_DAILY_CAP", "TOURNAMENT_COACH"]
+               "COACH_WORKING_HOURS", "COACH_DAILY_CAP", "COACH_IN_A_ROW", "COACH_WEEKLY_CAP", "TOURNAMENT_COACH"]
+# H9 upgrade 7: the coach rules in two passes — the quick ones that rule most coaches out (not active, not qualified for the
+# level; both kept per rule context) first, the rest only for the coaches still in. Together they are exactly COACH_RULES.
+COACH_RULES_FIRST = ["COACH_ACTIVE", "COACH_QUALIFIED"]
+COACH_RULES_THEN = [r for r in COACH_RULES if r not in COACH_RULES_FIRST]
 NOT_FOR_REPAIRS = ("STUDENT_MONTHLY_COUNT", "PUBLISHED_MONTH")   # moving / keeping a class changes no count
 
 
@@ -119,6 +123,46 @@ def build_context(month: str, today: Optional[date] = None) -> Ctx:
     if getattr(board.config, "absolute_schedule_derived_coaches", None):
         derived = derive_all_coach_availability(load_absolute_source(month).get("classes", []), board.config)
     return Ctx(month=month, today=today, board=board, coach_models=models, derived=derived)
+
+
+import threading as _threading
+from collections import OrderedDict as _OrderedDict
+
+# H9 upgrade 7 (persistent month): the month as the repairs read it is kept in memory until anything it reads changes — the
+# effective schedule's own cache key (database, data version — the engine policy and locked months included — this process's
+# commits, schedule events, the configuration) + month + today. Repairs never change it (they work on their own rule context
+# and their own engine classes; checked by tests/test_h9_persistent.py); the waiting list is read fresh by each repair.
+# SCHEDULER_READ_CACHE=0 switches it off.
+_CTX_CACHE: "_OrderedDict[tuple, Ctx]" = _OrderedDict()
+_CTX_LOCK = _threading.Lock()
+_CTX_MAX = 2
+
+
+def clear_context_cache() -> None:
+    with _CTX_LOCK:
+        _CTX_CACHE.clear()
+
+
+def cached_context(month: str, today: Optional[date] = None) -> Ctx:
+    from app.engine import clock
+    from app.engine.effective_schedule_service import _effective_cache_key
+    from app.storage.database import read_cache_enabled
+    today = today or clock.today()
+    k = _effective_cache_key(month) if read_cache_enabled() else None     # taken BEFORE building: a write meanwhile only misses
+    key = None if k is None else (month, today.isoformat(), k)
+    if key is not None:
+        with _CTX_LOCK:
+            hit = _CTX_CACHE.get(key)
+            if hit is not None:
+                _CTX_CACHE.move_to_end(key)
+                return hit
+    ctx = build_context(month, today)
+    if key is not None:
+        with _CTX_LOCK:
+            _CTX_CACHE[key] = ctx
+            while len(_CTX_CACHE) > _CTX_MAX:
+                _CTX_CACHE.popitem(last=False)
+    return ctx
 
 
 # ── Small helpers ────────────────────────────────────────────────────────────
@@ -573,7 +617,8 @@ def substitutes(ctx: Ctx, rctx, c: Dict[str, Any], away: str, starts: Optional[i
         if not coach or coach in skip:
             continue
         p = _placement(ctx, c, d, t, coach, added=[], is_new=True)
-        if any(v.kind == "hard" for v in check(rctx, p, only=COACH_RULES)):
+        if any(v.kind == "hard" for v in check(rctx, p, only=COACH_RULES_FIRST)) or \
+                any(v.kind == "hard" for v in check(rctx, p, only=COACH_RULES_THEN)):
             continue
         rank = min((rules.priority_rank(coach, lv) for lv in levels), default=999)
         out.append({"coach": coach, "knows_students": known.get(coach, 0), "priority": rank})
@@ -775,7 +820,7 @@ def repair(ev: Dict[str, Any], today: Optional[date] = None, ctx: Optional[Ctx] 
     ev = dict(ev, month=month)
     if TYPES[ev["type"]]["kind"] == "info" and ctx is None:
         ctx = Ctx(month=month, today=today, board=_NoBoard())
-    ctx = ctx or build_context(month, today)
+    ctx = ctx or cached_context(month, today)
     t_ctx = time.perf_counter() - t0
     out = HANDLERS[TYPES[ev["type"]]["kind"]](ctx, ev)
     seconds = time.perf_counter() - t0

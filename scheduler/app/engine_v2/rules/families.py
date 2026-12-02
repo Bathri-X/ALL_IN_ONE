@@ -121,10 +121,17 @@ def _qualified(ctx, p):
     coach = ctx.coaches.get(p.coach)
     if coach is None:
         return None
+    memo = getattr(ctx, "memo", None)
     for m in p.members:
         if level_num(m.level, ctx.config) is None:
             continue  # LEVEL_KNOWN says it
-        if not coach.can_handle_level(m.level, ctx.config):
+        key = ("can_handle_level", p.coach, m.level)
+        ok = memo.get(key) if memo is not None else None
+        if ok is None:
+            ok = bool(coach.can_handle_level(m.level, ctx.config))
+            if memo is not None:
+                memo[key] = ok
+        if not ok:
             return {"coach": p.coach, "level": m.level}
     return None
 
@@ -145,7 +152,18 @@ def _coach_leave(ctx, p):
 
 
 def coach_day_limits(ctx, coach: str, weekday: str, start_min: int):
-    """(inside the coach's working hours?, the day's cap, why not) for a new class — from the coach's account."""
+    """(inside the coach's working hours?, the day's cap, why not) for a new class — from the coach's account.
+    Kept per context (H9 upgrade 7): it reads only the configuration, the class length and the coach's record."""
+    memo = getattr(ctx, "memo", None)
+    if memo is None:
+        return _coach_day_limits(ctx, coach, weekday, start_min)
+    key = ("coach_day_limits", coach, weekday, start_min)
+    if key not in memo:
+        memo[key] = _coach_day_limits(ctx, coach, weekday, start_min)
+    return memo[key]
+
+
+def _coach_day_limits(ctx, coach: str, weekday: str, start_min: int):
     limits = get_coach_schedule_limits(coach, ctx.config)
     end = start_min + ctx.duration
     if limits is not None:
@@ -191,6 +209,46 @@ def _preferred_hours(ctx, p):
     if any(a <= p.start_min and end <= b for a, b in parse_window_list(pref.get(p.weekday, []))):
         return None
     return {"coach": p.coach, "when": f"{p.weekday} {format_minutes_to_slot_time(p.start_min)}"}
+
+
+def coach_run(starts: List[int], start: int, duration: int) -> int:
+    """The number of back-to-back classes (each starting when the one before ends, or earlier) in the run that holds `start`."""
+    s = sorted(set(starts) | {start})
+    i = s.index(start)
+    lo = hi = i
+    while lo > 0 and s[lo] - s[lo - 1] <= duration:
+        lo -= 1
+    while hi < len(s) - 1 and s[hi + 1] - s[hi] <= duration:
+        hi += 1
+    return hi - lo + 1
+
+
+def _in_a_row(ctx, p):
+    """H9 upgrade 9: a coach's most classes back to back (Coaches → Scheduling rules; set since H2, read from now on)."""
+    if p.is_tournament or is_non_teaching_staff(p.coach) or p.coach not in ctx.coaches:
+        return None
+    n = getattr(ctx.coaches[p.coach], "max_in_a_row", None)
+    if not n:
+        return None
+    run = coach_run(ctx.coach_classes_on(p.coach, p.date_str, exclude=p.class_id), p.start_min, ctx.duration)
+    return {"coach": p.coach, "run": run, "max": n, "date": p.date_str} if run > n else None
+
+
+def week_dates(day) -> List[str]:
+    from datetime import timedelta
+    monday = day - timedelta(days=day.weekday())
+    return [(monday + timedelta(days=k)).isoformat() for k in range(7)]
+
+
+def _weekly(ctx, p):
+    """H9 upgrade 9: a coach's most classes in a week, Monday–Sunday (Coaches → Scheduling rules)."""
+    if p.is_tournament or is_non_teaching_staff(p.coach) or p.coach not in ctx.coaches:
+        return None
+    mx = getattr(ctx.coaches[p.coach], "max_per_week", None)
+    if not mx:
+        return None
+    n = sum(len(ctx.coach_classes_on(p.coach, d, exclude=p.class_id)) for d in week_dates(p.day))
+    return {"coach": p.coach, "count": n, "max": mx, "week": week_dates(p.day)[0]} if n >= mx else None
 
 
 def _monthly(ctx, p):
@@ -417,6 +475,12 @@ RULES: List[Rule] = [
     Rule("COACH_DAILY_CAP", "Coach's classes a day", "day", "hard", WITH_REASON, _daily_cap,
          lambda f: f"{f['coach']} already has {f['count']} classes that day (most {f['cap']} on {f['weekday']}).", applies_to="new_class",
          sentence="A coach never gets more new classes in a day than their daily limit."),
+    Rule("COACH_IN_A_ROW", "Coach's classes in a row", "day", "hard", WITH_REASON, _in_a_row,
+         lambda f: f"{f['coach']} would teach {f['run']} classes in a row on {f['date']} (most {f['max']}).", applies_to="new_class",
+         sentence="A new class never makes a coach teach more classes back to back than their limit (H9 upgrade 9)."),
+    Rule("COACH_WEEKLY_CAP", "Coach's classes a week", "coach", "hard", WITH_REASON, _weekly,
+         lambda f: f"{f['coach']} already has {f['count']} classes in the week of {f['week']} (most {f['max']}).", applies_to="new_class",
+         sentence="A new class never takes a coach over their weekly limit, Monday to Sunday (H9 upgrade 9)."),
     Rule("COACH_PREFERRED_HOURS", "Coach's preferred timing", "coach", "soft", WITH_REASON, _preferred_hours,
          lambda f: f"{f['when']} is outside {f['coach']}'s preferred timing (inside their general availability).",
          applies_to="new_class", sentence="Preferred timing is used first; general availability is allowed."),

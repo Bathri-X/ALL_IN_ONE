@@ -48,6 +48,12 @@ DEFAULT_COSTS = {
     # H9 upgrade 1 (backup-coach robustness): a class at a time when no other qualified coach could cover it
     # tried and measured 2026-11-25: no gain yet (the daily limits decide most cover), so off by default (RESULTS.md H9 1)
     "no_backup": int(os.environ.get("ENGINE_V2_NO_BACKUP_COST", "0")),
+    # H9 upgrade 9: fair share of golden hours / weekends (per class of the busiest coach's total), compact days (per idle hour)
+    # measured 2026-12-02 (RESULTS.md H9 9): no change at all in a month build — its answer comes from the date-by-date placer,
+    # which these costs do not reach — so off by default; the coaches' limits (in a row, a week) are hard and always on
+    "golden_share": int(os.environ.get("ENGINE_V2_GOLDEN_SHARE_COST", "0")),
+    "weekend_share": int(os.environ.get("ENGINE_V2_WEEKEND_SHARE_COST", "0")),
+    "idle_hour": int(os.environ.get("ENGINE_V2_IDLE_HOUR_COST", "0")),
 }
 
 
@@ -112,6 +118,7 @@ class Session:
     min_size: int = 0                           # the batch type's minimum (Academy Configuration)
     held: int = 0                               # golden Group class: seats held for strict students (H4)
     allowed_ns: Optional[int] = None            # join: seats the other students may take (free minus held)
+    coach_cost: int = 0                         # H9 9: opening it, summed over its dates (fair golden / weekend share, compact days)
 
 
 @dataclass
@@ -143,6 +150,14 @@ class MonthModel:
     duration: int = 60                          # class length in minutes (Academy Configuration)
     golden: Optional["GoldenContext"] = None    # H4: the golden-hour policy of this build (None = switched off)
     backup_of: Dict[int, List[str]] = field(default_factory=dict)   # H9 1: new session -> coaches who could cover it
+    # H9 9 (burnout limits, hard): a coach's most classes back to back / in a week, and the starts already taught per date
+    coach_in_a_row: Dict[str, int] = field(default_factory=dict)
+    coach_week_max: Dict[str, int] = field(default_factory=dict)
+    coach_existing: Dict[Tuple[str, str], List[int]] = field(default_factory=dict)
+    # ... and the fair share (soft): golden-hour / weekend classes each coach already teaches this month, the golden starts
+    coach_golden_now: Dict[str, int] = field(default_factory=dict)
+    coach_weekend_now: Dict[str, int] = field(default_factory=dict)
+    golden_starts: Dict[str, Set[int]] = field(default_factory=dict)
 
 
 @dataclass
@@ -482,6 +497,7 @@ def build_month_model(students: List[Any], coaches: List[Any], target_dates: Lis
     mm = MonthModel(students=sins, sessions=sessions, options=options, by_student=dict(by_student), by_session=dict(by_session),
                     coach_day_cap=coach_day_cap, coach_month_max=coach_month_max, coach_month_now=coach_month_now, costs=costs,
                     weeks=weeks, notes=notes, mixed=mixed, duration=duration, golden=golden)
+    coach_load_terms(mm, coaches, state, month, costs)
     if golden is not None:
         held_n = sum(1 for x in sessions if x.held and x.idx in used)
         mm.notes.append(f"golden hour: {sum(1 for x in active if x.kind == 'strict')} strict, "
@@ -553,6 +569,49 @@ def _option_cost(s: StudentIn, sess: Session, level_rank: int, rules: NewPlaceme
     if rules.preferred_miss(sess.coach, sess.weekday, sess.start):
         parts["outside_coach_preferred"] = costs["coach_preferred_miss"]
     return sum(parts.values()), parts
+
+
+# ── H9 upgrade 9: coach fairness and burnout limits ─────────────────────────
+
+WEEKEND = ("Saturday", "Sunday")
+
+
+def coach_load_terms(mm: "MonthModel", coaches: List[Any], state: Any, month: str, costs: Dict[str, int]) -> None:
+    """
+    The coaches' limits (hard: most classes back to back, most a week) and the small costs that spread the load fairly:
+    a new class at a golden hour or on a weekend costs a little more for a coach who already has more of those than the
+    average coach, and a new class that leaves an idle gap in a coach's day costs a little per idle hour. The costs are far
+    below a class's worth (1,000) and the solver weighs classes first: they only choose between plans that place the same.
+    """
+    names = [c.canonical_name() for c in coaches]
+    mm.coach_in_a_row = {c.canonical_name(): int(c.max_in_a_row) for c in coaches if getattr(c, "max_in_a_row", None)}
+    mm.coach_week_max = {c.canonical_name(): int(c.max_per_week) for c in coaches if getattr(c, "max_per_week", None)}
+    day = getattr(state, "coach_day", {}) or {}
+    mm.coach_existing = {k: sorted(x.start_min for x in v) for k, v in day.items() if v}
+    golden_starts = (mm.golden.starts if mm.golden is not None else {}) or {}
+    mm.coach_golden_now = defaultdict(int)
+    mm.coach_weekend_now = defaultdict(int)
+    for (coach, d), starts in mm.coach_existing.items():
+        if not d.startswith(month):
+            continue
+        wd = date.fromisoformat(d).strftime("%A")
+        mm.coach_golden_now[coach] += sum(1 for t in starts if t in golden_starts.get(wd, ()))
+        mm.coach_weekend_now[coach] += len(starts) if wd in WEEKEND else 0
+    mm.golden_starts = golden_starts
+    w_gap = costs.get("idle_hour", 0)
+    if not w_gap:
+        return
+    for sess in mm.sessions:
+        if sess.kind != "new":
+            continue
+        c = 0.0
+        if w_gap:
+            for d in sess.dates:
+                there = mm.coach_existing.get((sess.coach, d))
+                if there:
+                    gap = min(abs(sess.start - t) for t in there) - mm.duration
+                    c += w_gap * max(0, gap) / 60.0
+        sess.coach_cost = int(round(c))
 
 
 def _possible(s: StudentIn, opts: List[Option], sessions: List[Session]) -> int:

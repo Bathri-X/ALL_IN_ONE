@@ -187,7 +187,7 @@ work that doesn't depend on an answer continues with the default.
     is free.]
 69. ✅ ANSWERED (owner: yes, the default) — **Moving existing students to better times (07 §6 item 2).** [At most 3 moves a month, each student at most once in 3
     months, every move approved by an Admin, parents told by WhatsApp text.]
-70. ✅ ANSWERED (owner: yes, the default) — **Parent self-service link (07 §6 item 6).** A link parents open to give their times. [Not built until you say yes
+70. ✅ ANSWERED AGAIN 2026-12-02 (owner: "don't include the parents & students in this project. This will handle only by the coaches and chess academy people like admin, super admin") — **not built, ever**: Clevermate has no parent- or student-facing part. Earlier answer: (owner: yes, the default) — **Parent self-service link (07 §6 item 6).** A link parents open to give their times. [Not built until you say yes
     after the security review; until then Admins enter the answers, with a copyable WhatsApp question.]
 71. ✅ ANSWERED (owner: yes, the default) — **Who sees hiring advice and what-if.** [Admins and Super Admins; coaches never.]
 72. ✅ ANSWERED (owner: yes, the default) — **Engine and database in different regions** (engine Singapore, database Tokyo). [Keep them; H1 cuts the number of
@@ -319,3 +319,7 @@ brackets.**
     student's stated times is refused ("outside the student's times"). [Refuse — update the student's times (Students → Preferred
     times) first, or add the one class in the Day Planner with a rule exception. Say "allow with a reason" to let the override
     pass the times rule too.]
+**Nineteenth round (2026-12-02) — Group H, H9 upgrade 5 (learning from history). Work continues with the default in brackets.**
+
+97. ✅ ANSWERED 2026-12-02 (owner: "go with your suggestion") — the card stays visible, read-only. Original question: **Keep the "Learned from your decisions" card visible?** Measured on made-up academies, the scoring weights change the recommended fix for at most 3 % of students, so weight suggestions will be rare; strictness suggestions appear once parents refuse or accept other times. [keep it visible, read-only — it only suggests with clear evidence. Say "hide it" to show it only once the academy has 6 months of decisions]
+98. ✅ ANSWERED 2026-12-02 (owner: "do whatever") — the unused list is no longer shown in Engine policy (its saved values are kept; nothing read them). Original question: **Two lists of "weights".** Settings → Engine policy shows weights (`policy.weights`) that no engine code reads; the weights that rank the options are Engine settings → scoring weights (the ones the learning card changes). [leave both for now; say "remove the unused list" to drop it from Engine policy, or "make the solver use it" for a new engine task]

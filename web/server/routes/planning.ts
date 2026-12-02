@@ -11,6 +11,8 @@
  *   POST /api/planning/forecast          H9 upgrade 4: expected joins / leavers per level from the join history, the next
  *                                        1–3 months built with the expected new students, the month to hire before and
  *                                        virtual-coach advice → a queued engine task; read-only, nobody is hired
+ *   POST /api/planning/smallest-change   H9 upgrade 8: for one short student, the one changes that would place them, smallest
+ *                                        first, each tried by the engine (read-only; a few seconds, answered at once)
  *   GET  /api/planning/tasks/:id         the task's state and answer
  * Admins and Super Admins only (owner Q71): staff routes; coaches are refused here and never reach the engine. No contact
  * or fee data.
@@ -24,6 +26,7 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WINDOW = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
 const TASK = /^TASK_[0-9A-F]{8}$/;
+const STUDENT_CODE = /^[A-Za-z0-9_-]{1,40}$/;       // the engine's Student ID (as the Capacity gaps list it)
 const PLANNING_TASKS = new Set(['v2_whatif', 'v2_hiring', 'v2_horizon', 'v2_forecast']);
 
 const month = (v: unknown) => {
@@ -121,6 +124,19 @@ export const planningRoutes: RouteDef[] = [
       if (!Number.isInteger(n) || n < 1 || n > 3) throw new HttpError(400, 'Forecast 1 to 3 months.');
       const r = await enginePost<any>('/api/v2/planning/forecast', { month: month(ctx.body?.month), months: n }, ctx.actor, 'start the demand forecast');
       return ok({ success: true, task_id: r.task?.task_id });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/planning/smallest-change',
+    auth: 'staff',
+    summary: 'H9 upgrade 8: the one changes that would place a student who is short of classes, smallest first, each tried by the engine (read-only)',
+    handler: async (ctx) => {
+      const sid = String(ctx.body?.student_id || '');
+      if (!STUDENT_CODE.test(sid)) throw new HttpError(400, 'Choose a student.');
+      const r = await enginePost<any>('/api/v2/explain/smallest', { month: month(ctx.body?.month), student_id: sid }, ctx.actor,
+        'work out the smallest change', 45_000);
+      return ok({ success: true, ...r });
     },
   },
   {

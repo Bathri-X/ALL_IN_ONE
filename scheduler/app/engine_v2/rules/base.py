@@ -122,6 +122,9 @@ class RuleContext:
         self.coach_month: Dict[Tuple[str, str], int] = defaultdict(int)
         self.student_dates: Dict[str, Dict[str, List[Optional[str]]]] = defaultdict(lambda: defaultdict(list))
         self.student_month: Dict[Tuple[str, str], int] = defaultdict(int)
+        # H9 upgrade 7: answers that depend only on the coach, the level / weekday / start and this context's configuration and
+        # coaches (fixed for the context's life) — worked out once instead of for every class and every candidate coach
+        self.memo: Dict[Tuple, Any] = {}
         for c in self.classes:
             d = str(c.get("date") or "")[:10]
             s = parse_time_to_minutes(str(c.get("time_slot") or ""))

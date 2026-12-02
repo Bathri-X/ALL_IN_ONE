@@ -451,14 +451,30 @@ For each: benchmark before / after on the data copy; ship only if KPIs improve a
    leavers; the next 1–3 months built in memory with made-up students copying the last joiners' times; "hire before" and
    virtual-coach advice (RESULTS.md "H9 upgrade 4").
 5. **Learning from history**: accepted / rejected proposals and refused offers tune the weights and the real strictness.
-6. **Parent self-service** for windows, ranking and offers: signed one-time links, nothing shown but the child's own
+   *Built 2026-12-02, suggestions only (owner):* Settings → Engine rules → Learned from your decisions (`engine_v2/learning.py`,
+   views `scheduler.engine_decision_history` / `engine_offer_history`, migration `20261217000000`). Measured: the scoring weights
+   change the recommended fix for ≤ 3 % of students, so the weight part shows no gain and stays silent without clear evidence
+   (RESULTS.md "H9 upgrade 5", Q97).
+6. ~~**Parent self-service**~~ — **dropped 2026-12-02 (owner): Clevermate is used only by coaches and academy staff (Admin, Super Admin); no parent- or student-facing part is built.** Was: for windows, ranking and offers: signed one-time links, nothing shown but the child's own
    choices, rate-limited, audited; built only after the owner's OK and a security review (Q70).
 7. **Persistent incremental solver**: model kept in memory, only deltas re-solved, hints from the last answer (events
    < 0.3 s).
+   *Built 2026-12-02 (first part):* the month kept in memory for repairs (`events.cached_context`), rule answers kept per context,
+   a two-pass coach check — identical answers (26 / 26 compared). < 0.3 s met for every repair at 200 students and for the
+   non-solver repairs at 500; the four solver repairs at 500 stay 0.38–1.0 s (the solver's own work). A live CP-SAT model and
+   hints are not built (RESULTS.md "H9 upgrade 7").
 8. **"Smallest change" explanations**: what one change would place this student (one coach hour, one level apart,
    another day).
+   *Built 2026-12-02:* Schedule → Capacity → Why students are short → **What would place them?** (`engine_v2/smallest.py`,
+   `POST /api/v2/explain/smallest`): the option builder's levers plus "one more class for a coach already at their limit" and
+   "one more weekday", each tried with the solver; smallest first. Every change given really places classes (21 / 21 and 39 / 39)
+   where the levers' first line did in 8 of 17 and 5 of 6 (RESULTS.md "H9 upgrade 8").
 9. **Coach fairness and burnout limits**: golden hours and weekends spread fairly, compact days, classes in a row,
    weekly hours.
+   *Built 2026-12-02:* "Most classes in a row" (H2's setting, now read) and the new "Most classes a week" are hard limits in the
+   rule book, the solver and the placer — 0 coach-days / coach-weeks over them in every benchmark, at −5.6 % / −2.8 % classes where
+   they bind. The fair-share (golden / weekend) and idle-hour costs changed nothing in a month build: built, off by default
+   (RESULTS.md "H9 upgrade 9").
 10. **Simulation sandbox**: copy next month, try changes, compare KPIs, publish only when better.
 11. **KPI regression gate**: a test fails the build if quality drops below the last accepted benchmark.
 

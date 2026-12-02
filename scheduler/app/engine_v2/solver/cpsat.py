@@ -236,6 +236,64 @@ def solve_month_model(mm: MonthModel, time_limit: float = 10.0, seed: int = 0, p
         cap = mm.coach_day_cap.get((coach, wd))
         if cap is not None and cap < len(sids):
             m.add(Sum([opens[i] for i in sids]) <= cap)
+    # H9 upgrade 9 (burnout limits, hard): at most N classes back to back on any date — any N+1 starts that fit inside
+    # N class lengths would be back to back (overlaps are excluded above), the classes already taught that day included
+    for (coach, wd), sids in sorted(by_coach_day.items()):
+        n = mm.coach_in_a_row.get(coach)
+        if not n:
+            continue
+        for d in sorted({d for i in sids for d in sessions[i].dates}):
+            here = [i for i in sids if d in sessions[i].dates]
+            there = mm.coach_existing.get((coach, d), [])
+            for w in sorted({sessions[i].start for i in here} | set(there)):
+                inside = [opens[i] for i in here if w <= sessions[i].start <= w + n * mm.duration]
+                fixed = sum(1 for t in there if w <= t <= w + n * mm.duration)
+                if inside and fixed + len(inside) > n:
+                    m.add(Sum(inside) <= max(0, n - fixed))
+    # ... and at most M classes Monday–Sunday, the week's classes already taught included
+    if mm.coach_week_max:
+        from datetime import date
+        from app.engine_v2.rules.families import week_dates
+        for coach, mx in sorted(mm.coach_week_max.items()):
+            sids = [i for i in sorted(opens) if sessions[i].coach == coach]
+            weeks: Dict[str, List[tuple]] = defaultdict(list)
+            for i in sids:
+                per: Dict[str, int] = defaultdict(int)
+                for d in sessions[i].dates:
+                    per[week_dates(date.fromisoformat(d))[0]] += 1
+                for wk, k in per.items():
+                    weeks[wk].append((opens[i], k))
+            for wk, terms in sorted(weeks.items()):
+                now = sum(len(mm.coach_existing.get((coach, d), [])) for d in week_dates(date.fromisoformat(wk)))
+                if now + sum(k for _, k in terms) > mx:
+                    m.add(WSum([v for v, _ in terms], [k for _, k in terms]) <= max(0, mx - now))
+    # ... and the soft costs of compact days (model.coach_load_terms) and of a fair share: the busiest coach's golden-hour and
+    # weekend totals (classes already taught + the new ones) cost a little each, so the solver hands such classes to the
+    # coaches with fewer when it can — only after classes and strict times are settled (passes 1–2)
+    for si in sorted(opens):
+        cost(opens[si], sessions[si].coach_cost)
+    for key, now, picks in (("golden_share", mm.coach_golden_now,
+                             lambda x: x.start in mm.golden_starts.get(x.weekday, ())),
+                            ("weekend_share", mm.coach_weekend_now, lambda x: x.weekday in ("Saturday", "Sunday"))):
+        w = costs.get(key, 0)
+        if not w:
+            continue
+        per_coach: Dict[str, List[tuple]] = defaultdict(list)
+        for si in sorted(opens):
+            if picks(sessions[si]):
+                per_coach[sessions[si].coach].append((opens[si], len(sessions[si].dates)))
+        if not per_coach:
+            continue
+        coaches_in = sorted(set(per_coach) | {c for c, n in now.items() if n})
+        top = max((now.get(c, 0) + sum(k for _, k in per_coach.get(c, [])) for c in coaches_in), default=0)
+        busiest = var_int(0, max(1, top), f"busiest_{key}", 0)
+        for c in coaches_in:
+            terms = per_coach.get(c, [])
+            if terms:
+                m.add(busiest >= now.get(c, 0) + WSum([v for v, _ in terms], [k for _, k in terms]))
+            else:
+                m.add(busiest >= now.get(c, 0))
+        cost(busiest, w)
     # H9 upgrade 1 (backup-coach robustness): a class whose every possible cover coach is teaching at that time too
     if costs.get("no_backup") and mm.backup_of:
         g_busy = {(sessions[i].coach, sessions[i].weekday, sessions[i].start) for i in g_opened}

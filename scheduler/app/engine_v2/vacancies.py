@@ -31,7 +31,9 @@ Permanence (owner Q95): a SUGGESTED fill covers classes the student's month was 
 (`permanent`: the next months' weekly pattern keeps it, as a booked waiting-list offer, Q87). An override is an EXTRA class
 (over the quota or beyond what they need) and covers this month only.
 """
-from collections import defaultdict
+import json
+import threading
+from collections import OrderedDict, defaultdict
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -41,6 +43,59 @@ from app.engine.time_utils import format_minutes_to_slot_time, get_day_name
 WEEK = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 SUGGESTIONS_PER_BATCH = 8
 MODES = ("suggested", "override")
+
+# The board is kept until anything it reads changes (speed pass 2026-12-02, bench/group_j_speed.py): the key is the
+# effective schedule's own cache key (database, data version — bumped by every write, the engine policy included — this
+# process's commits, schedule events, the configuration's content) plus the month and today. SCHEDULER_READ_CACHE=0
+# switches it off, as every other read cache.
+_BOARD_CACHE: "OrderedDict[tuple, str]" = OrderedDict()
+_BOARD_LOCK = threading.Lock()
+_BOARD_MAX = 4
+
+
+def _board_cache_key(month: str, today: date) -> Optional[tuple]:
+    from app.engine.effective_schedule_service import _effective_cache_key
+    from app.storage.database import read_cache_enabled
+    if not read_cache_enabled():
+        return None
+    k = _effective_cache_key(month)
+    return None if k is None else ("vacant_board", month, today.isoformat(), k)
+
+
+def clear_board_cache() -> None:
+    with _BOARD_LOCK:
+        _BOARD_CACHE.clear()
+
+
+class _Prep:
+    """
+    One board read's memo of what the compatibility check asks again for every batch × student: each student's batch
+    type and start times per weekday, and level pairs. The checks and their order are unchanged (`_compatible`).
+    """
+
+    def __init__(self, board):
+        self.board = board
+        self._bt: Dict[str, Optional[str]] = {}
+        self._starts: Dict[Tuple[str, str], set] = {}
+        self._levels: Dict[Tuple[str, str], str] = {}
+
+    def batch_type(self, sid: str) -> Optional[str]:
+        if sid not in self._bt:
+            self._bt[sid] = normalize_batch_type(self.board.students[sid].get("batch_type"))
+        return self._bt[sid]
+
+    def starts(self, sid: str, weekday: str) -> set:
+        key = (sid, weekday)
+        if key not in self._starts:
+            from app.engine.rule_engine import parse_time_to_minutes
+            from app.engine.suggestion_engine import student_day_starts
+            self._starts[key] = {parse_time_to_minutes(t) for t in student_day_starts(self.board.students[sid], weekday, self.board.config)}
+        return self._starts[key]
+
+    def levels(self, a: str, b: str) -> str:
+        if (a, b) not in self._levels:
+            self._levels[(a, b)] = level_compatibility(a, b, self.board.config)
+        return self._levels[(a, b)]
 
 
 class FillError(ValueError):
@@ -161,32 +216,44 @@ def _student_dates(board, sid: str, b: Dict[str, Any], limit: Optional[int], onl
     return ok, skipped, needs
 
 
-def _compatible(board, sid: str, b: Dict[str, Any], waive_times: bool = False) -> Optional[str]:
+def _batch_level(b: Dict[str, Any]) -> str:
+    if "level" not in b:
+        b["level"] = _level_of(b["classes"])
+    return b["level"]
+
+
+def _batch_type_of(b: Dict[str, Any]) -> Optional[str]:
+    if "batch_type" not in b:
+        b["batch_type"] = normalize_batch_type(b["classes"][0].get("batch_type"))
+    return b["batch_type"]
+
+
+def _compatible(board, sid: str, b: Dict[str, Any], waive_times: bool = False, prep: Optional[_Prep] = None) -> Optional[str]:
     """None when the student may sit in this batch at all, else why not (batch type, level, their own times, coach)."""
-    from app.engine.suggestion_engine import student_day_starts
-    from app.engine.rule_engine import parse_time_to_minutes
     s = board.students.get(sid)
     if s is None:
         return "not on the current student list"
-    c0 = b["classes"][0]
-    if normalize_batch_type(s.get("batch_type")) != normalize_batch_type(c0.get("batch_type")):
-        return f"a {batch_type_label(normalize_batch_type(s.get('batch_type')), board.config) or 'different'} student; batch types never mix"
+    prep = prep or _Prep(board)
+    bt = prep.batch_type(sid)
+    if bt != _batch_type_of(b):
+        return f"a {batch_type_label(bt, board.config) or 'different'} student; batch types never mix"
     lvl = str(s.get("student_level") or "")
-    if level_compatibility(lvl, _level_of(b["classes"]), board.config) == "incompatible":
+    if prep.levels(lvl, _batch_level(b)) == "incompatible":
         return f"{lvl or 'level not set'}: the levels can't share a class"
-    if not waive_times and b["start"] not in {parse_time_to_minutes(t) for t in student_day_starts(s, b["weekday"], board.config)}:
+    if not waive_times and b["start"] not in prep.starts(sid, b["weekday"]):
         return f"{format_minutes_to_slot_time(b['start'])} on {b['weekday']} is outside the student's times"
     if b["coach"] not in board.active_coaches:
         return "the coach is not active"
     return None
 
 
-def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int]) -> Tuple[List[Dict[str, Any]], int]:
+def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int], prep: Optional[_Prep] = None) -> Tuple[List[Dict[str, Any]], int]:
     """The targeted students for one batch (best first, at most SUGGESTIONS_PER_BATCH) and how many more would fit."""
-    level = _level_of(b["classes"])
+    prep = prep or _Prep(board)
+    level = _batch_level(b)
     cands = []
     for sid, rem in needed.items():
-        if _compatible(board, sid, b) is not None:
+        if _compatible(board, sid, b, prep=prep) is not None:
             continue
         s = board.students[sid]
         exact = str(s.get("student_level") or "") == level
@@ -214,27 +281,44 @@ def _suggestions(board, b: Dict[str, Any], needed: Dict[str, int]) -> Tuple[List
 
 
 def vacant_board(month: str, today: Optional[date] = None, board=None) -> Dict[str, Any]:
-    """Every Group / Squad batch of the month with an open seat, with its targeted students. Read-only."""
+    """Every Group / Squad batch of the month with an open seat, with its targeted students. Read-only.
+    Kept until anything it reads changes (`_board_cache_key`); a caller passing its own `board` always works it out."""
     from app.engine import clock
     from app.engine_v2.waiting import _Board
     today = today or clock.today()
+    key = _board_cache_key(month, today) if board is None else None   # taken BEFORE reading: a write meanwhile only misses
+    if key is not None:
+        with _BOARD_LOCK:
+            hit = _BOARD_CACHE.get(key)
+            if hit is not None:
+                _BOARD_CACHE.move_to_end(key)
+        if hit is not None:
+            return json.loads(hit)                         # every caller gets its own copy
     board = board or _Board(month, today)
     needed = _needed(board)
+    prep = _Prep(board)
     batches = []
-    for key, b in _batches(board).items():
-        view = _view(board, key, b)
+    for bkey, b in _batches(board).items():
+        view = _view(board, bkey, b)
         if not any(d["free"] > 0 for d in view["dates"]):
             continue                                       # full on every remaining date: never listed
-        view["suggestions"], view["more_candidates"] = (_suggestions(board, b, needed) if view["coach_active"] else ([], 0))
+        view["suggestions"], view["more_candidates"] = (_suggestions(board, b, needed, prep) if view["coach_active"] else ([], 0))
         batches.append(view)
     batches.sort(key=lambda v: (WEEK.index(v["weekday"]) if v["weekday"] in WEEK else 9, v["start"], v["coach"]))
-    return {
+    out = {
         "month": month, "today": today.isoformat(), "version": board.eff.get("version"),
         "month_built": bool(board.eff.get("scheduled_classes")),
         "batches": batches,
         "summary": {"batches": len(batches), "open_seats": sum(v["open_seats"] for v in batches),
                     "students_needing": len(needed), "suggested": len({s["student_id"] for v in batches for s in v["suggestions"]})},
     }
+    if key is not None:
+        with _BOARD_LOCK:
+            _BOARD_CACHE[key] = json.dumps(out, default=str)
+            while len(_BOARD_CACHE) > _BOARD_MAX:
+                _BOARD_CACHE.popitem(last=False)
+        return json.loads(_BOARD_CACHE.get(key) or json.dumps(out, default=str))
+    return out
 
 
 def fill_plan(month: str, key: str, student_id: str, mode: str, dates: Optional[Iterable[str]] = None,

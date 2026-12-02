@@ -8,6 +8,7 @@ import { displayCoachName } from '../../../shared/names';
 import { useAcademyConfig } from '../academy/api';
 import { EngineExplained } from './EngineExplained';
 import { EnginePolicySettings } from './EnginePolicySettings';
+import { LearningSuggestions } from './LearningSuggestions';
 import { engine } from '../schedule/engineApi';
 import { EngineView, useEngine } from '../schedule/useEngine';
 import { rebuildMonth } from '../schedule/rebuild';
@@ -24,6 +25,7 @@ export const EngineSettings: React.FC = () => (
     <SettingsEditor />
     <PriorityMatrix />
     <EnginePolicySettings />
+    <LearningSuggestions />
     <EngineExplained />
   </div>
 );

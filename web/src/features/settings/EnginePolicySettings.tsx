@@ -161,18 +161,9 @@ const PolicyEditor: React.FC = () => {
               </Select>
             </Field>
           </div>
-          <fieldset className="rounded-md border border-border p-3">
-            <legend className="px-1 text-xs font-medium">What the new engine weighs (higher = more important; minus = avoided)</legend>
-            <div className="grid sm:grid-cols-2 gap-x-4 gap-y-2">
-              {(Object.entries(draft.weights || {}) as [string, Weight][]).map(([k, w]) => (
-                <label key={k} className="flex items-center justify-between gap-2 text-sm">
-                  <span className="text-fg-muted">{w.label}</span>
-                  <Input aria-label={w.label} type="number" step="any" className="w-24 text-right" value={String(w.value)}
-                    onChange={(e) => set('weights', { ...(draft.weights || {}), [k]: { ...w, value: Number(e.target.value || 0) } })} />
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          {/* Q98 (owner 2026-12-02: "do whatever"): the policy's own weights list is not read by any engine code, so it is no longer
+              shown here (the saved values are kept untouched). The weights that rank the options are Engine settings → scoring weights. */}
+          <p className="text-xs text-fg-muted">The weights that decide which options are offered first are the scoring weights in Engine settings at the top of this page.</p>
         </div>
       )}
     </Card>

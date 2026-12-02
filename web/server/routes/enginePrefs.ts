@@ -126,6 +126,19 @@ export const enginePrefsRoutes: RouteDef[] = [
     },
   },
   {
+    method: 'PUT',
+    path: '/api/coaches/:id/max-per-week',
+    auth: 'staff',
+    summary: 'H9 upgrade 9: a coach\'s most classes a week, Monday–Sunday (empty = no limit; audited)',
+    handler: async (ctx) => {
+      const v = ctx.body?.max_per_week;
+      if (v !== null && v !== undefined && (!Number.isInteger(v) || v < 1 || v > 60)) throw new HttpError(400, 'Between 1 and 60, or empty for no limit.');
+      const r = await rpc<any>('coach_max_per_week_save', { p_actor: ctx.actor.id, p_profile: uuid(ctx.params.id), p_value: v ?? null });
+      if (r?.ok === false) throw new HttpError(r.status || 400, r.message || 'Could not save the weekly limit.');
+      return ok({ success: true, max_per_week: r.max_per_week ?? null });
+    },
+  },
+  {
     method: 'GET',
     path: '/api/settings/engine-policy',
     auth: 'staff',
@@ -158,6 +171,14 @@ export const enginePrefsRoutes: RouteDef[] = [
       await rpc('engine_policy_save', { p_actor: ctx.actor.id, p_policy: checked.json.policy });
       return ok({ success: true, policy: checked.json.policy });
     },
+  },
+  {
+    method: 'GET',
+    path: '/api/engine/learning',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Learning from history (H9 upgrade 5): suggested scoring weights and students\' strictness from accepted / rejected proposals and refused offers, with the evidence (read-only; an Admin applies a suggestion through the existing saves)',
+    handler: async () => ok({ success: true, ...(await engineGet<any>('/api/v2/learning', 'learn from the decisions')) }),
   },
   {
     method: 'GET',

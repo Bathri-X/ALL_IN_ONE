@@ -2,6 +2,133 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H9 upgrade 9 (coach fairness and burnout limits) · 2026-12-02 · **limits shipped — waiting for the owner** (1 migration + deploy)
+
+> Plan: 07 §6 item 9 — golden hours and weekends spread fairly, compact days, classes in a row, weekly hours. Model: Opus 5.5 · high.
+> Made-up academies only.
+
+**Found first** — Coaches → Scheduling rules → "Most classes in a row" (H2) was saved and sent to the engine, but the engine never read it
+(its coach model dropped the field), although the form promised "the new engine spreads classes to keep this". Now it does.
+
+**What it does** — two limits per coach, both empty = no limit: **Most classes in a row** (back to back; an idle hour ends a run) and the
+new **Most classes a week** (Monday–Sunday). The engine never plans a new class over them (rule book, solver and placer); an Admin can
+still place one over a limit with a reason, as the daily limit. The cover search for an absent coach respects them too.
+
+**Numbers** (RESULTS.md "H9 upgrade 9"): coach-days over "3 in a row" 28 → 0 (200 students) and 107 → 0 (500); coach-weeks over the
+weekly number 24 → 0 and 20 → 0; classes placed −5.6 % / −2.8 % where the limits bind (the price of the limit); students with no class
+52 → 38 (200) and 51 → 59 (500); hard-rule findings 0. **Fair share of golden hours / weekends and compact days: no change measured** —
+built, off by default.
+
+**Files** — engine `app/models/coach.py` (`max_in_a_row`, `max_per_week`), `app/engine_v2/rules/families.py` (`COACH_IN_A_ROW`,
+`COACH_WEEKLY_CAP`, `coach_run`, `week_dates`), `app/engine_v2/solver/model.py` (`coach_load_terms`, limits in the month model),
+`app/engine_v2/solver/cpsat.py` (the limits as constraints; the fair-share terms, off), `app/engine_v2/solver/place.py` (`limits_ok`
+where the placer opens a class), `app/engine_v2/events.py` (both rules among the coach rules), `bench/coach_load_h9.py` (new); web
+migration `supabase/migrations/20261218000000_coach_fairness.sql` (new), `server/routes/enginePrefs.ts` (`PUT /api/coaches/:id/max-per-week`,
+staff), `src/features/coaches/CoachRules.tsx`. Tests: `scheduler/tests/test_h9_coach_load.py` (new, 3), `web/scripts/db/coachLimits.test.ts` (new, 2).
+
+**Tests** — scheduler SQLite **520 passed, 1 skipped**; Postgres mode **521 passed** · web lint ✅ · build ✅ · offline security 43 / 43 · unit 68 / 68 · database **252 / 252** · SECURITY_MATRIX 211 routes. Not run: the live security suite, `check:integrity`, a browser check.
+
+**What you need to do** — say "run the migration" for `20261218000000` (and `20261217000000` from upgrade 5); commit and push; deploy
+the engine and the web app. Then Coaches → a coach → Scheduling rules → Most classes in a row / a week.
+
+**Next:** `Group H: do phase H9 upgrade 10` (simulation sandbox) or 11 (KPI regression gate), Opus 5.5 · high.
+
+## Group H — phase H9 upgrade 8 ("smallest change" explanations) · 2026-12-02 · **shipped — waiting for the owner** (deploy only)
+
+> Plan: 07 §6 item 8 — what one change would place this student (one coach hour, one level apart, another day). Model: Opus 5.5 · high.
+> Made-up academies only.
+
+**What it does** — Schedule → Capacity → Why students are short → **What would place them?** (Admins / Super Admins): for that student,
+the one changes that would place them, smallest first, each with the classes it would give and who to ask / where to change it — e.g.
+"COACH ALPHA takes one more class on Tuesdays (3 → 4), at 7:00 PM → 4 of 4 classes (every class)". Every change was tried by planning
+the student with the engine, everything else kept; nothing is saved.
+
+**Numbers** (RESULTS.md "H9 upgrade 8"): changes given for 21 of 24 (200 students) and 39 of 40 (500) short students, **all** of them
+really placing classes; the Action Center's first lever line placed a class for only 8 of 17 and 5 of 6. 0.58 s / 1.13 s a student (median).
+
+**Files** — engine `app/engine_v2/smallest.py` (new), `app/engine_v2/api.py` (`POST /api/v2/explain/smallest`), `bench/smallest_h9.py`
+(new); web `server/routes/planning.ts` (`POST /api/planning/smallest-change`, staff), `src/features/schedule/CapacityPanel.tsx`.
+Tests: `scheduler/tests/test_h9_smallest.py` (new, 3).
+
+**Tests** — scheduler SQLite **517 passed, 1 skipped**; Postgres mode **518 passed** · web lint ✅ · build ✅ · offline security 43 / 43 · unit 68 / 68 · database 250 / 250 · SECURITY_MATRIX 210 routes. Not run: the live security suite, `check:integrity`, a browser check.
+
+**What you need to do** — nothing new to apply (no migration). Commit and push; deploy the engine and the web app. Still pending from
+upgrade 5: say "run the migration" for `20261217000000`.
+
+**Next:** `Group H: do phase H9 upgrade 9` (coach fairness and burnout limits), Opus 5.5 · high.
+
+## Group H — phase H9 upgrade 7 (persistent month for repairs) + owner answers Q97 / Q98 / Q70 · 2026-12-02 · **built — waiting for the owner** (deploy only)
+
+> Owner 2026-12-02: "Q97 go with your suggestion, Q98 do whatever, both features should work properly, do upgrade 7; don't include
+> the parents & students — only coaches and academy staff (Admin, Super Admin)". Model: Opus 5.5. Made-up academies only.
+
+**Answers recorded** — Q97: the learning card stays visible. Q98: Engine policy no longer shows its unused weights list (saved values kept).
+Q70 / 07 §6 item 6: **parent self-service dropped** — Clevermate has no parent- or student-facing part (DECISIONS 2026-12-02).
+
+**Upgrade 7 — what changed** (RESULTS.md "H9 upgrade 7"): the month the event repairs read is kept in memory until anything it reads
+changes; a rule context keeps the answers that depend only on its own configuration and coaches; the cover search checks the quick
+coach rules first. **Identical answers**: all 13 event types, old vs new vs month kept, at 200 and 500 students (26 / 26).
+
+**Numbers** (same process, old and new alternated, median of 3, this PC): every repair < 0.3 s at 200 students with the month kept; at 500,
+coach removed 1.08 → 0.71 s (worst 1.77 → 0.71, now inside 1.5 s), coach absent for a week 0.49 → 0.24 s, student left / break started
+0.13 → 0.002 s. **Not met at 500:** the four repairs that run the solver stay 0.38–1.0 s (its own placement work); a CP-SAT model kept
+alive between changes was not built.
+
+**Both new features** (Compensation, Vacant batches): their tests pass in both database modes; nothing in them changed except the board's
+speed (earlier today).
+
+**Files** — engine `app/engine_v2/events.py` (`cached_context`, two-pass coach check), `app/engine_v2/rules/base.py` (`RuleContext.memo`),
+`app/engine_v2/rules/families.py` (kept answers); web `src/features/settings/EnginePolicySettings.tsx` (Q98). Tests: `scheduler/tests/test_h9_persistent.py` (new, 3).
+
+**Tests** — scheduler SQLite **514 passed, 1 skipped**; Postgres mode **515 passed** · web lint ✅ · build ✅ · offline security 43 / 43 ·
+unit 68 / 68 · database 250 / 250 · SECURITY_MATRIX 209 routes. Not run: the live security suite, `check:integrity`, a browser check.
+
+**What you need to do** — say "run the migration" for `20261217000000` (from upgrade 5); commit and push; deploy the engine and the web app.
+
+**Next:** `Group H: do phase H9 upgrade 8` ("smallest change" explanations), or a second part of upgrade 7 (a live solver model), Opus 5.5 · high.
+
+## Group H — phase H9 upgrade 5 (learning from history) + Group J speed and security pass · 2026-12-02 · **built — waiting for the owner** (1 migration + deploy)
+
+> Owner 2026-12-02: "yes both" — apply `20261216000000`, and learning as **suggestions only**. Model: Opus 5.5. Made-up academies only.
+
+**Migration `20261216000000` applied** to the live project (only the quota function replaced; access unchanged: server only). Checked after.
+
+**Group J speed** (`bench/group_j_speed.py`, RESULTS.md "Group J speed pass"): the vacant-batch board is now kept until anything it reads
+changes, and its compatibility check reads each student once. 500 students: opened again **1.59 → 0.13 s**; first read after a change
+2.20 → 1.53 s (1.25 s of that is the month's own rebuild, done by the background warm-up on the server). Same answers as before, proved on
+the same months (boards and 80 fill plans identical). Compensation search 0.44 s and fill plans 0.2 s were already fine.
+
+**Group J security pass** — no leak found: published classes (what coaches read) carry no note or reason; a compensation class says only
+"classes owed in <month>"; override / undo reasons stay in staff-only places; `compensation_requests` readable by active staff only (live
+RLS checked), never written from a browser; every new route staff-only (offline suite).
+
+**H9 upgrade 5 — what it does** — Settings → Engine rules → **Learned from your decisions**: the last 6 months of decisions (Action Center
+fixes, offers, swaps, better places, reschedules, event repairs, compensation requests, vacant fills — kept, rejected or undone) and the
+offers parents refused, turned into suggestions with their evidence: a scoring weight one step up or down; a student's strictness (strict /
+ranked / flexible). **Use this** saves through the existing audited paths. Nothing changes by itself.
+
+**Measured** (`bench/learning_h9.py`, RESULTS.md "H9 upgrade 5"): even a 3× change of a scoring weight changes the recommended fix for at
+most 3 % of students (coverage first, then the option builder's own rules), so the weight suggestions cannot show a gain and the learner —
+correctly — suggests nothing without clear evidence. Strictness suggestions are tested but not benchmarked. No rule can break (rankings only).
+
+**Files** — engine `app/engine_v2/learning.py` (new), `app/engine_v2/vacancies.py` (board cache, faster compatibility check),
+`app/engine_v2/api.py` (`GET /api/v2/learning`), `bench/group_j_speed.py` (new), `bench/learning_h9.py` (new); web migration
+`supabase/migrations/20261217000000_engine_v2_learning.sql` (new: two read-only views, no free text), `server/routes/enginePrefs.ts`
+(`GET /api/engine/learning`, staff, Settings lock), `src/features/settings/LearningSuggestions.tsx` (new), `src/features/settings/EngineSettings.tsx`.
+Tests: `scheduler/tests/test_h9_learning.py` (new, 6), `tests/test_j3_vacancies.py` (+1, the board cache), `web/scripts/db/engineLearning.test.ts` (new, 3).
+
+**Tests** — scheduler SQLite **511 passed, 1 skipped**; Postgres mode **512 passed** · web lint ✅ · build ✅ · offline security 43 / 43 ·
+unit 68 / 68 · database **250 / 250** · SECURITY_MATRIX 209 routes. Not run: the live security suite, `check:integrity`, a browser check of
+the new card.
+
+**What you need to do** — say "run the migration" for `20261217000000`; commit and push (I can't push); deploy the engine and the web app.
+Then Settings → Engine rules → Learned from your decisions.
+
+**Questions** — Q97 keep the card visible before there is history? [yes] · Q98 Engine policy lists weights nothing reads [leave for now].
+
+**Next:** `Group H: do phase H9 upgrade 6` (parent self-service links — needs your OK and a security review first, Q70) or upgrade 7
+(persistent incremental solver), Opus 5.5 · high.
+
 ## Group J — phase J5 (full verification, every page in step) · 2026-12-02 · **verified — Group J complete** (1 migration to apply + push)
 
 > Plan: `docs/features/09_compensation_and_vacant_batches.md` §5 (the owner's checklist) · `COMPENSATION_PROMPT.md` J5. Model: Opus 5.5 (table: Opus 5.5 · high).

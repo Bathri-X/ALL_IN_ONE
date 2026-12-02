@@ -712,3 +712,130 @@ with today's coaches (reactive: hire once students are short) and with the 3 adv
 engine's one queue (as Months ahead and Hiring advice do), so a Build month started meanwhile waits for them (Q92).
 
 ### Tests (`tests/test_h9_forecast.py`, 9; `web/scripts/db/engineForecast.test.ts`, 2)
+## Group J speed pass — Vacant batches and Compensation · 2026-12-02 · **shipped (deploy only)**
+
+`python -m bench.group_j_speed --students N --coaches C --short S` — a made-up month (March 2030 built by Engine v2, `S` students
+joining afterwards so they still need classes), the clock on 10 Mar, measured through the engine's HTTP API on this PC. Background
+warm-up off (on the server it rebuilds the schedule right after a change, so the first read is closer to the "again" line).
+
+| | 200 students before → after | 500 students before → after |
+|---|---|---|
+| Vacant board, first read after a change | 0.92 → 0.72 s | 2.20 → **1.53 s** (1.25 s of it is the month's own rebuild, shared by every engine page) |
+| Vacant board, again (nothing changed) | 0.60 → **0.09 s** | 1.59 → **0.13 s** |
+| Vacant fill plan (one student) | 0.11 → 0.11–0.27 s | 0.25 → 0.21 s |
+| Compensation search (3 classes) | 0.20 → 0.18 s | 0.47 → 0.44 s |
+
+Changes (`engine_v2/vacancies.py`): (1) the board is kept until anything it reads changes — the key is the effective schedule's own
+(database, data version, this process's commits, schedule events, configuration) + month + today; the engine policy bumps the data
+version, so held golden seats never go stale; `SCHEDULER_READ_CACHE=0` turns it off; (2) the compatibility check (30,186 calls at 500
+students) reads each student's batch type, times and level pair once per read instead of once per batch. **Same answers**: the old and
+new code compared on the same months — identical boards (171 / 258 batches, 171 / 407 suggestions) and 80 / 80 identical fill plans.
+Test: `tests/test_j3_vacancies.py::test_the_board_is_kept_only_while_nothing_changes`.
+
+## H9 upgrade 5 — learning from history · 2026-12-02 · **built, suggestions only; no measured gain for the weights**
+
+`python -m bench.learning_h9 --students 500 --coaches 40 --short 120` — a made-up month; for each of the 149 students still short of
+classes, the real "Ways to fix" options. A simulated Admin with a hidden preference keeps the recommended fix when it books the same
+classes the engine would recommend with THEIR weights, else rejects it. The learner reads half the students' decisions; agreement is
+measured on the other half.
+
+| Simulated Admin | recommendations they reject (of 74) | suggestions | agreement (other half) |
+|---|---|---|---|
+| Seats first (new-class cost −200 instead of −60) | 3 | none | 100 % |
+| Own coach first (same-coach bonus +80 instead of +15) | 1 | none | 97.3 % |
+| As the defaults | 0 | none (correct) | 100 % |
+
+**Finding:** the scoring weights decide very little of what is recommended — even a 3× change of a weight changes the recommended
+fix's classes for at most 3 % of students (coverage ranks first, then the option builder's own routine-first rules). So learning the
+weights cannot show a measurable gain here, and the learner rightly suggests nothing (it needs 6+ decisions on each side and a gap of
+25+ points). Two earlier versions of this benchmark were wrong and are recorded so nobody repeats them: comparing the options by
+covered + score (even the default Admin "disagreed" 62 %), and comparing them by set id (which names the kind of plan, not its classes).
+Strictness suggestions (refused / taken moves and offers) are rule-based and tested; they are not benchmarked (no simulated parents
+yet). Rankings only re-order options the rule-checked builder made: no rule can break; classes covered by the recommendations
+1,261 in every run.
+
+**Decision:** the "Learned from your decisions" card ships read-only (Settings → Engine rules): it shows the decision counts and only
+evidence-backed suggestions; nothing changes until an Admin presses Use this. Whether to keep it visible before a real academy has
+history is Q97.
+
+### Tests (`tests/test_h9_learning.py`, 6; `web/scripts/db/engineLearning.test.ts`, 3)
+## H9 upgrade 7 — the month kept in memory for repairs; rule answers kept per context · 2026-12-02 · **shipped (deploy only); 0.3 s met at 200 students, not for the solver repairs at 500**
+
+What changed: (1) `events.cached_context` — the month as the repairs read it is kept until anything it reads changes (the effective
+schedule's own cache key + month + today; `SCHEDULER_READ_CACHE=0` turns it off); (2) a rule context keeps two answers that depend only
+on its fixed configuration and coaches — a coach's day limits and whether a coach can teach a level; (3) the cover search checks the
+quick coach rules (active, qualified) first and the rest only for the coaches still in (together exactly the same rules).
+**Same answers:** every one of the 13 event types compared, old vs new vs month kept, at 200 and 500 students — 26 / 26 identical
+(full answers, timings aside). Not done: a CP-SAT model kept alive between changes, and hints from the last answer — the solver's own
+placement work is what is left in the four solver repairs.
+
+Same process, old and new alternated, median of 3 (`bench/events_h5.py`'s setup; this PC; seconds):
+
+| Repair | 200 students old → first after a change → month kept | 500 students old → first after a change → month kept |
+|---|---|---|
+| student added | 0.30 → 0.21 → 0.22 | 0.49 → 0.55 → 0.43 |
+| break resumed | 0.30 → 0.30 → 0.23 | 0.56 → 0.52 → 0.38 |
+| student reactivated | 0.26 → 0.27 → 0.23 | 0.41 → 0.41 → **0.18** |
+| level changed | 0.09 → 0.07 → **0.02** | 0.17 → 0.16 → **0.05** |
+| coach absent (2 days) | 0.09 → 0.10 → **0.03** | 0.29 → 0.24 → **0.10** |
+| coach absent (1 week) | 0.11 → 0.11 → **0.06** | 0.49 → 0.34 → **0.24** |
+| coach removed (rest of month) | 0.29 → 0.27 → **0.18** | 1.08 → 0.83 → 0.71 (worst 1.77 → 0.71: now inside H5's 1.5 s) |
+| coach hours changed | 0.05 → 0.05 → **0.01** | 0.17 → 0.16 → **0.02** |
+| coach added | 0.18 → 0.18 → **0.11** | 1.32 → 1.16 → 1.00 |
+| student left / break started | 0.04 → 0.04 → **0.001** | 0.13–0.15 → same → **0.002** |
+| manual edit | 0.09 → 0.09 → **0.02** | 0.13 → 0.15 → **0.03** |
+
+A separate run of `bench/events_h5.py` earlier the same day gave lower "before" numbers (e.g. student added 0.34 s at 500): this PC's
+timings drift between runs, which is why the table above alternates old and new in one process.
+
+### Tests (`tests/test_h9_persistent.py`, 3)
+## H9 upgrade 8 — "smallest change" explanations · 2026-12-02 · **shipped (deploy only)**
+
+`python -m bench.smallest_h9 --students N --coaches C --short S --limit 40` — a made-up month; for each student still short of
+classes whom the engine cannot place as things are: the option builder's FIRST lever (what the Action Center shows today — estimated
+by counting dates, never planned) is tried with Engine v2, against upgrade 8's first change (only changes the solver really placed).
+
+| | 200 students | 500 students |
+|---|---|---|
+| Short students the engine cannot place as things are | 24 | 40 |
+| Levers' first line given | 17 | 6 |
+| … that really place a class when tried | **8** (9 would place nothing) | 5 |
+| Upgrade 8 change given | 21 | 39 |
+| … that really place a class | **21 (all)** | **39 (all)** — 23 with every class |
+| Upgrade 8's change smaller than the lever / the same size | 6 / 9 | 3 / 2 |
+| Kinds of first change | coach hour 11 · another day 8 · one more class 2 | another day 33 · coach hour 4 · one more class 2 |
+| Seconds per student, median (max) | 0.58 (1.25) | 1.13 (2.57) |
+
+Every change shown is one the solver placed with the rule book inside: no rule can break. One run each, this PC.
+
+### Tests (`tests/test_h9_smallest.py`, 3)
+## H9 upgrade 9 — coach fairness and burnout limits · 2026-12-02 · **limits shipped (1 migration + deploy); fair-share and compact-day costs measured, off by default**
+
+`python -m bench.coach_load_h9 --students N --coaches C` — a made-up academy, March 2030 built by Engine v2 three times, all students new:
+A no limits, no costs (before) · B the fair-share and compact-day costs only · C every coach "3 classes in a row" and "most a week" =
+80 % of A's busiest coach-week (so the limit binds), with the costs. One run each, this PC.
+
+| | 200 students, 8 coaches: A → B → C | 500 students, 20 coaches: A → B → C |
+|---|---|---|
+| Coach-days with more than 3 classes in a row | 28 → 28 → **0** | 107 → 107 → **0** |
+| Coach-weeks over the weekly number (14 / 17) | 24 → 24 → **0** | 20 → 20 → **0** |
+| Classes placed | 1,611 → 1,611 → 1,520 (−5.6 %) | 4,506 → 4,506 → 4,381 (−2.8 %) |
+| Students with no class | 52 → 52 → **38** | 51 → 51 → 59 |
+| Hard-rule findings | 0 / 0 / 0 | 0 / 0 / 0 |
+| Golden-hour classes, spread between coaches (st. dev.) | 3.43 / 3.43 / 3.43 | 3.14 / 3.14 / 3.14 |
+| Weekend classes, spread (st. dev.) | 2.17 / 2.17 / 1.79 | 5.20 / 5.20 / 4.45 |
+| Idle hours inside coaches' days | 8 / 8 / 0 | 0 / 0 / 0 |
+| Seconds | 52 / 53 / 50 | 14 / 13 / 14 |
+
+**The limits** (Coaches → Scheduling rules: "Most classes in a row" — set since H2 but never read by the engine — and the new "Most
+classes a week") are hard in the rule book (an Admin can override one with a reason, as the daily limit), in the CP-SAT model and in
+the placer's own new-class check. A first version left 6 over-long runs at 500 students and cost 26 % of the classes at 200: the
+placer opened classes with the older coach rules and the final re-check struck them out afterwards; checking the limits where the
+placer opens a class fixed both (0 runs; −5.6 % / −2.8 % classes, the price of the limit itself).
+
+**The fair-share costs** (the busiest coach's golden-hour / weekend total, in the CP-SAT model) and the idle-hour cost changed nothing
+at all (B = A on every number, at weights 6 and 25): a month build's answer comes from the date-by-date placer, which these costs do
+not reach. By 07 §6 they are **off by default** (`ENGINE_V2_GOLDEN_SHARE_COST`, `ENGINE_V2_WEEKEND_SHARE_COST`, `ENGINE_V2_IDLE_HOUR_COST`
+= 0). Compact days already hold without them (0–8 idle hours a month).
+
+### Tests (`tests/test_h9_coach_load.py`, 3; `web/scripts/db/coachLimits.test.ts`, 2)

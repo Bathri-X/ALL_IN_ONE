@@ -443,6 +443,36 @@ def horizon_api(req: HorizonRequest):
     return {"task": task.to_dict()}
 
 
+# ─── "Smallest change" explanations (Group H, H9 upgrade 8) ───
+# POST /api/v2/explain/smallest   {month, student_id} -> for one student who is short of classes, the one changes that would
+#                                 place them, smallest first, each tried with the solver (read-only, nothing saved)
+class SmallestRequest(BaseModel):
+    month: str
+    student_id: str
+
+
+@router.post("/api/v2/explain/smallest")
+@read_only_request
+def smallest_api(req: SmallestRequest):
+    from app.engine_v2.smallest import smallest_change
+    _month_ok(req.month)
+    try:
+        return smallest_change(req.month, req.student_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+# ─── Learning from history (Group H, H9 upgrade 5) ───
+# GET /api/v2/learning   accepted / rejected proposals and refused offers of the last 6 months → suggested scoring weights and
+#                        students' strictness, with the evidence. Read-only: an Admin applies a suggestion through the existing
+#                        saves (engine settings; the student's preferred times), each audited there.
+@router.get("/api/v2/learning")
+@read_only_request
+def learning_api():
+    from app.engine_v2.learning import learn
+    return learn()
+
+
 # ─── Demand forecast + proactive hiring (Group H, H9 upgrade 4) ───
 # POST /api/v2/planning/forecast   {month, months: 1-3} -> a queued task: expected joins / leavers per level from the join
 #                                  history, the next months built in memory with the expected new students, the month to

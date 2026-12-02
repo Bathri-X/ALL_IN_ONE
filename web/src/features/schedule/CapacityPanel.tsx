@@ -144,6 +144,50 @@ const HorizonResult: React.FC<{ h: Horizon }> = ({ h }) => (
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+interface Smallest {
+  needed: number; placed_now: number; text: string; tried: number; seconds: number;
+  changes: { kind: string; text: string; ask: string; size_words: string; needs_ok: boolean; classes_after: number; every_class: boolean }[];
+}
+
+/** H9 upgrade 8: the one changes that would place this student, smallest first — each tried by the engine (nothing saved). */
+const SmallestChange: React.FC<{ month: string; studentId: string }> = ({ month, studentId }) => {
+  const [state, setState] = useState<{ status: 'idle' | 'running' | 'done' | 'error'; r?: Smallest; error?: string }>({ status: 'idle' });
+  const run = async () => {
+    setState({ status: 'running' });
+    try {
+      setState({ status: 'done', r: await apiFetch<Smallest>('/api/planning/smallest-change', { method: 'POST', body: { month, student_id: studentId } }) });
+    } catch (e: any) {
+      setState({ status: 'error', error: e.message });
+    }
+  };
+  if (state.status === 'idle' || state.status === 'running') {
+    return (
+      <Button size="sm" variant="ghost" className="mt-1" icon={<Lightbulb className="w-3.5 h-3.5" />} loading={state.status === 'running'} onClick={() => void run()}>
+        What would place them?
+      </Button>
+    );
+  }
+  if (state.status === 'error') return <Alert tone="danger" className="mt-1">{state.error}</Alert>;
+  const r = state.r!;
+  return (
+    <div className="mt-1.5 space-y-1 text-xs">
+      <p className="font-medium text-fg break-words">{r.text}</p>
+      {r.changes.length > 0 && (
+        <ol className="list-decimal pl-5 space-y-0.5">
+          {r.changes.map((c, i) => (
+            <li key={i} className="break-words">
+              {c.text} → {c.classes_after} of {r.needed}{c.every_class ? ' (every class)' : ''}
+              {c.needs_ok && <Badge tone="warning" className="ml-1">needs your OK</Badge>}
+              <span className="block text-fg-muted">{c.ask}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="text-fg-muted">Tried {plural(r.tried, 'change')} with the engine in {r.seconds} s; nothing was saved.</p>
+    </div>
+  );
+};
+
 const ForecastResult: React.FC<{ f: Forecast }> = ({ f }) => {
   if (!f.enough_history) {
     return (
@@ -272,6 +316,7 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
                     <li key={g.student_id} className="text-sm rounded-md bg-surface-muted p-2">
                       <p className="break-words">{g.text} <span className="text-fg-muted">({g.needed} class{g.needed === 1 ? '' : 'es'})</span></p>
                       {(g.reasons || []).length > 0 && <ul className="list-disc pl-5 text-xs text-fg-muted mt-0.5">{g.reasons!.map((r, i) => <li key={i} className="break-words">{r}</li>)}</ul>}
+                      <SmallestChange month={month} studentId={g.student_id} />
                     </li>
                   ))}
                 </ul>
