@@ -5,6 +5,9 @@ one place their changes are saved — several exception records at once, all che
   POST /api/plans/compensation     where one owed class could go (+ tournaments the student could play)   read-only
   POST /api/plans/holiday          what a holiday cancels + a suggested make-up for every student          read-only
   POST /api/plans/tournament       who a tournament on a date converts / could add                         read-only
+  POST /api/plans/compensation-request           Group J: 1–10 compensation classes inside the Admin's times  read-only
+  POST /api/plans/compensation-request/context   Group J: what the request form shows for one student / month  read-only
+  POST /api/plans/compensation-request/classes   Group J: the classes carrying one request's C marker NOW      read-only
   POST /api/exceptions/apply-many  save several changes (checked one after another, nothing saved on a problem)
                                    ops: add_class · add_student · remove_student · delete_class · move_class (H5: a whole
                                    class to another date / time / coach — a substitute coach, a whole-class Reschedule)
@@ -15,6 +18,7 @@ one place their changes are saved — several exception records at once, all che
 Only web/server calls these (its change-set service keeps Clevermate's records in step); the browser proxy refuses
 apply-many / revert-many.
 """
+import re
 import uuid
 from datetime import datetime
 from types import SimpleNamespace
@@ -105,6 +109,120 @@ def tournament_plan_api(req: TournamentPlanRequest):
     bts = [{"S": "L"}.get(b, b) for b in req.batch_types]
     return tournament_plan(req.date, req.levels, bts, req.start_time, req.duration_minutes, req.coaches, req.kind,
                            req.groups, req.add_without_class, req.label)
+
+
+_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+def _request_month(month: str) -> str:
+    """A month a compensation request may use: YYYY-MM, not past, with a built schedule (an unbuilt month reads as empty,
+    so a class suggested there could land on a day the build later gives the student — never offered)."""
+    from app.storage.database import get_active_baseline_db
+    if not _MONTH_RE.match(str(month or "")):
+        raise HTTPException(status_code=400, detail="Month must be YYYY-MM.")
+    if month < clock.today().isoformat()[:7]:
+        raise HTTPException(status_code=409, detail=f"{month} has passed; compensation classes go in this month or a later one.")
+    if not get_active_baseline_db(month):
+        raise HTTPException(status_code=409, detail=f"The {month} schedule is not built yet. Build it first (Schedule → Month plans), then ask again.")
+    return month
+
+
+class CompensationScanRequest(BaseModel):
+    student_id: str
+    month: str
+    count: Any = None                      # 1–10 (checked with a plain message, also by web/server and the database)
+    windows: Dict[str, Any] = {}           # {"Tuesday": [{"start": "17:00", "end": "19:00"}], ...}
+    sunday_override: bool = False
+    existing_coach: Optional[str] = None   # the request's coach (engine key); else the coach of most of the student's classes
+    release_class_ids: List[str] = []      # the student's own classes taken as free (replacing one of their C classes)
+    include_keys: List[str] = []           # classes ticked earlier: listed whenever they still fit (web/server re-checks a booking)
+
+
+@router.post("/api/plans/compensation-request")
+@read_only_request
+def compensation_request_scan_api(req: CompensationScanRequest):
+    """
+    Group J (features/09 Feature 1): the dry run of a compensation request — every class the student could take in the month
+    inside the Admin's times, ranked, with a recommended set. Nothing is saved; booking is web/server's apply-many change set.
+    """
+    from app.engine import compensation_request as CR
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    month = _request_month(req.month)
+    s_obj = m.student_for_planning(req.student_id)
+    if not s_obj:
+        raise HTTPException(status_code=404, detail=f"Student {req.student_id} not found (or not active).")
+    eff = m.get_effective_schedule(month)
+    released = []
+    sid = req.student_id
+    for cid in dict.fromkeys(str(x) for x in req.release_class_ids or []):
+        c = next((x for x in eff.get("scheduled_classes", []) if x.get("class_id") == cid and sid in (x.get("student_ids") or [])), None)
+        if not c:
+            continue                       # only the student's own classes can be taken out
+        coach = resolve_coach_canonical_name(c.get("coach_name", ""))
+        ids = list(c.get("student_ids") or [])
+        # As the real change will: a class the student is alone in closes (the coach's hour is free again); otherwise the
+        # student leaves it (an emptied class left behind would read as "a seat is free that day" and block new classes)
+        alone = ids == [sid]
+        rec = _base_rec(month, c["date"], normalize_start_time(c.get("time_slot") or ""), coach, "delete" if alone else "remove_student",
+                        ids if alone else [sid], {}, {"subtype": "manual", "reason": "replace a compensation class"}, "Admin")
+        rec["class_id"] = cid
+        rec["before"] = {"class_id": cid, "student_ids": ids, "date": c.get("date"), "time_slot": c.get("time_slot"),
+                         "coach_name": c.get("coach_name")}
+        rec["after"] = {} if alone else {"student_ids": [x for x in ids if x != sid]}
+        released.append(rec)
+    if released:
+        eff = m.get_effective_schedule(month, pending_exceptions=released)
+    try:
+        return CR.scan(s_obj, month, req.count, req.windows, req.sunday_override, eff.get("scheduled_classes", []),
+                       existing_coach=req.existing_coach, exclude_class_ids=[r["class_id"] for r in released],
+                       include_keys=req.include_keys[:20])
+    except CR.RequestError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+class CompensationContextRequest(BaseModel):
+    student_id: str
+    month: str
+
+
+@router.post("/api/plans/compensation-request/context")
+@read_only_request
+def compensation_request_context_api(req: CompensationContextRequest):
+    """Group J: level, batch type, the month's count and classes, the coach and the student's own times (form prefill)."""
+    from app.engine import compensation_request as CR
+    from app.storage.database import get_active_baseline_db
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    if not _MONTH_RE.match(str(req.month or "")):
+        raise HTTPException(status_code=400, detail="Month must be YYYY-MM.")
+    s_obj = m.student_for_planning(req.student_id)
+    if not s_obj:
+        raise HTTPException(status_code=404, detail=f"Student {req.student_id} not found (or not active).")
+    built = bool(get_active_baseline_db(req.month))
+    eff = m.get_effective_schedule(req.month) if built else {"scheduled_classes": [], "student_schedules": []}
+    return {**CR.student_context(s_obj, req.month, eff), "month": req.month, "month_built": built,
+            "month_passed": req.month < clock.today().isoformat()[:7]}
+
+
+class CompensationClassesRequest(BaseModel):
+    student_id: str
+    request_id: str
+    months: List[str]
+
+
+@router.post("/api/plans/compensation-request/classes")
+@read_only_request
+def compensation_request_classes_api(req: CompensationClassesRequest):
+    """Group J: the classes in the schedule now that carry this request's C marker (moved / removed elsewhere shows here)."""
+    from app.engine import compensation_request as CR
+    m = _m()
+    m.ensure_active_data(max_age_s=5.0)
+    months = [x for x in dict.fromkeys(req.months or []) if _MONTH_RE.match(str(x))][:3]
+    out = []
+    for month in months:
+        out += CR.request_classes(req.student_id, req.request_id, m.get_effective_schedule(month))
+    return {"classes": out}
 
 
 class StudentReplanRequest(BaseModel):

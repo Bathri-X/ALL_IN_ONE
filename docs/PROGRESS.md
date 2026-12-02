@@ -2,6 +2,259 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group J — phase J5 (full verification, every page in step) · 2026-12-02 · **verified — Group J complete** (1 migration to apply + push)
+
+> Plan: `docs/features/09_compensation_and_vacant_batches.md` §5 (the owner's checklist) · `COMPENSATION_PROMPT.md` J5. Model: Opus 5.5 (table: Opus 5.5 · high).
+> Made-up academies only; nothing run against the live project.
+
+**The checklist (09 §5), every item with its proof**
+
+| # | Item | Proved by |
+|---|---|---|
+| 1 | Cap rejects > 10; Sunday only with the override | four layers: `compensation.test.ts` (web input), `compensationRoutes.test.ts` (routes), `test_j1_compensation.py::test_count_times_and_month_are_checked` + `::test_sunday_only_with_the_override…` (engine), `compensationRequests.test.ts` (database function AND table check) |
+| 2 | Level 1 only 1, Level 2 only 2, 3–8 ± rules, 9–10 configured | `test_j1…::test_levels_straight_and_mixed…`, `test_j3…::test_mixed_levels_one_apart…` (straight / mixed from Academy Configuration; 1–2 isolated even by override) |
+| 3 | Individual 1 / Squad 4 / Group 7–8 isolated, capacity right | `test_j1…::test_group…`, `::test_individual…`, `::test_squad_capacity…`; `test_j3…::test_only_group_and_squad…`, `::test_a_batch_filled_by_overrides_disappears…` (capacities read from Academy Configuration) |
+| 4 | Existing coach first; partial coverage; fallback — qualified, workload, no conflicts | `test_j5_verification.py::test_existing_coach_first_then_partial_coverage_then_fallback` (new), `test_j1…::test_a_coachs_busy_hour…`, apply-many re-checks every class (rule book) |
+| 5 | Group / Squad seats before new slots; Individual always new 1-on-1 | `test_j1…::test_group_takes_free_seats…`, `::test_individual_always…` |
+| 6 | Unapproved previews mutate nothing | `test_j1…::test_only_inside_the_admins_times_and_a_scan_writes_nothing` (data version unchanged), `compensationRoutes.test.ts` (no write, no change set), `test_j3…` (the board writes nothing) |
+| 7 | Vacant batches: Group / Squad only, follows every change, full ones gone | `test_j3…::test_only_group_and_squad…`, `::test_the_board_follows_every_change_at_once` (removed, re-added, break, left), `::test_a_batch_filled…` |
+| 8 | Only quota-deficient compatible students suggested; override allows quota-complete, labelled | `test_j3…::test_suggestions_are_only…`, `::test_a_suggested_fill_and_a_manual_override`, `::test_suggested_fills_are_permanent…` (Q95), `::test_an_override_outside…` (Q96); `vacantBatches.test.ts` (audit kinds) |
+| 9 | Approve → Edit → Reassign coach → Remove in step everywhere, quotas and coach load right | `test_j5_verification.py::test_approve_edit_reassign_remove_keep_every_page_in_step` (new): after every step the classes, the student's counts, the coach workload, the request's live classes and the vacant board agree; `compensationRequests.test.ts` (published sessions carry the C marker; **Q94**: never "over quota") |
+| 10 | Records persist across reloads and month changes; regular engine untouched | the table is never deleted from (`compensationRequests.test.ts`: cancel keeps the row, history kept); `test_j5…::test_a_rebuilt_month_keeps_every_compensation_class` (new); the engine diff below |
+
+**Every page in step** — no page keeps its own copy: the schedule pages (Full schedule, Week view, Day Planner, Coach workload, Student / Coach
+schedule, Action Center) read the engine's one effective schedule; Today, Finish class, coach My schedule, Student Profile, Attendance and Month end read the
+published sessions, which the change set's re-sync queue republishes for a published month. Open screens reload on the live-version check, which watches the
+engine's data version (bumped by every saved change): at once for the Admin who made the change, within 30 s for everyone else (the existing refresh design).
+
+**Untouched** — engine planning core: no diff in `engine/scheduler.py`, `option_builder.py`, `suggestion_engine.py`, `rule_engine.py`,
+`effective_schedule_service.py`, `engine_v2/solver/*`, `engine_v2/events.py`, `engine_v2/action_center.py`. Changed engine files: `engine/compensation.py` (the
+make-up search moved into the shared `candidate_units`; Group D tests unchanged and green), `engine_v2/waiting.py` (one read-only helper added), and new
+endpoints in `routers/clevermate.py` / `engine_v2/api.py`. Action Center: `ActionCenter.tsx` only widens 5 type lines and adds the two sections;
+Absences / On hold / Holiday compensation / Student changes / the board are unchanged.
+
+**Owner Q94 built** — migration `20261216000000_compensation_outside_quota.sql`: an attended class from a compensation request brings its own allowance (as a
+make-up moved in from another month already does), so "remaining" and "over quota" count the regular classes only; absence / holiday C classes unchanged.
+
+**Files** — web migration `supabase/migrations/20261216000000_compensation_outside_quota.sql` (new); tests `scheduler/tests/test_j5_verification.py` (new, 3),
+`web/scripts/db/compensationRequests.test.ts` (+1); docs (09 §5 ticked, FEATURE_MAP K, DECISIONS, OPEN_QUESTIONS, DEPLOYMENT, prompt.md, this report).
+
+**Tests** — scheduler SQLite **504 passed, 1 skipped**; Postgres mode **505 passed** · web lint ✅ · build ✅ · offline security 43 / 43 (a coach refused on all 185
+admin routes) · unit **68 / 68** · database **247 / 247** · SECURITY_MATRIX 208 routes. Not run: the live security suite and `check:integrity` (they reach the
+hosted project).
+
+**Committed** — one commit with Group J (J1–J5) and the H9 upgrade 4 work it sits on (they share `engine_v2/api.py` and the docs). Not committed:
+`.claude/` (local settings), `.vscode/` (empty), `CI_TEST_FAILURES.md` (not from this work).
+
+**What you need to do** — apply migration `20261216000000` (say "run the migration"), then push (I can't):
+`git push origin integration-expansion` · `git push origin integration-expansion:main` · `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git integration-expansion:main`.
+
+## Group J — phase J4 (Vacant Batch Management screens) + owner answers Q95 / Q96 + migrations applied · 2026-12-02 · **built — waiting for the owner** (push the code to deploy)
+
+> Plan: `docs/features/09_compensation_and_vacant_batches.md` §4 Feature 2, §6 J4 · `COMPENSATION_PROMPT.md`. Model: Sonnet 5.5 · high (table).
+> Owner answers first: **Q95** a vacant-batch fill that covers missing classes is the student's time from now on; an extra class (override) is this month only.
+> **Q96** a manual override may go outside the student's own times when the Admin acknowledges the violation.
+
+**Applied to the J3 backend** — suggested fills carry `permanent` (the next months keep the time); an override does not. An override outside the student's times needs the
+acknowledgement (the engine says so; the dialog then shows a switch); only that one rule is waived — level, batch type, capacity, one class a day and breaks still refuse.
+Both facts are in the change set and the audit row (`permanent`, `outside_times`). Migration `20261215000000` was extended before it was applied.
+
+**What you see** — Schedule → Action Center → **Vacant batches** (badge = batches with a free seat):
+- One card per batch: weekday and time, coach, level, batch type, **open seats**, the **free seats on each date**, who is in it.
+- Under it **Suggested — students who still need classes** (green): the student, "Needs 4 classes", how many fit, "Their coach", "One level apart"; **Add** opens the dates
+  (all ticked) and, for one level apart, the switch. A line says when nobody fits; "and N more who fit".
+- **Manual override** (its own button, amber): any student (the shared picker), the dates with a free seat, a **reason**, and — only if the engine says so — the switches
+  "outside the student's own times" and "one level apart". A student added this way carries a **Manual** badge on the roster; the month's fills are listed apart
+  ("Filled from suggestions" / "Added by hand" with the reason). **Undo** on every fill (refused once the student attended).
+- Empty states: "No vacant batches" (all full — a seat shows up the moment one is freed), "No student who still needs classes fits this batch", month not built, month passed.
+
+**Files** — web `src/features/vacantBatches/` `api.ts`, `VacantBatchesSection.tsx` (new); `src/features/schedule/ActionCenter.tsx` (the section and its badge); engine
+`app/engine_v2/vacancies.py` (`acknowledge_times`, `permanent`), `app/engine_v2/api.py`; web `server/routes/vacantBatches.ts`, migration `20261215000000`. Tests added:
+`scheduler/tests/test_j3_vacancies.py` (+2, now 8), `web/server/lib/vacantBatchRoutes.test.ts` (+1, now 5).
+
+**Tests** — scheduler SQLite **501 passed, 1 skipped** (Postgres mode not re-run: this change only touches the vacancy module, whose 6 earlier tests passed on Postgres) ·
+web lint ✅ · build ✅ · offline security 43 / 43 (a coach refused on all 185 admin routes) · unit **68 / 68** · database **246 / 246** · SECURITY_MATRIX 208 routes.
+**Browser** (headless, made-up answers, requests to the hosted Supabase address blocked locally): the board, a suggested fill, a one-level-apart fill, the override
+refused then accepted with the acknowledgement, suggested and manual lists apart, the empty state, phone width (390 px) with no sideways scroll. Not run: the live
+security suite and `check:integrity`.
+
+**Deployed so far** — migrations **`20261214000000` and `20261215000000` are applied to the live database** (`20261213000000` was already there). The code is not pushed:
+I can't push (your settings block it). To deploy it run, in this folder:
+`git push origin integration-expansion` · `git push origin integration-expansion:main` · `git push https://github.com/fenricbathri-sketch/ALL_IN_ONE.git integration-expansion:main`
+(Railway builds the last one: the engine `scheduler` service and the web service `ALL_IN_ONE`). Nothing is committed yet — say "commit" and I will first.
+
+**What you should click** (after the deploy): Action Center → Compensation → New request … (J2), and Action Center → Vacant batches → Add on a suggested student; Manual override
+on a student who has all their classes; Undo.
+
+**Next:** switch to **Opus 5.5 · high**, then send `Group J: do phase J5` (the full verification checklist and every page in step).
+
+## Group J — phase J3 (Vacant Batch Management backend) · 2026-12-02 · **built — waiting for the owner** (1 migration + deploy; no screen until J4)
+
+> Plan: `docs/features/09_compensation_and_vacant_batches.md` §2 Feature 2, §4, §6 J3 · `COMPENSATION_PROMPT.md`. Model: Opus 5.5 (table: Opus 5.5 · xhigh).
+> Made-up academies only; nothing was run against the live project (the live security suite was forced off).
+
+**What it does** (backend only — the screen is J4):
+- **The vacant batches of a month**: every Group / Squad weekly class (same weekday, time and coach) from tomorrow with at least one free seat —
+  Individual never, a full batch never. For each: level, batch type, coach, capacity (Academy Configuration), seats free on every remaining date,
+  the most free on one date, each date's free seats, the roster. **Nothing is stored**: it is worked out from the one schedule at every read, so a
+  seat freed (a student removed, left, on a break, deleted) or a batch filled shows on the next read — the screen reloads on the live-version check.
+- **Targeted students per batch** (never the whole roster): only students who still need classes this month, of the batch's type, a level the
+  rules allow (one level apart only in mixed mode, flagged), whose own times include the start, on days they have no class, not on a break — the
+  earliest free dates, at most what each still needs; at most 8, best first.
+- **Fill it**: `POST /api/vacant-batches/assign` — a **suggested** fill (only while the student still needs classes) or a **manual override** (any
+  student, also one with every class — only the quota filter is lifted; type, level, capacity, their times, one class a day still hold; a reason
+  is required). ONE change set, applied at once, the engine re-checking every class; audited as `vacant_batch.filled` or
+  `vacant_batch.override_added`; **Undo** refused once the student attended one of those classes.
+
+**Files** — engine `app/engine_v2/vacancies.py` (new), `app/engine_v2/waiting.py` (`_Board.verdict_added`, read-only, nothing else changed),
+`app/engine_v2/api.py` (`POST /api/v2/vacant-batches/board`, `/plan`); web migration `supabase/migrations/20261215000000_vacant_batches.sql` (new),
+`server/routes/vacantBatches.ts` (new, 2 routes), `server/core/changeSets.ts` (kind `vacant_batch`), `server/routes/index.ts`, `scripts/security-offline.ts`
+(`/api/vacant-batches` staff-only). Tests: `scheduler/tests/test_j3_vacancies.py` (new, 6), `web/server/lib/vacantBatchRoutes.test.ts` (new, 4),
+`web/scripts/db/vacantBatches.test.ts` (new, 2).
+
+**Tests** — scheduler SQLite **499 passed, 1 skipped**; Postgres mode **500 passed** (new: 6) · web lint ✅ · build ✅ · offline security 43 / 43 (a coach
+refused on all 185 admin routes) · unit **67 / 67** (+4) · database **246 / 246** (+2) · SECURITY_MATRIX 208 routes (+2). Not run: the live security suite
+and `check:integrity` (they reach the hosted project), and a browser check (no screen yet).
+
+**What you need to do** — nothing to click yet. When you deploy: apply migrations `20261214000000` and `20261215000000` (say "run the migration"),
+deploy the engine, then the web app.
+
+**Questions** — **Q95**: does a vacant-batch fill carry into the next months (like a booked waiting-list offer)? [this month only] · **Q96**: may a manual
+override put a student in a batch outside their own times (with a reason)? [no — update their times first]
+
+**Next:** switch to **Sonnet 5.5 · high**, then send `Group J: do phase J4`.
+
+## Group J — phase J2 (Compensation Management screens) · 2026-12-02 · **built — waiting for the owner** (deploy web only; no migration)
+
+> Plan: `docs/features/09_compensation_and_vacant_batches.md` §4 "Suggestion preview & manual approval", §6 J2 · `COMPENSATION_PROMPT.md`. Model: Sonnet 5.5 · high (table).
+> Owner answers first: **Q93** free seats first, then the same coach (as built); **Q94** compensation classes are an explicit, separate factor — not the
+> month's quota (read as: they must never read as "over quota" or hide what is owed; no quota maths changed here, J5 checks it).
+
+**What it does** — Schedule → Action Center → **Compensation** (a new section beside Absences, On hold, Holiday compensation; badge = requests still owed classes):
+- **Idle until you start**: an empty state and **New request**. Nothing is searched or saved by opening it.
+- **The request form**: student (the shared picker) — their level, batch type, classes this month (and C classes), coach, seats per class and the days they already
+  have a class are shown at once; **month**; **classes owed 1–10** (refused beyond, in the form, the server, the engine and the database); **times for each day
+  Sunday–Saturday** (the shared weekly-times editor, starting from the student's own times); **Sunday override** (Sunday is locked until it is on); a note.
+- **Find classes** → the preview: each suggestion shows date and time, level and batch type, the coach (**Existing coach** / **Alternative coach**), the seats
+  ("Seat 3 of 8 · 5 free after", "New class · 1 of 8", "New 1-on-1 class") and a **Existing Vacant Slot** / **New Suggested Slot** badge. The recommended
+  classes are ticked; tick the ones you want (one class a day, at most the number owed; one level apart only after "Allow a class one level apart"). **Approve N
+  selected** books them as one change set; **Save without booking** keeps the request.
+- **Request cards**: status (Pending / Approved / Modified / Cancelled), given of requested, the times, the note. Open a card to see each class as the schedule has it
+  **now** — *In the schedule*, *Now <date> · <coach>* (changed in the Day Planner etc.), *Not in the schedule*; **Move / other coach** (the same preview, pick one),
+  **Remove**, **Edit** (count, times, Sunday override), **Cancel request** (reason; the row and the classes given are kept). Every change has an **Undo** toast.
+- After every change the shared schedule cache is dropped and the live-version check runs at once, so open screens follow.
+
+**Files** (web only) — `src/features/compensation/` `api.ts`, `CompensationSection.tsx`, `RequestDialog.tsx`, `SuggestionsDialog.tsx` (new); `shared/compensationTimings.ts` (new);
+`src/features/schedule/ActionCenter.tsx` (the section and its badge); `src/components/people/AvailabilityEditor.tsx` (optional `lockedDays`). Tests:
+`server/lib/compensationTimings.test.ts` (new, 2).
+
+**Tests** — web lint ✅ · build ✅ · offline security 43 / 43 · unit **63 / 63** (+2) · database 244 / 244 · SECURITY_MATRIX unchanged (no route changed). Scheduler tests not
+re-run (no engine file changed since J1: 493 + 1 skipped SQLite, 494 Postgres). **Browser**, headless, on made-up answers (nothing real, no change sent to any
+database): empty state → New request → pick a student (details shown) → 11 refused, Find disabled → 3 → suggestions with every badge → Approve → "3 of 3 given" and the Undo
+toast; an opened card with the three live states; the edit form at phone width (390 px), no sideways scroll. Not run: the live security suite and `check:integrity`
+(they reach the hosted project). The browser harness was removed afterwards. Note: the page's own live-version check sent one anonymous request to the hosted Supabase
+host, which answered 401 (nothing read or written).
+
+**What you should click** — after deploying the web app (migration `20261214000000` and the engine from J1 must already be live): Schedule → Action Center →
+Compensation → New request → choose a student → 3 classes → the times → Find classes → tick → Approve → open the card → Move / Remove → Undo.
+
+**Next:** switch to **Opus 5.5 · xhigh**, then send `Group J: do phase J3` (Vacant Batch Management backend).
+
+## Group J — phase J1 (discovery + Compensation Management backend) · 2026-12-02 · **built — waiting for the owner** (1 migration + deploy; no screen until J2)
+
+> Plan: `docs/features/09_compensation_and_vacant_batches.md` §2 Feature 1, §4, §6 J1 · `COMPENSATION_PROMPT.md`. Model: Opus 5.5 (table: Opus 5.5 ·
+> xhigh). Made-up academies only; nothing was run against the live project (the live security suite was forced off).
+
+**Discovery (the brief's "Phase 0", folded in — 09 §1 checked against the code)**
+
+| The brief needs | Reused (not rebuilt) |
+|---|---|
+| Slot finding, every hard rule | `option_builder.gather_units` — the absence Reschedule's own finder — through `compensation.candidate_units` (new, now shared by both) |
+| Timing strictly inside the windows | `suggestion_engine.student_day_starts` (the Admin's times go in as the student's availability) |
+| Existing coach / priority / workload / qualification | `_PlanContext` (`existing_coach`, `coach_rank`, `eligible_coaches`, `over_monthly_max`) + `check_new_class_feasibility` (hours, daily cap, no overlap) |
+| Level isolation, Individual 1 / Squad 4 / Group 7–8 | Academy Configuration via `batch_max_capacity`, `level_compatibility`, isolated levels — never hard-coded |
+| Transactional commit + Undo | apply-many (all-or-nothing, rule book) → `core/changeSets.ts` (bookkeeping, engine revert on failure, Undo) → `queueResync` |
+| "C" everywhere, counted once | `compensation_for` → effective schedule → `publish_class_sessions` → `class_session_students.compensation` |
+
+Pages that read the one schedule (J5 checks each after approve / edit / reassign / remove): Schedule → Full schedule, Week view, Day
+Planner, Coach workload, Student / Coach schedule (`PersonSchedule`, `StudentSchedulePanel`), Action Center board; Today (`ScheduleCard`,
+`MonthHealth`) and Finish class; coach My schedule; Students (+ Student Profile panel and page, timeline); Batches; Messages (WhatsApp);
+Month end; Attendance (quota). The Coaches page shows no classes itself — a coach's classes and load are Schedule → Coach workload and the
+schedule picker. They share one cached copy of the month (`lib/sharedCache.ts`), dropped by
+the live-version check — so J2's screens only call `invalidateShared()` after a change.
+
+**What it does** (backend only — every route works, the screens are J2):
+- **A request**: student, month, 1–10 classes, Sunday–Saturday times, Sunday override, note → `public.compensation_requests` (pending).
+- **Search (dry run)**: the month's classes the student could take inside the times, ranked — Group / Squad: free seats anywhere in the
+  month first, then new classes; existing coach → other coaches → coaches at their monthly number; Individual: always a new 1-on-1 class;
+  one level apart only flagged. Each has date / time, level, batch type, coach (existing / other), seats before → after of the capacity,
+  "existing_vacant" / "new_slot", and a recommended set (one a day). **Writes nothing.**
+- **Approve** the ticked classes → each re-checked by a fresh search on the server → one change set, applied at once (all-or-nothing) →
+  the request updated in the same transaction (never more than requested) → published month re-synced → **Undo**.
+- **Edit / reassign coach** (replace one class), **remove** one, **edit** the request, **cancel** (the row and the classes given stay).
+  The request shows its classes as the schedule has them now (scheduled / changed elsewhere / gone).
+
+**Files** — engine `app/engine/compensation_request.py` (new), `app/engine/compensation.py` (`candidate_units` shared), `app/routers/clevermate.py`
+(3 read-only endpoints); web migration `supabase/migrations/20261214000000_compensation_requests.sql` (new), `server/routes/compensationRequests.ts`
+(new, 10 routes), `server/lib/compensation.ts` (new), `server/core/changeSets.ts` (kind `compensation_request`), `server/routes/index.ts`,
+`scripts/security-offline.ts` (`/api/compensation-requests` staff-only). Tests: `scheduler/tests/test_j1_compensation.py` (new, 11),
+`web/server/lib/compensation.test.ts` (new, 6), `web/server/lib/compensationRoutes.test.ts` (new, 7), `web/scripts/db/compensationRequests.test.ts`
+(new, 6).
+
+**Tests** — scheduler SQLite **493 passed, 1 skipped**; Postgres mode **494 passed** (new: `test_j1_compensation.py`, 11; `test_group_d.py`
+unchanged after the shared `candidate_units`) · web lint ✅ · build ✅ · offline security 43 / 43 (a coach refused on all 183 admin routes, the 10 new
+ones included) · unit **61 / 61** (+13) · database **244 / 244** (+6) · SECURITY_MATRIX 206 routes (+10). Not run: the live security suite and
+`check:integrity` (they reach the hosted project, which this phase must not touch), and a browser check (no screen yet).
+
+**What you need to do** — nothing to click yet (J2 builds the screens). When you deploy: apply migration `20261214000000` (say "run the
+migration"), deploy the engine, then the web app.
+
+**Questions** — **Q93**: Group / Squad — free seats first (anywhere in the month) or the own coach first? [seats first] · **Q94**: should a
+request's classes extend the month's quota when attended (classes owed from an earlier month)? [unchanged for now]
+
+**Next:** switch to **Sonnet 5.5 · high**, then send `Group J: do phase J2`.
+
+## Group H — phase H9 upgrade 4 (demand forecast + proactive hiring) · 2026-12-02 · **shipped — waiting for the owner** (1 migration + deploy)
+
+> Plan: 07 §6 item 4 — demand forecast + proactive hiring from Clevermate's history of joins per level and time; ship only if KPIs
+> improve and hard-rule breaks stay at zero. Model: Opus 5.5. Made-up academies only.
+
+**What it does** — Schedule → Capacity → **Demand forecast** (1–3 months; Admins / Super Admins, Q71):
+- **Expected new students** per month and per level, with a likely range, and leavers. Method: the average of the last 6 months of joins,
+  with its error on the academy's own last 12 months shown beside "same as last month"'s. Fewer than 4 full months or 6 joins: no
+  forecast, and it says so.
+- **Hire before <month>**: the next months are built by Engine v2 in memory with the expected students added (made-up "Expected student n"
+  who copy the last joiners' days, times and batch type). The first month anyone is short because of them is the month to hire before.
+- **Which coach**: up to 3 virtual coaches, each for the level most short and its neighbours, kept only while each places more classes.
+- Read-only: nothing is saved, published or hired. No real student is named.
+
+**Numbers** (made-up; details `scheduler/bench/RESULTS.md` → "H9 upgrade 4"):
+- Forecast error, students a month (steady / growing / seasonal, 40 academies each): **2.04 / 2.77 / 2.87** against 2.64 / 3.65 / 3.76 for
+  "same as last month" and 6.01 / 9.12 / 5.41 for no forecast.
+- 200 students, 8 coaches, growing: hire before April; 3 coaches advised. When June really came (30 new students), with the advised coaches
+  hired before: classes for the new students **216 → 266** of 360, students with no class at all **62 → 29**. Hard-rule findings **0** in
+  every build.
+- A run is 5–7 month builds: **314 s** at 200 students on this PC.
+
+**Files** — engine `app/engine_v2/forecast.py` (new), `app/engine_v2/capacity.py` (`add_virtual_coach`, `hire_levels` taken out of
+`apply_lever` / `hire`, same behaviour), `app/engine_v2/api.py` (`POST /api/v2/planning/forecast`, task `v2_forecast`), `bench/forecast_h9.py`
+(new); web migration `supabase/migrations/20261213000000_engine_v2_forecast.sql` (new: view `scheduler.engine_join_history`),
+`server/routes/planning.ts` (`POST /api/planning/forecast`), `src/features/schedule/CapacityPanel.tsx` (Demand forecast card).
+Tests: `scheduler/tests/test_h9_forecast.py` (new, 9), `web/scripts/db/engineForecast.test.ts` (new, 2).
+
+**Tests** — scheduler SQLite **482 passed, 1 skipped**; Postgres mode **483 passed** (new: `test_h9_forecast.py`, 9) · web lint ✅ ·
+build ✅ · offline security 43 / 43 · unit 48 / 48 · database **238 / 238** (new: `engineForecast.test.ts`, 2; and `resync.test.ts` fixed:
+its test student joined "today", so its fixed leaving date of 30 Nov 2026 became "before joining" on 2 Dec) · SECURITY_MATRIX 196 routes.
+Not run: the live security suite and `check:integrity` (they need the hosted app), and a browser check of the new card.
+
+**What you need to do** — apply migration `20261213000000` (say "run the migration"), deploy the engine then the web app, then open
+Schedule → Capacity → Demand forecast → Forecast. Without the migration it answers "Not enough history".
+
+**Question** — Q92: a forecast (~5 min) holds the engine's one queue, so a Build month pressed meanwhile waits. [keep one queue]
+
+**Next:** `Group H: do phase H9 upgrade 5` (learning from history: accepted / rejected proposals and refused offers tune the weights),
+Opus 5.5 · high.
+
 ## Group I — gap fix: the Student Profile completed · 2026-11-26 · **waiting for the owner** (commit + deploy)
 
 > The owner asked to check that `STUDENT_PROFILE_PROMPT.md` was fully done and to fix what was missing. Model: Sonnet 5.5.

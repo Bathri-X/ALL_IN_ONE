@@ -60,6 +60,16 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/coaches/:id/max-in-a-row` | — | — | ✓ | ✓ | A coach's most classes in a row (empty = no limit; audited) |
 | `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role) |
 | `GET` | `/api/coaches/scheduling` | — | — | ✓ | ✓ | Coach scheduling rules (availability, limits, levels and priority) for every coach account |
+| `GET` | `/api/compensation-requests` | — | — | ✓ | ✓ | Compensation requests (Action Center · Compensation): month / status / student filters, what is left to give |
+| `POST` | `/api/compensation-requests` | — | — | ✓ | ✓ | Create a compensation request (1–10 classes, day-wise times, Sunday override) — nothing is booked |
+| `GET` | `/api/compensation-requests/:id` | — | — | ✓ | ✓ | One compensation request + its classes as the schedule has them now |
+| `PUT` | `/api/compensation-requests/:id` | — | — | ✓ | ✓ | Edit a compensation request (count, times, Sunday override, note) |
+| `POST` | `/api/compensation-requests/:id/approve` | — | — | ✓ | ✓ | Book the ticked compensation classes (one change set, all-or-nothing, re-sync, Undo) and record them on the request |
+| `POST` | `/api/compensation-requests/:id/cancel` | — | — | ✓ | ✓ | Cancel a compensation request (reason; the row and the classes already given are kept) |
+| `POST` | `/api/compensation-requests/:id/classes/remove` | — | — | ✓ | ✓ | Take one given compensation class out of the schedule (change set, Undo) and record it on the request |
+| `POST` | `/api/compensation-requests/:id/classes/replace` | — | — | ✓ | ✓ | Move one given compensation class to another date / time / coach (change set, Undo) and record it on the request |
+| `POST` | `/api/compensation-requests/scan` | — | — | ✓ | ✓ | Compensation dry run: ranked classes inside the times (saved request or form values) — nothing is saved |
+| `GET` | `/api/compensation-requests/student/:studentId` | — | — | ✓ | ✓ | Compensation form: a student's level, batch type, quota, classes, coach and own times for a month |
 | `GET` | `/api/config-status` | ✓ | ✓ | ✓ | ✓ | Which server settings are present (booleans only) |
 | `GET` | `/api/contacts/birthdays` | — | — | 🔒 contacts | 🔒 contacts | Birthdays on a day (Today page) |
 | `POST` | `/api/contacts/photo-upload` | — | — | 🔒 contacts | 🔒 contacts | Signed one-time upload URL for a person photo |
@@ -110,9 +120,10 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/people/lookup` | — | ✓ | ✓ | ✓ | Person picker: names for already-chosen IDs (same non-sensitive fields as search) |
 | `GET` | `/api/people/search` | — | ✓ | ✓ | ✓ | Person picker: students or coaches by name / Clevermate ID (no contacts, fees or records) |
 | `GET` | `/api/planning/capacity` | — | — | ✓ | ✓ | Capacity: demand vs supply per level / weekday / start, "No coach available", the gap kinds, coach flags (read-only) |
+| `POST` | `/api/planning/forecast` | — | — | ✓ | ✓ | Demand forecast + proactive hiring: the next 1–3 months with the expected new students → a queued engine task (Admins / Super Admins; nothing saved) |
 | `POST` | `/api/planning/hiring` | — | — | ✓ | ✓ | Hiring advice: virtual coaches until another one adds nothing → a queued engine task (Admins / Super Admins) |
 | `POST` | `/api/planning/horizon` | — | — | ✓ | ✓ | The next 2–3 months planned together (fair across months) → a queued engine task (Admins / Super Admins; nothing saved) |
-| `GET` | `/api/planning/tasks/:id` | — | — | ✓ | ✓ | A what-if / hiring / months-ahead task: queued, running, completed (with the answer) or failed |
+| `GET` | `/api/planning/tasks/:id` | — | — | ✓ | ✓ | A what-if / hiring / months-ahead / forecast task: queued, running, completed (with the answer) or failed |
 | `POST` | `/api/planning/whatif` | — | — | ✓ | ✓ | What-if: one lever → a queued engine task with the KPI change (Admins / Super Admins; nothing applied) |
 | `GET` | `/api/recent-changes` | — | — | ✓ | ✓ | Recent changes (MKCA feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused |
 | `GET` | `/api/records` | — | — | 🔒 records | 🔒 records | Tournament & achievement records (optionally one student) |
@@ -197,6 +208,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/tournaments` | — | — | ✓ | ✓ | Tournaments of a month: the engine's Sunday tournaments and the academy's own (with Undo) |
 | `POST` | `/api/tournaments/plan` | — | — | ✓ | ✓ | Who a tournament on a date converts and who could be added (engine, nothing saved) |
 | `POST` | `/api/tournaments/preview` | — | — | ✓ | ✓ | Preview a tournament (conversion + chosen additions), checked by the engine — nothing saved |
+| `GET` | `/api/vacant-batches` | — | — | ✓ | ✓ | Vacant batches (Group / Squad with an open seat), the students who still need classes and fit, and the month's fills |
+| `POST` | `/api/vacant-batches/assign` | — | — | ✓ | ✓ | Put one student into a vacant batch — suggested (still needs classes) or manual override (reason) — one change set, Undo |
 | `GET` | `/api/waiting-lists` | — | — | ✓ | ✓ | Waiting lists: who waits for which weekday and time, in request order (open entries; ?all=1 adds the last 90 days) |
 | `POST` | `/api/waiting-lists` | — | — | ✓ | ✓ | Put a student on the waiting list for a weekday and start time (audited) |
 | `POST` | `/api/waiting-lists/:id/status` | — | — | ✓ | ✓ | Waiting-list entry: cancel, the parent said no (declined) or withdraw the offer (back to waiting); its preview is discarded |

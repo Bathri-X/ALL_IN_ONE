@@ -9,6 +9,9 @@
  *   What if …                one lever (open a coach's hours, raise a daily limit, one level apart, add a coach, release the
  *                            golden-hour held seats) and the change in classes placed — nothing is applied
  *   Hiring advice            virtual coaches, one at a time, until another one adds nothing
+ *   Months ahead             this month and the next ones planned together (H9 upgrade 3)
+ *   Demand forecast          expected joins / leavers per level from the join history, the next months planned with the
+ *                            expected new students, the month to hire before and the coach that would help (H9 upgrade 4)
  * Design tokens only; works at phone width.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -41,6 +44,22 @@ interface Horizon {
   hard_rule_findings: number; seconds: number; note: string;
 }
 
+interface ForecastLevel { level: string; joins: number; low: number; high: number; leaves: number; net: number; students_now: number }
+interface ForecastMonth { month: string; joins: number; low: number; high: number; leaves: number; by_level: ForecastLevel[] }
+interface ForecastBuild {
+  month: string; expected_new_students: number; classes_needed: number; classes_placed: number; students_fully_placed: number;
+  students_short: number; short_because_of_growth: Record<string, number>; hard_rule_findings: number;
+}
+interface Forecast {
+  targets: string[]; history_months: string[]; joins_by_month: number[]; leaves_by_month: number[]; students_with_dates: number;
+  enough_history: boolean; reason: string | null; leaving_rate_pct?: number;
+  method: { name: string; words: string; tested: boolean; average_error: number | null; last_month_error: number | null; tried_on: number } | null;
+  per_month: ForecastMonth[]; builds: ForecastBuild[]; hire_before: string | null;
+  advice: { coach: string; levels: string[]; text: string; classes_added: number }[]; stopped: string | null;
+  after: { classes_needed: number; classes_placed: number; students_fully_placed: number; students_short: number } | null;
+  hard_rule_findings: number; seconds: number; note: string;
+}
+
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const GAP_WORDS: Record<string, { title: string; hint: string }> = {
   no_coach: { title: 'No coach available', hint: 'No qualified coach is free at any of their times.' },
@@ -49,7 +68,7 @@ const GAP_WORDS: Record<string, { title: string; hint: string }> = {
 };
 
 /** Starts an engine task and polls it (what-if and hiring can take longer than a request). */
-function useTask<T>() {
+function useTask<T>(maxPolls = 90) {
   const [state, setState] = useState<{ status: 'idle' | 'running' | 'done' | 'error'; result?: T; error?: string }>({ status: 'idle' });
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -63,7 +82,7 @@ function useTask<T>() {
           const t = await apiFetch<{ status: string; result: T | null; error: string | null }>(`/api/planning/tasks/${task_id}`);
           if (t.status === 'completed') return setState({ status: 'done', result: t.result as T });
           if (t.status === 'failed') return setState({ status: 'error', error: t.error || 'The engine could not finish it.' });
-          if (n > 90) return setState({ status: 'error', error: 'Still working after 3 minutes; try again later.' });
+          if (n > maxPolls) return setState({ status: 'error', error: `Still working after ${Math.round((maxPolls * 2) / 60)} minutes; try again later.` });
           timer.current = window.setTimeout(() => poll(n + 1), 2000);
         } catch (e: any) {
           setState({ status: 'error', error: e.message });
@@ -123,6 +142,79 @@ const HorizonResult: React.FC<{ h: Horizon }> = ({ h }) => (
   </div>
 );
 
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const ForecastResult: React.FC<{ f: Forecast }> = ({ f }) => {
+  if (!f.enough_history) {
+    return (
+      <div className="mt-3 space-y-2">
+        <Alert tone="info">{f.reason}</Alert>
+        {f.history_months.length > 0 && (
+          <p className="text-xs text-fg-muted">Joins so far: {f.history_months.map((m, i) => `${monthLabel(m).split(' ')[0]} ${f.joins_by_month[i]}`).join(' · ')}</p>
+        )}
+      </div>
+    );
+  }
+  const builds = new Map<string, ForecastBuild>(f.builds.map((b) => [b.month, b]));
+  const last = f.targets[f.targets.length - 1];
+  return (
+    <div className="mt-3 space-y-3">
+      {f.hard_rule_findings > 0 && <Alert tone="danger">{f.hard_rule_findings} rule finding(s) in the trial builds. Do not act on this; report it.</Alert>}
+      {f.method && (
+        <p className="text-sm">
+          Expected joins use <strong>{f.method.words}</strong>
+          {f.method.tested && f.method.average_error !== null
+            ? `: tried on the last months, it was off by ${f.method.average_error} student(s) a month on average${f.method.last_month_error !== null ? ` (“same as last month” was off by ${f.method.last_month_error})` : ''}.`
+            : ' (not enough months yet to test it).'}
+          {typeof f.leaving_rate_pct === 'number' && ` Leaving: ${f.leaving_rate_pct}% of students a month.`}
+        </p>
+      )}
+      <div className="grid gap-2 sm:grid-cols-3">
+        {f.per_month.map((r) => {
+          const b = builds.get(r.month);
+          const growth = b ? Object.entries(b.short_because_of_growth || {}) : [];
+          return (
+            <div key={r.month} className="rounded-md bg-surface-muted p-2 text-sm space-y-1 min-w-0">
+              <strong>{monthLabel(r.month)}</strong>
+              <div>{r.joins} new expected <span className="text-fg-muted">(likely {r.low}–{r.high})</span>, {r.leaves} leaving</div>
+              <ul className="text-xs text-fg-muted">
+                {r.by_level.filter((l) => l.joins > 0 || l.leaves > 0).map((l) => (
+                  <li key={l.level} className="break-words">{l.level}: +{l.joins} ({l.low}–{l.high}), −{l.leaves}</li>
+                ))}
+              </ul>
+              {b && (
+                <div className={cx('text-xs', b.students_short || growth.length ? 'text-danger-700' : 'text-fg-muted')}>
+                  {b.expected_new_students === 0
+                    ? 'No new student to place this month.'
+                    : `With today's coaches: ${b.classes_placed} of ${b.classes_needed} classes for ${plural(b.expected_new_students, 'expected student')}.`}
+                  {growth.length > 0 && <span className="block">Short because of growth: {growth.map(([lv, n]) => `${lv} ${plural(n, 'class', 'classes')}`).join(', ')}</span>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {f.hire_before ? (
+        <Alert tone="warning">
+          <strong>Hire before {monthLabel(f.hire_before)}.</strong> From then on, today's coaches cannot give every class once the expected new students come.
+        </Alert>
+      ) : (
+        <Alert tone="success">{f.stopped}</Alert>
+      )}
+      {f.advice.length > 0 && (
+        <ul className="text-sm space-y-1">
+          {f.advice.map((a) => (
+            <li key={a.coach} className="flex gap-2"><UserPlus className="w-4 h-4 mt-0.5 shrink-0 text-fg-muted" /><span className="min-w-0 break-words">{a.text}</span></li>
+          ))}
+        </ul>
+      )}
+      {f.after && <p className="text-sm">With the advised coach(es): {f.after.classes_placed} of {f.after.classes_needed} classes for the expected students in {monthLabel(last)}.</p>}
+      {f.hire_before && f.advice.length === 0 && f.stopped && <p className="text-xs text-fg-muted">No virtual coach helped: {f.stopped}. Try What if … with more hours for an existing coach.</p>}
+      <p className="text-xs text-fg-muted">{f.note} Worked out in {f.seconds} s.</p>
+    </div>
+  );
+};
+
 export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
   const [data, setData] = useState<Capacity | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +226,8 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
   const hiring = useTask<Hiring>();
   const ahead = useTask<Horizon>();
   const [aheadMonths, setAheadMonths] = useState(3);
+  const forecast = useTask<Forecast>(300);
+  const [forecastMonths, setForecastMonths] = useState(3);
   const [showAll, setShowAll] = useState(false);
 
   const load = async () => {
@@ -297,6 +391,23 @@ export const CapacityPanel: React.FC<{ month: string }> = ({ month }) => {
         </div>
         {ahead.state.status === 'error' && <Alert tone="danger" className="mt-2">{ahead.state.error}</Alert>}
         {ahead.state.status === 'done' && ahead.state.result && <HorizonResult h={ahead.state.result} />}
+      </Card>
+
+      <Card>
+        <CardHeader title="Demand forecast" subtitle="New students expected per level, from when students joined and left. The next months are planned with them to show when a new coach is needed. Nothing is saved and nobody is hired." />
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Months" htmlFor="cap-forecast">
+            <Select id="cap-forecast" value={String(forecastMonths)} onChange={(e) => setForecastMonths(Number(e.target.value))}>
+              <option value="1">1 month</option>
+              <option value="2">2 months</option>
+              <option value="3">3 months</option>
+            </Select>
+          </Field>
+          <Button icon={<UserPlus className="w-4 h-4" />} loading={forecast.state.status === 'running'} onClick={() => forecast.run('/api/planning/forecast', { month, months: forecastMonths })}>Forecast</Button>
+          {forecast.state.status === 'running' && <span className="text-xs text-fg-muted">Forecasting and planning {plural(forecastMonths, 'month')}; this can take a few minutes…</span>}
+        </div>
+        {forecast.state.status === 'error' && <Alert tone="danger" className="mt-2">{forecast.state.error}</Alert>}
+        {forecast.state.status === 'done' && forecast.state.result && <ForecastResult f={forecast.state.result} />}
       </Card>
     </div>
   );

@@ -124,8 +124,9 @@ test('a month that is unlocked while waiting is dropped from the queue', async (
 });
 
 // ───────────── Request ids ─────────────
+// Joined well before the fixed leaving date (30 Nov 2026), so the test does not depend on today's date
 async function student(name: string) {
-  const r = (await t.service<any>(`select public.student_save($1, null, $2::jsonb) r`, [admin, JSON.stringify({ full_name: name, level: 3, batch_type: 'G', availability: { '0': [['17:00', '21:00']], '2': [['17:00', '21:00']] } })]))[0].r;
+  const r = (await t.service<any>(`select public.student_save($1, null, $2::jsonb) r`, [admin, JSON.stringify({ full_name: name, level: 3, batch_type: 'G', joining_date: '2026-01-05', availability: { '0': [['17:00', '21:00']], '2': [['17:00', '21:00']] } })]))[0].r;
   assert.equal(r.ok, true, JSON.stringify(r));
   return r.id as string;
 }

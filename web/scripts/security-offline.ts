@@ -154,6 +154,8 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
     ['*', /^\/api\/admin\//],
     ['*', /^\/api\/schedule\//],
     ['*', /^\/api\/planning\//],          // Capacity, what-if, hiring, months ahead (H7, H9 upgrade 3): Admins only (Q71)
+    ['*', /^\/api\/compensation-requests(\/|$)/],   // Compensation Management (Group J): Admins only (09 CQ5)
+    ['*', /^\/api\/vacant-batches(\/|$)/],          // Vacant Batch Management (Group J): Admins only (09 CQ5)
     ['*', /^\/api\/sessions$/],
     ['*', /^\/api\/students\/[^/]+\//],
     ['*', /^\/api\/attendance\/requests\/[^/]+\/review$/],

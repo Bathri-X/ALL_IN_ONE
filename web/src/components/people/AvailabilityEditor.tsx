@@ -22,7 +22,9 @@ export const AvailabilityEditor: React.FC<{
   disabled?: boolean;
   /** Server errors per day ("availability.3": message). */
   errors?: Record<string, string>;
-}> = ({ config, value, onChange, allowMorning = false, onNoPreference, disabled, errors }) => {
+  /** Weekdays (0 = Monday … 6 = Sunday) that cannot be edited now, with the reason shown in place of the times. */
+  lockedDays?: Record<number, string>;
+}> = ({ config, value, onChange, allowMorning = false, onNoPreference, disabled, errors, lockedDays }) => {
   const av = useMemo(() => normalizeAvailability(value), [value]);
   const presets = useMemo(() => availabilityPresets(config, { forMorning: allowMorning }), [config, allowMorning]);
   const problems = useMemo(() => availabilityProblems(config, av, allowMorning), [config, av, allowMorning]);
@@ -69,6 +71,15 @@ export const AvailabilityEditor: React.FC<{
           const closed = !h?.is_open && !(allowMorning && morningOn(config, d));
           const bounds = windowBounds(config, d, allowMorning);
           const err = errors?.[`availability.${d}`] || problems[String(d)];
+          const locked = lockedDays?.[d];
+          if (locked) {
+            return (
+              <div key={d} className="flex flex-wrap items-start gap-2 px-3 py-2 bg-surface-muted">
+                <div className="w-24 shrink-0 pt-1.5"><div className="text-sm font-medium text-fg">{name}</div></div>
+                <div className="flex-1 min-w-[14rem] text-sm text-fg-muted pt-1.5">{locked}</div>
+              </div>
+            );
+          }
           return (
             <div key={d} className="flex flex-wrap items-start gap-2 px-3 py-2">
               <div className="w-24 shrink-0 pt-1.5">

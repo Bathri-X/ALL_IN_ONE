@@ -446,6 +446,10 @@ For each: benchmark before / after on the data copy; ship only if KPIs improve a
    *Built 2026-11-25:* Schedule → Capacity → Months ahead (read-only, `engine_v2/horizon.py`); the carry is built but off by
    default — measured, no clean gain yet (RESULTS.md "H9 upgrade 3").
 4. **Demand forecast + proactive hiring** from Clevermate's history of joins per level and time.
+   *Built 2026-12-02:* Schedule → Capacity → Demand forecast (read-only, `engine_v2/forecast.py`, view
+   `scheduler.engine_join_history`): the 6-month average of joins (beat every other rule measured), split by level, minus
+   leavers; the next 1–3 months built in memory with made-up students copying the last joiners' times; "hire before" and
+   virtual-coach advice (RESULTS.md "H9 upgrade 4").
 5. **Learning from history**: accepted / rejected proposals and refused offers tune the weights and the real strictness.
 6. **Parent self-service** for windows, ranking and offers: signed one-time links, nothing shown but the child's own
    choices, rate-limited, audited; built only after the owner's OK and a security review (Q70).

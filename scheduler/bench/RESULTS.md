@@ -662,3 +662,53 @@ WHO gets a full seat, not split it.
 **Decision:** the 2–3 month horizon (read-only, nothing saved) ships — Schedule → Capacity → **Months ahead**; the carry is kept in the code,
 `fair_across_months` **off by default** (Settings → Engine rules → Fair across months), so no build changes. Revisit with H9 upgrade 7 (a
 persistent solver with time to converge). Each horizon month takes ~45 s at 200 students with 8 coaches on one core (a background task).
+
+## H9 upgrade 4 — demand forecast + proactive hiring · 2026-12-02 · **shipped (1 migration + deploy)**
+
+`python -m bench.forecast_h9 --students 200 --coaches 8 --seed 7` — made-up academies only. Owner rule (07 §6): ship only if the KPIs
+improve and hard-rule breaks stay at zero. Measured on this development PC (one engine worker), not on Render.
+
+**Part 1 — forecast accuracy** (no database). 40 made-up join histories of 36 months for each kind (Poisson counts; steady 6 a month ·
+growing 3 → 10 a month · seasonal, a peak every April–May and November). Each of the last 12 months is "today" in turn; the forecast is
+made from the months before it only, 1–3 months ahead. Average error in students a month (lower is better):
+
+| Rule | steady | growing | seasonal |
+|---|---|---|---|
+| **The 6-month average (shipped)** | **2.04** | **2.77** | **2.87** |
+| Same as last month | 2.64 | 3.65 | 3.76 |
+| The 3-month average | 2.18 | 2.96 | 3.36 |
+| Last year's month × the 3-month trend | 3.13 | 4.33 | 3.04 |
+| The method with the smallest back-test error (tried first, dropped) | 2.14 | 2.96 | 2.93 |
+| No forecast (0 new students: hire only when students are short) | 6.01 | 9.12 | 5.41 |
+
+The shipped rule was at least as good as "same as last month" on 40 / 40 steady, 38 / 40 growing and 39 / 40 seasonal academies. A
+first version picked the method with the smallest back-test error; with only 6–12 months to test on, the pick added noise (it chose
+last year's month for steady academies), so the 6-month average is used outright and the back-test only **shows** its error beside "same
+as last month"'s on the academy's own last 12 months.
+
+**Part 2 — proactive hiring** (a temp database; 200 made-up students, 8 coaches, the clock on 25 Feb 2030; a join history growing ×3
+over two years and a quarter as many leavers). `plan_ahead("2030-03")`: 14.5 new students a month expected (likely 10–19), 5.3 leaving;
+the next three months built with 9 / 18 / 28 expected students on top of today's 200.
+
+| | value |
+|---|---|
+| Hire before | April 2030 (the first month: 81 of 108 classes for the 9 expected students) |
+| Advice (3 virtual coaches, the cap) | Levels 8–10: +205 classes · Level 1: +60 · Levels 4–6: +144 (June) |
+| Hard-rule findings, every build (1 baseline + 3 months + 3 trials) | **0** |
+| Seconds (7 builds, ~45 s each at 228 students) | 314 |
+
+Then June really comes: 30 new students (drawn from the same pace with another seed), copying current students' times; June built
+with today's coaches (reactive: hire once students are short) and with the 3 advised coaches hired before:
+
+| June 2030 | today's coaches | advised coaches hired before |
+|---|---|---|
+| Classes placed for the 30 who really joined (of 360) | 216 | **266** |
+| … of them with every class | 16 | **21** |
+| Classes placed, every student (of 2,760) | 1,787 | **2,164** |
+| Students with no class at all | 62 | **29** |
+| Hard-rule findings | 0 | 0 |
+
+**Decision:** ships — Schedule → Capacity → **Demand forecast** (read-only; nothing saved, published or hired). Cost: the builds run on the
+engine's one queue (as Months ahead and Hiring advice do), so a Build month started meanwhile waits for them (Q92).
+
+### Tests (`tests/test_h9_forecast.py`, 9; `web/scripts/db/engineForecast.test.ts`, 2)

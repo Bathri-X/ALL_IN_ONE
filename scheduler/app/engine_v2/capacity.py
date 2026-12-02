@@ -63,7 +63,6 @@ def _academy_window(config: Any, weekday: str) -> Optional[str]:
 
 
 def apply_lever(ctx: E.Ctx, lever: Dict[str, Any]) -> E.Ctx:
-    from app.models.coach import CoachModel
     kind = lever.get("type")
     if kind not in LEVERS:
         raise ValueError(f"lever type must be one of {', '.join(LEVERS)}")
@@ -95,19 +94,38 @@ def apply_lever(ctx: E.Ctx, lever: Dict[str, Any]) -> E.Ctx:
     elif kind == "release_golden":
         policy.release_mode_weekdays = list(lever.get("weekdays") or WEEK)
     else:                                         # add_coach: a virtual coach (nobody is hired by this)
-        name = canonical_coach_name(lever.get("name") or "NEW COACH")
         levels = [str(x) for x in lever.get("levels") or []]
         if not levels:
             raise ValueError("Choose the levels the new coach would teach.")
-        cap = max(1, min(int(lever.get("daily_cap") or 4), 8))
-        windows = lever.get("windows") or {wd: [w] for wd in WEEK if (w := _academy_window(config, wd))}
-        config.coach_schedule_limits[name] = CoachScheduleLimits(
-            days={wd: CoachDayWindow(windows=list(windows.get(wd, [])), daily_cap=cap if windows.get(wd) else 0) for wd in WEEK + ["Sunday"]})
-        for lv in levels:
-            config.coach_priority[lv] = list(config.coach_priority.get(lv, [])) + [name]
-        coaches.append(CoachModel(coach_name=name, levels_handled=levels, is_active=True,
-                                  availability={wd: list(v) for wd, v in windows.items()}))
+        add_virtual_coach(config, coaches, lever.get("name") or "NEW COACH", levels, lever.get("daily_cap") or 4, lever.get("windows"))
     return _variant(ctx, config=config, coaches=coaches, policy=policy)
+
+
+def add_virtual_coach(config: Any, coaches: List[Any], name: str, levels: List[str], daily_cap: int = 4,
+                      windows: Optional[Dict[str, List[str]]] = None) -> str:
+    """A virtual coach (nobody is hired by this), added in place to a config COPY and a coach list: the academy's hours on
+    every weekday, up to `daily_cap` classes a day, last in the priority of each level. Returns the coach's key."""
+    from app.models.coach import CoachModel
+    name = canonical_coach_name(name)
+    cap = max(1, min(int(daily_cap or 4), 8))
+    windows = windows or {wd: [w] for wd in WEEK if (w := _academy_window(config, wd))}
+    config.coach_schedule_limits[name] = CoachScheduleLimits(
+        days={wd: CoachDayWindow(windows=list(windows.get(wd, [])), daily_cap=cap if windows.get(wd) else 0) for wd in WEEK + ["Sunday"]})
+    for lv in levels:
+        config.coach_priority[lv] = list(config.coach_priority.get(lv, [])) + [name]
+    coaches.append(CoachModel(coach_name=name, levels_handled=list(levels), is_active=True,
+                              availability={wd: list(v) for wd, v in windows.items()}))
+    return name
+
+
+def hire_levels(level: str, config: Any) -> List[str]:
+    """The levels a new coach would teach for `level`: the level and its neighbours (an isolated level alone)."""
+    from app.config import is_isolated_level, level_number, official_levels
+    levels_all = sorted(official_levels(config), key=lambda l: level_number(l, config) or 0)
+    if is_isolated_level(level, config):
+        return [level]
+    n = levels_all.index(level) if level in levels_all else 0
+    return [lv for lv in levels_all[max(0, n - 1): n + 2] if not is_isolated_level(lv, config)]
 
 
 def _kpis(ctx: E.Ctx, missing: List[Dict[str, Any]], time_limit: float = SOLVE_LIMIT) -> Dict[str, Any]:
@@ -163,12 +181,10 @@ def what_if(month: str, lever: Dict[str, Any], ctx: Optional[E.Ctx] = None, miss
 
 def hire(month: str, max_coaches: int = 3, ctx: Optional[E.Ctx] = None, missing: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Virtual coaches one at a time — for the level most missed and its neighbours — until another one adds nothing."""
-    from app.config import is_isolated_level, level_number, official_levels
     t0 = time.perf_counter()
     ctx = ctx or E.build_context(month)
     missing = open_problems(month) if missing is None else missing
     base = _kpis(ctx, missing)
-    levels_all = sorted(official_levels(ctx.config), key=lambda l: level_number(l, ctx.config) or 0)
     advice, current, prev = [], ctx, base
     stopped = f"limit of {max_coaches} coaches"
     for i in range(max(1, min(int(max_coaches), 5))):
@@ -181,9 +197,7 @@ def hire(month: str, max_coaches: int = 3, ctx: Optional[E.Ctx] = None, missing:
             stopped = "nobody is short any more"
             break
         level = sorted(short.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
-        n = levels_all.index(level) if level in levels_all else 0
-        levels = [level] if is_isolated_level(level, ctx.config) else \
-            [lv for lv in levels_all[max(0, n - 1): n + 2] if not is_isolated_level(lv, ctx.config)]
+        levels = hire_levels(level, ctx.config)
         lever = {"type": "add_coach", "name": f"NEW COACH {i + 1}", "levels": levels, "daily_cap": 4}
         trial = apply_lever(current, lever)
         after = _kpis(trial, missing)

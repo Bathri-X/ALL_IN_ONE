@@ -15,7 +15,12 @@ import { schedulerFetch } from './scheduler';
 import { parseClock } from '../lib/sessions';
 
 export type ChangeSetKind = 'absence_reschedule' | 'holiday' | 'holiday_compensation' | 'tournament' | 'grand_tournament' | 'bulk' | 'student_change'
-  | 'waiting_offer' | 'golden_swap' | 'event_repair' | 'class_reschedule' | 'reoptimise';
+  | 'waiting_offer' | 'golden_swap' | 'event_repair' | 'class_reschedule' | 'reoptimise' | 'compensation_request' | 'vacant_batch';
+
+/** Group J: Compensation Management (approve classes / remove one / replace one) — recorded on public.compensation_requests. */
+export const COMPENSATION_KINDS = new Set<string>(['compensation_request']);
+/** Group J, J3: a student put into a vacant Group / Squad batch (suggested fill or manual override) — audited by its own kind. */
+export const VACANT_KINDS = new Set<string>(['vacant_batch']);
 
 /** Group H, H4: an offer to the first student on a waiting list, or a golden-hour swap (moves an existing student). */
 export const WAITING_KINDS = new Set<string>(['waiting_offer', 'golden_swap', 'reoptimise']);
@@ -177,7 +182,13 @@ async function bookkeep(actor: Actor, cs: any, exIds: string[], results: any[]) 
   if (EVENT_KINDS.has(cs.kind)) {
     return rpc('engine_event_change_applied', { p_actor: actor.id, p_id: cs.id, p_exception_ids: exIds, p_result: { results } });
   }
-  const cases = (plan.cases || []).map((c: any) => ({
+  if (COMPENSATION_KINDS.has(cs.kind)) {
+    return rpc('compensation_change_applied', { p_actor: actor.id, p_id: cs.id, p_exception_ids: exIds, p_result: { results } });
+  }
+  if (VACANT_KINDS.has(cs.kind)) {
+    return rpc('vacant_batch_change_applied', { p_actor: actor.id, p_id: cs.id, p_exception_ids: exIds, p_result: { results } });
+  }
+  const cases =(plan.cases || []).map((c: any) => ({
     case_id: c.case_id,
     compensation: { ...c.compensation, class_id: c.compensation?.class_id || classOf(c.op_index), exception_id: exOf(c.op_index) },
   }));
@@ -191,6 +202,10 @@ async function bookkeep(actor: Actor, cs: any, exIds: string[], results: any[]) 
 export async function undoChangeSet(actor: Actor, id: string, reason: string, resync: (months: string[]) => Promise<void>) {
   const cs = await loadSet(id);
   if (cs.status !== 'applied') throw new HttpError(409, `This change is ${cs.status}, so there is nothing to undo.`, 'conflict');
+  // Group J: everything that would refuse the Undo is asked BEFORE the engine reverts anything (attended class, a later
+  // change on the same classes, more classes than requested) — the rpc answers 409 with the reason
+  if (COMPENSATION_KINDS.has(cs.kind)) await rpc('compensation_change_undo_check', { p_id: id });
+  if (VACANT_KINDS.has(cs.kind)) await rpc('vacant_batch_undo_check', { p_id: id });
   const tournament = cs.kind === 'tournament' || cs.kind === 'grand_tournament';
   const blockers = await rpc<any[]>(tournament ? 'tournament_undo_blockers' : 'change_set_undo_blockers', tournament ? { p_change_set: id } : { p_id: id });
   if (blockers?.length) {
@@ -217,7 +232,8 @@ export async function undoChangeSet(actor: Actor, id: string, reason: string, re
   }
   await engineRevertMany(actor, cs.exception_ids || [], [...months]);
   const res = await rpc(tournament ? 'tournament_undone' : WAITING_KINDS.has(cs.kind) ? 'engine_waiting_change_undone'
-    : EVENT_KINDS.has(cs.kind) ? 'engine_event_change_undone' : 'change_set_undone', tournament
+    : EVENT_KINDS.has(cs.kind) ? 'engine_event_change_undone' : COMPENSATION_KINDS.has(cs.kind) ? 'compensation_change_undone'
+    : VACANT_KINDS.has(cs.kind) ? 'vacant_batch_change_undone' : 'change_set_undone', tournament
     ? { p_actor: actor.id, p_change_set: id, p_reason: reason }
     : { p_actor: actor.id, p_id: id, p_reason: reason });
   await resync([...months]);

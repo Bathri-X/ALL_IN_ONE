@@ -293,3 +293,29 @@ brackets.**
 
 91. ✅ ANSWERED 2026-11-24 (owner: yes, 7 days). Original question: **What counts as "This week" in the Action Center.** A student with **no class at all in the next 7 days**, or a problem dated in the next 7 days.
     [Use 7 days. Say if you want another number, or if a student should be there as soon as their next class is more than 3 days away.]
+
+92. **Long planning tasks and Build month (H9 upgrade 4, 2026-12-02).** Demand forecast, Months ahead and Hiring advice run on the engine's one task queue; a Demand forecast is ~5 minutes at 200 students, and a Build month pressed meanwhile waits for it. [keep one queue — a second worker risks Render Starter's 512 MB; run the forecast at a quiet time. Alternatives: a paid plan with more memory and a second worker for read-only planning, or fewer trial coaches (1 instead of 3)]
+
+**Seventeenth round (2026-12-02) — Group J phase J1 (Compensation Management backend). Work continues with the default in brackets.**
+
+93. ✅ ANSWERED 2026-12-02 (owner: "free class comes first, then same coach") — as built in J1. Original question: **Group / Squad compensation: free seats first, or the student's own coach first?** The brief asks for both "existing coach
+    first" and "search the whole month for vacant seats first, only then propose new slots". When the student's coach has no free
+    seat, the two disagree: a free seat in another coach's class on the 27th, or a new class with their own coach on the 7th?
+    [Free seats first (anywhere in the month), the own coach first among seats and again among new classes — no class is opened
+    while a seat is free, as the engine already does. Say "coach first" to make a new class with the own coach rank above a
+    seat with another coach.]
+94. ✅ ANSWERED 2026-12-02 (owner: "no, it's not a monthly quota … if the student goes to a tournament, we need to give the class, so it should leave the explicit factor") — read as: a compensation class is an explicit, separate factor owed to the student, NOT part of the month's quota, so it must never make the student "over quota" or hide the classes they are owed. Built in J5: an attended request class brings its own allowance in the quota function (migration `20261216000000`), so it never makes the student "over quota". Original question: **Do a compensation request's classes use the month's quota when attended?** Today every "C" class deducts one when attended
+    (an absence's C class nets out, because the missed class never deducted). Classes owed from an earlier month, given through a
+    request, would then push the student's month over the quota ("over quota" flag, #3). [Unchanged for now: they count like
+    any attended class. Say "yes, extra" and J5 adds each request's given classes to that month's allowance in the quota
+    function (as a make-up moved in from another month already does), so remaining and "over quota" stay right.]
+
+**Eighteenth round (2026-12-02) — Group J phase J3 (Vacant Batch Management backend). Work continues with the default in brackets.**
+
+95. ✅ ANSWERED 2026-12-02 (owner: "if that for monthly quota problem, then yes. if it for additional class over a monthly quota, then no") — a SUGGESTED fill (it covers classes the month was missing) becomes the student's time from now on; a manual override (an extra class) is this month only. Built. Original question: **Does a vacant-batch fill carry into the next months?** A booked waiting-list offer becomes the student's permanent weekly time
+    (Q87). A student put into a vacant batch (suggested or override) gets the rest of THIS month only. [This month only — the next
+    month's build plans the student from their own times as usual. Say "permanent" and J4 marks fills like the offers.]
+96. ✅ ANSWERED 2026-12-02 (owner: "yes, manual override is possible with claiming the violation") — a manual override may go outside the student's own times when the Admin acknowledges the violation (the reason is kept). Built for that one rule; level, batch type, capacity, one class a day and breaks still refuse. Original question: **Manual override outside the student's own times?** The override lifts only the quota filter: a batch at a time outside the
+    student's stated times is refused ("outside the student's times"). [Refuse — update the student's times (Students → Preferred
+    times) first, or add the one class in the Day Planner with a rule exception. Say "allow with a reason" to let the override
+    pass the times rule too.]

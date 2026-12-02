@@ -246,6 +246,20 @@ class _Board:
         bad = [v for v in check(ctx, p) if v.kind == "hard" and v.rule_id not in ("STUDENT_MONTHLY_COUNT", "PUBLISHED_MONTH")]
         return not bad
 
+    def verdict_added(self, sid: str, cls: Dict[str, Any]) -> Tuple[List[Any], List[Any]]:
+        """
+        Group J (Vacant Batch Management): the rule book on ADDING the student to the class with the month as it is (the
+        student keeps their other classes — not a move). (hard breaks, needs-your-OK findings); the month's count and the
+        published-month lock are the web's, as in `fits`. One shared context for the month, so a whole board is cheap.
+        """
+        from app.engine_v2.rules import check, placement_for_class
+        ctx = self._ctx.get(("__as_is__",))
+        if ctx is None:
+            ctx = self._ctx[("__as_is__",)] = self._ctx_fn(self.eff.get("scheduled_classes", []))
+        found = check(ctx, placement_for_class(cls, self.students, [sid]))
+        skip = ("STUDENT_MONTHLY_COUNT", "PUBLISHED_MONTH")
+        return ([v for v in found if v.kind == "hard" and v.rule_id not in skip], [v for v in found if v.kind == "needs_ok"])
+
 
 # ── Offers ───────────────────────────────────────────────────────────────────
 

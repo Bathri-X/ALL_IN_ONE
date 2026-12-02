@@ -12,6 +12,8 @@ coaches (web/server/routes/enginePrefs.ts).
   POST /api/v2/reschedule/check       the slot the Admin picked, checked again (H5)
   GET  /api/v2/action-center          the Action Center by what the Admin has to do (H6; nothing applied)
   POST /api/v2/action-center/fix      one fix by reference: its classes as ops + the before / after (H6; nothing applied)
+  POST /api/v2/vacant-batches/board   Group J: every Group / Squad batch with an open seat + its targeted students (nothing applied)
+  POST /api/v2/vacant-batches/plan    Group J: one student into one vacant batch as apply-many ops (suggested / manual override)
 """
 from typing import Any, Dict, List, Optional
 
@@ -188,6 +190,8 @@ def register_tasks() -> None:
     _capacity_tasks()
     from app.engine_v2.horizon import register_tasks as _horizon_tasks
     _horizon_tasks()
+    from app.engine_v2.forecast import register_tasks as _forecast_tasks
+    _forecast_tasks()
 
 
 # ─── Golden hour, waiting lists, swaps (Group H, H4) ───
@@ -439,6 +443,25 @@ def horizon_api(req: HorizonRequest):
     return {"task": task.to_dict()}
 
 
+# ─── Demand forecast + proactive hiring (Group H, H9 upgrade 4) ───
+# POST /api/v2/planning/forecast   {month, months: 1-3} -> a queued task: expected joins / leavers per level from the join
+#                                  history, the next months built in memory with the expected new students, the month to
+#                                  hire before and virtual-coach advice; read-only, nothing saved
+class ForecastRequest(BaseModel):
+    month: str
+    months: int = 3
+
+
+@router.post("/api/v2/planning/forecast")
+@read_only_request
+def forecast_api(req: ForecastRequest):
+    from app.engine.engine_queue import engine_queue
+    _month_ok(req.month)
+    n = max(1, min(int(req.months or 3), 3))
+    task = engine_queue.enqueue_task("v2_forecast", {"month": req.month, "months": n, "scope": f"forecast:{req.month}:{n}"})
+    return {"task": task.to_dict()}
+
+
 # ─── Switch-over check (Group H, H8) ───
 # GET /api/v2/switchover?months=YYYY-MM,YYYY-MM   per month v1 vs v2 (KPIs, every difference explained, v2's integrity check)
 #                                                 and the verdict (Q67: the latest two compared months pass). Read-only.
@@ -464,3 +487,48 @@ def reoptimise_board_api(req: WaitingBoardRequest):
     _m().ensure_active_data(max_age_s=5.0)
     return proposals(req.month, pending_students=req.pending_students, pending_count=req.pending_count)
 
+
+# ─── Vacant Batch Management (Group J, J3 — docs/features/09 Feature 2) ───
+# POST /api/v2/vacant-batches/board   every Group / Squad batch of the month with an open seat (Individual never), with the
+#                                     students who still need classes and fit it; worked out from the schedule at every read
+# POST /api/v2/vacant-batches/plan    one student into one batch as apply-many ops: "suggested" (only while classes are
+#                                     still needed, at most that many) or "override" (any student — only the quota filter is
+#                                     lifted). Read-only: the web books it as one change set and audits it.
+
+class VacantBoardRequest(BaseModel):
+    month: str
+
+
+@router.post("/api/v2/vacant-batches/board")
+@read_only_request
+def vacant_board_api(req: VacantBoardRequest):
+    from app.engine_v2.vacancies import vacant_board
+    _month_ok(req.month)
+    _m().ensure_active_data(max_age_s=5.0)
+    return vacant_board(req.month)
+
+
+class VacantPlanRequest(BaseModel):
+    month: str
+    batch_key: str
+    student_id: str
+    mode: str = "suggested"
+    dates: Optional[List[str]] = None
+    allow_level_apart: bool = False
+    acknowledge_times: bool = False      # override only: the batch is outside the student's times (owner Q96)
+
+
+@router.post("/api/v2/vacant-batches/plan")
+@read_only_request
+def vacant_plan_api(req: VacantPlanRequest):
+    from app.engine_v2.vacancies import FillError, fill_plan
+    _month_ok(req.month)
+    if not req.batch_key or len(req.batch_key) > 120 or (req.dates is not None and len(req.dates) > 31):
+        raise HTTPException(status_code=400, detail="Give the batch and up to 31 dates.")
+    if req.month < clock.today().isoformat()[:7]:
+        raise HTTPException(status_code=409, detail=f"{req.month} has passed.")
+    _m().ensure_active_data(max_age_s=5.0)
+    try:
+        return fill_plan(req.month, req.batch_key, req.student_id, req.mode, req.dates, req.allow_level_apart, req.acknowledge_times)
+    except FillError as e:
+        raise HTTPException(status_code=409, detail=str(e))

@@ -72,6 +72,27 @@ def _rank(o: Dict[str, Any], missed: Dict[str, Any], btype: str) -> Tuple:
     )
 
 
+def candidate_units(ctx: Any, rejections: Dict[str, int], *, exclude_dates: Iterable[str] = (),
+                    extra_closures: Iterable[Dict[str, Any]] = ()) -> List[Dict[str, Any]]:
+    """
+    Every single class the student of `ctx` (suggestion_engine._PlanContext) could take in its month: MKCA's option builder
+    (`gather_units`: free seats in existing classes + new classes a coach can open, every hard rule checked), minus the
+    dates a holiday / coach leave closes and `exclude_dates`. Shared by the absence Reschedule (one class) and Compensation
+    Management (Group J: 1–10 classes) so both see exactly the same classes.
+    """
+    from app.engine.option_builder import gather_units
+    from app.engine.suggestion_engine import ENGINE_SETTINGS
+    skip = set(str(d)[:10] for d in exclude_dates)
+    extra = list(extra_closures or [])
+    out = []
+    for u in gather_units(ctx, ENGINE_SETTINGS, rejections):
+        if u["date"] in skip or coach_closed(u["date"], u.get("coach_id"), ctx.cfg, extra):
+            rejections["holiday"] += 1
+            continue
+        out.append(u)
+    return out
+
+
 def single_class_options(student_id: str, missed: Dict[str, Any], months: List[str], *,
                          exclude_dates: Iterable[str] = (), extra_closures: Iterable[Dict[str, Any]] = (),
                          reserved: Optional[Dict[str, Any]] = None, limit: int = MAX_OPTIONS,
@@ -81,25 +102,19 @@ def single_class_options(student_id: str, missed: Dict[str, Any], months: List[s
     reserved = slots other students of the same plan already took: {"new": {(coach, date, start)}, "seats": {class_id: n}}.
     Returns {"options": [...], "reasons": [...], "rejections": {...}}.
     """
-    from app.engine.option_builder import gather_units
-    from app.engine.suggestion_engine import ENGINE_SETTINGS, _PlanContext
+    from app.engine.suggestion_engine import _PlanContext
     m = _m()
     s_obj = m.student_for_planning(student_id)
     if not s_obj:
         return {"options": [], "reasons": ["The student is not on the current student list."], "rejections": {}}
     btype = normalize_batch_type(s_obj.get("batch_type")) or ""
-    skip = set(str(d)[:10] for d in exclude_dates)
-    extra = list(extra_closures or [])
     reserved = reserved or {"new": set(), "seats": defaultdict(int)}
     rejections: Dict[str, int] = defaultdict(int)
     options: List[Dict[str, Any]] = []
     for month in months:
         eff = (effs or {}).get(month) or m.get_effective_schedule(month)
         ctx = _PlanContext(s_obj, eff.get("scheduled_classes", []), month)
-        for u in gather_units(ctx, ENGINE_SETTINGS, rejections):
-            if u["date"] in skip or coach_closed(u["date"], u.get("coach_id"), ctx.cfg, extra):
-                rejections["holiday"] += 1
-                continue
+        for u in candidate_units(ctx, rejections, exclude_dates=exclude_dates, extra_closures=extra_closures):
             o = _unit_option(u, month)
             if o["is_new_slot"] and (o["coach"], o["date"], o["start_time"]) in reserved["new"]:
                 continue

@@ -26,21 +26,29 @@ import { SingleClassDialog } from './actionCenter/SingleClassDialog';
 import { changeSets } from '../absences/api';
 import { absences as absencesApi, CaseCounts } from '../absences/api';
 import { StudentChangesSection } from '../students/StudentChangesSection';
+import { CompensationSection } from '../compensation/CompensationSection';
+import { compensation as compensationApi } from '../compensation/api';
+import { VacantBatchesSection } from '../vacantBatches/VacantBatchesSection';
+import { vacantBatches as vacantApi } from '../vacantBatches/api';
 import { lifecycle } from '../students/lifecycle';
 import { StudentName } from '../students/StudentPanel';
 
-type SectionId = 'schedule' | AbsenceSection | 'students';
-const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' }[] = [
+type SectionId = 'schedule' | AbsenceSection | 'students' | 'compensation' | 'vacant';
+const SECTIONS: { id: SectionId; label: string; count?: keyof CaseCounts | 'students' | 'compensation' | 'vacant' }[] = [
   { id: 'schedule', label: 'Schedule issues' },
   { id: 'absences', label: 'Absences', count: 'absences' },
   { id: 'on_hold', label: 'On hold', count: 'on_hold' },
   { id: 'holiday', label: 'Holiday compensation', count: 'holiday' },
   // Step 7a (features/06 E): preference changes, conversions waiting, breaks ending, returns
   { id: 'students', label: 'Student changes', count: 'students' },
+  // Group J (features/09): classes a student is owed, asked for by an Admin; idle until a request is started
+  { id: 'compensation', label: 'Compensation', count: 'compensation' },
+  // Group J (features/09): Group / Squad batches with an open seat and the students who should fill them
+  { id: 'vacant', label: 'Vacant batches', count: 'vacant' },
 ];
 
 /** Section switcher: the engine's schedule issues, or one of the features/05 / features/06 sections. */
-const SectionBar: React.FC<{ value: string; onChange: (v: string) => void; counts: (CaseCounts & { students?: number }) | null }> = ({ value, onChange, counts }) => (
+const SectionBar: React.FC<{ value: string; onChange: (v: string) => void; counts: (CaseCounts & { students?: number; compensation?: number; vacant?: number }) | null }> = ({ value, onChange, counts }) => (
   <div role="tablist" aria-label="Action Center sections" className="flex flex-wrap gap-2 mb-3">
     {SECTIONS.map((s) => {
       const n = s.count && counts ? (counts as any)[s.count] || 0 : 0;
@@ -104,11 +112,16 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
   const [weekChip, setWeekChip] = useUrlState('week');
   const [caseCounts, setCaseCounts] = useState<CaseCounts | null>(null);
   const [studentCount, setStudentCount] = useState(0);
+  const [compensationCount, setCompensationCount] = useState(0);
+  const [vacantCount, setVacantCount] = useState(0);
   useEffect(() => {
     absencesApi.list(['open', 'on_hold']).then((r) => setCaseCounts(r.counts)).catch(() => undefined);
     lifecycle.tickets().then((r) => setStudentCount(r.counts.total || 0)).catch(() => undefined);
+    compensationApi.list({ status: ['pending', 'approved', 'modified'] }).then((r) => setCompensationCount(r.counts.open)).catch(() => undefined);
+    vacantApi.board(month).then((r) => setVacantCount(r.counts.batches)).catch(() => undefined);
   }, [month]);
-  const allCounts = caseCounts ? { ...caseCounts, students: studentCount } : ({ absences: 0, on_hold: 0, holiday: 0, remind_due: 0, students: studentCount } as CaseCounts & { students: number });
+  const allCounts = caseCounts ? { ...caseCounts, students: studentCount, compensation: compensationCount, vacant: vacantCount }
+    : ({ absences: 0, on_hold: 0, holiday: 0, remind_due: 0, students: studentCount, compensation: compensationCount, vacant: vacantCount } as CaseCounts & { students: number; compensation: number; vacant: number });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [shown, setShown] = useState<Record<string, number>>({});
   const [fyiOpen, setFyiOpen] = useState(false);
@@ -270,11 +283,27 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
       </>
     );
   }
+  if (sec === 'compensation') {
+    return (
+      <>
+        <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
+        <CompensationSection onCount={setCompensationCount} />
+      </>
+    );
+  }
+  if (sec === 'vacant') {
+    return (
+      <>
+        <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
+        <VacantBatchesSection month={month} onCount={setVacantCount} />
+      </>
+    );
+  }
   if (sec !== 'schedule') {
     return (
       <>
         <SectionBar value={sec} onChange={(v) => setSection(v === 'schedule' ? '' : v, { push: true })} counts={allCounts} />
-        <AbsenceSections section={sec} onCounts={setCaseCounts} />
+        <AbsenceSections section={sec as AbsenceSection} onCounts={setCaseCounts} />
       </>
     );
   }

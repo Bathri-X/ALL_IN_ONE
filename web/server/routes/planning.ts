@@ -8,6 +8,9 @@
  *   POST /api/planning/hiring            virtual coaches until another one adds nothing → a queued engine task
  *   POST /api/planning/horizon           H9 upgrade 3: this month and the next one or two built by Engine v2 in memory, each
  *                                        month knowing who the months before left short → a queued engine task; read-only
+ *   POST /api/planning/forecast          H9 upgrade 4: expected joins / leavers per level from the join history, the next
+ *                                        1–3 months built with the expected new students, the month to hire before and
+ *                                        virtual-coach advice → a queued engine task; read-only, nobody is hired
  *   GET  /api/planning/tasks/:id         the task's state and answer
  * Admins and Super Admins only (owner Q71): staff routes; coaches are refused here and never reach the engine. No contact
  * or fee data.
@@ -21,7 +24,7 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WINDOW = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
 const TASK = /^TASK_[0-9A-F]{8}$/;
-const PLANNING_TASKS = new Set(['v2_whatif', 'v2_hiring', 'v2_horizon']);
+const PLANNING_TASKS = new Set(['v2_whatif', 'v2_hiring', 'v2_horizon', 'v2_forecast']);
 
 const month = (v: unknown) => {
   const m = String(v || '');
@@ -109,10 +112,22 @@ export const planningRoutes: RouteDef[] = [
     },
   },
   {
+    method: 'POST',
+    path: '/api/planning/forecast',
+    auth: 'staff',
+    summary: 'Demand forecast + proactive hiring: the next 1–3 months with the expected new students → a queued engine task (Admins / Super Admins; nothing saved)',
+    handler: async (ctx) => {
+      const n = Number(ctx.body?.months ?? 3);
+      if (!Number.isInteger(n) || n < 1 || n > 3) throw new HttpError(400, 'Forecast 1 to 3 months.');
+      const r = await enginePost<any>('/api/v2/planning/forecast', { month: month(ctx.body?.month), months: n }, ctx.actor, 'start the demand forecast');
+      return ok({ success: true, task_id: r.task?.task_id });
+    },
+  },
+  {
     method: 'GET',
     path: '/api/planning/tasks/:id',
     auth: 'staff',
-    summary: 'A what-if / hiring / months-ahead task: queued, running, completed (with the answer) or failed',
+    summary: 'A what-if / hiring / months-ahead / forecast task: queued, running, completed (with the answer) or failed',
     handler: async (ctx) => {
       const id = String(ctx.params.id || '');
       if (!TASK.test(id)) throw new HttpError(400, 'Not a valid task.');
