@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Major versions need a planned upgrade, not a weekly bump: @vitejs/plugin-react 6 requires Vite 8 (the app is on Vite 6),
+      # and @types/node follows the Node version the app runs on. Minor, patch and security updates still arrive. (2026-12-04)
+      - dependency-name: "@vitejs/plugin-react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
     directory: /scheduler
     schedule:

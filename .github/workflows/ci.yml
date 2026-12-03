@@ -11,6 +11,11 @@ jobs:
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    # On pull requests gitleaks-action lists the PR's commits through the GitHub API, which needs pull-requests: read
+    # (without it every PR, Dependabot's included, fails with 403 "Resource not accessible by integration"). Read-only.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v7
         with:
