@@ -2,6 +2,30 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Clear all data + Delete coach permanently · 2026-12-04 · **built, migration applied — waiting for push + deploy**
+
+> Owner 2026-12-04: "a button to delete existing coaches permanently … Clear all data should delete the entire data except the
+> coaches … Today refused to leave the data … the schedule shows 99+ … keep Curriculum". Answers: Super Admin + PIN; delete the
+> audit history too; keep settings + staff; hidden snapshot in the database.
+
+**Why Today kept the data** — the old Clear all only emptied the engine's own tables and moved students to Past; the published
+classes (1,749 on live), attendance, quota and students (203) stayed, and Today reads those. The "99+" badge was a 5-minute cache
+refreshed at most every 2 minutes.
+
+**Now** — Settings → Master data import → *Clear all data* (lists what goes and what stays; type CLEAR) and Coaches → trash icon
+on any Coach account → *Delete permanently* (shows the counts first; type the login ID). Both run in one database transaction
+(`data_clear_all`, `coach_purge`), copy everything to a hidden snapshot first, bump every live counter (every open page and badge
+reloads), and write one audit line. The coach's sign-in is removed right after; published months with their classes are re-synced
+by the worker. The badge cache is keyed by the schedule version.
+
+**Files** — `web/supabase/migrations/20261220000000_purge.sql` (new, **applied to live 2026-12-04**: browsers can't call it,
+the snapshot is unreadable by every app role, no data touched), `web/server/routes/accounts.ts` (3 routes), `server/routes/schedule.ts`
+(old clear blocked), `server/routes/nav.ts`, `src/app/useNavCounts.ts`, `src/features/settings/ImportSettings.tsx`,
+`src/features/coaches/CoachPurgeDialog.tsx` (new), `src/components/admin/AdminDashboard.tsx`, `src/features/schedule/engineApi.ts`,
+`scripts/db/purge.test.ts` (new, 4), `CLAUDE.md` (rule 6 exception), `docs/SECURITY_MATRIX.md`.
+
+**Tests** — lint ✅, build ✅, offline security 43/43, unit 68/68, database 259/259 (Coach and Admin refused; Admin needs the PIN).
+
 ## Known gaps pass — text size, phones and tablets, 5 Admins at once, Engine v2 for everyone · 2026-12-03 · **built — waiting for the owner** (push, deploy, Railway region)
 
 > Owner 2026-12-03: "finish the known gaps; any Android or iPhone, tab or iPad should show perfectly; 4 to 5 connections

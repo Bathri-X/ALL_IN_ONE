@@ -151,7 +151,6 @@ export const engine = {
   convertBatchType: (student_id: string, new_batch_type: string, month: string) => post('/master/student/convert-batch', { student_id, new_batch_type, month }),
   changeLevel: (student_id: string, new_level: string, reason: string, month: string) => post('/master/student/change-level', { student_id, new_level, reason, month }),
   dataSummary: () => get('/data/summary'),
-  clearAll: () => post('/master/clear-all'),
 
   // ── Coach priority matrix ──
   priorityMatrix: () => get('/master/coaches/priority-matrix'),

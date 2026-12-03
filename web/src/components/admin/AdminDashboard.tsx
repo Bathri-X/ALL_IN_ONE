@@ -17,6 +17,7 @@ import { AdminClasses, AdminArchive } from './AdminClasses';
 import { SyllabusPanel } from '../SyllabusPanel';
 import { PinEntry } from '../DeletePinModal';
 import { CoachView, coachesInView, coachViewCounts } from './coachFilter';
+import { CoachPurgeDialog } from '../../features/coaches/CoachPurgeDialog';
 
 export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'audit' | 'settings';
 
@@ -78,6 +79,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   // (Fix round 1, 2.1: it replaced a status dropdown that showed nobody). Super Admin may delete a past coach.
   const [coachView, setCoachView] = useState<CoachView>('current');
   const [deleting, setDeleting] = useState<UserProfile | null>(null);
+  const [purging, setPurging] = useState<UserProfile | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteErr, setDeleteErr] = useState('');
   // Group G: account management is "Users" of Settings — when the Settings lock is ON an account change answers 423 and
@@ -341,8 +343,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit account" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
                         {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
-                        {coachState(p) === 'past' && isSuper && !isOwnerAcct(p) && p.id !== profile.id && (p.role === 'coach' || p.account_status === 'inactive') && (
-                          <button onClick={() => { setDeleteErr(''); setDeleting(p); }} title="Delete this coach completely" className="p-1 rounded text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                        {/* Owner 2026-12-04: any Coach account (active or past) can be deleted permanently, with its students */}
+                        {isSuper && !isOwnerAcct(p) && p.id !== profile.id && p.role === 'coach' && (
+                          <button onClick={() => setPurging(p)} title="Delete this coach permanently (login, students and all their data)" aria-label={`Delete ${p.full_name} permanently`} data-purge-coach={p.username} className="p-1 rounded text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
                         )}
                         <button
                           onClick={() => toggleCoachStatus(p)}
@@ -578,6 +581,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
       >
         {deleteErr && <div className="mt-2 rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{deleteErr}</div>}
       </StrictConfirm>
+      <CoachPurgeDialog
+        coach={purging}
+        onClose={() => setPurging(null)}
+        onDone={(msg) => {
+          setPurging(null);
+          flash(msg);
+          load();
+        }}
+      />
       <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} />
       {settingsLocked && (
         <ModalShell title="Settings PIN needed" onClose={() => setSettingsLocked(false)}>

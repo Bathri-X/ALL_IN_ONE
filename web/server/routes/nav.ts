@@ -1,20 +1,34 @@
 import { ok } from '../core/http';
 import type { RouteDef } from '../core/router';
-import { getAdmin } from '../core/supabase';
+import { getAdmin, rpc } from '../core/supabase';
 import { schedulerConfigured, schedulerFetch } from '../core/scheduler';
 
-/** Engine attention counts are expensive to build; keep one value per month for 5 minutes. */
-const attentionCache = new Map<string, { at: number; n: number }>();
+/**
+ * Engine attention counts are expensive to build: one value per month AND schedule data version, for up to 5 minutes.
+ * Any change to the schedule's data (a clear, a student leaving, a coach deleted) moves the version, so the badge never
+ * keeps an old number (it showed "99+" after everything was cleared, 2026-12-04).
+ */
+const attentionCache = new Map<string, { at: number; n: number; v: number | null }>();
+
+async function scheduleVersion(): Promise<number | null> {
+  try {
+    const v = await rpc<Record<string, number | null>>('live_version', {});
+    return v?.schedule_version ?? null;
+  } catch {
+    return null;
+  }
+}
 
 async function attentionCount(month: string): Promise<number | undefined> {
   if (!schedulerConfigured()) return undefined;
+  const v = await scheduleVersion();
   const hit = attentionCache.get(month);
-  if (hit && Date.now() - hit.at < 5 * 60_000) return hit.n;
+  if (hit && hit.v === v && Date.now() - hit.at < 5 * 60_000) return hit.n;
   try {
     const r = await schedulerFetch('/api/attention/issues', { query: `month=${month}`, timeoutMs: 8000 });
     const list = Array.isArray(r.json) ? r.json : r.json?.issues || [];
     const n = Array.isArray(list) ? list.length : 0;
-    attentionCache.set(month, { at: Date.now(), n });
+    attentionCache.set(month, { at: Date.now(), n, v });
     return n;
   } catch {
     return hit?.n;

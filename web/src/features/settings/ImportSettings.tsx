@@ -5,6 +5,10 @@ import { useAuth } from '../../app/AuthContext';
 import { engine, engineFiles, scheduling } from '../schedule/engineApi';
 import { EngineView, useEngine } from '../schedule/useEngine';
 import { rebuildMonth } from '../schedule/rebuild';
+import { apiFetch } from '../../lib/api';
+import { invalidateShared } from '../../lib/sharedCache';
+import { refreshLiveVersion } from '../../lib/useLiveVersion';
+import { refreshNavCounts } from '../../app/useNavCounts';
 
 /**
  * Settings → Master data import: the academy's Excel master sheet (students, coaches, availability) for
@@ -76,25 +80,53 @@ export const ImportSettings: React.FC = () => {
 
       {isSuperAdmin && (
         <Card className="border-danger-200">
-          <CardHeader title="Clear all scheduling data" subtitle="Super Admin only. Removes the engine's schedules, months, batches and rules data; students move to Past Students (they can be restored). Audit history is kept." />
+          <CardHeader title="Clear all data" subtitle="Super Admin only. Starts the academy again with its coaches and nothing else." />
+          <div className="grid sm:grid-cols-2 gap-3 text-sm mb-3">
+            <div>
+              <div className="font-medium text-fg mb-1">Removed for good</div>
+              <ul className="list-disc pl-5 text-fg-muted space-y-0.5">
+                <li>Every student (current and past) and their profiles</li>
+                <li>Schedules, month plans, classes and rosters</li>
+                <li>Attendance, approvals and monthly quota</li>
+                <li>Class reports (coach work logs)</li>
+                <li>Records: fees, achievements and tournaments, contacts</li>
+                <li>Compensation, vacancies, waiting lists, Action Center items</li>
+                <li>The audit history (a new history starts with this clear)</li>
+              </ul>
+            </div>
+            <div>
+              <div className="font-medium text-fg mb-1">Kept</div>
+              <ul className="list-disc pl-5 text-fg-muted space-y-0.5">
+                <li>Every coach, with login and password</li>
+                <li>Admin and Super Admin accounts</li>
+                <li>Curriculum</li>
+                <li>Coaches' scheduling rules and syllabus documents</li>
+                <li>Settings: academy, engine rules, holidays, fee settings, PINs</li>
+              </ul>
+            </div>
+          </div>
           <Button variant="danger" icon={<Trash2 className="w-4 h-4" />} onClick={() => setClearOpen(true)}>
-            Clear all scheduling data…
+            Clear all data…
           </Button>
         </Card>
       )}
       <ConfirmDialog
         open={clearOpen}
-        title="Clear all scheduling data?"
-        message="This cannot be undone from here. Type CLEAR to confirm."
-        confirmLabel="Clear everything"
+        title="Clear all data?"
+        message="Every student and everything linked to them is removed from the app, including the audit history. Coaches, their logins, Curriculum and Settings stay. This cannot be undone from the app. Type CLEAR to confirm."
+        confirmLabel="Clear all data"
         busy={busy}
         onClose={() => { setClearOpen(false); setTyped(''); }}
         onConfirm={async () => {
           if (typed !== 'CLEAR') return;
           setBusy(true);
           try {
-            await engine.clearAll();
-            setMsg({ tone: 'success', text: 'Scheduling data cleared.' });
+            const r = await apiFetch<{ students: number; classes: number }>('/api/admin/data/clear-all', { method: 'POST', body: { confirm: typed } });
+            setMsg({ tone: 'success', text: `All data cleared: ${r.students} students and ${r.classes} classes removed. Coaches, Curriculum and Settings are kept.` });
+            // every screen and badge reloads now (other people's screens follow within 30 s)
+            invalidateShared();
+            refreshLiveVersion();
+            refreshNavCounts();
             reload();
           } catch (e: any) {
             setMsg({ tone: 'danger', text: e.message });

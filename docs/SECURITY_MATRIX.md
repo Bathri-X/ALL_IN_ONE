@@ -28,6 +28,9 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/action-center/clashes/:id/preview` | — | — | ✓ | ✓ | Settle a clash the chosen way → a Reschedule change set (apply closes the card; Undo opens it again) |
 | `POST` | `/api/action-center/fix-all/preview` | — | — | ✓ | ✓ | Fix all safe ones: every one-click fix that moves nobody and needs no OK, as ONE change set (one Undo); the engine checks every class |
 | `POST` | `/api/action-center/fix/preview` | — | — | ✓ | ✓ | Action Center v2: a fix by reference → the engine checks every class → a change set preview (apply / undo through the change-set routes) |
+| `POST` | `/api/admin/coaches/:id/purge` | — | — | — | 🔒 settings | Super Admin: delete a coach permanently with their login, students and every linked record; typed login ID; audited; hidden snapshot kept |
+| `GET` | `/api/admin/coaches/:id/purge-preview` | — | — | — | 🔒 settings | Super Admin: what deleting this coach permanently removes (students, classes, class reports, attendance) |
+| `POST` | `/api/admin/data/clear-all` | — | — | — | 🔒 settings | Super Admin: clear all data (every student and linked record, audit history); accounts, curriculum, settings stay; typed CLEAR; hidden snapshot kept |
 | `GET` | `/api/admin/export` | — | — | — | 🔒 settings | Super Admin: download a JSON export (locked data only if unlocked now) |
 | `POST` | `/api/admin/users` | — | — | 🔒 settings | 🔒 settings | Create account (one of the five role combinations; an Admin never creates a Super Admin one) |
 | `PATCH` | `/api/admin/users/:id` | — | — | 🔒 settings | 🔒 settings | Update account / change role combination (Super Admin) / activate · deactivate; never the owner account |

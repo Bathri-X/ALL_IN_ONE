@@ -43,7 +43,8 @@ export function useNavCounts(enabled: boolean): Counts {
     };
   }, [enabled]);
   useLiveVersion(() => void load(true), ['attendance'], enabled);
-  useLiveVersion(() => void load(false), ['schedule'], enabled);
+  // the server keeps the attention count per schedule version, so following every schedule change is cheap
+  useLiveVersion(() => void load(true), ['schedule'], enabled);
   return c;
 }
 
