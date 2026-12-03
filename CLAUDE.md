@@ -48,6 +48,7 @@ Start `web/` from a copy of `legacy/manager` (it already has auth, roles, RLS, a
 - Security tests: `cd web && npm run test:security` (offline registry/guard suite always; live suite when Supabase keys are set). Every new route must declare `auth` (+ `page` for locked data) in `server/routes/*` — the offline suite fails otherwise.
 - Offline everything: `cd web && npm run test:offline` (security registry + unit + database tests on PGlite — no Supabase needed). DB tests: `npm run test:db`.
 - Scheduler on Postgres: `cd web && npm run db:test-server -- 55432` then `cd scheduler && SCHEDULER_TEST_PG_URL=postgresql://postgres@127.0.0.1:55432/postgres python -m pytest -q -p no:cacheprovider`
+- KPI regression gate (H9 11): `cd scheduler && python -m bench.kpi_gate` (also in pytest/CI via `tests/test_kpi_gate.py`); accept better numbers only with `python -m bench.kpi_gate --update --reason "…"`
 - Permission matrix doc: `cd web && npm run docs:security-matrix` → `docs/SECURITY_MATRIX.md`
 - Engine ↔ Clevermate: `cd web && npm run check:integrity` (read-only; includes the published-month vs engine comparison) · `npm run repair:engine-sync` (dry run; `--apply` repairs, audited) · `TEST_API_BASE=<server> npm run test:lifecycle-timing` (Convert / Student left timing + background re-sync, one temporary zz_test_ student)
 - Published months are never re-published inside a request: call `queueResync()` (`web/server/core/resync.ts`); the worker publishes.

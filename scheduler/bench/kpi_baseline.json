@@ -1,0 +1,68 @@
+{
+ "accepted_on": "2026-12-03",
+ "reason": "First accepted benchmark (H9 upgrade 11): the engine as of 2026-12-03, upgrades 1-10",
+ "scenarios": {
+  "v1": {
+   "students": 100,
+   "coaches": 8,
+   "seed": 11,
+   "engine": "v1",
+   "limits": null
+  },
+  "v2": {
+   "students": 100,
+   "coaches": 8,
+   "seed": 11,
+   "engine": "v2",
+   "limits": null
+  },
+  "v2_coach_limits": {
+   "students": 100,
+   "coaches": 6,
+   "seed": 7,
+   "engine": "v2",
+   "limits": {
+    "max_in_a_row": 3,
+    "max_per_week": 12
+   }
+  }
+ },
+ "numbers": {
+  "v1": {
+   "classes_placed": 919,
+   "students_fully_placed": 63,
+   "students_with_0": 8,
+   "one_student_group_squad_classes": 268,
+   "classes_under_minimum": 473,
+   "hard_rule_findings": 0,
+   "classes_needed": 1200,
+   "coach_days_over_in_a_row": 0,
+   "coach_weeks_over_week_max": 0,
+   "deterministic": true
+  },
+  "v2": {
+   "classes_placed": 967,
+   "students_fully_placed": 69,
+   "students_with_0": 11,
+   "one_student_group_squad_classes": 156,
+   "classes_under_minimum": 348,
+   "hard_rule_findings": 0,
+   "classes_needed": 1200,
+   "coach_days_over_in_a_row": 0,
+   "coach_weeks_over_week_max": 0,
+   "deterministic": true
+  },
+  "v2_coach_limits": {
+   "classes_placed": 699,
+   "students_fully_placed": 34,
+   "students_with_0": 20,
+   "one_student_group_squad_classes": 107,
+   "classes_under_minimum": 287,
+   "hard_rule_findings": 0,
+   "classes_needed": 1200,
+   "coach_days_over_in_a_row": 0,
+   "coach_weeks_over_week_max": 0,
+   "deterministic": true
+  }
+ }
+}

@@ -858,3 +858,23 @@ The verdict's rule: a hard-rule finding, fewer classes or more students with no 
 none is "better"; nothing changed is "same"; else "mixed".
 
 ### Tests (`tests/test_h9_sandbox.py`, 4)
+## H9 upgrade 11 — KPI regression gate · 2026-12-03 · **shipped (tests only; no app change)**
+
+`python -m bench.kpi_gate` (check) · `python -m bench.kpi_gate --update --reason "…"` (accept new numbers) · `tests/test_kpi_gate.py`
+runs the same check in the suite, so CI fails on a drop. Three fixed made-up academies, March 2030, all students new; the accepted
+numbers are in `bench/kpi_baseline.json` (first accepted 2026-12-03: the engine with upgrades 1–10):
+
+| Scenario | students / coaches | classes placed / needed | students with no class | hard-rule findings | seconds |
+|---|---|---|---|---|---|
+| v1 (today's default engine) | 100 / 8 | 919 / 1,200 | 8 | 0 | 7 |
+| v2 (Engine v2) | 100 / 8 | 967 / 1,200 | 11 | 0 | 45 |
+| v2 with coach limits (3 in a row, 12 a week) | 100 / 6 | 699 / 1,200 | 20 | 0 | 40 |
+
+Worse = fewer classes or students with every class, more students with no class / one-student classes / classes under their
+minimum, or any hard-rule finding or coach over a limit. v1 must match exactly (plain Python); v2 has a margin of 1 % of the classes
+and 1 student (its answer is machine-independent by design — deterministic time limit, fixed seed and threads — but the numbers were
+recorded on one platform); a run the wall-clock safety limit stopped is "can't judge" (skipped), never pass or fail. Checked: the same
+numbers on a second run; against a benchmark claiming 5 more classes (v1) and 3 fewer students with no class (v2), the gate exits 1
+and names both drops. A first version took 2.4 min (150 students): cut to 100 students, ≈ 1.6 min.
+
+### Tests (`tests/test_kpi_gate.py`, 5)

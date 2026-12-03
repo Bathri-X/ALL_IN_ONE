@@ -2,6 +2,26 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Group H — phase H9 upgrade 11 (KPI regression gate) · 2026-12-03 · **shipped — Group H complete** (push only; no migration, no deploy needed)
+
+> Plan: 07 §6 item 11 — a test fails the build if quality drops below the last accepted benchmark. Model: Opus 5.5 · high.
+
+**What it does** — every CI run now builds three fixed made-up academies (today's default engine v1, Engine v2, Engine v2 with coach
+limits) and compares them with the accepted benchmark in `scheduler/bench/kpi_baseline.json`. Fewer classes placed, more students with
+no class, more one-student classes, a rule broken or a coach over a limit **fails the build** and names the numbers, e.g.
+`v2 fail students_with_0: 8 -> 11`. Better numbers are accepted only on purpose: `python -m bench.kpi_gate --update --reason "…"`.
+
+**Checked** — same numbers on a second run; against a benchmark claiming better numbers the gate exits 1 naming both drops; ≈ 1.6 min
+in the suite. Found and fixed on the way: an arrow in the message crashed a Windows console.
+
+**Files** — `scheduler/bench/kpi_gate.py` (new), `scheduler/bench/kpi_baseline.json` (new, the first accepted numbers),
+`scheduler/tests/test_kpi_gate.py` (new, 5); `CLAUDE.md` (the command).
+
+**Tests** — scheduler SQLite **529 passed, 1 skipped**; Postgres mode **530 passed** (the gate passes in both). No web code changed (the web checks of upgrade 10 stand).
+
+**Group H is complete**: H0–H8, and H9 upgrades 1–11 (1 measured, not shipped; 3 fairness off; 6 dropped by the owner — staff and
+coaches only; 7 first part; 9 fairness off). **Next:** nothing planned in Group H. Open: push the commits; deploy; import the old data.
+
 ## Group H — phase H9 upgrade 10 (simulation sandbox) + migrations applied + commit · 2026-12-02 · **shipped — waiting for the owner** (push + deploy)
 
 > Owner 2026-12-02: "run the migrations, commit and push to both repositories, next is H9 upgrade 10". Model: Opus 5.5 · high.

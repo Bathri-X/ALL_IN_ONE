@@ -481,6 +481,9 @@ For each: benchmark before / after on the data copy; ship only if KPIs improve a
    in memory and compared with a verdict and the real changes to make. Its prediction equalled the real build after the changes on every
    number (200 and 500 students). A published month is refused; publishing stays Schedule → Month plans (RESULTS.md "H9 upgrade 10").
 11. **KPI regression gate**: a test fails the build if quality drops below the last accepted benchmark.
+   *Built 2026-12-03:* `bench/kpi_gate.py`, `bench/kpi_baseline.json`, `tests/test_kpi_gate.py` (in CI with the scheduler suite):
+   three made-up academies (v1, v2, v2 with coach limits); a drop fails the build naming the numbers; new numbers are accepted only
+   with `--update --reason` (RESULTS.md "H9 upgrade 11"). **All of §6 is done** (item 6 dropped by the owner).
 
 (Multi-branch is deliberately not in this list.)
 
