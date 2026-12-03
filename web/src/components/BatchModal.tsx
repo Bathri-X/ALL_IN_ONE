@@ -372,7 +372,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
               </button>
             </div>
             {isDemo && (
-              <p className="mt-1 text-[11px] text-purple-600">
+              <p className="mt-1 text-[0.6875rem] text-purple-600">
                 ⭐ Demo batches are excluded from the WhatsApp daily report and count as 0.5 toward Grand classes.
               </p>
             )}
@@ -394,7 +394,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
                   className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white font-mono"
                 />
               </div>
-              <span className="text-[11px] text-slate-500 mt-0.5 block">
+              <span className="text-[0.6875rem] text-slate-500 mt-0.5 block">
                 {to12Hour(startTime24)}
               </span>
             </div>
@@ -413,7 +413,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
                   className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white font-mono"
                 />
               </div>
-              <span className="text-[11px] text-slate-500 mt-0.5 block">
+              <span className="text-[0.6875rem] text-slate-500 mt-0.5 block">
                 {to12Hour(endTime24)}
               </span>
             </div>

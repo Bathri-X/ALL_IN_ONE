@@ -19,6 +19,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/academy-config` | — | — | 🔒 settings | 🔒 settings | Save the configuration (version check, impact confirmation, audited) |
 | `POST` | `/api/academy-config/preview` | — | — | 🔒 settings | 🔒 settings | Check a proposed configuration: errors and what it would affect (changes nothing) |
 | `GET` | `/api/academy-config/versions` | — | — | 🔒 settings | 🔒 settings | Configuration history (who changed what, when, why) |
+| `PUT` | `/api/account/display` | — | ✓ | ✓ | ✓ | Own text size and font style (100–175 %, standard / easy to read, bold); follows the person to every device; audited |
 | `POST` | `/api/account/password` | — | ✓ | ✓ | ✓ | Change own password |
 | `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile |
 | `GET` | `/api/action-center/clashes` | — | — | ✓ | ✓ | Reschedule coach clashes waiting for a decision (both classes on each card) |

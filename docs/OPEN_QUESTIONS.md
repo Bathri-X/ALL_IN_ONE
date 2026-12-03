@@ -8,15 +8,15 @@ work that doesn't depend on an answer continues with the default.
 
 1. ~~Level mapping MKCA names → levels 1–10~~ → superseded by **#18** (no MKCA students are imported, so only the level *rules* need mapping).
 2. ✅ ANSWERED 2026-11-16 — **Unused classes at month end**: no automatic carry-over. A missed class is compensated only through Action Center → Absences (Reschedule / Hold / Cancel). See `features/05_absence_and_holidays.md`.
-3. **Over quota** — allow approving a class beyond the quota? [allow, flag "over quota"]
+3. ✅ ANSWERED 2026-12-03 (owner: allow, flag it — as built). Original question: **Over quota** — allow approving a class beyond the quota? [allow, flag "over quota"]
 4. ✅ ANSWERED 2026-11-16 — **Make-up / cancelled / holiday classes**: compensation classes are marked **C** everywhere; holidays via a Holidays button with engine-suggested compensation that the admin reviews before anything moves. See `features/05_absence_and_holidays.md`.
-5. **Mid-month joiners / extra classes purchased** — how is quota set? MKCA already computes a mid-month joiner's count automatically (weekly share × weeks left, `student_status.mid_month_quota`). [use MKCA's automatic count; the admin can still override it (source = manual, audited)]
+5. ✅ ANSWERED 2026-12-03 (owner: as many as fit — as built). Original question: **Mid-month joiners / extra classes purchased** — how is quota set? MKCA already computes a mid-month joiner's count automatically (weekly share × weeks left, `student_status.mid_month_quota`). [use MKCA's automatic count; the admin can still override it (source = manual, audited)]
 6. ✅ ANSWERED 2026-11-16 (prompt.md) — **Coordinator**: none in this academy; each level's coach runs that level's tournaments. A coordinator account can be added later as Admin + designation "Coordinator".
-7. **PIN length** for page locks? [6 digits]
-8. **Does Super Admin need the PIN too?** [yes]
-9. **Email provider** for PIN recovery (Resend, Brevo, Gmail SMTP…)? [pluggable; console in dev]
-10. **Fees module** default ON or OFF? Currency only INR? Fee due day (for "overdue")? [ON, INR, no due day yet]
-11. **Who changes the "Enable Required Details" toggles** — Admin too, or Super Admin only? [Admin + Super Admin]
+7. ✅ ANSWERED 2026-12-03 (owner: 6 digits — as built). Original question: **PIN length** for page locks? [6 digits]
+8. ✅ ANSWERED 2026-12-03 (owner: yes, Super Admins enter the PIN too — as built). Original question: **Does Super Admin need the PIN too?** [yes]
+9. ✅ ANSWERED 2026-12-03 (owner: Resend — the owner adds MAIL_PROVIDER=resend and MAIL_API_KEY on Railway (missing on the live site on 2026-12-03)). Original question: **Email provider** for PIN recovery (Resend, Brevo, Gmail SMTP…)? [pluggable; console in dev]
+10. ✅ ANSWERED 2026-12-03 (owner: on, INR, no due day — as built). Original question: **Fees module** default ON or OFF? Currency only INR? Fee due day (for "overdue")? [ON, INR, no due day yet]
+11. ✅ ANSWERED 2026-12-03 (owner: Admin + Super Admin — as built). Original question: **Who changes the "Enable Required Details" toggles** — Admin too, or Super Admin only? [Admin + Super Admin]
 12. **Final UI/branding**: logo, colours, fonts. [neutral tokens until provided]
 13. ✅ ANSWERED 2026-11-16 — **Parent portal, WhatsApp/SMS reminders, PDF receipts**: not wanted. Do not build them.
 14. ✅ ANSWERED 2026-11-16 (prompt.md, data rules) — **Academy-specific scheduler rules** tied to real people (named coordinator, the approved Saturday 9 PM pair, named coach priorities/limits, the October baseline) become **empty configuration**: the mechanism stays, the data goes.
@@ -163,9 +163,9 @@ work that doesn't depend on an answer continues with the default.
 >
 > Owner answers of 2026-11-16 (second round) for Q3, Q5, Q7–Q12, Q15, Q17, Q18, Q21, Q25, Q27 are in `DECISIONS.md`. Follow-up doubts are Q29–Q34 below.
 
-29. **Level 0.** Students sometimes arrive as "level 0". Should level 0 be a real level (0–10, with its own coach and curriculum), or a temporary "not placed yet" state that is changed to 1 or 2 before scheduling?
+29. ✅ ANSWERED 2026-12-03 (owner: level 0 = not placed yet; set to 1 or 2 before scheduling — as built). Original question: **Level 0.** Students sometimes arrive as "level 0". Should level 0 be a real level (0–10, with its own coach and curriculum), or a temporary "not placed yet" state that is changed to 1 or 2 before scheduling?
 30. **How often a student plays the Sunday tournament** (inside the 12 classes): every Sunday (≈4 tournaments + 8 normal classes), or a fixed number per month (e.g. 1 or 2)?
-31. **Mixing for levels 3–10 in normal classes.** Levels 1 and 2 never mix. MKCA lets a student join a class one level away when nothing else fits, only with the admin's OK. Keep that for levels 3–10, or never mix any level?
+31. ✅ ANSWERED 2026-12-03 (owner: levels 3–10 one level apart only with an Admin's OK — as built). Original question: **Mixing for levels 3–10 in normal classes.** Levels 1 and 2 never mix. MKCA lets a student join a class one level away when nothing else fits, only with the admin's OK. Keep that for levels 3–10, or never mix any level?
 32. **Grand tournament day** (levels 3–6 and 7–10): does it count as one of the 12 classes? Do all regular classes that day move to other days (like a holiday) or only those of levels 3–10 (levels 1–2 keep their classes)? Time and which coaches run it?
 33. **Weekday compensation tournament**: does the engine suggest it automatically for a missed class (as one Reschedule option), or does the admin create it and pick the students? Can it mix all levels (incl. 1–2) and all batch types?
 34. **Demo quota**: use 12 for all 200 demo students (Individual, Squad and Group)?
@@ -323,3 +323,5 @@ brackets.**
 
 97. ✅ ANSWERED 2026-12-02 (owner: "go with your suggestion") — the card stays visible, read-only. Original question: **Keep the "Learned from your decisions" card visible?** Measured on made-up academies, the scoring weights change the recommended fix for at most 3 % of students, so weight suggestions will be rare; strictness suggestions appear once parents refuse or accept other times. [keep it visible, read-only — it only suggests with clear evidence. Say "hide it" to show it only once the academy has 6 months of decisions]
 98. ✅ ANSWERED 2026-12-02 (owner: "do whatever") — the unused list is no longer shown in Engine policy (its saved values are kept; nothing read them). Original question: **Two lists of "weights".** Settings → Engine policy shows weights (`policy.weights`) that no engine code reads; the weights that rank the options are Engine settings → scoring weights (the ones the learning card changes). [leave both for now; say "remove the unused list" to drop it from Engine policy, or "make the solver use it" for a new engine task]
+
+**Twentieth round (2026-12-03).** Answered: 3, 5, 7, 8, 9, 10, 11, 29, 31 (all as built; 9 = Resend). The other items without a ✅ keep the default in brackets, as built (owner: "ask the unanswered questions" — the open business rules were asked; the rest were settled by what has been built since). Q28: no zz_test account exists on the live project (checked 2026-12-03: two Super Admins, FENRIC and Harish_B; no orphaned login).

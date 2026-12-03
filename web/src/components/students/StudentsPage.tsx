@@ -39,9 +39,9 @@ const fmtDate = (iso: string | null) =>
 /** FIDE per format, "Unrated" when a format has no rating (features/06 A2). */
 /** MKCA M8.12: the weekdays a student is free, as letters (M T W T F S S); hover shows the times. */
 const AvailLetters: React.FC<{ a: Student['availability'] }> = ({ a }) => {
-  if (!a) return <span className="text-slate-400 text-[10px]">not given</span>;
+  if (!a) return <span className="text-slate-400 text-[0.625rem]">not given</span>;
   return (
-    <span className="inline-flex gap-0.5 font-mono text-[10px]" aria-label={`Free on ${WEEKDAYS.filter((_, i) => (a[String(i)] || []).length).join(', ') || 'no day'}`}>
+    <span className="inline-flex gap-0.5 font-mono text-[0.625rem]" aria-label={`Free on ${WEEKDAYS.filter((_, i) => (a[String(i)] || []).length).join(', ') || 'no day'}`}>
       {WEEKDAYS.map((d, i) => {
         const w = a[String(i)] || [];
         return (
@@ -56,7 +56,7 @@ const AvailLetters: React.FC<{ a: Student['availability'] }> = ({ a }) => {
 };
 
 const FideCell: React.FC<{ s: Student }> = ({ s }) => (
-  <span className="inline-flex flex-col text-[11px] leading-tight whitespace-nowrap">
+  <span className="inline-flex flex-col text-[0.6875rem] leading-tight whitespace-nowrap">
     {FIDE_FORMATS.map((f) => {
       const r = formatFideRating((s as any)[`fide_${f}`]);
       return <span key={f} className={r === 'Unrated' ? 'text-slate-400' : 'text-slate-800'}>{FIDE_LABELS[f].slice(0, 1)} {r}</span>;
@@ -66,7 +66,7 @@ const FideCell: React.FC<{ s: Student }> = ({ s }) => (
 
 const levelBadge = (level: number) => {
   const tone = level <= 3 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : level <= 6 ? 'bg-blue-50 text-blue-700 border-blue-200' : level <= 8 ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-amber-50 text-amber-800 border-amber-200';
-  return <span className={`inline-block px-2 py-0.5 rounded-full border text-[11px] font-bold whitespace-nowrap ${tone}`}>Level {level}</span>;
+  return <span className={`inline-block px-2 py-0.5 rounded-full border text-[0.6875rem] font-bold whitespace-nowrap ${tone}`}>Level {level}</span>;
 };
 
 const ChessId: React.FC<{ site: 'chesscom' | 'lichess'; username: string | null }> = ({ site, username }) => {
@@ -78,7 +78,7 @@ const ChessId: React.FC<{ site: 'chesscom' | 'lichess'; username: string | null 
       <a href={profile} target="_blank" rel="noopener noreferrer" className="font-mono font-semibold text-blue-700 hover:underline break-all" title="Open profile">
         {username}
       </a>
-      <a href={games} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-[10px] font-bold uppercase text-slate-500 hover:text-blue-700" title="Open their games">
+      <a href={games} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-[0.625rem] font-bold uppercase text-slate-500 hover:text-blue-700" title="Open their games">
         games <ExternalLink className="w-3 h-3" />
       </a>
     </span>
@@ -222,7 +222,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-white font-extrabold tracking-wide text-sm sm:text-base uppercase">Students</h1>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[0.6875rem] text-slate-400">
               Clevermate Chess Academy · chess.com &amp; lichess IDs{canEdit ? '' : ' · view only'}
             </p>
           </div>
@@ -294,14 +294,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           </select>
         </div>
 
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[0.6875rem] text-slate-500">
           Showing {visible.length} of {counts[tab]} {tab} student{counts[tab] === 1 ? '' : 's'}. Click an ID to open the profile, or “games” to see their games.
         </p>
 
         {/* Desktop / tablet table */}
         <div className="hidden md:block bg-white border border-slate-200 rounded-lg overflow-x-auto">
           <table id="students-table" className="w-full text-xs">
-            <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+            <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="text-left px-3 py-2">Student</th>
                 <th className="text-left px-3 py-2">Batch</th>
@@ -329,14 +329,14 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                   <tr key={s.id} data-student-row={s.full_name} className="border-t border-slate-100 hover:bg-slate-50/60">
                     <td className="px-3 py-2 font-semibold text-slate-900">
                       <StudentName id={s.id}>{displayStudentName(s.full_name, s.name_keep_exact)}</StudentName>
-                      {s.student_code && <span className="ml-1.5 font-mono text-[10px] text-slate-500">{s.student_code}</span>}
-                      {missingDetails(s).length > 0 && <span className="ml-1.5 text-[10px] rounded bg-amber-50 border border-amber-200 text-amber-800 px-1" title={`Missing: ${missingDetails(s).join(', ')}`}>missing details</span>}
-                      {(s.previous_codes || []).length > 0 && <div className="text-[10px] text-slate-400 font-mono">was {(s.previous_codes || []).join(', ')}</div>}
+                      {s.student_code && <span className="ml-1.5 font-mono text-[0.625rem] text-slate-500">{s.student_code}</span>}
+                      {missingDetails(s).length > 0 && <span className="ml-1.5 text-[0.625rem] rounded bg-amber-50 border border-amber-200 text-amber-800 px-1" title={`Missing: ${missingDetails(s).join(', ')}`}>missing details</span>}
+                      {(s.previous_codes || []).length > 0 && <div className="text-[0.625rem] text-slate-400 font-mono">was {(s.previous_codes || []).join(', ')}</div>}
                       <div className="mt-0.5"><LifecycleBadge status={statuses.get(s.id)} fallback={s.status} /></div>
                     </td>
                     <td className="px-3 py-2">
                       {s.batch_type ? batchTypeName(null, s.batch_type) : <span className="text-slate-400">—</span>}
-                      {s.batch_id && <div className="text-[10px] text-slate-500 whitespace-nowrap">{batchNames.get(s.batch_id) || s.batch_id}</div>}
+                      {s.batch_id && <div className="text-[0.625rem] text-slate-500 whitespace-nowrap">{batchNames.get(s.batch_id) || s.batch_id}</div>}
                     </td>
                     <td className="px-3 py-2"><AvailLetters a={s.availability} /></td>
                     <td className="px-3 py-2"><ChessId site="chesscom" username={s.chesscom_username} /></td>
@@ -344,13 +344,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                     <td className="px-3 py-2"><FideCell s={s} /></td>
                     <td className="px-3 py-2">
                       {levelBadge(s.level)}
-                      {levelNames[s.level] && <div className="mt-0.5 text-[10px] text-slate-500 whitespace-nowrap">{levelNames[s.level]}</div>}
+                      {levelNames[s.level] && <div className="mt-0.5 text-[0.625rem] text-slate-500 whitespace-nowrap">{levelNames[s.level]}</div>}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{fmtDate(s.joining_date)}</td>
                     <td className="px-3 py-2">{coachName(s.assigned_coach_id) ? displayCoachName(coachName(s.assigned_coach_id)) : <span className="text-slate-400">Not assigned</span>}</td>
                     {tab === 'past' && <td className="px-3 py-2 whitespace-nowrap">{fmtDate(past.get(s.id)?.left_on || s.left_on || s.left_at)}</td>}
                     {tab === 'past' && canEdit && (
-                      <td className="px-3 py-2 text-[11px]">
+                      <td className="px-3 py-2 text-[0.6875rem]">
                         <div>{past.get(s.id)?.left_reason || <span className="text-slate-400">—</span>}</div>
                         <div className="text-slate-500">{past.get(s.id)?.last_class ? `Last class ${fmtDate(past.get(s.id)!.last_class)} · ${past.get(s.id)!.attended} attended` : 'No attended class'}</div>
                       </td>
@@ -374,7 +374,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
               <div key={s.id} data-student-card={s.full_name} className="bg-white border border-slate-200 rounded-lg p-3 text-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-bold text-sm text-slate-900"><StudentName id={s.id}>{displayStudentName(s.full_name, s.name_keep_exact)}</StudentName> {s.student_code && <span className="font-mono text-[10px] text-slate-500">{s.student_code}</span>}</div>
+                    <div className="font-bold text-sm text-slate-900"><StudentName id={s.id}>{displayStudentName(s.full_name, s.name_keep_exact)}</StudentName> {s.student_code && <span className="font-mono text-[0.625rem] text-slate-500">{s.student_code}</span>}</div>
                     <div className="text-slate-500 mt-0.5">
                       Joined {fmtDate(s.joining_date)}
                       {s.status === 'past' && ` · Left ${fmtDate(past.get(s.id)?.left_on || s.left_on || s.left_at)}`}
@@ -384,7 +384,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                   </div>
                   <div className="text-right shrink-0">
                     {levelBadge(s.level)}
-                    {levelNames[s.level] && <div className="mt-0.5 text-[10px] text-slate-500">{levelNames[s.level]}</div>}
+                    {levelNames[s.level] && <div className="mt-0.5 text-[0.625rem] text-slate-500">{levelNames[s.level]}</div>}
                   </div>
                 </div>
                 <div className="grid grid-cols-[80px_1fr] gap-x-2 gap-y-1">

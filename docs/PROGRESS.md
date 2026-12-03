@@ -2,6 +2,52 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## Known gaps pass — text size, phones and tablets, 5 Admins at once, Engine v2 for everyone · 2026-12-03 · **built — waiting for the owner** (1 migration, push, deploy, Railway region)
+
+> Owner 2026-12-03: "finish the known gaps; any Android or iPhone, tab or iPad should show perfectly; 4 to 5 connections
+> simultaneously should work; a font size adjustment (an admin may have an eye issue) and font styles, customizable; change the
+> engine to V2 for everyone; remove the zz Super Admin id; ask the unanswered questions". Model: Opus 5.5.
+
+**Text size and font, per person** — a "T" button in the top bar of every page (phones, tablets, computers) opens *Text size and font*:
+five sizes (100 / 112 / 125 / 150 / 175 %), *Standard* or *Easy to read* (Atkinson Hyperlegible, made for low vision, bundled with
+the app), and *Bold text*. Changes preview on the real page; Save keeps them on the account (new table `user_display_prefs`, saved
+only through `my_display_prefs_save`, audited), so the setting follows the person to every device; Cancel puts back the old one;
+signing out returns the device to normal. The size works like the browser's zoom (every rem size grows), so pages re-flow instead of
+overflowing. 154 labels that used fixed pixel sizes (`text-[10px]` / `[11px]` / `[9px]`) were changed to rem so they grow too.
+
+**Phones and tablets** — on touch screens every field now uses at least 16 px text: Safari on iPhone / iPad zooms the whole page
+when a smaller field is tapped and the page then stays zoomed (every field here was 14 px). Sign-in page checked in Playwright on
+iPhone SE, iPhone 15 Pro Max, Pixel 7, Galaxy S9+, iPad Mini, iPad Pro 11 and Galaxy Tab S4 at 100 %, 150 % and 175 %: no sideways
+scroll on any (21 / 21). Code audit of the signed-in pages: wide tables already scroll inside their own box; no fixed-width page
+parts. **Not done:** the signed-in pages on real device sizes, which needs a test account on the live project (owner OK'd a temporary
+Admin; not created after the permission checker refused the live migration).
+
+**5 Admins at once** — five simultaneous saves could over-fill a class (5 requests for the last seat of an 8-seat group → 12 in the
+class). The engine now runs saves one at a time (a write lock; reads, boards, previews, plans and the sandbox are not queued):
+exactly one of the five wins, the class holds 8, identical requests add the student once (`scheduler/tests/test_concurrency.py`, 3).
+The database side (approvals, direct entries, reversals, quota) runs as a real-PostgreSQL race test in a new CI job `concurrency`.
+
+**Engine v2 for everyone** — the live policy is `engine_version: v2` (audited as FENRIC's change); the engine view reads v2.
+**zz Super Admin** — none exists on live (only FENRIC and Harish_B are Super Admins; no orphaned sign-ins): nothing to remove.
+**Questions** — Q3, 5, 7, 8, 9, 10, 11, 29, 31 answered by the owner (OPEN_QUESTIONS, DECISIONS). Placeholders that looked like real
+names (sign-in "e.g. Prakash01", new account "e.g. Prakash") are now hints ("Enter your ID", "Enter full name"), CLAUDE.md rule 8.
+
+**Slow saves — cause found** — Railway runs both services in **US East (iad)**; Supabase is in **Singapore**. Each database round
+trip crosses the Pacific, and Break / Student left / Convert make 35–41 of them. Railway's own numbers for POST requests (last 7
+days): p50 2.1 s, p95 13.5 s, p99 30 s (timeouts). Fix: move both Railway services to the Singapore region (DEPLOYMENT §2) — no code
+change. Batching the round trips is only worth doing if it is still slow after the move.
+
+**Still open (engineering):** H9 upgrade 7 part 2 (a live solver model) and fair sharing inside the date-by-date placer — both need
+their own benchmarked phase (H9 rule: ship only when the KPIs improve).
+
+**Files** — `web/supabase/migrations/20261219000000_display_prefs.sql` (new, **not applied yet**), `web/server/routes/accounts.ts`
+(`PUT /api/account/display`), `web/src/lib/display.ts` (new), `web/src/features/account/DisplayDialog.tsx` (new),
+`web/src/app/{AppShell,AuthContext}.tsx`, `web/src/main.tsx`, `web/src/styles/tokens.css`, `web/src/index.css`, 154 rem changes in
+`web/src/**`, `web/scripts/db/displayPrefs.test.ts` (new, 3), `web/scripts/security-offline.ts` (the coach own-work list),
+`scheduler/app/main.py` + `app/storage/database.py` (write lock), `scheduler/tests/test_concurrency.py` (new), `.github/workflows/ci.yml`.
+
+**Tests** — web lint ✅, build ✅, offline security 43/43, unit 68/68, database 255/255; scheduler SQLite **532 passed, 1 skipped** (Postgres mode not re-run locally; CI runs it).
+
 ## Group H — phase H9 upgrade 11 (KPI regression gate) · 2026-12-03 · **shipped — Group H complete** (push only; no migration, no deploy needed)
 
 > Plan: 07 §6 item 11 — a test fails the build if quality drops below the last accepted benchmark. Model: Opus 5.5 · high.

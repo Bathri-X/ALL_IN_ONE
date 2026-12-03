@@ -306,6 +306,44 @@ def describe_change(method: str, path: str, body: Dict[str, Any], query: Dict[st
         return ("schedule", f"Absolute schedule {what}", "", month, None, None)
     return None
 
+# One change at a time (2026-12-03, tests/test_concurrency.py): five Admins pressing at the same moment each checked "is there a
+# seat?" before any of them had saved, and an 8-seat class ended with 12. Every request that can save (POST / PUT / PATCH /
+# DELETE) now runs its check-and-save under one lock, in arrival order; read-only endpoints (`read_only_request`: boards,
+# searches, previews, plans, the sandbox) still run side by side. One engine process (the Dockerfile's single uvicorn worker):
+# with several processes this must become a database advisory lock.
+import threading as _write_threading
+from starlette.routing import Match as _Match
+
+_WRITE_LOCK = _write_threading.Lock()
+
+
+def _read_only_route(scope, routes=None) -> bool:
+    """True when the endpoint the request reaches is marked read-only (included routers are looked into)."""
+    for route in (app.router.routes if routes is None else routes):
+        try:
+            match, child = route.matches(scope)
+        except Exception:
+            continue
+        if match == _Match.FULL:
+            inner = getattr(route, "routes", None) or getattr(getattr(route, "original_router", None), "routes", None)
+            if inner:
+                return _read_only_route({**scope, **(child or {})}, inner)
+            return bool(getattr(getattr(route, "endpoint", None), "read_only", False))
+    return False
+
+
+@app.middleware("http")
+async def serialize_writes(request, call_next):
+    if request.method in ("GET", "HEAD", "OPTIONS") or not request.scope.get("path", "").startswith("/api/") \
+            or _read_only_route(request.scope):
+        return await call_next(request)
+    await asyncio.get_running_loop().run_in_executor(None, _WRITE_LOCK.acquire)
+    try:
+        return await call_next(request)
+    finally:
+        _WRITE_LOCK.release()
+
+
 @app.middleware("http")
 async def record_recent_changes(request, call_next):
     """Writes the Recent Changes feed for every change request (see describe_change)."""

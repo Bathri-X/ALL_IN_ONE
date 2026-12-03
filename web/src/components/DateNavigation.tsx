@@ -117,7 +117,7 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
 
         {/* Date Display */}
         <div className="text-left md:text-right">
-          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+          <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-widest">
             Active Date
           </div>
           <div
@@ -126,11 +126,11 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
           >
             <span>{formattedFullDate}</span>
             {isCurrentDayToday && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+              <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                 TODAY
               </span>
             )}
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+            <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
               {batchCount} {batchCount === 1 ? 'batch' : 'batches'}
             </span>
           </div>

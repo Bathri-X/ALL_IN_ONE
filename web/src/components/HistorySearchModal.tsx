@@ -104,7 +104,7 @@ export const HistorySearchModal: React.FC<HistorySearchModalProps> = ({
               <button
                 key={type}
                 onClick={() => setFilterType(type)}
-                className={`px-3 py-1 rounded text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded text-[0.6875rem] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
                   filterType === type
                     ? type === 'demo'
                       ? 'bg-purple-600 text-white'
@@ -115,7 +115,7 @@ export const HistorySearchModal: React.FC<HistorySearchModalProps> = ({
                 {type}
               </button>
             ))}
-            <span className="ml-auto text-slate-500 text-[11px]">
+            <span className="ml-auto text-slate-500 text-[0.6875rem]">
               {filteredBatches.length} {filteredBatches.length === 1 ? 'batch' : 'batches'} found
             </span>
           </div>
@@ -171,7 +171,7 @@ export const HistorySearchModal: React.FC<HistorySearchModalProps> = ({
                           <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
                             <span>{b.class_name}</span>
                             {isDemo && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-purple-600 text-white">
+                              <span className="px-1.5 py-0.2 rounded text-[0.5625rem] font-black uppercase bg-purple-600 text-white">
                                 DEMO
                               </span>
                             )}

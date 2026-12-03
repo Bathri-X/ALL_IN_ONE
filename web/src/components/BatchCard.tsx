@@ -32,11 +32,11 @@ export const BatchCard: React.FC<BatchCardProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2">
           {isDemo ? (
-            <span className="px-2 py-0.5 rounded text-[10px] font-black tracking-wider uppercase bg-purple-600 text-white shadow-2xs">
+            <span className="px-2 py-0.5 rounded text-[0.625rem] font-black tracking-wider uppercase bg-purple-600 text-white shadow-2xs">
               DEMO
             </span>
           ) : (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase bg-blue-100 text-blue-700 border border-blue-200">
+            <span className="px-2 py-0.5 rounded text-[0.625rem] font-bold tracking-wider uppercase bg-blue-100 text-blue-700 border border-blue-200">
               GENERAL
             </span>
           )}
@@ -60,7 +60,7 @@ export const BatchCard: React.FC<BatchCardProps> = ({
               onClick={() => {
                 if (isDemo) onToggleType(batch);
               }}
-              className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${
+              className={`px-2 py-0.5 rounded text-[0.625rem] font-bold transition-all cursor-pointer ${
                 !isDemo
                   ? 'bg-white text-blue-600 shadow-2xs'
                   : 'text-slate-500 hover:text-slate-800'
@@ -73,7 +73,7 @@ export const BatchCard: React.FC<BatchCardProps> = ({
               onClick={() => {
                 if (!isDemo) onToggleType(batch);
               }}
-              className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${
+              className={`px-2 py-0.5 rounded text-[0.625rem] font-bold transition-all cursor-pointer ${
                 isDemo
                   ? 'bg-purple-600 text-white shadow-2xs'
                   : 'text-slate-500 hover:text-purple-700'
@@ -89,7 +89,7 @@ export const BatchCard: React.FC<BatchCardProps> = ({
       <div className="mt-3 space-y-2">
         {/* Student / Class */}
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="text-[0.625rem] font-bold uppercase tracking-wider text-slate-400">
             Class / Student
           </div>
           <div className="text-base sm:text-lg font-bold text-slate-800">
@@ -99,7 +99,7 @@ export const BatchCard: React.FC<BatchCardProps> = ({
 
         {/* Topic */}
         <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <div className="text-[0.625rem] font-bold uppercase tracking-wider text-slate-400">
             Topic
           </div>
           <div className="text-xs sm:text-sm text-slate-700 font-medium">

@@ -72,6 +72,10 @@ The two old sites keep running untouched until go-live. Never point anything at 
   `scheduler.engine_waiting_list` / `scheduler.engine_moves` and treats a missing view as "nobody waiting". No new
   environment variable.
 
+- **Region (2026-12-03): run both Railway services in Singapore.** They were in US East (`iad`) while Supabase is in Singapore, so every database round trip crossed the Pacific (live POST p50 2.1 s, p95 13.5 s, p99 30 s). Railway → each service (ALL_IN_ONE and scheduler) → Settings → Deploy → Regions → Southeast Asia (Singapore) → Deploy. Reversible the same way.
+- **Text size and font (2026-12-03).** Migration `20261219000000_display_prefs.sql`; apply it before deploying the web app (without it the T button's Save fails; pages still work at normal size). No new variable.
+- **One engine replica.** Saves are serialised by an in-process lock (2026-12-03); keep the scheduler at 1 replica.
+
 ## 3. Web (Netlify)
 
 - New site from this repo, **base directory `web`** (uses `web/netlify.toml`). Node 22.

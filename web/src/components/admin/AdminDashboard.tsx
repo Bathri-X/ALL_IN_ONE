@@ -36,7 +36,7 @@ interface AdminDashboardProps {
 
 const StatCard: React.FC<{ label: string; value: number | string; icon: React.ReactNode; tone?: string }> = ({ label, value, icon, tone = 'text-blue-600' }) => (
   <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs">
-    <div className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500`}>
+    <div className={`flex items-center gap-2 text-[0.625rem] font-bold uppercase tracking-wider text-slate-500`}>
       <span className={tone}>{icon}</span>
       {label}
     </div>
@@ -46,7 +46,7 @@ const StatCard: React.FC<{ label: string; value: number | string; icon: React.Re
 
 const StatusPill: React.FC<{ status: string }> = ({ status }) => (
   <span
-    className={`px-1.5 py-0.5 rounded border text-[10px] font-bold uppercase ${
+    className={`px-1.5 py-0.5 rounded border text-[0.625rem] font-bold uppercase ${
       status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'
     }`}
   >
@@ -186,8 +186,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   );
   const badges = (p: UserProfile) => (
     <>
-      {isOwnerAcct(p) && <span className="ml-1 text-[10px] font-semibold text-violet-700" title="The academy owner's account (first Super Admin): permanent">• owner</span>}
-      {p.role === 'admin' && p.can_approve_attendance && <span className="ml-1 text-[10px] font-semibold text-emerald-700" title="Chosen attendance approver">• approver</span>}
+      {isOwnerAcct(p) && <span className="ml-1 text-[0.625rem] font-semibold text-violet-700" title="The academy owner's account (first Super Admin): permanent">• owner</span>}
+      {p.role === 'admin' && p.can_approve_attendance && <span className="ml-1 text-[0.625rem] font-semibold text-emerald-700" title="Chosen attendance approver">• approver</span>}
     </>
   );
   const roleButton = (p: UserProfile) =>
@@ -206,7 +206,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const renderPeopleTable = (list: UserProfile[], kind: 'coach' | 'staff') => (
     <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
       <table id={kind === 'coach' ? 'coaches-table' : 'admins-table'} className="w-full text-xs">
-        <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+        <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
           <tr>
             <th className="text-left px-3 py-2">Name</th>
             <th className="text-left px-3 py-2">{kind === 'coach' ? 'Coach ID' : 'Username'}</th>
@@ -229,9 +229,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/60">
                   <td className="px-3 py-2 font-semibold text-slate-900">
                     {p.full_name}
-                    {p.id === profile.id && <span className="ml-1 text-[10px] text-blue-600">(you)</span>}
+                    {p.id === profile.id && <span className="ml-1 text-[0.625rem] text-blue-600">(you)</span>}
                     {badges(p)}
-                    {p.must_change_password && <span className="ml-1 text-[10px] text-amber-600" title="Has not set their own password yet">• temp pw</span>}
+                    {p.must_change_password && <span className="ml-1 text-[0.625rem] text-amber-600" title="Has not set their own password yet">• temp pw</span>}
                   </td>
                   <td className="px-3 py-2 font-mono">{p.username}</td>
                   {kind === 'staff' && <td className="px-3 py-2 whitespace-nowrap">{comboLabel(p)}</td>}
@@ -287,7 +287,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const renderCoachesTable = (list: UserProfile[]) => (
     <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
       <table id="coaches-table" className="w-full text-xs">
-        <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+        <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
           <tr>
             <th className="text-left px-3 py-2">Name</th>
             <th className="text-left px-3 py-2">Coach ID</th>
@@ -315,14 +315,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 <tr key={p.id} data-coach-row={p.username} className="border-t border-slate-100 hover:bg-slate-50/60">
                   <td className="px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">
                     {displayCoachName(p.full_name, (p as any).name_keep_exact)}
-                    {p.id === profile.id && <span className="ml-1 text-[10px] text-blue-600">(you)</span>}
+                    {p.id === profile.id && <span className="ml-1 text-[0.625rem] text-blue-600">(you)</span>}
                     {badges(p)}
                   </td>
                   <td className="px-3 py-2 font-mono">{p.username}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{comboLabel(p)}</td>
                   <td className="px-3 py-2">
                     <StatusPill status={coachActive(p) ? 'active' : 'inactive'} />
-                    {p.account_status !== 'active' && <span className="block text-[10px] text-slate-400">login disabled</span>}
+                    {p.account_status !== 'active' && <span className="block text-[0.625rem] text-slate-400">login disabled</span>}
                   </td>
                   <td className="px-3 py-2 max-w-[160px] truncate" title={c.specialization}>{c.specialization || '—'}</td>
                   <td className="px-3 py-2 max-w-[160px] truncate" title={c.experience}>{c.experience || '—'}</td>
@@ -473,7 +473,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                     <li key={c.id} className="p-2.5 rounded border border-slate-200 bg-slate-50/60 flex justify-between gap-2">
                       <span>
                         <b>{displayCoachName(c.full_name)}</b> <span className="font-mono text-slate-500">{c.username}</span>
-                        <span className="block text-[10px] text-slate-500">{rolesLabel(c.role, coachingOn(c))}</span>
+                        <span className="block text-[0.625rem] text-slate-500">{rolesLabel(c.role, coachingOn(c))}</span>
                         <span className="block text-slate-600">{c.availability || 'No availability set'}</span>
                       </span>
                       <StatusPill status={coachActive(c) ? 'active' : 'inactive'} />
@@ -495,11 +495,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 </button>
               ))}
             </div>
-            {coachView === 'past' && <p className="text-[11px] text-slate-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
+            {coachView === 'past' && <p className="text-[0.6875rem] text-slate-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
             {roleLegend}
             {renderSearchBar('Create Coach', () => openCreate('coach'), false)}
             {renderCoachesTable(coachesInView(people, coachState, coachView, query))}
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[0.6875rem] text-slate-500">
               Admins and Super Admins can also be coaches: use <b>Add Coach role</b> (🎓) in the Admins tab. They keep one account and one login.
             </p>
           </>
@@ -511,7 +511,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
             {renderSearchBar('Create Admin', () => openCreate('admin'))}
             {renderPeopleTable(filterPeople(staff), 'staff')}
             {!isSuper && (
-              <p className="text-[11px] text-slate-500">Only a Super Admin can grant, change or remove Super Admin privileges.</p>
+              <p className="text-[0.6875rem] text-slate-500">Only a Super Admin can grant, change or remove Super Admin privileges.</p>
             )}
           </>
         )}
@@ -626,7 +626,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 </>
               )}
               <div><span className="text-slate-500">Coach ID:</span> <span className="font-mono">{viewing.username}</span></div>
-              <div><span className="text-slate-500">Linked user ID:</span> <span className="font-mono text-[10px] break-all">{viewing.id}</span></div>
+              <div><span className="text-slate-500">Linked user ID:</span> <span className="font-mono text-[0.625rem] break-all">{viewing.id}</span></div>
               <div><span className="text-slate-500">Email:</span> {viewing.contact_email || '—'}</div>
               <div><span className="text-slate-500">Phone:</span> {viewing.phone || '—'}</div>
               <div><span className="text-slate-500">Availability:</span> {viewing.availability || '—'}</div>
@@ -725,7 +725,7 @@ export const AuditLogView: React.FC<{ people: UserProfile[] }> = ({ people }) =>
     <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
       {error && <div className="p-2.5 text-xs text-red-700">{error}</div>}
       <table id="audit-table" className="w-full text-xs">
-        <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+        <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
           <tr>
             <th className="text-left px-3 py-2">When</th>
             <th className="text-left px-3 py-2">Who</th>

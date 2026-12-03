@@ -16,7 +16,7 @@ const Shell: React.FC<{ title: string; subtitle: string; children: React.ReactNo
       </div>
       {children}
     </div>
-    <p className="mt-4 text-[11px] text-slate-500 tracking-wide uppercase">Clevermate · Chess academy management</p>
+    <p className="mt-4 text-[0.6875rem] text-slate-500 tracking-wide uppercase">Clevermate · Chess academy management</p>
   </div>
 );
 
@@ -81,7 +81,7 @@ export const LoginScreen: React.FC<{ notice?: string }> = ({ notice }) => {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="e.g. Prakash01"
+              placeholder="Enter your ID"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className={inputClass}
@@ -113,7 +113,7 @@ export const LoginScreen: React.FC<{ notice?: string }> = ({ notice }) => {
           <LogIn className="w-4 h-4" />
           <span>{loading ? 'Signing in…' : waitingForCaptcha ? 'Verifying you’re human…' : 'Log In'}</span>
         </button>
-        <p className="text-[11px] text-slate-500 text-center">
+        <p className="text-[0.6875rem] text-slate-500 text-center">
           Forgot your password? Ask your Admin to reset it. Accounts are created by Admins only.
         </p>
       </form>
@@ -189,7 +189,7 @@ export const ChangePasswordScreen: React.FC<{
             <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input id="new-password-input" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className={inputClass} />
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">At least {MIN_PASSWORD_LENGTH} characters, with a letter and a number.</p>
+          <p className="mt-1 text-[0.6875rem] text-slate-500">At least {MIN_PASSWORD_LENGTH} characters, with a letter and a number.</p>
         </div>
         <div>
           <label className="block text-xs font-semibold text-slate-600 mb-1">Confirm new password</label>

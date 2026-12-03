@@ -609,6 +609,23 @@ export const accountRoutes: RouteDef[] = [
   { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role', handler: (c) => upsertCoach(c.actor, c.params.id, c.body) },
   { method: 'PATCH', path: '/api/account/profile', auth: 'user', summary: 'Update own profile', handler: (c) => updateOwnProfile(c.actor, c.body) },
   { method: 'POST', path: '/api/account/password', auth: 'user', summary: 'Change own password', handler: (c) => changeOwnPassword(c.actor, c.body) },
+  {
+    method: 'PUT',
+    path: '/api/account/display',
+    auth: 'user',
+    summary: 'Own text size and font style (100–175 %, standard / easy to read, bold); follows the person to every device; audited',
+    handler: async (c) => {
+      const size = Number(c.body?.text_size);
+      const font = String(c.body?.font || 'standard');
+      const bold = c.body?.bold === true;
+      if (![100, 112, 125, 150, 175].includes(size) || !['standard', 'easy'].includes(font)) {
+        throw new HttpError(400, 'Text size 100, 112, 125, 150 or 175 %; font standard or easy.');
+      }
+      const r = await rpc<any>('my_display_prefs_save', { p_actor: c.actor.id, p_text_size: size, p_font: font, p_bold: bold });
+      if (r?.ok === false) throw new HttpError(r.status || 400, r.message || 'Could not save the text settings.');
+      return ok({ success: true, text_size: r.text_size, font: r.font, bold: r.bold });
+    },
+  },
 ];
 
 export { supabaseStatus };

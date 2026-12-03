@@ -60,7 +60,7 @@ const studentKey = (p: ParsedStudent) => (p.student ? `id:${p.student.id}` : `n:
 // ───────────────────────────── One student's report card ─────────────────────────────
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-x-3 gap-y-0.5 py-1">
-    <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500 sm:pt-0.5">{label}</dt>
+    <dt className="text-[0.6875rem] font-bold uppercase tracking-wide text-slate-500 sm:pt-0.5">{label}</dt>
     <dd className="text-sm text-slate-900 min-w-0 break-words">{children}</dd>
   </div>
 );
@@ -91,14 +91,14 @@ const StudentReportCard: React.FC<{
       className={`rounded-lg border bg-white p-3 sm:p-4 shadow-2xs ${status === 'cancelled' ? 'border-red-200 bg-red-50/30' : 'border-slate-200'}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 border-b border-slate-100">
-        <div className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">
+        <div className="text-[0.6875rem] font-extrabold uppercase tracking-wider text-blue-700">
           {number ? `Student ${number}` : 'Last class'}
         </div>
         <div className="flex flex-wrap gap-1">
-          {report.class_type === 'demo' && <span className="px-1.5 py-0.5 rounded bg-purple-600 text-white text-[10px] font-bold">DEMO</span>}
-          {marker?.tournament && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold" title="A tournament class">🏆 {marker.tournament}</span>}
+          {report.class_type === 'demo' && <span className="px-1.5 py-0.5 rounded bg-purple-600 text-white text-[0.625rem] font-bold">DEMO</span>}
+          {marker?.tournament && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[0.625rem] font-bold" title="A tournament class">🏆 {marker.tournament}</span>}
           <span
-            className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+            className={`px-1.5 py-0.5 rounded text-[0.625rem] font-bold uppercase ${
               status === 'completed' ? 'bg-emerald-100 text-emerald-800' : status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'
             }`}
           >
@@ -109,10 +109,10 @@ const StudentReportCard: React.FC<{
       <dl>
         <Row label="Student Name">
           <span className="font-bold"><StudentName id={student.student?.id}>{student.student ? displayStudentName(student.student.full_name, student.student.name_keep_exact) : student.name}</StudentName></span>
-          {student.student?.student_code && <span className="ml-1.5 font-mono text-[10px] text-slate-500">{student.student.student_code}</span>}
-          {student.student && <span className="ml-2 text-[11px] font-bold text-slate-500">Level {student.student.level}</span>}
-          {student.note && <span className="ml-2 text-[11px] text-slate-500">({student.note})</span>}
-          {madeUp && <span className="ml-2 px-1 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold" title={`Compensation for ${madeUp}`}>C · for {madeUp}</span>}
+          {student.student?.student_code && <span className="ml-1.5 font-mono text-[0.625rem] text-slate-500">{student.student.student_code}</span>}
+          {student.student && <span className="ml-2 text-[0.6875rem] font-bold text-slate-500">Level {student.student.level}</span>}
+          {student.note && <span className="ml-2 text-[0.6875rem] text-slate-500">({student.note})</span>}
+          {madeUp && <span className="ml-2 px-1 rounded bg-emerald-100 text-emerald-800 text-[0.625rem] font-bold" title={`Compensation for ${madeUp}`}>C · for {madeUp}</span>}
         </Row>
         <Row label="Coach">{displayCoachName(report.coach_name)}</Row>
         <Row label="Date">{dmy(report.work_date)}</Row>
@@ -126,9 +126,9 @@ const StudentReportCard: React.FC<{
                 <li key={i} data-report-topic={t.name}>
                   {topicLabel(t)}
                   {t.kind === 'curriculum' && !(t.is_other || t.description) ? (
-                    <span className="ml-1.5 text-[10px] font-bold text-blue-600">L{t.level_number}</span>
+                    <span className="ml-1.5 text-[0.625rem] font-bold text-blue-600">L{t.level_number}</span>
                   ) : (
-                    <span className="ml-1.5 text-[10px] font-bold text-amber-700">Other</span>
+                    <span className="ml-1.5 text-[0.625rem] font-bold text-amber-700">Other</span>
                   )}
                 </li>
               ))}
@@ -148,12 +148,12 @@ const StudentReportCard: React.FC<{
         <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
           {extra}
           {canEdit && onEdit && (
-            <button type="button" data-report-edit={report.id} onClick={() => onEdit(report)} className="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1">
+            <button type="button" data-report-edit={report.id} onClick={() => onEdit(report)} className="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50 text-[0.6875rem] font-bold text-slate-700 inline-flex items-center gap-1">
               <Edit3 className="w-3 h-3" /> Edit class
             </button>
           )}
           {canEdit && onDelete && (
-            <button type="button" data-report-delete={report.id} onClick={() => onDelete(report)} className="px-2 py-1 rounded border border-red-200 hover:bg-red-50 text-[11px] font-bold text-red-600 inline-flex items-center gap-1">
+            <button type="button" data-report-delete={report.id} onClick={() => onDelete(report)} className="px-2 py-1 rounded border border-red-200 hover:bg-red-50 text-[0.6875rem] font-bold text-red-600 inline-flex items-center gap-1">
               <Trash2 className="w-3 h-3" /> Delete class
             </button>
           )}
@@ -367,10 +367,10 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
           >
             {open ? <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />}
             <span className="text-xs sm:text-sm font-extrabold tracking-wide text-slate-900">{dayTitle(date)}</span>
-            {date === today && <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold">TODAY</span>}
+            {date === today && <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[0.625rem] font-bold">TODAY</span>}
           </button>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[0.6875rem] text-slate-500">
               {list.length === 0 ? 'No classes reported' : `${studentTotal} student${studentTotal === 1 ? '' : 's'} · ${list.length} class${list.length === 1 ? '' : 'es'}`}
             </span>
             {staff && (
@@ -382,7 +382,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                   chooseInstructor('');
                   setAddingDate(date);
                 }}
-                className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold inline-flex items-center gap-1"
+                className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-[0.6875rem] font-bold inline-flex items-center gap-1"
               >
                 <Plus className="w-3 h-3" /> Add
               </button>
@@ -396,7 +396,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
             ) : (
               [...groups.entries()].map(([coachId, items]) => (
                 <div key={coachId} data-coach-group={items[0].coach_name}>
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="mb-2 text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500">
                     Coach: <span className="text-slate-800">{displayCoachName(items[0].coach_name)}</span> · {items.length} class{items.length === 1 ? '' : 'es'}
                   </div>
                   <div className="space-y-2">
@@ -425,9 +425,9 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                           {absent.map((a) => (
                             <div key={`${r.id}-absent-${a.student_id}`} data-report-absent={a.student_name}
                               className="rounded-lg border border-red-200 bg-red-50/40 px-3 py-2 text-xs flex flex-wrap items-center gap-2">
-                              <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold uppercase">Absent</span>
+                              <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[0.625rem] font-bold uppercase">Absent</span>
                               <StudentName id={a.student_id} className="font-bold text-slate-900">{displayStudentName(a.student_name)}</StudentName>
-                              {a.student_code && <span className="font-mono text-[10px] text-slate-500">{a.student_code}</span>}
+                              {a.student_code && <span className="font-mono text-[0.625rem] text-slate-500">{a.student_code}</span>}
                               <span className="text-slate-600">{a.label}</span>
                             </div>
                           ))}
@@ -454,7 +454,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-white font-extrabold tracking-wide text-sm sm:text-base uppercase">Weekly Class Reports</h1>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[0.6875rem] text-slate-400">
               Every coach’s daily class reports, week by week{staff ? '' : ' · view only'}
             </p>
           </div>
@@ -505,7 +505,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
               <X className="w-3.5 h-3.5" /> Clear
             </button>
           )}
-          {searchError && <p className="w-full text-[11px] text-red-600">{searchError}</p>}
+          {searchError && <p className="w-full text-[0.6875rem] text-red-600">{searchError}</p>}
         </form>
 
         {search && (
@@ -524,9 +524,9 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-sm font-extrabold text-slate-900">
                         <StudentName id={g.student.student?.id}>{g.student.name}</StudentName>
-                        {g.student.student && <span className="ml-2 text-[11px] font-bold text-slate-500">Level {g.student.student.level}</span>}
+                        {g.student.student && <span className="ml-2 text-[0.6875rem] font-bold text-slate-500">Level {g.student.student.level}</span>}
                       </div>
-                      <span className="text-[11px] text-slate-500">{g.items.length} class{g.items.length === 1 ? '' : 'es'} found</span>
+                      <span className="text-[0.6875rem] text-slate-500">{g.items.length} class{g.items.length === 1 ? '' : 'es'} found</span>
                     </div>
                     <StudentReportCard
                       student={g.student}
@@ -537,7 +537,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                         <button
                           type="button"
                           onClick={() => setAnchor(last.report.work_date)}
-                          className="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1"
+                          className="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50 text-[0.6875rem] font-bold text-slate-700 inline-flex items-center gap-1"
                         >
                           <CalendarDays className="w-3 h-3" /> Open that week
                         </button>
@@ -548,7 +548,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                         <button
                           type="button"
                           onClick={() => setOpenHistory((h) => ({ ...h, [key]: !h[key] }))}
-                          className="text-[11px] font-bold text-blue-700 inline-flex items-center gap-1"
+                          className="text-[0.6875rem] font-bold text-blue-700 inline-flex items-center gap-1"
                         >
                           <History className="w-3 h-3" /> {openHistory[key] ? 'Hide' : 'Show'} earlier classes ({earlier.length})
                         </button>
@@ -560,7 +560,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                                   <b>{dmy(r.work_date)}</b> · {r.start_time} – {r.end_time} · {displayCoachName(r.coach_name)}
                                   <span className="block text-slate-600 break-words">{r.topics.length ? r.topics.map((t) => topicLabel(t)).join(', ') : r.topic}</span>
                                 </span>
-                                <button type="button" onClick={() => setAnchor(r.work_date)} className="text-[11px] font-bold text-blue-700 whitespace-nowrap">Open week</button>
+                                <button type="button" onClick={() => setAnchor(r.work_date)} className="text-[0.6875rem] font-bold text-blue-700 whitespace-nowrap">Open week</button>
                               </li>
                             ))}
                           </ul>
@@ -611,11 +611,11 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <div id="week-range" className="text-base sm:text-lg font-extrabold tracking-wide text-slate-900">{rangeTitle(start, end)}</div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-[0.6875rem] text-slate-500">
                 Week start: <b>{dayTitle(start)}</b> · Week end: <b>{dayTitle(end)}</b>
               </div>
             </div>
-            <div id="week-summary" className="text-[11px] text-slate-500">
+            <div id="week-summary" className="text-[0.6875rem] text-slate-500">
               {loading ? 'Loading…' : `${weekCount.students} student report${weekCount.students === 1 ? '' : 's'} · ${weekCount.classes} class${weekCount.classes === 1 ? '' : 'es'}`}
             </div>
           </div>

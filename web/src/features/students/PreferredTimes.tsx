@@ -163,7 +163,7 @@ export const PreferredTimes: React.FC<{
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-fg-muted">Weekdays: {WEEKDAYS.join(', ')}. Times are academy time (IST).</p>
+      <p className="text-[0.6875rem] text-fg-muted">Weekdays: {WEEKDAYS.join(', ')}. Times are academy time (IST).</p>
     </fieldset>
   );
 };

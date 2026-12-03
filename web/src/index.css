@@ -154,3 +154,10 @@
   body.cm-printing > *:not(.cm-print-area) { display: none !important; }
   body.cm-printing > .cm-print-area { display: block !important; color: black; background: white; padding: 12mm; } /* paper: always black on white, whatever the theme */
 }
+
+/* Phones and tablets (touch screens): Safari on iPhone / iPad zooms the whole page when a field with text smaller than
+   16px gets focus, and the page then sits zoomed in. Fields are at least 16px there (and grow with the person's
+   text size, src/lib/display.ts). Unlayered + important so a page's own text-xs / text-sm on a field can't undo it. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: max(16px, 1rem) !important; }
+}

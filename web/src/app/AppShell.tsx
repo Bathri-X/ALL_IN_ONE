@@ -13,6 +13,7 @@ import { PWAInstallButton } from '../components/PWAInstallButton';
 import { rolesLabel } from '../types';
 import { getThemePref, setThemePref, ThemePref } from '../lib/theme';
 import { GlobalSearch } from '../features/search/GlobalSearch';
+import { DisplayButton } from '../features/account/DisplayDialog';
 import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigation';
 import { apiFetch } from '../lib/api';
 
@@ -161,11 +162,12 @@ export const AppShell: React.FC = () => {
         >
           <Search className="w-4 h-4" />
           <span className="hidden sm:inline">Search students, coaches, pages…</span>
-          <kbd className="hidden md:inline ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded border border-border">Ctrl K</kbd>
+          <kbd className="hidden md:inline ml-auto text-[0.625rem] font-mono px-1.5 py-0.5 rounded border border-border">Ctrl K</kbd>
         </button>
         <div className="md:ml-auto flex items-center gap-1">
           <OfflineIndicator />
           <PWAInstallButton />
+          <DisplayButton />
           <ThemeSwitch />
         </div>
       </header>
@@ -185,7 +187,7 @@ export const AppShell: React.FC = () => {
               key={i.path}
               to={i.path}
               className={({ isActive }) =>
-                cx('flex flex-col items-center justify-center gap-0.5 h-[var(--cm-bottombar-height)] text-[11px] font-medium', isActive ? 'text-nav-active-fg' : 'text-nav-fg')
+                cx('flex flex-col items-center justify-center gap-0.5 h-[var(--cm-bottombar-height)] text-[0.6875rem] font-medium', isActive ? 'text-nav-active-fg' : 'text-nav-fg')
               }
             >
               <i.icon className="w-5 h-5" />
@@ -236,12 +238,12 @@ const NavGroup: React.FC<{ title: string; collapsible: boolean; children: React.
   return (
     <div className="mb-2">
       {collapsible ? (
-        <button onClick={toggle} className="w-full flex items-center justify-between px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle hover:text-fg-muted cursor-pointer" aria-expanded={open}>
+        <button onClick={toggle} className="w-full flex items-center justify-between px-2 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle hover:text-fg-muted cursor-pointer" aria-expanded={open}>
           {title}
           <ChevronDown className={cx('w-3.5 h-3.5 transition-transform', !open && '-rotate-90')} />
         </button>
       ) : (
-        <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{title}</div>
+        <div className="px-2 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle">{title}</div>
       )}
       {open && <div className="flex flex-col gap-0.5">{children}</div>}
     </div>
@@ -263,7 +265,7 @@ const SideLink: React.FC<{ item: NavItem; count?: number; locked?: boolean; icon
   >
     <item.icon className="w-4 h-4 shrink-0" />
     {iconOnly ? (
-      count ? <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-danger-600 text-white text-[10px] leading-4 text-center animate-pulse">{count > 99 ? '99+' : count}</span> : null
+      count ? <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-danger-600 text-white text-[0.625rem] leading-[1rem] text-center animate-pulse">{count > 99 ? '99+' : count}</span> : null
     ) : (
       <>
         <span className="truncate">{item.label}</span>

@@ -44,6 +44,7 @@ const COACH_OWN_WORK = new Set([
   'PUT /api/class-logs/:id/students',
   'PATCH /api/account/profile',
   'POST /api/account/password',
+  'PUT /api/account/display',           // own text size and font (2026-12-03): only the caller's own row, audited
   'POST /api/locks/revoke-all',
 ]);
 

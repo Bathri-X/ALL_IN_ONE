@@ -123,11 +123,11 @@ const LevelCard: React.FC<{
     <section id={`level-card-${level.level_number}`} data-level-card={level.level_number} className="bg-white border border-slate-200 rounded-lg shadow-2xs scroll-mt-24">
       <header className="flex items-start justify-between gap-2 px-4 py-3 border-b border-slate-100">
         <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Level {level.level_number}</div>
+          <div className="text-[0.625rem] font-bold uppercase tracking-wider text-blue-600">Level {level.level_number}</div>
           <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-900 break-words" data-level-title={level.level_number}>
             Level {level.level_number} – {level.name}
           </h3>
-          <p className="text-[11px] text-slate-500">{regularCount} topic{regularCount === 1 ? '' : 's'}{other ? ' + Other' : ''}</p>
+          <p className="text-[0.6875rem] text-slate-500">{regularCount} topic{regularCount === 1 ? '' : 's'}{other ? ' + Other' : ''}</p>
         </div>
         {canEdit && (
           <button
@@ -194,7 +194,7 @@ const LevelCard: React.FC<{
             {canEdit && <span className="shrink-0 w-6" aria-hidden />}
             <span className="shrink-0 w-6 text-right text-xs font-bold text-slate-400">·</span>
             <span className="flex-1 min-w-0 break-words text-slate-800">
-              Other <span className="text-[11px] text-slate-500">— fixed in every level; the coach describes what was taught; never counted in the percentage</span>
+              Other <span className="text-[0.6875rem] text-slate-500">— fixed in every level; the coach describes what was taught; never counted in the percentage</span>
             </span>
           </li>
         )}
@@ -418,7 +418,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-white font-extrabold tracking-wide text-sm sm:text-base uppercase">General Curriculum</h1>
-            <p id="curriculum-meta" className="text-[11px] text-slate-400">
+            <p id="curriculum-meta" className="text-[0.6875rem] text-slate-400">
               Clevermate Chess Academy · {cur ? `${cur.levels.length} levels · ${totalTopics} topics${canEdit ? ` · version ${cur.version}` : ''}` : 'loading…'}
               {cur?.updated_at ? ` · updated ${fmtWhen(cur.updated_at)}` : ''}
               {canEdit ? '' : ' · view only'}
@@ -455,7 +455,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
         {cur && tab === 'levels' && (
           <>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-500 mr-1">Jump to:</span>
+              <span className="text-[0.6875rem] font-semibold text-slate-500 mr-1">Jump to:</span>
               {cur.levels.map((l) => (
                 <a
                   key={l.level_number}
@@ -465,14 +465,14 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                     document.getElementById(`level-card-${l.level_number}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
                   title={`Level ${l.level_number} – ${l.name}`}
-                  className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-600 hover:border-blue-400"
+                  className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[0.6875rem] font-bold text-slate-600 hover:border-blue-400"
                 >
                   L{l.level_number}
                 </a>
               ))}
             </div>
             {canEdit && (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[0.6875rem] text-slate-500">
                 Drag <GripVertical className="w-3 h-3 inline -mt-0.5" /> to reorder topics within a level. Every change asks for confirmation and is then published to everyone.
               </p>
             )}
@@ -518,7 +518,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
               </button>
             </div>
             {q && (
-              <p id="curriculum-search-count" className="text-[11px] text-slate-500">
+              <p id="curriculum-search-count" className="text-[0.6875rem] text-slate-500">
                 {matchCount} topic{matchCount === 1 ? '' : 's'} found for “{query.trim()}”.
               </p>
             )}
@@ -542,7 +542,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                             Level {level.level_number} – {highlight(level.name, query)}
                           </span>
                         </span>
-                        <span className="text-[11px] text-slate-500 shrink-0">{level.topics.length} topics</span>
+                        <span className="text-[0.6875rem] text-slate-500 shrink-0">{level.topics.length} topics</span>
                       </button>
                       {open && (
                         <ol className="pb-3 pl-12 pr-4 list-decimal space-y-1 text-sm text-slate-800 marker:text-slate-400 marker:font-bold">

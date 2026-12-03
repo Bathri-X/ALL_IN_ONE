@@ -160,6 +160,7 @@ def read_only_request(fn):
     def wrapper(*args, **kwargs):
         with version_snapshot():
             return fn(*args, **kwargs)
+    wrapper.read_only = True        # main.serialize_writes lets it run beside other requests (it saves nothing)
     return wrapper
 
 

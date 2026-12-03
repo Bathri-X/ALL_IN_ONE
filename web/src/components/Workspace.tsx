@@ -220,7 +220,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Batches Scheduled ({todayBatches.length})
               </h2>
-              <span className="text-[11px] font-semibold text-slate-400">
+              <span className="text-[0.6875rem] font-semibold text-slate-400">
                 {todayBatches.filter((b) => b.class_type === 'general').length} General •{' '}
                 {todayBatches.filter((b) => b.class_type === 'demo').length} Demo
               </span>
@@ -350,7 +350,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
         </div>
       </div>
 
-      <footer className="bg-slate-900 text-slate-400 py-3 px-6 border-t border-slate-800 text-[10px] font-medium tracking-wide mt-auto">
+      <footer className="bg-slate-900 text-slate-400 py-3 px-6 border-t border-slate-800 text-[0.625rem] font-medium tracking-wide mt-auto">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>

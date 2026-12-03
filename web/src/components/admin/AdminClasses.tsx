@@ -27,7 +27,7 @@ export const StatusBadge: React.FC<{ status?: ClassStatus }> = ({ status = 'sche
       : status === 'cancelled'
         ? 'bg-slate-100 text-slate-500 border-slate-200'
         : 'bg-blue-50 text-blue-700 border-blue-200';
-  return <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold uppercase ${cls}`}>{status}</span>;
+  return <span className={`px-1.5 py-0.5 rounded border text-[0.625rem] font-bold uppercase ${cls}`}>{status}</span>;
 };
 
 interface AdminClassesProps {
@@ -149,7 +149,7 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2 bg-white border border-slate-200 rounded-lg p-3">
         <div>
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Coach</label>
+          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Coach</label>
           <select id="classes-filter-coach" value={coachId} onChange={(e) => setCoachId(e.target.value)} className={sel}>
             <option value="">All coaches</option>
             {[...coachOptions, ...staffOptions].map((c) => (
@@ -158,24 +158,24 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Year</label>
+          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Year</label>
           <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={sel}>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Month</label>
+          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Month</label>
           <select id="classes-filter-month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className={sel}>
             <option value={0}>Whole year</option>
             {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Date</label>
+          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Date</label>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={sel} />
         </div>
         <div>
-          <label className="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Status</label>
+          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Status</label>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={sel}>
             <option value="">Any</option>
             <option value="scheduled">Scheduled</option>
@@ -211,7 +211,7 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
         <table id="admin-classes-table" className="w-full text-xs">
-          <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+          <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
             <tr>
               <th className="text-left px-3 py-2">Date</th>
               <th className="text-left px-3 py-2">Time</th>
@@ -237,7 +237,7 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
                   <td className="px-3 py-2 font-semibold">{b.class_name}</td>
                   <td className="px-3 py-2 text-slate-600 max-w-[220px] truncate" title={b.topic}>{b.topic}</td>
                   <td className="px-3 py-2">
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${b.class_type === 'demo' ? 'bg-purple-600 text-white' : 'bg-blue-100 text-blue-700'}`}>
+                    <span className={`px-1.5 py-0.5 rounded text-[0.625rem] font-bold ${b.class_type === 'demo' ? 'bg-purple-600 text-white' : 'bg-blue-100 text-blue-700'}`}>
                       {b.class_type.toUpperCase()}
                     </span>
                   </td>
@@ -252,7 +252,7 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-slate-500">{rows.length} class{rows.length === 1 ? '' : 'es'} shown.</p>
+      <p className="text-[0.6875rem] text-slate-500">{rows.length} class{rows.length === 1 ? '' : 'es'} shown.</p>
 
       <BatchModal
         isOpen={Boolean(editing)}
@@ -401,7 +401,7 @@ export const AdminArchive: React.FC<{ people: UserProfile[]; retentionDays: numb
       {error && <div className="p-2.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>}
       <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+          <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
             <tr>
               <th className="px-3 py-2 w-8">
                 <input

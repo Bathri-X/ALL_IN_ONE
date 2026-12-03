@@ -185,7 +185,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-600 mb-1">Full name *</label>
-              <input id="user-form-name" required value={form.full_name} onChange={set('full_name')} className={input} placeholder="e.g. Prakash" />
+              <input id="user-form-name" required value={form.full_name} onChange={set('full_name')} className={input} placeholder="Enter full name" />
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1">Coach ID / Username *</label>
@@ -198,7 +198,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
                 className={`${input} font-mono disabled:opacity-60`}
                 placeholder="e.g. PRAKASH01"
               />
-              {!editing && <p className="mt-1 text-[11px] text-slate-500">3–32 letters, numbers, . - _ (must be unique)</p>}
+              {!editing && <p className="mt-1 text-[0.6875rem] text-slate-500">3–32 letters, numbers, . - _ (must be unique)</p>}
             </div>
           </div>
           {!editing && (
@@ -213,7 +213,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
                 className={`${input} font-mono`}
                 placeholder="Leave empty to generate one"
               />
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-[0.6875rem] text-slate-500">
                 Min {MIN_PASSWORD_LENGTH} characters with a letter and a number. The user must change it at first login.
               </p>
             </div>
@@ -237,7 +237,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
               <div>
                 <label className="block font-semibold text-slate-600 mb-1">Account type</label>
                 <div id="user-form-role" className="rounded-md bg-slate-100 border border-slate-200 px-3 py-2 text-sm text-slate-700">{ROLE_LABELS[form.role]}{editCoach ? ' + Coach' : ''}</div>
-                <p className="mt-1 text-[11px] text-slate-500">Changed with the shield icon (Change role) in the list — Super Admins only.</p>
+                <p className="mt-1 text-[0.6875rem] text-slate-500">Changed with the shield icon (Change role) in the list — Super Admins only.</p>
               </div>
             ) : (
               <div>
@@ -257,7 +257,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
               </select>
             </div>
           </div>
-          {!editing && <p className="text-[11px] text-slate-500">{COMBO_HINTS[form.combo]}</p>}
+          {!editing && <p className="text-[0.6875rem] text-slate-500">{COMBO_HINTS[form.combo]}</p>}
           {!editing && splitCombo(form.combo).isCoach && (
             <div className="space-y-2 p-3 rounded-md bg-blue-50/50 border border-blue-100">
               <div className="font-semibold text-slate-700">Coach profile</div>
@@ -364,7 +364,7 @@ export const CoachProfileModal: React.FC<{
             <option value="active">Active — can be assigned classes</option>
             <option value="inactive">Inactive — not assigned new classes</option>
           </select>
-          <p className="mt-1 text-[11px] text-slate-500">This only affects coaching. Login access is controlled by the account status.</p>
+          <p className="mt-1 text-[0.6875rem] text-slate-500">This only affects coaching. Login access is controlled by the account status.</p>
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">Cancel</button>
@@ -514,9 +514,9 @@ export const RoleChangeModal: React.FC<{
               <span>
                 <span className="block text-sm font-bold text-slate-900">
                   {COMBO_LABELS[c]}
-                  {c === current && <span className="ml-1 text-[10px] font-semibold text-slate-500">(current)</span>}
+                  {c === current && <span className="ml-1 text-[0.625rem] font-semibold text-slate-500">(current)</span>}
                 </span>
-                <span className="block text-[11px] text-slate-600">{COMBO_HINTS[c]}</span>
+                <span className="block text-[0.6875rem] text-slate-600">{COMBO_HINTS[c]}</span>
               </span>
             </label>
           ))}

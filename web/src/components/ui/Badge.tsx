@@ -28,7 +28,7 @@ export const Badge: React.FC<{ tone?: BadgeTone; className?: string; children: R
 /** Small count bubble used on navigation items (e.g. pending approvals). */
 export const CountBadge: React.FC<{ count?: number | null }> = ({ count }) =>
   count ? (
-    <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-danger-600 text-white text-[11px] font-bold inline-flex items-center justify-center tabular-nums">
+    <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-danger-600 text-white text-[0.6875rem] font-bold inline-flex items-center justify-center tabular-nums">
       {count > 99 ? '99+' : count}
     </span>
   ) : null;

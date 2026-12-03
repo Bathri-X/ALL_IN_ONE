@@ -84,7 +84,7 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
               DAILY REPORT / WHATSAPP
             </h3>
           </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">
+          <p className="text-[0.6875rem] text-slate-400 mt-0.5">
             Auto-generated live report for General batches • {generalCount} classes included
           </p>
         </div>
@@ -93,7 +93,7 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
         {demoCount > 0 && (
           <div
             id="demo-excluded-badge"
-            className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 border border-amber-200 text-amber-700 self-start sm:self-auto"
+            className="flex items-center gap-1 px-2 py-0.5 rounded text-[0.625rem] font-bold bg-amber-50 border border-amber-200 text-amber-700 self-start sm:self-auto"
           >
             <ShieldAlert className="w-3 h-3 text-amber-600 shrink-0" />
             <span>{demoCount} DEMO EXCLUDED</span>

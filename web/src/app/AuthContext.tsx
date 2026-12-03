@@ -7,6 +7,7 @@ import { clearLocalCachedBatches } from '../lib/storage';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import { invalidateShared } from '../lib/sharedCache';
 import { resetNavCounts } from './useNavCounts';
+import { DEFAULT_DISPLAY, normalizeDisplay, setDisplay } from '../lib/display';
 
 export interface AuthState {
   authUserId: string | null;
@@ -70,7 +71,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const [p, c] = await Promise.all([fetchMyProfile(userId), fetchMyCoachProfile(userId)]);
         setProfile(p);
         setCoachProfile(c);
-        if (p) reloadSettings();
+        if (p) {
+          reloadSettings();
+          // my text size and font follow my account to every device (RLS: only my own row is readable)
+          void getSupabase()!
+            .from('user_display_prefs')
+            .select('text_size, font, bold')
+            .eq('user_id', userId)
+            .maybeSingle()
+            .then(({ data, error }) => {
+              if (!error) setDisplay(data ? normalizeDisplay(data) : DEFAULT_DISPLAY);
+            });
+        }
       } catch (err: any) {
         setProfileError(err.message);
       } finally {
@@ -104,6 +116,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Revoke page-unlock sessions on the server before the token disappears.
       await apiFetch('/api/locks/revoke-all', { method: 'POST' }).catch(() => undefined);
       await getSupabase()?.auth.signOut();
+      setDisplay(DEFAULT_DISPLAY); // the next person on this device starts at the normal size
       setProfile(null);
       setCoachProfile(null);
       setLoginNotice(notice);

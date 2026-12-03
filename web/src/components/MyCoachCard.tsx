@@ -88,14 +88,14 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
           <GraduationCap className="w-4 h-4 text-blue-600" />
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-500">My Coach Profile</div>
-            <div className="text-[11px] text-slate-500">{rolesLabel(profile.role, coachProfile?.coach_status === 'active')}</div>
+            <div className="text-[0.6875rem] text-slate-500">{rolesLabel(profile.role, coachProfile?.coach_status === 'active')}</div>
           </div>
         </div>
         <div className="flex items-center gap-2">
           {status && (
             <span
               id="my-coach-status"
-              className={`px-1.5 py-0.5 rounded border text-[10px] font-bold uppercase ${
+              className={`px-1.5 py-0.5 rounded border text-[0.625rem] font-bold uppercase ${
                 status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'
               }`}
             >
@@ -158,7 +158,7 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
       )}
 
       <div>
-        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+        <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
           <CalendarClock className="w-3.5 h-3.5 text-purple-600" /> Upcoming classes · coaching schedule
         </div>
         {upcoming.length === 0 ? (
@@ -182,7 +182,7 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
             <Users className="w-3.5 h-3.5 text-amber-600" /> My students / batches
           </div>
           {students.length === 0 ? (
@@ -196,7 +196,7 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
           )}
         </div>
         <div>
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
             <History className="w-3.5 h-3.5 text-slate-600" /> Class history
           </div>
           <ul className="text-xs text-slate-700 space-y-0.5">

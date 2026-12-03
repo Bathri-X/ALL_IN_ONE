@@ -38,6 +38,39 @@ jobs:
       - run: npm run test:offline
       - run: npm audit --omit=dev --audit-level=high
 
+  concurrency:
+    name: Web — simultaneous users on a real PostgreSQL (race test)
+    runs-on: ubuntu-latest
+    # Owner 2026-12-03: "4 to 5 connections simultaneously, it should work". PGlite has one connection, so the race test needs a
+    # real server: approvals, direct entries, withdrawals and reversals fired at once (bursts of 8) must leave exactly one
+    # official record and an exact quota. The script refuses any host but localhost and drops its database at the end.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run test:race
+        env:
+          RACE_PG_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+
   scheduler:
     name: Scheduler — pytest (SQLite)
     runs-on: ubuntu-latest

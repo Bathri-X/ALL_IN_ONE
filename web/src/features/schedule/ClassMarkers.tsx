@@ -26,7 +26,7 @@ export const compensationText = (info: { missed_label?: string; missed_date?: st
 /** Small "C" next to a student's name. */
 export const StudentC: React.FC<{ c: EngineClass; id: string }> = ({ c, id }) => {
   const info = compensationOf(c, id);
-  return info ? <span title={compensationText(info)} className="ml-0.5 inline-flex items-center justify-center rounded-full bg-success-100 text-success-800 text-[10px] font-bold w-4 h-4" aria-label={compensationText(info)}>C</span> : null;
+  return info ? <span title={compensationText(info)} className="ml-0.5 inline-flex items-center justify-center rounded-full bg-success-100 text-success-800 text-[0.625rem] font-bold w-4 h-4" aria-label={compensationText(info)}>C</span> : null;
 };
 
 export const ClassMarkers: React.FC<{ c: EngineClass; onReverted?: () => void }> = ({ c, onReverted }) => {
