@@ -2,7 +2,7 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
-## Known gaps pass — text size, phones and tablets, 5 Admins at once, Engine v2 for everyone · 2026-12-03 · **built — waiting for the owner** (1 migration, push, deploy, Railway region)
+## Known gaps pass — text size, phones and tablets, 5 Admins at once, Engine v2 for everyone · 2026-12-03 · **built — waiting for the owner** (push, deploy, Railway region)
 
 > Owner 2026-12-03: "finish the known gaps; any Android or iPhone, tab or iPad should show perfectly; 4 to 5 connections
 > simultaneously should work; a font size adjustment (an admin may have an eye issue) and font styles, customizable; change the
@@ -40,7 +40,7 @@ change. Batching the round trips is only worth doing if it is still slow after t
 **Still open (engineering):** H9 upgrade 7 part 2 (a live solver model) and fair sharing inside the date-by-date placer — both need
 their own benchmarked phase (H9 rule: ship only when the KPIs improve).
 
-**Files** — `web/supabase/migrations/20261219000000_display_prefs.sql` (new, **not applied yet**), `web/server/routes/accounts.ts`
+**Files** — `web/supabase/migrations/20261219000000_display_prefs.sql` (new, **applied to live 2026-12-03**: RLS on, browsers cannot save or insert, only the server can), `web/server/routes/accounts.ts`
 (`PUT /api/account/display`), `web/src/lib/display.ts` (new), `web/src/features/account/DisplayDialog.tsx` (new),
 `web/src/app/{AppShell,AuthContext}.tsx`, `web/src/main.tsx`, `web/src/styles/tokens.css`, `web/src/index.css`, 154 rem changes in
 `web/src/**`, `web/scripts/db/displayPrefs.test.ts` (new, 3), `web/scripts/security-offline.ts` (the coach own-work list),
