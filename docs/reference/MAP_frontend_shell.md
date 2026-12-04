@@ -57,7 +57,7 @@ Page titles and Back parents: `lib/navigation.ts:17-53` (`ROUTES`, `SCHEDULE_TAB
 
 ## 3. App shell — `src/app/AppShell.tsx`
 
-- `BRAND='Clevermate'` l.20. Brand mark: a `C` square in `bg-primary` (l.208-215).
+- Brand (fix plan step 4): `useAcademyName()` (`src/lib/branding.ts`) + `BoardMark` (`src/components/BoardMark.tsx`, four board squares with the academy's initials); the product name shows under it only when the academy has its own name. Group labels are sentence case; selected item = raised square + accent mark (`--cm-nav-active-mark`); rows follow `--cm-nav-row-h`.
 - State: `mobileOpen`, `searchOpen`, `collapsed` (localStorage `cm_sidebar_collapsed`, l.29-44).
 - Engine wake-up: one `apiFetch('/api/schedule/status?wait=3000')` per tab for staff (l.49-53).
 - `useLockStatus(isStaff)` (features/locks/api) puts a lock icon on locked nav items. `useNavCounts(isStaff)` supplies the badges.
@@ -101,8 +101,8 @@ Module singleton. `GET /api/nav-counts` (l.22) at most every 120 s, plus forced 
 - Display prefs l.210-219: `[data-font="easy"]` switches to Atkinson Hyperlegible. `[data-bold="true"]` makes every weight one step heavier.
 
 `src/index.css`:
-- `@theme inline` l.12-134: `--color-*: initial` removes Tailwind's default palette, so only token-backed colour classes exist. It maps semantic names (`bg-bg`, `bg-surface`, `text-fg-muted`, `bg-primary`, `text-on-primary`, `ring-focus`, `bg-overlay`, `bg-nav`, `text-nav-fg`, `bg-nav-active`, …) and **legacy palette aliases**: slate/gray/zinc/neutral/stone → neutral; blue/indigo/sky/violet/purple/cyan → primary; emerald/green/teal/lime → success; amber/yellow/orange → warning; red/rose/pink/fuchsia → danger.
-- Base l.136-141 (body font, focus-visible outline, selection colour). Utilities l.143-149: a contrast fix for `.bg-slate-900` panels, `.pb-safe`, `.hatched`. Print area `.cm-print-area` / `body.cm-printing` l.152-156. On touch devices form fields are forced to ≥16px font to stop iOS zooming (l.161-163).
+- `@theme inline` l.12-134: `--color-*: initial` removes Tailwind's default palette, so only token-backed colour classes exist. It maps semantic names (`bg-bg`, `bg-surface`, `text-fg-muted`, `bg-primary`, `text-on-primary`, `ring-focus`, `bg-overlay`, `bg-nav`, `text-nav-fg`, `bg-nav-active`, …) plus `on-solid`, `on-warning`, `surface-raised`, `nav-active-mark` and the five ramps (neutral, primary = the academy accent, success, warning, danger). Since fix plan step 4 there are **no** old palette names (slate, blue, emerald …) and no white / black.
+- Base l.136-141 (body font, focus-visible outline, selection colour). Utilities: `.pb-safe`, `.hatched` (the `.bg-slate-900` contrast patch was removed with the dark panels). Base also sets tabular figures for mono / time and honours reduced motion. Print area `.cm-print-area` / `body.cm-printing` l.152-156. On touch devices form fields are forced to ≥16px font to stop iOS zooming (l.161-163).
 
 ## 6. UI kit — `src/components/ui/` (barrel `index.ts`)
 
@@ -233,7 +233,7 @@ The kit has **no** Drawer-specific `size` mapping problem. The "Drawer" in the C
 | To change… | Edit |
 |---|---|
 | Brand colours, radius, shadows, fonts, dark palette | `src/styles/tokens.css` |
-| Which Tailwind colour names exist / legacy aliases | `src/index.css:12-134` |
+| Which Tailwind colour names exist | `src/index.css` `@theme inline` |
 | Product name in the shell / tab titles | `app/AppShell.tsx:20`, `lib/navigation.ts:52,76`, `index.html`, `vite.config.ts:20-22` |
 | App icon / favicon | `public/icon.svg`, `public/*.png`, `public/favicon.ico` |
 | PWA theme colour | `vite.config.ts:23-24`, `index.html:11` |
@@ -260,7 +260,7 @@ The kit has **no** Drawer-specific `size` mapping problem. The "Drawer" in the C
 
 1. **Hard-coded colours outside the tokens**: `index.html:11` and `vite.config.ts:23-24` use `#ffffff` (theme-color does not follow dark mode). `public/icon.svg` uses `#2f53d1`/`#ffffff`. No hex or rgb appears in `.ts/.tsx` outside `features/` (scan clean).
 2. **`text-white` / `bg-white` / `bg-black` are used widely** (about 170 occurrences in ~27 files, mostly the ported manager components: AdminDashboard 17, WeeklyReportsPage 14, StatsTracker 14, TopicPicker 13, AccountModals 11). They are token-backed, but `--cm-white` turns dark (`#14171c`) in dark mode (tokens.css:136). So `bg-danger-600 text-white` (CountBadge, Button danger/success, SideLink bubble) becomes dark text on light red in dark mode. Check legibility before rebranding.
-3. **Legacy palette names** (`bg-slate-900`, `emerald-600`, `amber`, …) are still used in about 10 ported components (`bg-slate-900` in AccountModals, AdminDashboard, TopicPicker, CurriculumPage, DailyReportSection, PWAInstallButton, WeeklyReportsPage, StudentsPage, SupabaseSetupModal, Workspace). They work only through the alias block in index.css:60-133 plus the contrast patch l.146. These are semantic-free page colours that the rule "no page-specific colours" frowns on.
+3. ~~**Legacy palette names**~~ Fixed in fix plan step 4 (names moved to token ramps; dark panels → `PageBand`). Was: (`bg-slate-900`, `emerald-600`, `amber`, …) are still used in about 10 ported components (`bg-slate-900` in AccountModals, AdminDashboard, TopicPicker, CurriculumPage, DailyReportSection, PWAInstallButton, WeeklyReportsPage, StudentsPage, SupabaseSetupModal, Workspace). They work only through the alias block in index.css:60-133 plus the contrast patch l.146. These are semantic-free page colours that the rule "no page-specific colours" frowns on.
 4. **Toast-like banners with their own position**: `DailyReportSection.tsx:71` and `OfflineIndicator.tsx:36` use fixed `bg-emerald-600` pills instead of the `toast` host.
 5. **Leftover legacy naming**: `lib/reportUtils.ts:92` shared with the old app's title (fixed 2026-12-04: "Daily class report"), which is visible on the OS share sheet (rule 1 violation). `index.css:144` comment "Older Legacy Manager". `lib/supabase.ts:44` keys `chess_work_supabase_*` (intentional cleanup). Many code comments cite "Legacy Scheduler M0.xx" (AppShell 28/201, Toast 2, useLiveVersion 2, scheduleMonth 2, BatchesPage 2, MessagesPage 33/224/242, SchedulePage 26, StudentsPage 40/121/202/233, AvailabilityEditor 2). These are comments only, not visible text.
 6. `vite.config.ts:67-70`: AI Studio `DISABLE_HMR` leftover comment with a broken character.

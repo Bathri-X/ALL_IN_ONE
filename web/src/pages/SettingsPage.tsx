@@ -14,6 +14,7 @@ import { AcademyConfigSettings } from '../features/settings/AcademyConfigSetting
 import { HolidaysPanel } from '../features/absences/HolidaysPanel';
 import { LockGate } from '../features/locks/LockGate';
 import { TournamentTargetsSettings } from '../features/settings/TournamentTargetsSettings';
+import { SETTINGS_TAB_LIST } from '../lib/navigation';
 
 type Tab = 'academy' | 'academy-config' | 'users' | 'holidays' | 'validation' | 'security' | 'deletion' | 'import' | 'engine';
 
@@ -38,17 +39,7 @@ export const SettingsPage: React.FC = () => {
       <Tabs<Tab>
         value={t}
         onChange={(id) => navigate(`/settings/${id}`)}
-        tabs={[
-          { id: 'academy', label: 'Academy' },
-          { id: 'academy-config', label: 'Academy Configuration' },
-          { id: 'users', label: 'Users' },
-          { id: 'holidays', label: 'Holidays' },
-          { id: 'validation', label: 'Validation' },
-          { id: 'security', label: 'Page locks & PINs', hidden: !isSuperAdmin },
-          { id: 'deletion', label: 'Deletion & archive', hidden: !isSuperAdmin },
-          { id: 'import', label: 'Master data import' },
-          { id: 'engine', label: 'Engine rules' },
-        ]}
+        tabs={SETTINGS_TAB_LIST.map(([id, label]) => ({ id, label, hidden: (id === 'security' || id === 'deletion') && !isSuperAdmin }))}
       />
       {t === 'academy' && <div className="space-y-4"><AcademySettings /><TournamentTargetsSettings /></div>}
       {t === 'academy-config' && <AcademyConfigSettings />}

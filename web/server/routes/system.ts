@@ -2,6 +2,7 @@ import { ok } from '../core/http';
 import { env, supabaseUrl } from '../core/supabase';
 import type { RouteDef } from '../core/router';
 import { supabaseStatus } from './accounts';
+import { getBranding } from '../core/branding';
 
 export const systemRoutes: RouteDef[] = [
   { method: 'GET', path: '/api/health', auth: 'public', summary: 'Health check', handler: async () => ok({ status: 'ok', timestamp: new Date().toISOString() }) },
@@ -18,4 +19,14 @@ export const systemRoutes: RouteDef[] = [
       }),
   },
   { method: 'GET', path: '/api/supabase/status', auth: 'public', summary: 'Database connection status', handler: () => supabaseStatus() },
+  {
+    method: 'GET',
+    path: '/api/branding',
+    auth: 'public',
+    summary: 'The academy name and accent colour for the sign-in page (nothing else; not secret)',
+    handler: async () => {
+      const b = await getBranding();
+      return ok({ academy_name: b.academyName, accent: b.accent });
+    },
+  },
 ];

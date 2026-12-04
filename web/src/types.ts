@@ -115,6 +115,8 @@ export interface AppSettings {
   records_required_enabled?: boolean;
   fees_module_enabled?: boolean;
   academy_name?: string;
+  /** The academy's accent colour (Settings → Academy): ink · board · walnut · clay · plum · slate. */
+  accent?: string;
   /** The first Super Admin = the academy owner's account (permanent) and the PIN-recovery owner. */
   recovery_owner_id?: string | null;
 }

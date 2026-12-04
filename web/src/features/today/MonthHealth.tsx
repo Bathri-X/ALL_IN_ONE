@@ -99,7 +99,7 @@ export const MonthHealthCards: React.FC = () => {
             <div className={cx('rounded-lg border-2 px-4 py-2 flex flex-col items-center justify-center min-w-28', band?.ring || 'border-border')}
               aria-label={`Health score ${health?.score ?? '—'} out of 100${band ? `: ${band.word}` : ''}`}
               title={health?.parts ? `Missing classes ${health.parts.missing_classes ?? 0} · rule problems ${health.parts.rule_problems ?? 0} · decisions ${health.parts.decisions ?? 0}` : undefined}>
-              <span className="text-3xl font-bold tabular-nums">{health?.score ?? '—'}</span>
+              <span className="text-3xl font-semibold tabular-nums">{health?.score ?? '—'}</span>
               <span className="text-xs">of 100</span>
               <span className="text-xs font-semibold mt-0.5">{band?.word || ''}</span>
             </div>
@@ -151,7 +151,7 @@ const Stat: React.FC<{ label: string; icon: React.ReactNode; value: React.ReactN
   <button type="button" onClick={onClick} disabled={!onClick}
     className="text-left rounded-md border border-border bg-surface px-3 py-2 hover:bg-surface-muted disabled:hover:bg-surface cursor-pointer disabled:cursor-default">
     <span className={cx('flex items-center gap-1 text-xs font-medium', tone === 'danger' ? 'text-danger-700' : tone === 'warning' ? 'text-warning-700' : tone === 'success' ? 'text-success-700' : 'text-fg-muted')}>{icon} {label}</span>
-    <span className="block text-xl font-bold tabular-nums text-fg">{value}</span>
+    <span className="block text-xl font-semibold tabular-nums text-fg">{value}</span>
     {sub && <span className="block text-xs text-fg-muted">{sub}</span>}
   </button>
 );

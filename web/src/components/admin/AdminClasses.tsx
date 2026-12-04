@@ -12,7 +12,7 @@ import { BatchModal } from '../BatchModal';
 import { DeletePinModal } from '../DeletePinModal';
 import { MonthDeleteModal } from '../MonthDeleteModal';
 
-const sel = 'rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-blue-600';
+const sel = 'rounded-md bg-surface border border-neutral-200 px-2.5 py-1.5 text-xs text-neutral-800 focus:outline-none focus:border-primary-600';
 
 function monthRange(year: number, month: number) {
   const start = `${year}-${String(month).padStart(2, '0')}-01`;
@@ -23,11 +23,11 @@ function monthRange(year: number, month: number) {
 export const StatusBadge: React.FC<{ status?: ClassStatus }> = ({ status = 'scheduled' }) => {
   const cls =
     status === 'completed'
-      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      ? 'bg-success-50 text-success-700 border-success-200'
       : status === 'cancelled'
-        ? 'bg-slate-100 text-slate-500 border-slate-200'
-        : 'bg-blue-50 text-blue-700 border-blue-200';
-  return <span className={`px-1.5 py-0.5 rounded border text-[0.625rem] font-bold uppercase ${cls}`}>{status}</span>;
+        ? 'bg-neutral-100 text-neutral-500 border-neutral-200'
+        : 'bg-primary-50 text-primary-700 border-primary-200';
+  return <span className={`px-1.5 py-0.5 rounded border text-xs font-semibold capitalize ${cls}`}>{status}</span>;
 };
 
 interface AdminClassesProps {
@@ -147,9 +147,9 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2 bg-white border border-slate-200 rounded-lg p-3">
+      <div className="flex flex-wrap items-end gap-2 bg-surface border border-neutral-200 rounded-lg p-3">
         <div>
-          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Coach</label>
+          <label className="block text-xs font-semibold text-neutral-400 mb-0.5">Coach</label>
           <select id="classes-filter-coach" value={coachId} onChange={(e) => setCoachId(e.target.value)} className={sel}>
             <option value="">All coaches</option>
             {[...coachOptions, ...staffOptions].map((c) => (
@@ -158,24 +158,24 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
           </select>
         </div>
         <div>
-          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Year</label>
+          <label className="block text-xs font-semibold text-neutral-400 mb-0.5">Year</label>
           <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={sel}>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Month</label>
+          <label className="block text-xs font-semibold text-neutral-400 mb-0.5">Month</label>
           <select id="classes-filter-month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className={sel}>
             <option value={0}>Whole year</option>
             {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Date</label>
+          <label className="block text-xs font-semibold text-neutral-400 mb-0.5">Date</label>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={sel} />
         </div>
         <div>
-          <label className="block text-[0.625rem] font-bold uppercase text-slate-400 mb-0.5">Status</label>
+          <label className="block text-xs font-semibold text-neutral-400 mb-0.5">Status</label>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={sel}>
             <option value="">Any</option>
             <option value="scheduled">Scheduled</option>
@@ -184,34 +184,34 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
           </select>
         </div>
         {date && (
-          <button onClick={() => setDate('')} className="text-xs text-blue-600 underline pb-1.5">Clear date</button>
+          <button onClick={() => setDate('')} className="text-xs text-primary-600 underline pb-1.5">Clear date</button>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
-          <button onClick={load} className="px-2.5 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 inline-flex items-center gap-1">
+          <button onClick={load} className="px-2.5 py-1.5 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold text-neutral-700 inline-flex items-center gap-1">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
           <button
             id="admin-schedule-class-btn"
             onClick={openSchedule}
-            className="px-2.5 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white inline-flex items-center gap-1"
+            className="px-2.5 py-1.5 rounded bg-primary-600 hover:bg-primary-700 text-xs font-semibold text-on-primary inline-flex items-center gap-1"
           >
             <CalendarPlus className="w-3.5 h-3.5" /> Schedule Class
           </button>
           <button
             id="admin-delete-month-btn"
             onClick={() => setMonthOpen(true)}
-            className="px-2.5 py-1.5 rounded bg-red-600 hover:bg-red-700 text-xs font-bold text-white inline-flex items-center gap-1"
+            className="px-2.5 py-1.5 rounded bg-danger-600 hover:bg-danger-700 text-xs font-semibold text-on-solid inline-flex items-center gap-1"
           >
             <CalendarX className="w-3.5 h-3.5" /> Delete Entire Month
           </button>
         </div>
       </div>
 
-      {error && <div className="p-2.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>}
+      {error && <div className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-xs text-danger-700">{error}</div>}
 
-      <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+      <div className="bg-surface border border-neutral-200 rounded-lg overflow-x-auto">
         <table id="admin-classes-table" className="w-full text-xs">
-          <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
+          <thead className="bg-neutral-50 text-xs text-neutral-500">
             <tr>
               <th className="text-left px-3 py-2">Date</th>
               <th className="text-left px-3 py-2">Time</th>
@@ -225,26 +225,26 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} className="px-3 py-6 text-center text-slate-500">Loading…</td></tr>
+              <tr><td colSpan={8} className="px-3 py-6 text-center text-neutral-500">Loading…</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={8} className="px-3 py-6 text-center text-slate-500">No classes match these filters.</td></tr>
+              <tr><td colSpan={8} className="px-3 py-6 text-center text-neutral-500">No classes match these filters.</td></tr>
             ) : (
               rows.map((b) => (
-                <tr key={b.id} className="border-t border-slate-100 hover:bg-slate-50/60">
+                <tr key={b.id} className="border-t border-neutral-100 hover:bg-neutral-50/60">
                   <td className="px-3 py-2 font-mono whitespace-nowrap">{b.work_date}</td>
                   <td className="px-3 py-2 font-mono whitespace-nowrap">{b.start_time} – {b.end_time}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{nameOf(b.user_id)}</td>
                   <td className="px-3 py-2 font-semibold">{b.class_name}</td>
-                  <td className="px-3 py-2 text-slate-600 max-w-[220px] truncate" title={b.topic}>{b.topic}</td>
+                  <td className="px-3 py-2 text-neutral-600 max-w-[220px] truncate" title={b.topic}>{b.topic}</td>
                   <td className="px-3 py-2">
-                    <span className={`px-1.5 py-0.5 rounded text-[0.625rem] font-bold ${b.class_type === 'demo' ? 'bg-purple-600 text-white' : 'bg-blue-100 text-blue-700'}`}>
+                    <span className={`px-1.5 py-0.5 rounded text-xs font-semibold ${b.class_type === 'demo' ? 'bg-primary-600 text-on-primary' : 'bg-primary-100 text-primary-700'}`}>
                       {b.class_type.toUpperCase()}
                     </span>
                   </td>
                   <td className="px-3 py-2"><StatusBadge status={b.class_status} /></td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <button onClick={() => openEdit(b)} className="p-1 rounded text-blue-600 hover:bg-blue-50" title="Edit"><Edit3 className="w-3.5 h-3.5" /></button>
-                    <button onClick={() => setDeleting(b)} className="p-1 rounded text-red-500 hover:bg-red-50" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => openEdit(b)} className="p-1 rounded text-primary-600 hover:bg-primary-50" title="Edit"><Edit3 className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => setDeleting(b)} className="p-1 rounded text-danger-500 hover:bg-danger-50" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
                   </td>
                 </tr>
               ))
@@ -252,7 +252,7 @@ export const AdminClasses: React.FC<AdminClassesProps> = ({ people, coachProfile
           </tbody>
         </table>
       </div>
-      <p className="text-[0.6875rem] text-slate-500">{rows.length} class{rows.length === 1 ? '' : 'es'} shown.</p>
+      <p className="text-xs text-neutral-500">{rows.length} class{rows.length === 1 ? '' : 'es'} shown.</p>
 
       <BatchModal
         isOpen={Boolean(editing)}
@@ -380,28 +380,28 @@ export const AdminArchive: React.FC<{ people: UserProfile[]; retentionDays: numb
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg p-3 text-xs">
-        <div className="flex items-center gap-2 text-slate-600">
-          <Archive className="w-4 h-4 text-slate-500" />
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-surface border border-neutral-200 rounded-lg p-3 text-xs">
+        <div className="flex items-center gap-2 text-neutral-600">
+          <Archive className="w-4 h-4 text-neutral-500" />
           Deleted classes are kept for <b>{retentionDays} days</b>, then permanently removed.
         </div>
         <div className="flex gap-2">
-          <button onClick={load} className="px-2.5 py-1.5 rounded bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700 inline-flex items-center gap-1">
+          <button onClick={load} className="px-2.5 py-1.5 rounded bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700 inline-flex items-center gap-1">
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
           </button>
           <button
             disabled={selected.size === 0}
             onClick={() => restore([...selected])}
-            className="px-2.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 font-bold text-white inline-flex items-center gap-1"
+            className="px-2.5 py-1.5 rounded bg-success-600 hover:bg-success-700 disabled:opacity-50 font-semibold text-on-solid inline-flex items-center gap-1"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Restore selected ({selected.size})
           </button>
         </div>
       </div>
-      {error && <div className="p-2.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+      {error && <div className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-xs text-danger-700">{error}</div>}
+      <div className="bg-surface border border-neutral-200 rounded-lg overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
+          <thead className="bg-neutral-50 text-xs text-neutral-500">
             <tr>
               <th className="px-3 py-2 w-8">
                 <input
@@ -420,12 +420,12 @@ export const AdminArchive: React.FC<{ people: UserProfile[]; retentionDays: numb
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-500">Loading…</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-neutral-500">Loading…</td></tr>
             ) : rows.length === 0 ? (
-              <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-500">The archive is empty.</td></tr>
+              <tr><td colSpan={7} className="px-3 py-6 text-center text-neutral-500">The archive is empty.</td></tr>
             ) : (
               rows.map((b) => (
-                <tr key={b.id} className="border-t border-slate-100">
+                <tr key={b.id} className="border-t border-neutral-100">
                   <td className="px-3 py-2"><input type="checkbox" checked={selected.has(b.id)} onChange={() => toggle(b.id)} /></td>
                   <td className="px-3 py-2 font-mono">{b.work_date} {b.start_time}</td>
                   <td className="px-3 py-2">{byId.get(b.user_id)?.full_name || '—'}</td>
@@ -433,7 +433,7 @@ export const AdminArchive: React.FC<{ people: UserProfile[]; retentionDays: numb
                   <td className="px-3 py-2 whitespace-nowrap">{b.deleted_at ? new Date(b.deleted_at).toLocaleString() : ''}</td>
                   <td className="px-3 py-2">{(b.deleted_by && byId.get(b.deleted_by)?.username) || '—'}</td>
                   <td className="px-3 py-2 text-right">
-                    <button onClick={() => restore([b.id])} className="px-2 py-1 rounded text-emerald-700 hover:bg-emerald-50 font-semibold inline-flex items-center gap-1">
+                    <button onClick={() => restore([b.id])} className="px-2 py-1 rounded text-success-700 hover:bg-success-50 font-semibold inline-flex items-center gap-1">
                       <RotateCcw className="w-3.5 h-3.5" /> Restore
                     </button>
                   </td>

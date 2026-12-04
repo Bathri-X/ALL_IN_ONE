@@ -63,7 +63,7 @@ export function Table<T>({
     <>
       {/* Desktop / tablet */}
       <div className="hidden md:block overflow-x-auto bg-surface border border-border rounded-lg">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm tabular-nums">
           <thead className="bg-surface-muted text-fg-muted">
             <tr>
               {columns.map((c) => (
@@ -90,7 +90,7 @@ export function Table<T>({
                 className={cx('border-t border-border', onRowClick && 'cursor-pointer hover:bg-surface-muted', rowClassName?.(row))}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={cx('px-3 py-2 align-middle text-fg', alignClass(c.align), c.className)}>
+                  <td key={c.key} className={cx('px-3 py-[var(--cm-row-y)] align-middle text-fg', alignClass(c.align), c.className)}>
                     {c.render(row)}
                   </td>
                 ))}

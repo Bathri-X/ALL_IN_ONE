@@ -308,7 +308,7 @@ export const ActionCenterBoard: React.FC<{ month: string; onAdvanced: () => void
                   <p className="text-xs text-fg-muted mb-2">{s.hint}</p>
                   {!collapsed && groups.map(([cause, list]) => (
                     <div key={cause} className="mb-3">
-                      {(groups.length > 1 || list.length > 1) && <h4 className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">{d.causes[cause] || cause} ({list.length})</h4>}
+                      {(groups.length > 1 || list.length > 1) && <h4 className="text-xs font-semibold text-fg-muted mb-1.5">{d.causes[cause] || cause} ({list.length})</h4>}
                       <ul className="space-y-2">{list.map(renderCard)}</ul>
                     </div>
                   ))}

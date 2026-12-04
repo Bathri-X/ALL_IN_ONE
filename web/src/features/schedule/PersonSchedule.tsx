@@ -5,7 +5,7 @@
  * monthly classes are scheduled (with the explanation); staff can still "Download anyway" for a partial calendar.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Download, Lock, Pencil } from 'lucide-react';
+import { Check, Copy, Download, Lock, Pencil, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, FilterBar, Input, Modal, ProgressBar, Select } from '../../components/ui';
 import { ClassEditor, EditorState } from './ClassEditor';
 import { copyToClipboard } from '../../lib/reportUtils';
@@ -140,7 +140,7 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
               {!onBreak && rec.back_on && <Alert tone="info">Back from a break on {niceDate(rec.back_on)}: classes from that day.</Alert>}
               <div>
                 <div className="flex justify-between text-sm mb-1">
-                  <span>{done} of {need} classes scheduled{comp ? <> · <Badge tone="success">{comp} C</Badge></> : null}{rec.tournament_classes ? <> · 🏆 {rec.tournament_classes}</> : null}
+                  <span>{done} of {need} classes scheduled{comp ? <> · <Badge tone="success">{comp} C</Badge></> : null}{rec.tournament_classes ? <> · <Trophy className="w-3.5 h-3.5 inline-block align-[-2px]" aria-hidden /> {rec.tournament_classes}</> : null}
                     {/* I1.4: official attendance next to the plan */}
                     {statuses.length > 0 && <> · <span className="text-success-700">{statuses.filter((x) => x.status === 'attended').length} attended (approved)</span>{statuses.some((x) => x.status === 'absent' || x.status === 'absent_compensated') ? <span className="text-danger-700"> · {statuses.filter((x) => x.status === 'absent' || x.status === 'absent_compensated').length} absent</span> : null}</>}
                   </span>

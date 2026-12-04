@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import {
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Edit3, Plus, RefreshCw, Search, Trash2, X, History,
+  Trophy,
 } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../../shared/names';
 import { Batch, CoachDirectoryEntry, Student, Syllabus, UserProfile, isStaffRole } from '../../types';
@@ -29,6 +30,7 @@ export interface ReportMarker {
 const fetchMarkers = (from: string, to: string) =>
   apiFetch<{ markers: Record<string, ReportMarker> }>(`/api/class-reports/markers?from=${from}&to=${to}`).then((r) => r.markers).catch(() => ({} as Record<string, ReportMarker>));
 import { DeletePinModal } from '../DeletePinModal';
+import { Button, PageBand } from '../ui';
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
@@ -60,8 +62,8 @@ const studentKey = (p: ParsedStudent) => (p.student ? `id:${p.student.id}` : `n:
 // ───────────────────────────── One student's report card ─────────────────────────────
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-x-3 gap-y-0.5 py-1">
-    <dt className="text-[0.6875rem] font-bold uppercase tracking-wide text-slate-500 sm:pt-0.5">{label}</dt>
-    <dd className="text-sm text-slate-900 min-w-0 break-words">{children}</dd>
+    <dt className="text-xs font-semibold text-neutral-500 sm:pt-0.5">{label}</dt>
+    <dd className="text-sm text-neutral-900 min-w-0 break-words">{children}</dd>
   </div>
 );
 
@@ -88,18 +90,18 @@ const StudentReportCard: React.FC<{
     <article
       data-report-card={student.name}
       data-report-date={report.work_date}
-      className={`rounded-lg border bg-white p-3 sm:p-4 shadow-2xs ${status === 'cancelled' ? 'border-red-200 bg-red-50/30' : 'border-slate-200'}`}
+      className={`rounded-lg border bg-surface p-3 sm:p-4 ${status === 'cancelled' ? 'border-danger-200 bg-danger-50/30' : 'border-neutral-200'}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 border-b border-slate-100">
-        <div className="text-[0.6875rem] font-extrabold uppercase tracking-wider text-blue-700">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 border-b border-neutral-100">
+        <div className="text-xs font-semibold text-primary-700">
           {number ? `Student ${number}` : 'Last class'}
         </div>
         <div className="flex flex-wrap gap-1">
-          {report.class_type === 'demo' && <span className="px-1.5 py-0.5 rounded bg-purple-600 text-white text-[0.625rem] font-bold">DEMO</span>}
-          {marker?.tournament && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[0.625rem] font-bold" title="A tournament class">🏆 {marker.tournament}</span>}
+          {report.class_type === 'demo' && <span className="px-1.5 py-0.5 rounded bg-primary-600 text-on-primary text-xs font-semibold">DEMO</span>}
+          {marker?.tournament && <span className="px-1.5 py-0.5 rounded bg-warning-100 text-warning-900 text-xs font-semibold" title="A tournament class"><Trophy className="w-3.5 h-3.5 inline-block align-[-2px]" aria-hidden /> {marker.tournament}</span>}
           <span
-            className={`px-1.5 py-0.5 rounded text-[0.625rem] font-bold uppercase ${
-              status === 'completed' ? 'bg-emerald-100 text-emerald-800' : status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'
+            className={`px-1.5 py-0.5 rounded text-xs font-semibold capitalize ${
+              status === 'completed' ? 'bg-success-100 text-success-800' : status === 'cancelled' ? 'bg-danger-100 text-danger-700' : 'bg-neutral-100 text-neutral-600'
             }`}
           >
             {status}
@@ -108,27 +110,27 @@ const StudentReportCard: React.FC<{
       </div>
       <dl>
         <Row label="Student Name">
-          <span className="font-bold"><StudentName id={student.student?.id}>{student.student ? displayStudentName(student.student.full_name, student.student.name_keep_exact) : student.name}</StudentName></span>
-          {student.student?.student_code && <span className="ml-1.5 font-mono text-[0.625rem] text-slate-500">{student.student.student_code}</span>}
-          {student.student && <span className="ml-2 text-[0.6875rem] font-bold text-slate-500">Level {student.student.level}</span>}
-          {student.note && <span className="ml-2 text-[0.6875rem] text-slate-500">({student.note})</span>}
-          {madeUp && <span className="ml-2 px-1 rounded bg-emerald-100 text-emerald-800 text-[0.625rem] font-bold" title={`Compensation for ${madeUp}`}>C · for {madeUp}</span>}
+          <span className="font-semibold"><StudentName id={student.student?.id}>{student.student ? displayStudentName(student.student.full_name, student.student.name_keep_exact) : student.name}</StudentName></span>
+          {student.student?.student_code && <span className="ml-1.5 font-mono text-xs text-neutral-500">{student.student.student_code}</span>}
+          {student.student && <span className="ml-2 text-xs font-semibold text-neutral-500">Level {student.student.level}</span>}
+          {student.note && <span className="ml-2 text-xs text-neutral-500">({student.note})</span>}
+          {madeUp && <span className="ml-2 px-1 rounded bg-success-100 text-success-800 text-xs font-semibold" title={`Compensation for ${madeUp}`}>C · for {madeUp}</span>}
         </Row>
         <Row label="Coach">{displayCoachName(report.coach_name)}</Row>
         <Row label="Date">{dmy(report.work_date)}</Row>
         <Row label="Time">{report.start_time} – {report.end_time}</Row>
         <Row label="Syllabus Covered">
           {topics.length === 0 ? (
-            <span className="text-slate-400">Not recorded</span>
+            <span className="text-neutral-400">Not recorded</span>
           ) : (
             <ul className="list-disc pl-5 space-y-0.5">
               {topics.map((t, i) => (
                 <li key={i} data-report-topic={t.name}>
                   {topicLabel(t)}
                   {t.kind === 'curriculum' && !(t.is_other || t.description) ? (
-                    <span className="ml-1.5 text-[0.625rem] font-bold text-blue-600">L{t.level_number}</span>
+                    <span className="ml-1.5 text-xs font-semibold text-primary-600">L{t.level_number}</span>
                   ) : (
-                    <span className="ml-1.5 text-[0.625rem] font-bold text-amber-700">Other</span>
+                    <span className="ml-1.5 text-xs font-semibold text-warning-700">Other</span>
                   )}
                 </li>
               ))}
@@ -139,21 +141,21 @@ const StudentReportCard: React.FC<{
           {homework.length ? (
             <ul className="list-disc pl-5 space-y-0.5">{homework.map((h, i) => <li key={i}>{h}</li>)}</ul>
           ) : (
-            <span className="text-slate-500">{report.class_type === 'demo' ? 'No homework (demo class)' : 'No homework assigned'}</span>
+            <span className="text-neutral-500">{report.class_type === 'demo' ? 'No homework (demo class)' : 'No homework assigned'}</span>
           )}
         </Row>
         {classmates.length > 0 && <Row label="Class with">{classmates.join(', ')}</Row>}
       </dl>
       {(extra || (canEdit && (onEdit || onDelete))) && (
-        <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+        <div className="mt-2 pt-2 border-t border-neutral-100 flex flex-wrap items-center justify-end gap-2">
           {extra}
           {canEdit && onEdit && (
-            <button type="button" data-report-edit={report.id} onClick={() => onEdit(report)} className="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50 text-[0.6875rem] font-bold text-slate-700 inline-flex items-center gap-1">
+            <button type="button" data-report-edit={report.id} onClick={() => onEdit(report)} className="px-2 py-1 rounded border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-700 inline-flex items-center gap-1">
               <Edit3 className="w-3 h-3" /> Edit class
             </button>
           )}
           {canEdit && onDelete && (
-            <button type="button" data-report-delete={report.id} onClick={() => onDelete(report)} className="px-2 py-1 rounded border border-red-200 hover:bg-red-50 text-[0.6875rem] font-bold text-red-600 inline-flex items-center gap-1">
+            <button type="button" data-report-delete={report.id} onClick={() => onDelete(report)} className="px-2 py-1 rounded border border-danger-200 hover:bg-danger-50 text-xs font-semibold text-danger-600 inline-flex items-center gap-1">
               <Trash2 className="w-3 h-3" /> Delete class
             </button>
           )}
@@ -357,20 +359,20 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
     let n = 0;
     const studentTotal = list.reduce((s, r) => s + Math.max(1, splitStudentNames(r.class_name, index).length), 0);
     return (
-      <section key={date} data-day={date} className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className={`flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 ${date === today ? 'bg-blue-50' : 'bg-slate-50'}`}>
+      <section key={date} data-day={date} className="bg-surface border border-neutral-200 rounded-lg overflow-hidden">
+        <div className={`flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 ${date === today ? 'bg-primary-50' : 'bg-neutral-50'}`}>
           <button
             type="button"
             onClick={() => setCollapsed((c) => ({ ...c, [date]: open }))}
             className="flex items-center gap-2 text-left min-w-0"
             aria-expanded={open}
           >
-            {open ? <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />}
-            <span className="text-xs sm:text-sm font-extrabold tracking-wide text-slate-900">{dayTitle(date)}</span>
-            {date === today && <span className="px-1.5 py-0.5 rounded bg-blue-600 text-white text-[0.625rem] font-bold">TODAY</span>}
+            {open ? <ChevronDown className="w-4 h-4 text-neutral-500 shrink-0" /> : <ChevronRight className="w-4 h-4 text-neutral-500 shrink-0" />}
+            <span className="text-xs sm:text-sm font-semibold text-neutral-900">{dayTitle(date)}</span>
+            {date === today && <span className="px-1.5 py-0.5 rounded bg-primary-600 text-on-primary text-xs font-medium">Today</span>}
           </button>
           <div className="flex items-center gap-2">
-            <span className="text-[0.6875rem] text-slate-500">
+            <span className="text-xs text-neutral-500">
               {list.length === 0 ? 'No classes reported' : `${studentTotal} student${studentTotal === 1 ? '' : 's'} · ${list.length} class${list.length === 1 ? '' : 'es'}`}
             </span>
             {staff && (
@@ -382,7 +384,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                   chooseInstructor('');
                   setAddingDate(date);
                 }}
-                className="px-2 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-[0.6875rem] font-bold inline-flex items-center gap-1"
+                className="px-2 py-1 rounded bg-primary-600 hover:bg-primary-700 text-on-primary text-xs font-semibold inline-flex items-center gap-1"
               >
                 <Plus className="w-3 h-3" /> Add
               </button>
@@ -392,12 +394,12 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
         {open && (
           <div className="p-3 sm:p-4 space-y-4">
             {list.length === 0 ? (
-              <p className="text-xs text-slate-500">No class reports for this day.</p>
+              <p className="text-xs text-neutral-500">No class reports for this day.</p>
             ) : (
               [...groups.entries()].map(([coachId, items]) => (
                 <div key={coachId} data-coach-group={items[0].coach_name}>
-                  <div className="mb-2 text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500">
-                    Coach: <span className="text-slate-800">{displayCoachName(items[0].coach_name)}</span> · {items.length} class{items.length === 1 ? '' : 'es'}
+                  <div className="mb-2 text-xs font-semibold text-neutral-500">
+                    Coach: <span className="text-neutral-800">{displayCoachName(items[0].coach_name)}</span> · {items.length} class{items.length === 1 ? '' : 'es'}
                   </div>
                   <div className="space-y-2">
                     {items.map((r) => {
@@ -424,11 +426,11 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                           })}
                           {absent.map((a) => (
                             <div key={`${r.id}-absent-${a.student_id}`} data-report-absent={a.student_name}
-                              className="rounded-lg border border-red-200 bg-red-50/40 px-3 py-2 text-xs flex flex-wrap items-center gap-2">
-                              <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[0.625rem] font-bold uppercase">Absent</span>
-                              <StudentName id={a.student_id} className="font-bold text-slate-900">{displayStudentName(a.student_name)}</StudentName>
-                              {a.student_code && <span className="font-mono text-[0.625rem] text-slate-500">{a.student_code}</span>}
-                              <span className="text-slate-600">{a.label}</span>
+                              className="rounded-lg border border-danger-200 bg-danger-50/40 px-3 py-2 text-xs flex flex-wrap items-center gap-2">
+                              <span className="px-1.5 py-0.5 rounded bg-danger-100 text-danger-700 text-xs font-semibold">Absent</span>
+                              <StudentName id={a.student_id} className="font-semibold text-neutral-900">{displayStudentName(a.student_name)}</StudentName>
+                              {a.student_code && <span className="font-mono text-xs text-neutral-500">{a.student_code}</span>}
+                              <span className="text-neutral-600">{a.label}</span>
                             </div>
                           ))}
                         </React.Fragment>
@@ -450,30 +452,26 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
     <div className="flex flex-col">
       {navbar}
 
-      <div className="w-full bg-slate-900 border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-white font-extrabold tracking-wide text-sm sm:text-base uppercase">Weekly Class Reports</h1>
-            <p className="text-[0.6875rem] text-slate-400">
-              Every coach’s daily class reports, week by week{staff ? '' : ' · view only'}
-            </p>
-          </div>
-          <button onClick={() => load()} className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5">
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-        </div>
-      </div>
+      <PageBand
+        title="Weekly class reports"
+        meta={<>Every coach’s daily class reports, week by week{staff ? '' : ' · view only'}</>}
+        actions={
+          <Button size="sm" onClick={() => load()} icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}>
+            Refresh
+          </Button>
+        }
+      />
 
       <div className="max-w-5xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
-        {toast && <div id="reports-toast" className="rounded-lg bg-white border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 shadow-2xs">{toast}</div>}
+        {toast && <div id="reports-toast" className="rounded-lg bg-surface border border-success-200 px-4 py-2.5 text-xs text-success-800">{toast}</div>}
         {(error || actionError) && (
-          <div id="reports-error" className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700">{error || actionError}</div>
+          <div id="reports-error" className="rounded-lg bg-danger-50 border border-danger-200 px-4 py-2.5 text-xs text-danger-700">{error || actionError}</div>
         )}
 
         {/* Student search */}
-        <form onSubmit={runSearch} className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap gap-2 items-center">
+        <form onSubmit={runSearch} className="bg-surface border border-neutral-200 rounded-lg p-3 flex flex-wrap gap-2 items-center">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               id="reports-search"
               type="search"
@@ -482,13 +480,13 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search a student to see their last class…"
               autoComplete="off"
-              className="w-full rounded-md bg-slate-50 border border-slate-200 pl-8 pr-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white"
+              className="w-full rounded-md bg-neutral-50 border border-neutral-200 pl-8 pr-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface"
             />
             <datalist id="reports-student-names">
               {allNames.map((n) => <option key={n} value={n} />)}
             </datalist>
           </div>
-          <button id="reports-search-btn" type="submit" disabled={searching} className="px-3 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60">
+          <button id="reports-search-btn" type="submit" disabled={searching} className="px-3 py-2 rounded-md bg-primary-600 hover:bg-primary-700 text-on-primary text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60">
             <Search className="w-3.5 h-3.5" /> {searching ? 'Searching…' : 'Search'}
           </button>
           {search && (
@@ -500,33 +498,33 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                 setQuery('');
                 setSearchError('');
               }}
-              className="px-3 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-semibold inline-flex items-center gap-1"
+              className="px-3 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1"
             >
               <X className="w-3.5 h-3.5" /> Clear
             </button>
           )}
-          {searchError && <p className="w-full text-[0.6875rem] text-red-600">{searchError}</p>}
+          {searchError && <p className="w-full text-xs text-danger-600">{searchError}</p>}
         </form>
 
         {search && (
           <section id="reports-search-results" className="space-y-3">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <h2 className="text-xs font-semibold text-neutral-500">
               Search results for “{search.q}” · {searchGroups.length} student{searchGroups.length === 1 ? '' : 's'}
             </h2>
             {searchGroups.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-lg px-4 py-6 text-center text-xs text-slate-500">No class reports found for this student.</div>
+              <div className="bg-surface border border-neutral-200 rounded-lg px-4 py-6 text-center text-xs text-neutral-500">No class reports found for this student.</div>
             ) : (
               searchGroups.map((g) => {
                 const key = studentKey(g.student);
                 const [last, ...earlier] = g.items;
                 return (
-                  <div key={key} data-search-student={g.student.name} className="bg-slate-100/70 border border-slate-200 rounded-lg p-3 space-y-2">
+                  <div key={key} data-search-student={g.student.name} className="bg-neutral-100/70 border border-neutral-200 rounded-lg p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-sm font-extrabold text-slate-900">
+                      <div className="text-sm font-semibold text-neutral-900">
                         <StudentName id={g.student.student?.id}>{g.student.name}</StudentName>
-                        {g.student.student && <span className="ml-2 text-[0.6875rem] font-bold text-slate-500">Level {g.student.student.level}</span>}
+                        {g.student.student && <span className="ml-2 text-xs font-semibold text-neutral-500">Level {g.student.student.level}</span>}
                       </div>
-                      <span className="text-[0.6875rem] text-slate-500">{g.items.length} class{g.items.length === 1 ? '' : 'es'} found</span>
+                      <span className="text-xs text-neutral-500">{g.items.length} class{g.items.length === 1 ? '' : 'es'} found</span>
                     </div>
                     <StudentReportCard
                       student={g.student}
@@ -537,7 +535,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                         <button
                           type="button"
                           onClick={() => setAnchor(last.report.work_date)}
-                          className="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50 text-[0.6875rem] font-bold text-slate-700 inline-flex items-center gap-1"
+                          className="px-2 py-1 rounded border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-700 inline-flex items-center gap-1"
                         >
                           <CalendarDays className="w-3 h-3" /> Open that week
                         </button>
@@ -548,19 +546,19 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
                         <button
                           type="button"
                           onClick={() => setOpenHistory((h) => ({ ...h, [key]: !h[key] }))}
-                          className="text-[0.6875rem] font-bold text-blue-700 inline-flex items-center gap-1"
+                          className="text-xs font-semibold text-primary-700 inline-flex items-center gap-1"
                         >
                           <History className="w-3 h-3" /> {openHistory[key] ? 'Hide' : 'Show'} earlier classes ({earlier.length})
                         </button>
                         {openHistory[key] && (
-                          <ul className="mt-2 divide-y divide-slate-100 bg-white border border-slate-200 rounded-lg">
+                          <ul className="mt-2 divide-y divide-neutral-100 bg-surface border border-neutral-200 rounded-lg">
                             {earlier.map(({ report: r }) => (
                               <li key={r.id} className="px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
                                 <span className="min-w-0">
                                   <b>{dmy(r.work_date)}</b> · {r.start_time} – {r.end_time} · {displayCoachName(r.coach_name)}
-                                  <span className="block text-slate-600 break-words">{r.topics.length ? r.topics.map((t) => topicLabel(t)).join(', ') : r.topic}</span>
+                                  <span className="block text-neutral-600 break-words">{r.topics.length ? r.topics.map((t) => topicLabel(t)).join(', ') : r.topic}</span>
                                 </span>
-                                <button type="button" onClick={() => setAnchor(r.work_date)} className="text-[0.6875rem] font-bold text-blue-700 whitespace-nowrap">Open week</button>
+                                <button type="button" onClick={() => setAnchor(r.work_date)} className="text-xs font-semibold text-primary-700 whitespace-nowrap">Open week</button>
                               </li>
                             ))}
                           </ul>
@@ -575,18 +573,18 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
         )}
 
         {/* Week navigation */}
-        <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
+        <div className="bg-surface border border-neutral-200 rounded-lg p-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <button id="week-prev" type="button" onClick={() => setAnchor(addDays(start, -7))} className="px-2.5 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-semibold inline-flex items-center gap-1">
+            <button id="week-prev" type="button" onClick={() => setAnchor(addDays(start, -7))} className="px-2.5 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1">
               <ChevronLeft className="w-3.5 h-3.5" /> Previous Week
             </button>
-            <button id="week-current" type="button" disabled={isCurrentWeek} onClick={() => setAnchor(today)} className="px-2.5 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50">
+            <button id="week-current" type="button" disabled={isCurrentWeek} onClick={() => setAnchor(today)} className="px-2.5 py-2 rounded-md bg-primary-600 hover:bg-primary-700 text-on-primary text-xs font-semibold disabled:opacity-50">
               Current Week
             </button>
-            <button id="week-next" type="button" onClick={() => setAnchor(addDays(start, 7))} className="px-2.5 py-2 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-semibold inline-flex items-center gap-1">
+            <button id="week-next" type="button" onClick={() => setAnchor(addDays(start, 7))} className="px-2.5 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1">
               Next Week <ChevronRight className="w-3.5 h-3.5" />
             </button>
-            <label className="px-2.5 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer" title="Pick a date to open its week">
+            <label className="px-2.5 py-1.5 rounded-md bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer" title="Pick a date to open its week">
               <CalendarDays className="w-3.5 h-3.5" />
               <span className="sr-only">Calendar</span>
               <input
@@ -602,7 +600,7 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
               aria-label="Coach"
               value={coachFilter}
               onChange={(e) => setCoachFilter(e.target.value)}
-              className="ml-auto w-full sm:w-auto rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-blue-600"
+              className="ml-auto w-full sm:w-auto rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-xs text-neutral-800 focus:outline-none focus:border-primary-600"
             >
               <option value="all">All coaches</option>
               {coachOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -610,12 +608,12 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
           </div>
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <div id="week-range" className="text-base sm:text-lg font-extrabold tracking-wide text-slate-900">{rangeTitle(start, end)}</div>
-              <div className="text-[0.6875rem] text-slate-500">
+              <div id="week-range" className="text-base sm:text-lg font-semibold text-neutral-900">{rangeTitle(start, end)}</div>
+              <div className="text-xs text-neutral-500">
                 Week start: <b>{dayTitle(start)}</b> · Week end: <b>{dayTitle(end)}</b>
               </div>
             </div>
-            <div id="week-summary" className="text-[0.6875rem] text-slate-500">
+            <div id="week-summary" className="text-xs text-neutral-500">
               {loading ? 'Loading…' : `${weekCount.students} student report${weekCount.students === 1 ? '' : 's'} · ${weekCount.classes} class${weekCount.classes === 1 ? '' : 'es'}`}
             </div>
           </div>

@@ -62,13 +62,13 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
   return (
     <section
       id="daily-whatsapp-report-section"
-      className="w-full rounded-lg bg-white border border-slate-200 p-5 shadow-2xs"
+      className="w-full rounded-lg bg-surface border border-neutral-200 p-5"
     >
       {/* Toast alert */}
       {toastMessage && (
         <div
           id="copy-toast-alert"
-          className="fixed top-20 right-4 z-50 flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xl animate-in fade-in slide-in-from-top-3"
+          className="fixed top-20 right-4 z-50 flex items-center gap-2 rounded-lg bg-success-600 px-4 py-2 text-xs font-semibold text-on-solid shadow-lg"
         >
           <Check className="w-4 h-4" />
           <span>{toastMessage}</span>
@@ -76,16 +76,14 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-100">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-base">💬</span>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              DAILY REPORT / WHATSAPP
-            </h3>
+            <MessageSquare className="w-4 h-4 text-fg-muted" aria-hidden />
+            <h3 className="text-sm font-semibold text-fg">Daily report for WhatsApp</h3>
           </div>
-          <p className="text-[0.6875rem] text-slate-400 mt-0.5">
-            Auto-generated live report for General batches • {generalCount} classes included
+          <p className="text-xs text-neutral-400 mt-0.5">
+            Live report of general batches · {generalCount} classes included
           </p>
         </div>
 
@@ -93,10 +91,10 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
         {demoCount > 0 && (
           <div
             id="demo-excluded-badge"
-            className="flex items-center gap-1 px-2 py-0.5 rounded text-[0.625rem] font-bold bg-amber-50 border border-amber-200 text-amber-700 self-start sm:self-auto"
+            className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-warning-50 border border-warning-200 text-warning-700 self-start sm:self-auto"
           >
-            <ShieldAlert className="w-3 h-3 text-amber-600 shrink-0" />
-            <span>{demoCount} DEMO EXCLUDED</span>
+            <ShieldAlert className="w-3 h-3 text-warning-600 shrink-0" />
+            <span>{demoCount} demo not counted</span>
           </div>
         )}
       </div>
@@ -105,28 +103,28 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
       <div className="mt-4 relative">
         <div
           id="daily-report-preview-text"
-          className="w-full rounded-md bg-slate-50 border border-slate-200 p-4 font-mono text-xs text-slate-700 whitespace-pre-wrap leading-relaxed shadow-inner max-h-80 overflow-y-auto"
+          className="w-full rounded-md bg-neutral-50 border border-neutral-200 p-4 font-mono text-xs text-neutral-700 whitespace-pre-wrap leading-relaxed shadow-inner max-h-80 overflow-y-auto"
         >
           {reportText}
         </div>
       </div>
 
-      {/* Action Buttons: [ 📋 COPY REPORT ] [ 💬 SHARE TO WHATSAPP ] */}
+      {/* Copy report · Share to WhatsApp */}
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <button
           id="copy-report-btn"
           onClick={handleCopy}
-          className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-900 active:scale-98 text-white border border-slate-700 transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-2"
+          className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-primary hover:bg-primary-hover text-on-primary border border-transparent transition-colors cursor-pointer flex items-center justify-center gap-2"
         >
           {copied ? (
             <>
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-300">Daily report copied!</span>
+              <Check className="w-3.5 h-3.5" />
+              <span>Daily report copied</span>
             </>
           ) : (
             <>
-              <Copy className="w-3.5 h-3.5 text-amber-400" />
-              <span>📋 COPY REPORT</span>
+              <Copy className="w-3.5 h-3.5" />
+              <span>Copy report</span>
             </>
           )}
         </button>
@@ -134,10 +132,10 @@ export const DailyReportSection: React.FC<DailyReportSectionProps> = ({
         <button
           id="share-whatsapp-btn"
           onClick={handleShare}
-          className="w-full py-2.5 px-4 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-2"
+          className="w-full py-2.5 px-4 rounded-lg text-xs font-semibold bg-success-600 hover:bg-success-700 text-on-solid transition-colors cursor-pointer flex items-center justify-center gap-2"
         >
           <MessageSquare className="w-3.5 h-3.5" />
-          <span>💬 SHARE TO WHATSAPP</span>
+          <span>Share to WhatsApp</span>
         </button>
       </div>
     </section>

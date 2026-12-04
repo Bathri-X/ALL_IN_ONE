@@ -8,6 +8,8 @@
  *   font      → <html data-font="easy">: Atkinson Hyperlegible (made for readers with low vision), served from the app itself.
  *   bold      → <html data-bold="true">: every font weight one step heavier (tokens.css).
  */
+import '@fontsource-variable/figtree';
+import '@fontsource-variable/jetbrains-mono';
 import '@fontsource/atkinson-hyperlegible/400.css';
 import '@fontsource/atkinson-hyperlegible/700.css';
 
@@ -48,6 +50,35 @@ export function applyDisplay(p: DisplayPrefs = getCachedDisplay()) {
   else root.style.fontSize = `${p.text_size}%`;
   root.setAttribute('data-font', p.font);
   root.setAttribute('data-bold', p.bold ? 'true' : 'false');
+}
+
+/**
+ * Density, per browser (a phone and a desk screen want different spacing): <html data-density="compact"> shrinks
+ * control heights, table rows, card padding and menu rows (tokens.css). Comfortable is the default.
+ */
+export type Density = 'comfortable' | 'compact';
+const DENSITY_KEY = 'clevermate_density';
+
+export function getDensity(): Density {
+  try {
+    return localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfortable';
+  } catch {
+    return 'comfortable';
+  }
+}
+
+export function applyDensity(d: Density = getDensity()) {
+  document.documentElement.setAttribute('data-density', d);
+}
+
+export function setDensity(d: Density) {
+  try {
+    if (d === 'compact') localStorage.setItem(DENSITY_KEY, d);
+    else localStorage.removeItem(DENSITY_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+  applyDensity(d);
 }
 
 /** Apply and remember on this browser (the account copy is saved by the server). */

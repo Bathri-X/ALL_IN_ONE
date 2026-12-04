@@ -1,6 +1,6 @@
 import {
   Activity, BadgeIndianRupee, BookOpen, CalendarDays, CheckSquare, ClipboardList, Contact, Home, LayoutGrid,
-  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers } from 'lucide-react';
+  MessageSquare, MoreHorizontal, NotebookPen, ScrollText, Settings, Trophy, UserCog, Users, GraduationCap, Layers, CalendarCheck } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 /** Page lock keys (features/04 B; Settings added in Group G). */
@@ -28,38 +28,39 @@ export interface NavItem {
 export const STAFF_NAV: NavItem[] = [
   { path: '/today', label: 'Today', icon: Home, group: 'Daily' },
   { path: '/approvals', label: 'Approvals', icon: CheckSquare, group: 'Daily', badge: 'approvals', approverOnly: true },
-  { path: '/more/requests', label: 'My Requests', icon: CheckSquare, group: 'Daily', coachOnly: true, notApprover: true },
+  { path: '/more/requests', label: 'My requests', icon: CheckSquare, group: 'Daily', coachOnly: true, notApprover: true },
   { path: '/schedule', label: 'Schedule', icon: CalendarDays, group: 'Daily', badge: 'attention' },
   { path: '/messages', label: 'Messages', icon: MessageSquare, group: 'Daily' },
-  { path: '/workspace', label: 'My Workspace', icon: NotebookPen, group: 'Daily', coachOnly: true },
+  { path: '/workspace', label: 'My workspace', icon: NotebookPen, group: 'Daily', coachOnly: true },
   { path: '/students', label: 'Students', icon: Users, group: 'People' },
   { path: '/coaches', label: 'Coaches', icon: UserCog, group: 'People' },
   { path: '/batches', label: 'Batches', icon: Layers, group: 'People' },
-  { path: '/class-reports', label: 'Class Reports', icon: ClipboardList, group: 'Teaching' },
+  { path: '/class-reports', label: 'Class reports', icon: ClipboardList, group: 'Teaching' },
   { path: '/curriculum', label: 'Curriculum', icon: BookOpen, group: 'Teaching' },
-  { path: '/attendance', label: 'Attendance & Quota', icon: Activity, group: 'Teaching' },
+  { path: '/attendance', label: 'Attendance & quota', icon: Activity, group: 'Teaching' },
+  { path: '/month-end', label: 'Month-end close', icon: CalendarCheck, group: 'Teaching' },
   { path: '/fees', label: 'Fees', icon: BadgeIndianRupee, group: 'Records', lock: 'fees' },
   { path: '/achievements', label: 'Achievements', icon: Trophy, group: 'Records', lock: 'records' },
   { path: '/contacts', label: 'Contacts', icon: Contact, group: 'Records', lock: 'contacts' },
-  { path: '/audit', label: 'Audit Log', icon: ScrollText, group: 'System' },
+  { path: '/audit', label: 'Audit log', icon: ScrollText, group: 'System' },
   { path: '/settings', label: 'Settings', icon: Settings, group: 'System', lock: 'settings' },
 ];
 
 /** Coach navigation — bottom bar on phones, sidebar on desktop. */
 export const COACH_NAV: NavItem[] = [
   { path: '/today', label: 'Today', icon: Home },
-  { path: '/workspace', label: 'My Workspace', icon: NotebookPen },
-  { path: '/my-students', label: 'My Students', icon: GraduationCap },
+  { path: '/workspace', label: 'My workspace', icon: NotebookPen },
+  { path: '/my-students', label: 'My students', icon: GraduationCap },
   { path: '/curriculum', label: 'Curriculum', icon: BookOpen },
   { path: '/more', label: 'More', icon: MoreHorizontal },
 ];
 
 /** Pages reachable from the coach "More" page. */
 export const COACH_MORE: { path: string; label: string; description: string; icon: LucideIcon }[] = [
-  { path: '/more/requests', label: 'My Requests', description: 'Attendance requests and their status', icon: CheckSquare },
-  { path: '/students', label: 'All Students', description: 'Everyone in the academy (view only)', icon: Users },
-  { path: '/class-reports', label: 'Class Reports', description: 'Weekly class reports and last-class search', icon: ClipboardList },
-  { path: '/more/schedule', label: 'My Schedule', description: 'Your classes this month, with calendar download', icon: LayoutGrid },
+  { path: '/more/requests', label: 'My requests', description: 'Attendance requests and their status', icon: CheckSquare },
+  { path: '/students', label: 'All students', description: 'Everyone in the academy (view only)', icon: Users },
+  { path: '/class-reports', label: 'Class reports', description: 'Weekly class reports and last-class search', icon: ClipboardList },
+  { path: '/more/schedule', label: 'My schedule', description: 'Your classes this month, with calendar download', icon: LayoutGrid },
   { path: '/more/profile', label: 'Profile & password', description: 'Your details, availability and password', icon: UserCog },
 ];
 

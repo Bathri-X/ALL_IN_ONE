@@ -30,17 +30,17 @@ export const ClassStudentsField: React.FC<Props> = ({ ids, onIds, others, onOthe
   };
   return (
     <div>
-      <label className="block text-xs font-semibold text-slate-600 mb-1" htmlFor="class-students-picker">
-        Students <span className="text-red-500">*</span>
+      <label className="block text-xs font-semibold text-neutral-600 mb-1" htmlFor="class-students-picker">
+        Students <span className="text-danger-500">*</span>
       </label>
       <PersonPicker id="class-students-picker" kind="student" multiple value={ids} onChange={onIds} invalid={invalid} placeholder="Pick students by name or Clevermate ID" aria-label="Students of this class" />
       {others.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5" id="class-typed-names">
           {others.map((n) => (
             <span key={n} data-typed-student={n} title="Kept as typed — not a student in the Students list"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-slate-50 border-slate-200 text-[0.6875rem] font-semibold text-slate-600">
-              {n} <span className="font-normal text-slate-400">· typed</span>
-              <button type="button" aria-label={`Remove ${n}`} className="p-0.5 rounded-full hover:bg-red-50 hover:text-red-600" onClick={() => onOthers(others.filter((o) => o !== n))}>
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-neutral-50 border-neutral-200 text-xs font-semibold text-neutral-600">
+              {n} <span className="font-normal text-neutral-400">· typed</span>
+              <button type="button" aria-label={`Remove ${n}`} className="p-0.5 rounded-full hover:bg-danger-50 hover:text-danger-600" onClick={() => onOthers(others.filter((o) => o !== n))}>
                 <X className="w-3 h-3" />
               </button>
             </span>
@@ -61,14 +61,14 @@ export const ClassStudentsField: React.FC<Props> = ({ ids, onIds, others, onOthe
             }}
             placeholder="Trial student not registered yet (demo only)"
             maxLength={80}
-            className="flex-1 rounded-md bg-slate-50 border border-slate-200 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-600"
+            className="flex-1 rounded-md bg-neutral-50 border border-neutral-200 px-3 py-1.5 text-xs text-neutral-900 focus:outline-none focus:border-primary-600"
           />
-          <button type="button" onClick={addTyped} className="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50 text-[0.6875rem] font-bold text-slate-700 inline-flex items-center gap-1">
+          <button type="button" onClick={addTyped} className="px-2 py-1 rounded border border-neutral-200 hover:bg-neutral-50 text-xs font-semibold text-neutral-700 inline-flex items-center gap-1">
             <Plus className="w-3 h-3" /> Add
           </button>
         </div>
       )}
-      <p className="mt-1 text-[0.6875rem] text-slate-500">
+      <p className="mt-1 text-xs text-neutral-500">
         Pick each student from the Students list. {allowTyped ? 'A demo class may also name a trial student who is not registered yet.' : 'Names typed in older classes stay as they were typed.'}
       </p>
     </div>

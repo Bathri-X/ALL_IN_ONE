@@ -1,7 +1,7 @@
 import { useAuth } from '../app/AuthContext';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, RotateCcw, Save } from 'lucide-react';
+import { Activity, RotateCcw, Save, Trophy } from 'lucide-react';
 import { displayCoachName, displayStudentName } from '../../shared/names';
 import { Alert, Badge, Button, Card, CardHeader, Drawer, EmptyState, Field, FilterBar, Input, PageHeader, ProgressBar, SearchInput, Select, Skeleton, StatCard, Table, Textarea } from '../components/ui';
 import type { Column } from '../components/ui';
@@ -53,8 +53,8 @@ export const AttendancePage: React.FC = () => {
     { key: 'coach', header: 'Coach', hideOnMobile: true, sortValue: (r) => r.coach_name, render: (r) => (r.coach_name ? displayCoachName(r.coach_name) : <span className="text-fg-subtle">—</span>) },
     { key: 'quota', header: 'Quota', align: 'right', sortValue: (r) => r.quota ?? -1, render: (r) => (r.quota === null ? <span className="text-fg-muted text-xs">No quota set</span> : <span className="tabular-nums">{r.quota}{r.quota_source === 'manual' && <span className="text-fg-subtle" title="Set by hand"> ✎</span>}</span>) },
     { key: 'done', header: 'Completed', align: 'right', sortValue: (r) => r.completed, render: (r) => <span className="tabular-nums">{r.completed}</span> },
-    { key: 'tournaments', header: '🏆', align: 'right', hideOnMobile: true, sortValue: (r) => r.tournaments || 0,
-      render: (r) => (r.tournaments ? <span className="tabular-nums" title={`${r.tournaments} of the completed classes were tournaments`}>🏆 {r.tournaments}</span> : <span className="text-fg-subtle">0</span>) },
+    { key: 'tournaments', header: 'Tournaments', align: 'right', hideOnMobile: true, sortValue: (r) => r.tournaments || 0,
+      render: (r) => (r.tournaments ? <span className="tabular-nums" title={`${r.tournaments} of the completed classes were tournaments`}>{r.tournaments}</span> : <span className="text-fg-subtle">0</span>) },
     {
       key: 'remaining',
       header: 'Remaining',
@@ -178,7 +178,7 @@ export const StudentAttendancePanel: React.FC<{ studentId: string; month: string
     <li key={r.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
       <span className={r.status === 'reversed' ? 'line-through text-fg-muted' : 'text-fg'}>
         {new Date(`${r.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {r.session?.batch_label || 'Class'} · {r.coach?.full_name ? displayCoachName(r.coach.full_name) : '—'}
-        {r.session?.kind === 'tournament' && <span className="ml-1" title={r.session.tournament?.label || 'Tournament'}>🏆</span>}
+        {r.session?.kind === 'tournament' && <span className="ml-1" title={r.session.tournament?.label || 'Tournament'}><Trophy className="w-3.5 h-3.5 inline-block align-[-2px]" aria-hidden /></span>}
         <span className="block text-xs text-fg-muted">
           {r.source === 'direct' ? `Recorded directly by ${r.creator?.full_name || 'admin'}` : `Approved by ${r.creator?.full_name || 'admin'}`}
           {r.note ? ` · ${r.note}` : ''}

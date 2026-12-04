@@ -178,9 +178,9 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                       d === date ? 'border-primary bg-primary text-on-primary' : dow === 0 ? 'border-border bg-primary-50' : 'border-border bg-surface',
                       over === `day-${d}` && 'ring-2 ring-focus')}
                   >
-                    <div className="text-[0.625rem] opacity-80">{['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][dow]}</div>
+                    <div className="text-xs opacity-80">{['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][dow]}</div>
                     <div className="text-sm font-semibold leading-tight">{d.slice(8).replace(/^0/, '')}</div>
-                    <div className="text-[0.625rem] tabular-nums">{counts.get(d) || '·'}</div>
+                    <div className="text-xs tabular-nums">{counts.get(d) || '·'}</div>
                   </button>
                 );
               })}
@@ -241,12 +241,12 @@ export const DayPlanner: React.FC<{ date: string; onDate: (d: string) => void }>
                                 <li key={id} draggable onDragStart={(e) => (e.stopPropagation(), (dragging = { kind: 'student', cls: c, id, name: c.student_names[i] || id }))} onDragEnd={() => setOver(null)}
                                   className="inline-flex items-center gap-1 text-xs bg-surface-muted rounded-full pl-2 pr-1 py-0.5 cursor-grab">
                                   <StudentName code={id}>{displayStudentName(c.student_names[i] || id)}</StudentName>
-                                  <span className="font-mono text-[0.625rem] text-fg-muted">{id}</span>
+                                  <span className="font-mono text-xs text-fg-muted">{id}</span>
                                   <StudentC c={c} id={id} />
                                   {(() => {
                                     const st = dayStatus.get(`${c.class_id}|${String(id).toUpperCase()}`);
                                     const look = st && DAY_STATUS[st.status];
-                                    return look ? <span className={cx('text-[0.625rem]', look.cls)} title={st!.label}>{look.text}</span> : null;
+                                    return look ? <span className={cx('text-xs', look.cls)} title={st!.label}>{look.text}</span> : null;
                                   })()}
                                   <button className="p-0.5 rounded-full hover:bg-danger-100 text-fg-muted hover:text-danger-700 cursor-pointer" aria-label={`Remove ${c.student_names[i] || id}`}
                                     onClick={() => setPending({

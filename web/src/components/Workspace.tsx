@@ -202,10 +202,10 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-3">
           <div
             id="app-status-notification"
-            className="rounded-lg bg-white border border-slate-200 px-4 py-2.5 text-xs text-blue-700 shadow-2xs flex items-center justify-between animate-in fade-in"
+            className="rounded-lg bg-surface border border-neutral-200 px-4 py-2.5 text-xs text-primary-700 flex items-center justify-between"
           >
             <span>{statusMessage}</span>
-            <button onClick={() => setStatusMessage('')} className="text-slate-400 hover:text-slate-700 text-xs font-semibold cursor-pointer">
+            <button onClick={() => setStatusMessage('')} className="text-neutral-400 hover:text-neutral-700 text-xs font-semibold cursor-pointer">
               Dismiss
             </button>
           </div>
@@ -217,10 +217,10 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
         <div className="lg:col-span-7 space-y-4">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h2 className="text-xs font-semibold text-neutral-500">
                 Batches Scheduled ({todayBatches.length})
               </h2>
-              <span className="text-[0.6875rem] font-semibold text-slate-400">
+              <span className="text-xs font-semibold text-neutral-400">
                 {todayBatches.filter((b) => b.class_type === 'general').length} General •{' '}
                 {todayBatches.filter((b) => b.class_type === 'demo').length} Demo
               </span>
@@ -231,7 +231,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
                 setEditingBatch(null);
                 setIsBatchModalOpen(true);
               }}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 active:scale-98 text-white shadow-2xs transition-colors cursor-pointer flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-600 hover:bg-primary-700 active:scale-98 text-on-primary transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>+ ADD BATCH</span>
@@ -239,15 +239,15 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
           </div>
 
           {isLoading ? (
-            <div className="p-10 text-center rounded-lg bg-white border border-slate-200 shadow-2xs flex flex-col items-center justify-center gap-2">
-              <RefreshCw className="w-5 h-5 text-blue-600 animate-spin" />
-              <p className="text-xs text-slate-500 font-medium">Loading daily batches...</p>
+            <div className="p-10 text-center rounded-lg bg-surface border border-neutral-200 flex flex-col items-center justify-center gap-2">
+              <RefreshCw className="w-5 h-5 text-primary-600 animate-spin" />
+              <p className="text-xs text-neutral-500 font-medium">Loading daily batches...</p>
             </div>
           ) : todayBatches.length === 0 ? (
-            <div id="empty-day-state" className="p-10 text-center rounded-lg bg-white border border-dashed border-slate-200 shadow-2xs space-y-3">
-              <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-2xl">♟️</div>
-              <h4 className="text-sm font-bold text-slate-800">No batches scheduled for this day</h4>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            <div id="empty-day-state" className="p-10 text-center rounded-lg bg-surface border border-dashed border-neutral-200 space-y-3">
+              <div className="w-10 h-10 rounded-full bg-neutral-100 text-fg-muted flex items-center justify-center mx-auto"><CalendarX className="w-5 h-5" aria-hidden /></div>
+              <h4 className="text-sm font-semibold text-neutral-800">No batches scheduled for this day</h4>
+              <p className="text-xs text-neutral-500 max-w-sm mx-auto">
                 Keep your chess teaching organized. Click below to schedule your first General or Demo batch.
               </p>
               <div className="pt-2">
@@ -256,7 +256,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
                     setEditingBatch(null);
                     setIsBatchModalOpen(true);
                   }}
-                  className="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-2xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-primary-600 hover:bg-primary-700 text-on-primary transition-colors cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Create First Batch</span>
@@ -292,9 +292,9 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
                   setEditingBatch(null);
                   setIsBatchModalOpen(true);
                 }}
-                className="w-full py-3 px-4 rounded-lg font-bold text-xs bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 shadow-2xs flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-98"
+                className="w-full py-3 px-4 rounded-lg font-semibold text-xs bg-surface border border-neutral-200 hover:bg-neutral-50 hover:border-neutral-300 text-neutral-700 flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-98"
               >
-                <Plus className="w-4 h-4 text-blue-600" />
+                <Plus className="w-4 h-4 text-primary-600" />
                 <span>+ ADD ANOTHER BATCH</span>
               </button>
             </div>
@@ -315,23 +315,23 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
 
           <SyllabusPanel coachId={userId} onChanged={setSyllabuses} />
 
-          <div className="bg-white border border-slate-200 p-5 rounded-lg shadow-2xs space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Workspace Information</div>
-            <p className="text-xs text-slate-600 leading-relaxed">
+          <div className="bg-surface border border-neutral-200 p-5 rounded-lg space-y-3">
+            <div className="text-xs font-semibold text-neutral-400">Workspace Information</div>
+            <p className="text-xs text-neutral-600 leading-relaxed">
               Every class change is saved instantly and reflected in your WhatsApp report. Demo classes (30 mins) count as
               0.5 toward Grand Classes and are automatically omitted from daily reports.
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setIsSearchModalOpen(true)}
-                className="px-3 py-1.5 rounded text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded text-xs font-semibold bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-neutral-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
               >
-                <Search className="w-3.5 h-3.5 text-blue-600" />
+                <Search className="w-3.5 h-3.5 text-primary-600" />
                 <span>Search All History</span>
               </button>
               <button
                 onClick={onOpenStatus}
-                className="px-3 py-1.5 rounded text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded text-xs font-semibold bg-neutral-100 hover:bg-neutral-200 text-neutral-700 border border-neutral-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
               >
                 <span>Database Status</span>
               </button>
@@ -339,7 +339,7 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
                 <button
                   id="workspace-delete-month-btn"
                   onClick={() => setIsMonthDeleteOpen(true)}
-                  className="px-3 py-1.5 rounded text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded text-xs font-semibold bg-danger-50 hover:bg-danger-100 text-danger-700 border border-danger-200 transition-colors cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <CalendarX className="w-3.5 h-3.5" />
                   <span>Delete Entire Month</span>
@@ -349,18 +349,6 @@ export const Workspace: React.FC<WorkspaceProps> = ({ profile, coachProfile = nu
           </div>
         </div>
       </div>
-
-      <footer className="bg-slate-900 text-slate-400 py-3 px-6 border-t border-slate-800 text-[0.625rem] font-medium tracking-wide mt-auto">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="font-bold text-slate-300 uppercase">SYNC STATUS: ONLINE (SUPABASE POSTGRESQL)</span>
-            <span className="text-slate-600">•</span>
-            <span>PRIVATE WORKSPACE · PROTECTED BY RLS</span>
-          </div>
-          <div>VERSION 2.0.0 • PIN PROTECTED ACTIONS</div>
-        </div>
-      </footer>
 
       <OfflineIndicator />
 

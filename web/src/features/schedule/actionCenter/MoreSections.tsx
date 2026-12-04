@@ -394,7 +394,7 @@ const IssueRows: React.FC<{ issues: any[]; q: string; setQ: (v: string) => void;
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       {visible.length === 0 ? <EmptyState compact title={issues.length ? 'No issue matches' : 'No issues this month'} message={issues.length ? undefined : 'Rule and data problems the engine finds appear here; they disappear by themselves once fixed.'} /> : groups.map((g) => g.list.length > 0 && (
         <section key={g.key} aria-label={g.title}>
-          <h5 className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5 flex items-center gap-1.5">{g.icon} {g.title} ({g.list.length})</h5>
+          <h5 className="text-xs font-semibold text-fg-muted mb-1.5 flex items-center gap-1.5">{g.icon} {g.title} ({g.list.length})</h5>
           <ul className="space-y-1.5">
             {g.list.slice(0, 200).map((i) => (
               <li key={i.id} className="rounded-md border border-border px-3 py-2 text-sm flex flex-wrap items-start justify-between gap-2">

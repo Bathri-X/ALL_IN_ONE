@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, User } from 'lucide-react';
+import { ArrowLeft, Download, User, Trophy, Lock } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, ProgressBar, Skeleton, Tabs } from '../components/ui';
 import { apiFetch } from '../lib/api';
 import { displayStudentName } from '../../shared/names';
@@ -124,9 +124,9 @@ export const StudentProfilePage: React.FC = () => {
           { id: 'breaks', label: 'Breaks & level' },
           { id: 'attendance', label: 'Attendance & quota' },
           { id: 'progress', label: 'Classes & curriculum' },
-          { id: 'achievements', label: 'Achievements 🔒' },
-          { id: 'fees', label: 'Fees 🔒', hidden: settings?.fees_module_enabled === false },
-          { id: 'contact', label: 'Contact 🔒' },
+          { id: 'achievements', label: <>Achievements <Lock className="w-3.5 h-3.5 text-fg-subtle" aria-label="locked" /></> },
+          { id: 'fees', label: <>Fees <Lock className="w-3.5 h-3.5 text-fg-subtle" aria-label="locked" /></>, hidden: settings?.fees_module_enabled === false },
+          { id: 'contact', label: <>Contact <Lock className="w-3.5 h-3.5 text-fg-subtle" aria-label="locked" /></> },
         ]}
       />
       {t === 'overview' && <div className="space-y-4"><Overview p={p} /><FideHistoryCard studentId={id} current={p} /></div>}
@@ -202,7 +202,7 @@ const ScheduleTab: React.FC<{ id: string }> = ({ id }) => {
             return (
               <li key={s.id} className="py-2 flex flex-wrap justify-between gap-2">
                 <span>{new Date(`${s.class_date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · {clock(s.start_time)}
-                  {s.kind === 'tournament' && <span className="ml-1" title={s.tournament?.label || 'Tournament'}>🏆</span>}
+                  {s.kind === 'tournament' && <span className="ml-1" title={s.tournament?.label || 'Tournament'}><Trophy className="w-3.5 h-3.5 inline-block align-[-2px]" aria-hidden /></span>}
                   {me?.compensation && <Badge tone="success" className="ml-1" title={`Compensation for ${me.compensation.missed_label || 'a missed class'}`}>C</Badge>}
                 </span>
                 <span className="flex items-center gap-2"><span className="text-fg-muted">{s.coach_name} · {s.batch_label || s.level_name}</span><StatusBadge s={statusOf.get(s.session_key)} /></span>

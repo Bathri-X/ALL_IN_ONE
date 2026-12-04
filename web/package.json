@@ -18,6 +18,7 @@
     "test:security": "tsx scripts/test-security.ts",
     "test:security:pin": "tsx scripts/test-security.ts --ask-pin",
     "test:unit": "tsx --test server/**/*.test.ts",
+    "check:contrast": "tsx scripts/check-contrast.ts",
     "migrate:legacy": "tsx ../scripts/migrate-legacy/import.ts",
     "db:test-server": "tsx scripts/db/serve.ts",
     "test:db": "tsx --test --test-concurrency=3 scripts/db/*.test.ts",
@@ -29,6 +30,8 @@
     "test:offline": "tsx scripts/security-offline.ts && tsx --test server/lib/*.test.ts && tsx --test --test-concurrency=3 scripts/db/*.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
     "@supabase/supabase-js": "^2.115.0",
     "cross-env": "7.0.3",

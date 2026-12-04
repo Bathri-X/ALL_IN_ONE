@@ -5,6 +5,7 @@
  *  - Filters, search, dates and tabs live in the URL (useUrlState), scroll per history entry (useScrollMemory),
  *    so going back restores them.
  */
+import { useAcademyName } from './branding';
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 
@@ -14,14 +15,18 @@ interface RouteInfo {
   parent: string | null;
 }
 
-const SCHEDULE_TABS: Record<string, string> = {
-  day: 'Day Planner', week: 'Week', months: 'Month plans', attention: 'Action Center', workload: 'Coach workload',
-  full: 'Full schedule', students: 'Student schedule', coaches: 'Coach schedule', tournaments: 'Tournaments', holidays: 'Holidays',
-};
-const SETTINGS_TABS: Record<string, string> = {
-  academy: 'Academy', 'academy-config': 'Academy Configuration', holidays: 'Holidays', validation: 'Validation', security: 'Page locks & PINs',
-  deletion: 'Deletion & archive', import: 'Master data import', engine: 'Engine rules',
-};
+/** The Schedule and Settings tabs, in page order: one list for the tab bars and the browser tab titles. */
+export const SCHEDULE_TAB_LIST = [
+  ['day', 'Day Planner'], ['week', 'Week'], ['full', 'Full schedule'], ['students', 'Student schedule'], ['coaches', 'Coach schedule'],
+  ['months', 'Month plans'], ['attention', 'Action Center'], ['waiting', 'Waiting lists'], ['changes', 'Changes'], ['capacity', 'Capacity'],
+  ['workload', 'Coach workload'], ['tournaments', 'Tournaments'], ['holidays', 'Holidays'],
+] as const;
+export const SETTINGS_TAB_LIST = [
+  ['academy', 'Academy'], ['academy-config', 'Academy configuration'], ['users', 'Users'], ['holidays', 'Holidays'], ['validation', 'Validation'],
+  ['security', 'Page locks & PINs'], ['deletion', 'Deletion & archive'], ['import', 'Master data import'], ['engine', 'Engine rules'],
+] as const;
+const SCHEDULE_TABS: Record<string, string> = Object.fromEntries(SCHEDULE_TAB_LIST);
+const SETTINGS_TABS: Record<string, string> = Object.fromEntries(SETTINGS_TAB_LIST);
 
 /** Most specific first. parent = where Back goes when there is no history to go back to. */
 const ROUTES: RouteInfo[] = [
@@ -49,7 +54,7 @@ export function routeInfo(pathname: string): { title: string; parent: string | n
     const m = pathname.match(r.pattern);
     if (m) return { title: typeof r.title === 'function' ? r.title(m) : r.title, parent: r.parent };
   }
-  return { title: 'Clevermate', parent: '/today' };
+  return { title: 'Page', parent: '/today' };
 }
 
 /** React Router keeps the history index in history.state.idx; > 0 means there is an earlier entry of this app. */
@@ -72,9 +77,10 @@ export function useBackNavigation() {
 /** document.title follows the page (browser tab shows the page name). */
 export function usePageTitle() {
   const { pathname } = useLocation();
+  const academy = useAcademyName();
   useEffect(() => {
-    document.title = `${routeInfo(pathname).title} · Clevermate`;
-  }, [pathname]);
+    document.title = `${routeInfo(pathname).title} · ${academy}`;
+  }, [pathname, academy]);
 }
 
 /**

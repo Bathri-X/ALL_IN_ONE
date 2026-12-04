@@ -98,17 +98,17 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
   const remove = (i: number) => onChange(value.filter((_, idx) => idx !== i));
 
   const tab = (active: boolean) =>
-    `flex-1 py-2 px-2 rounded text-[0.6875rem] sm:text-xs font-bold transition-all inline-flex items-center justify-center gap-1.5 ${
-      active ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+    `flex-1 py-2 px-2 rounded text-xs font-semibold transition-colors inline-flex items-center justify-center gap-1.5 ${
+      active ? 'bg-surface text-primary-700 ' : 'text-neutral-600 hover:text-neutral-900'
     }`;
 
   return (
     <div id="topic-picker" className={disabled ? 'opacity-60 pointer-events-none' : ''}>
-      <label className="block text-xs font-semibold text-slate-600 mb-1">
-        Syllabus Covered <span className="text-red-500">*</span>
+      <label className="block text-xs font-semibold text-neutral-600 mb-1">
+        Syllabus Covered <span className="text-danger-500">*</span>
       </label>
 
-      <div className="flex gap-1 p-1 rounded-md bg-slate-100 border border-slate-200">
+      <div className="flex gap-1 p-1 rounded-md bg-neutral-100 border border-neutral-200">
         <button type="button" id="topic-mode-search" onClick={() => setMode('search')} className={tab(mode === 'search')}>
           <Search className="w-3.5 h-3.5" /> Search Curriculum
         </button>
@@ -118,21 +118,21 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
       </div>
 
       {mode === 'search' ? (
-        <div className="mt-2 rounded-md border border-slate-200 bg-white">
+        <div className="mt-2 rounded-md border border-neutral-200 bg-surface">
           {curriculumError ? (
-            <div className="p-3 text-xs text-red-700 flex items-center justify-between gap-2">
+            <div className="p-3 text-xs text-danger-700 flex items-center justify-between gap-2">
               <span>{curriculumError}</span>
-              <button type="button" onClick={onRetry} className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold inline-flex items-center gap-1">
+              <button type="button" onClick={onRetry} className="px-2 py-1 rounded bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-semibold inline-flex items-center gap-1">
                 <RefreshCw className="w-3 h-3" /> Retry
               </button>
             </div>
           ) : !curriculum ? (
-            <div className="p-3 text-xs text-slate-500">Loading the curriculum…</div>
+            <div className="p-3 text-xs text-neutral-500">Loading the curriculum…</div>
           ) : (
             <>
-              <div className="p-2 border-b border-slate-100">
+              <div className="p-2 border-b border-neutral-100">
                 <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="topic-search"
                     type="search"
@@ -141,7 +141,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                     onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                     placeholder="Search topics, e.g. fork, castling, rook…"
                     autoComplete="off"
-                    className="w-full rounded-md bg-slate-50 border border-slate-200 pl-8 pr-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white"
+                    className="w-full rounded-md bg-neutral-50 border border-neutral-200 pl-8 pr-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface"
                   />
                 </div>
                 <div className="mt-2 flex gap-1 overflow-x-auto pb-0.5" role="tablist" aria-label="Levels">
@@ -155,10 +155,10 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                         setLevel(level === l.level_number ? null : l.level_number);
                         setQuery('');
                       }}
-                      className={`shrink-0 px-2 py-1 rounded-full border text-[0.6875rem] font-bold ${
+                      className={`shrink-0 px-2 py-1 rounded-full border text-xs font-semibold ${
                         !query && level === l.level_number
-                          ? 'bg-blue-600 border-blue-600 text-white'
-                          : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400'
+                          ? 'bg-primary-600 border-primary-600 text-on-primary'
+                          : 'bg-surface border-neutral-200 text-neutral-600 hover:border-primary-400'
                       }`}
                     >
                       L{l.level_number}
@@ -166,15 +166,15 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                   ))}
                 </div>
               </div>
-              <ul id="topic-results" className="max-h-52 overflow-y-auto divide-y divide-slate-50">
+              <ul id="topic-results" className="max-h-52 overflow-y-auto divide-y divide-neutral-50">
                 {!query && level === null ? (
-                  <li className="px-3 py-3 text-xs text-slate-500">Type to search all levels, or pick a level above.</li>
+                  <li className="px-3 py-3 text-xs text-neutral-500">Type to search all levels, or pick a level above.</li>
                 ) : results.length === 0 ? (
-                  <li className="px-3 py-3 text-xs text-slate-500">No matching topics. Use “Others” to enter it manually.</li>
+                  <li className="px-3 py-3 text-xs text-neutral-500">No matching topics. Use “Others” to enter it manually.</li>
                 ) : (
                   <>
                     {!query && level !== null && (
-                      <li className="px-3 py-1.5 text-[0.625rem] font-bold uppercase tracking-wider text-slate-500 bg-slate-50">
+                      <li className="px-3 py-1.5 text-xs font-semibold text-neutral-500 bg-neutral-50">
                         Level {level} – {curriculum.levels.find((l) => l.level_number === level)?.name}
                       </li>
                     )}
@@ -186,14 +186,14 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                             type="button"
                             data-topic-option={r.name}
                             onClick={() => toggle(r)}
-                            className={`w-full text-left px-3 py-2 flex items-center gap-2 text-sm ${on ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
+                            className={`w-full text-left px-3 py-2 flex items-center gap-2 text-sm ${on ? 'bg-primary-50' : 'hover:bg-neutral-50'}`}
                           >
-                            <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-300 bg-white'}`}>
+                            <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? 'bg-primary-600 border-primary-600 text-on-primary' : 'border-neutral-300 bg-surface'}`}>
                               {on && <Check className="w-3 h-3" />}
                             </span>
                             <span className="flex-1 min-w-0">
-                              <span className="block truncate text-slate-900">{r.name}</span>
-                              {query && <span className="block text-[0.6875rem] text-slate-500 truncate">Level {r.level_number} – {r.level_name}</span>}
+                              <span className="block truncate text-neutral-900">{r.name}</span>
+                              {query && <span className="block text-xs text-neutral-500 truncate">Level {r.level_number} – {r.level_name}</span>}
                             </span>
                           </button>
                         </li>
@@ -206,7 +206,7 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
           )}
         </div>
       ) : (
-        <div className="mt-2 rounded-md border border-slate-200 bg-white p-2">
+        <div className="mt-2 rounded-md border border-neutral-200 bg-surface p-2">
           {hasOther && curriculum && (
             <div className="mb-2 flex gap-1 overflow-x-auto pb-0.5" role="radiogroup" aria-label="Level of this Other">
               {curriculum.levels.map((l) => (
@@ -218,8 +218,8 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                   data-other-level={l.level_number}
                   title={`Other – Level ${l.level_number} – ${l.name}`}
                   onClick={() => setOtherLevel(l.level_number)}
-                  className={`shrink-0 px-2 py-1 rounded-full border text-[0.6875rem] font-bold ${
-                    otherLevelNow === l.level_number ? 'bg-amber-600 border-amber-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-amber-400'
+                  className={`shrink-0 px-2 py-1 rounded-full border text-xs font-semibold ${
+                    otherLevelNow === l.level_number ? 'bg-warning-600 border-warning-600 text-on-warning' : 'bg-surface border-neutral-200 text-neutral-600 hover:border-warning-400'
                   }`}
                 >
                   L{l.level_number}
@@ -241,14 +241,14 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
                 }
               }}
               placeholder="What was taught, e.g. Zugzwang"
-              className="flex-1 min-w-0 rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white"
+              className="flex-1 min-w-0 rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface"
             />
-            <button type="button" id="topic-manual-add" onClick={addManual} className="px-3 py-2 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold inline-flex items-center gap-1">
+            <button type="button" id="topic-manual-add" onClick={addManual} className="px-3 py-2 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-xs font-medium inline-flex items-center gap-1">
               <Plus className="w-3.5 h-3.5" /> Add
             </button>
           </div>
-          {manualError && <p className="mt-1 text-[0.6875rem] text-red-600">{manualError}</p>}
-          <p className="mt-1 text-[0.6875rem] text-slate-500">
+          {manualError && <p className="mt-1 text-xs text-danger-600">{manualError}</p>}
+          <p className="mt-1 text-xs text-neutral-500">
             {hasOther
               ? `Saved as "Other" of Level ${otherLevelNow ?? ''} with your description. It shows in the student's profile and never counts in the syllabus percentage.`
               : 'Saved with this class only. It does not change the official curriculum.'}
@@ -257,9 +257,9 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
       )}
 
       <div className="mt-2">
-        <div className="text-[0.6875rem] font-semibold text-slate-500 mb-1">Selected ({value.length})</div>
+        <div className="text-xs font-semibold text-neutral-500 mb-1">Selected ({value.length})</div>
         {value.length === 0 ? (
-          <p className="text-[0.6875rem] text-slate-400">No topics selected yet.</p>
+          <p className="text-xs text-neutral-400">No topics selected yet.</p>
         ) : (
           <ul id="topic-selected" className="flex flex-wrap gap-1.5">
             {value.map((t, i) => {
@@ -268,23 +268,23 @@ export const TopicPicker: React.FC<Props> = ({ curriculum, curriculumError, onRe
               <li
                 key={t.kind === 'curriculum' ? `c-${t.topic_id}-${i}` : `m-${t.name}`}
                 data-selected-topic={t.name}
-                className={`inline-flex items-center gap-1 max-w-full pl-2 pr-1 py-0.5 rounded-full border text-[0.6875rem] font-semibold ${
-                  !other ? 'bg-blue-50 border-blue-200 text-blue-800' : 'bg-amber-50 border-amber-200 text-amber-900'
+                className={`inline-flex items-center gap-1 max-w-full pl-2 pr-1 py-0.5 rounded-full border text-xs font-semibold ${
+                  !other ? 'bg-primary-50 border-primary-200 text-primary-800' : 'bg-warning-50 border-warning-200 text-warning-900'
                 }`}
               >
-                <span className="shrink-0 text-[0.625rem] font-bold opacity-70">{t.kind === 'curriculum' ? `L${t.level_number}` : 'Other'}</span>
+                <span className="shrink-0 text-xs font-semibold opacity-70">{t.kind === 'curriculum' ? `L${t.level_number}` : 'Other'}</span>
                 <span className="truncate">{t.kind === 'curriculum' && other ? topicLabel(t) : t.name}</span>
                 {t.kind === 'curriculum' && !other && (
-                  <label className="shrink-0 inline-flex items-center gap-1 pl-1 border-l border-blue-200 cursor-pointer" title="Untick when the topic continues next class">
+                  <label className="shrink-0 inline-flex items-center gap-1 pl-1 border-l border-primary-200 cursor-pointer" title="Untick when the topic continues next class">
                     <input type="checkbox" data-topic-finished={t.name} checked={t.finished !== false} onChange={(e) => setFinished(i, e.target.checked)} className="w-3 h-3" />
-                    <span className="text-[0.625rem] font-bold">{t.finished === false ? 'continuing' : 'Finished'}</span>
+                    <span className="text-xs font-semibold">{t.finished === false ? 'continuing' : 'Finished'}</span>
                   </label>
                 )}
                 <button
                   type="button"
                   data-remove-topic={t.name}
                   onClick={() => remove(i)}
-                  className="p-0.5 rounded-full hover:bg-black/10"
+                  className="p-0.5 rounded-full hover:bg-overlay"
                   aria-label={`Remove ${t.name}`}
                 >
                   <X className="w-3 h-3" />

@@ -278,21 +278,20 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   return (
     <div
       id="batch-modal-backdrop"
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-overlay p-4 overflow-y-auto"
     >
       <div
         id="batch-modal-container"
-        className="w-full max-w-lg rounded-lg bg-white border border-slate-200 p-5 sm:p-6 shadow-2xl transition-colors text-slate-900 my-4"
+        className="w-full max-w-lg rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg transition-colors text-neutral-900 my-4"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2.5">
-            <span className="text-2xl">♟️</span>
             <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+              <h3 className="text-base sm:text-lg font-semibold text-neutral-900">
                 {editingBatch ? 'Edit Batch' : 'Add New Batch'}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-neutral-500">
                 Date: {allowDateChange ? classDate : editingBatch ? editingBatch.work_date : workDate}
                 {coachName ? ` · Coach: ${coachName}` : ''}
               </p>
@@ -300,14 +299,14 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {validationError && (
-          <div className="mt-3 p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-600">
+          <div className="mt-3 p-3 rounded-md bg-danger-50 border border-danger-200 text-xs text-danger-600">
             {validationError}
           </div>
         )}
@@ -317,8 +316,8 @@ export const BatchModal: React.FC<BatchModalProps> = ({
             <div className="grid grid-cols-2 gap-3">
               {instructor && (
                 <div className={allowDateChange ? '' : 'col-span-2'}>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Coach / Instructor <span className="text-red-500">*</span>
+                  <label className="block text-xs font-semibold text-neutral-600 mb-1">
+                    Coach / Instructor <span className="text-danger-500">*</span>
                   </label>
                   <PersonPicker id="batch-instructor" kind="coach" value={instructor.value || null} placeholder="Choose a coach"
                     exclude={[]} onChange={(id) => instructor.onChange(id || '')} />
@@ -326,14 +325,14 @@ export const BatchModal: React.FC<BatchModalProps> = ({
               )}
               {allowDateChange && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Date <span className="text-red-500">*</span></label>
+                  <label className="block text-xs font-semibold text-neutral-600 mb-1">Date <span className="text-danger-500">*</span></label>
                   <input
                     id="batch-date"
                     type="date"
                     required
                     value={classDate}
                     onChange={(e) => setClassDate(e.target.value)}
-                    className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600 font-mono"
+                    className="w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-800 focus:outline-none focus:border-primary-600 font-mono"
                   />
                 </div>
               )}
@@ -342,38 +341,38 @@ export const BatchModal: React.FC<BatchModalProps> = ({
 
           {/* Batch Type Switcher [ GENERAL ] / [ DEMO ] */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label className="block text-xs font-semibold text-neutral-600 mb-1.5">
               Batch Type
             </label>
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-md bg-slate-100 border border-slate-200">
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-md bg-neutral-100 border border-neutral-200">
               <button
                 type="button"
                 id="modal-type-general"
                 onClick={() => handleTypeChange('general')}
-                className={`py-2 px-3 rounded text-xs font-bold transition-all cursor-pointer ${
+                className={`py-2 px-3 rounded text-xs font-semibold transition-colors cursor-pointer ${
                   !isDemo
-                    ? 'bg-white text-blue-600 shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-surface text-primary-600 '
+                    : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                GENERAL (1 Hour)
+                General (1 hour)
               </button>
               <button
                 type="button"
                 id="modal-type-demo"
                 onClick={() => handleTypeChange('demo')}
-                className={`py-2 px-3 rounded text-xs font-bold transition-all cursor-pointer ${
+                className={`py-2 px-3 rounded text-xs font-semibold transition-colors cursor-pointer ${
                   isDemo
-                    ? 'bg-purple-600 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-purple-700'
+                    ? 'bg-primary-600 text-on-primary '
+                    : 'text-neutral-600 hover:text-primary-700'
                 }`}
               >
-                DEMO (30 Mins)
+                Demo (30 min)
               </button>
             </div>
             {isDemo && (
-              <p className="mt-1 text-[0.6875rem] text-purple-600">
-                ⭐ Demo batches are excluded from the WhatsApp daily report and count as 0.5 toward Grand classes.
+              <p className="mt-1 text-xs text-primary-600">
+                Demo batches are left out of the WhatsApp daily report and count as half a class in the grand total.
               </p>
             )}
           </div>
@@ -381,7 +380,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           {/* Time From – To */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block text-xs font-semibold text-neutral-600 mb-1">
                 Start Time
               </label>
               <div className="relative">
@@ -391,16 +390,16 @@ export const BatchModal: React.FC<BatchModalProps> = ({
                   required
                   value={startTime24}
                   onChange={(e) => handleStartTimeChange(e.target.value)}
-                  className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white font-mono"
+                  className="w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-800 focus:outline-none focus:border-primary-600 focus:bg-surface font-mono"
                 />
               </div>
-              <span className="text-[0.6875rem] text-slate-500 mt-0.5 block">
+              <span className="text-xs text-neutral-500 mt-0.5 block">
                 {to12Hour(startTime24)}
               </span>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block text-xs font-semibold text-neutral-600 mb-1">
                 End Time
               </label>
               <div className="relative">
@@ -410,10 +409,10 @@ export const BatchModal: React.FC<BatchModalProps> = ({
                   required
                   value={endTime24}
                   onChange={(e) => setEndTime24(e.target.value)}
-                  className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white font-mono"
+                  className="w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-800 focus:outline-none focus:border-primary-600 focus:bg-surface font-mono"
                 />
               </div>
-              <span className="text-[0.6875rem] text-slate-500 mt-0.5 block">
+              <span className="text-xs text-neutral-500 mt-0.5 block">
                 {to12Hour(endTime24)}
               </span>
             </div>
@@ -454,7 +453,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           {/* Homework (Not required/hidden for Demo as requested in prompt) */}
           {!isDemo && (
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block text-xs font-semibold text-neutral-600 mb-1">
                 Homework
               </label>
               <textarea
@@ -463,7 +462,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
                 placeholder="e.g. Zugzwang (5) – All Sections"
                 value={homework}
                 onChange={(e) => setHomework(e.target.value)}
-                className="w-full rounded-md bg-slate-50 border border-slate-200 px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white placeholder:text-slate-400 resize-none"
+                className="w-full rounded-md bg-neutral-50 border border-neutral-200 px-3.5 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface placeholder:text-neutral-400 resize-none"
               />
             </div>
           )}
@@ -471,12 +470,12 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           {/* Optional syllabus link + class status (multi-coach additions) */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Syllabus document (optional)</label>
+              <label className="block text-xs font-semibold text-neutral-600 mb-1">Syllabus document (optional)</label>
               <select
                 id="batch-syllabus"
                 value={syllabusId}
                 onChange={(e) => setSyllabusId(e.target.value)}
-                className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600"
+                className="w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-800 focus:outline-none focus:border-primary-600"
               >
                 <option value="">— None —</option>
                 {syllabuses.map((s) => (
@@ -487,12 +486,12 @@ export const BatchModal: React.FC<BatchModalProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+              <label className="block text-xs font-semibold text-neutral-600 mb-1">Status</label>
               <select
                 id="batch-status"
                 value={classStatus}
                 onChange={(e) => setClassStatus(e.target.value as ClassStatus)}
-                className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-blue-600"
+                className="w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-800 focus:outline-none focus:border-primary-600"
               >
                 <option value="scheduled">Scheduled</option>
                 <option value="completed">Completed</option>
@@ -502,7 +501,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           </div>
 
           {validationError && (
-            <div ref={bottomErrorRef} role="alert" className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-600">
+            <div ref={bottomErrorRef} role="alert" className="p-3 rounded-md bg-danger-50 border border-danger-200 text-xs text-danger-600">
               {validationError}
             </div>
           )}
@@ -512,7 +511,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors"
+              className="px-4 py-2 rounded-md text-xs font-semibold text-neutral-600 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 transition-colors"
             >
               Cancel
             </button>
@@ -520,10 +519,10 @@ export const BatchModal: React.FC<BatchModalProps> = ({
               id="save-batch-submit-btn"
               type="submit"
               disabled={isSubmitting}
-              className={`px-5 py-2 rounded-md text-xs font-bold transition-all cursor-pointer ${
+              className={`px-5 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 isDemo
-                  ? 'bg-purple-600 hover:bg-purple-700 text-white shadow-2xs'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white shadow-2xs'
+                  ? 'bg-primary-600 hover:bg-primary-700 text-on-primary '
+                  : 'bg-primary-600 hover:bg-primary-700 text-on-primary '
               }`}
             >
               {isSubmitting ? 'Saving...' : editingBatch ? 'Update Batch' : 'Add Batch'}

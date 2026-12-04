@@ -2,6 +2,7 @@
  * Page locks for staff (docs/features/04 B): status, unlock (PIN → httpOnly per-page cookie), relock,
  * revoke on sign-out, forgot-PIN request. Super-Admin administration lives in routes/security.ts.
  */
+import { mailSubject } from '../core/branding';
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import {
@@ -121,7 +122,7 @@ export const lockRoutes: RouteDef[] = [
         // A mail failure must not change the answer (200 vs 500 would reveal whether recovery is set up); it is logged.
         await sendMail({
           to: r.email,
-          subject: `Clevermate: reset the ${LOCK_LABELS[page]} PIN`,
+          subject: await mailSubject(`reset the ${LOCK_LABELS[page]} PIN`),
           text:
             `Hello ${r.owner_name || ''},\n\n${ctx.actor.fullName} asked to reset the ${LOCK_LABELS[page]} page PIN.\n\n` +
             `Open this link while signed in to Clevermate as yourself (valid 30 minutes, single use):\n${link}\n\n` +

@@ -7,7 +7,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import { useNavigate } from 'react-router-dom';
-import { CalendarPlus, CalendarX2, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { CalendarPlus, CalendarX2, Plus, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Spinner, StrictConfirm, Table } from '../../components/ui';
 import type { Column } from '../../components/ui';
 import { PersonPicker } from '../../components/people/PersonPicker';
@@ -185,7 +185,7 @@ const PlanView: React.FC<{ preview: Preview; onApply: () => void; onDiscard: () 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{shortDate(c.date)} {clock12(c.time_slot)}</span>
                 <span className="text-fg-muted">{displayCoachName(c.coach)} · {c.batch_name || c.student_level}</span>
-                {c.is_tournament && <Badge tone="warning">🏆 Tournament</Badge>}
+                {c.is_tournament && <Badge tone="warning"><Trophy className="w-3 h-3" aria-hidden /> Tournament</Badge>}
                 <Badge>{c.students.length} student{c.students.length === 1 ? '' : 's'}</Badge>
               </div>
               <div className="text-xs text-fg-muted mt-0.5">

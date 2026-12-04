@@ -12,13 +12,14 @@ Principle: **order by how often the job is done, not by data type.** Daily work 
 | 4 | | **Messages** | WhatsApp coach schedule · Daily class report · copy/share | daily |
 | 5 | **People** | **Students** | Current · Past · row actions Convert · Change preference time · Break · Student left (features/06) · → Student Profile (360°) | daily |
 | 6 | | **Coaches** | List · availability · scheduler rules · accounts (create, reset, activate) | weekly |
-| 7 | **Teaching** | **Class Reports** | Weekly class reports, last-class search | weekly |
+| 7 | **Teaching** | **Class reports** | Weekly class reports, last-class search | weekly |
 | 8 | | **Curriculum** | Level view · Entire view | weekly |
-| 9 | | **Attendance & Quota** | Quota dashboard per student · history · month view | weekly |
+| 9 | | **Attendance & quota** | Quota dashboard per student · history · month view | weekly |
+| 9a | | **Month-end close** | The month's closing checklist (also linked from Today) | monthly |
 | 10 | **Records** 🔒 | **Fees** 🔒 | Fee table Jan–Dec · Dashboard & pie · History | monthly |
 | 11 | | **Achievements** 🔒 | Tournament & achievement records | after tournaments |
 | 12 | | **Contacts** 🔒 | Students · Coaches | occasional lookups |
-| 13 | **System** | **Audit Log** | General · Attendance · Fees · Security | rare |
+| 13 | **System** | **Audit log** | General · Attendance · Fees · Security | rare |
 | 14 | | **Settings** 🔒 | Academy · Academy Configuration · Users · Holidays · Validation toggles · Page locks & PINs (Super Admin only) · Deletion & archive · Master data import · Engine rules — the whole page behind the Settings PIN when that lock is ON | rare |
 
 Collapsed by default on small screens; the Records and System groups are collapsible. 🔒 = shows a lock icon when that page lock is ON.

@@ -16,8 +16,14 @@ import { GlobalSearch } from '../features/search/GlobalSearch';
 import { DisplayButton } from '../features/account/DisplayDialog';
 import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigation';
 import { apiFetch } from '../lib/api';
+import { PRODUCT_NAME, useAcademyName } from '../lib/branding';
+import { BoardMark } from '../components/BoardMark';
 
-const BRAND = 'Clevermate';
+/** Bottom-bar label: "My workspace" → "Workspace". */
+const shortLabel = (label: string) => {
+  const s = label.replace(/^My /, '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 /** The engine wake-up call is sent once per tab. */
 let engineWoken = false;
 
@@ -44,6 +50,7 @@ export const AppShell: React.FC = () => {
     });
   const location = useLocation();
   const counts = useNavCounts(isStaff);
+  const academy = useAcademyName();
   // Wake the scheduling engine as soon as a staff member signs in (a sleeping free server needs its first request to
   // start): by the time they open a schedule page it is awake. Once per tab; the answer is not used.
   useEffect(() => {
@@ -108,7 +115,7 @@ export const AppShell: React.FC = () => {
     <div className={cx('min-h-screen bg-bg text-fg', collapsed ? 'md:pl-16' : 'md:pl-[var(--cm-sidebar-width)]')}>
       {/* Desktop sidebar (full or icons only) */}
       <aside className={cx('hidden md:flex fixed inset-y-0 left-0 flex-col bg-nav border-r border-border', collapsed ? 'w-16' : 'w-[var(--cm-sidebar-width)]')}>
-        <Brand iconOnly={collapsed} />
+        <Brand name={academy} iconOnly={collapsed} />
         <div className="flex-1 overflow-y-auto">{sidebarNav(collapsed)}</div>
         <button
           type="button"
@@ -136,7 +143,7 @@ export const AppShell: React.FC = () => {
           <div className="absolute inset-0 bg-overlay" onClick={() => setMobileOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-nav border-r border-border flex flex-col">
             <div className="flex items-center justify-between pr-2">
-              <Brand />
+              <Brand name={academy} />
               <button className="p-2 rounded-md hover:bg-surface-muted cursor-pointer" onClick={() => setMobileOpen(false)} aria-label="Close menu">
                 <X className="w-5 h-5" />
               </button>
@@ -148,21 +155,24 @@ export const AppShell: React.FC = () => {
       )}
 
       {/* Top bar */}
-      <header className="sticky top-0 z-30 h-[var(--cm-topbar-height)] bg-surface/95 backdrop-blur border-b border-border flex items-center gap-2 px-3 sm:px-5">
+      <header className="sticky top-0 z-30 h-[var(--cm-topbar-height)] bg-surface border-b border-border flex items-center gap-2 px-3 sm:px-5">
         {isStaff && (
           <button className="md:hidden p-2 -ml-1 rounded-md hover:bg-surface-muted cursor-pointer" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <Menu className="w-5 h-5" />
           </button>
         )}
-        <span className="md:hidden font-bold text-fg">{BRAND}</span>
+        <span className="md:hidden flex items-center gap-2 min-w-0">
+          <BoardMark name={academy} />
+          <span className="font-semibold text-fg truncate">{academy}</span>
+        </span>
         <button
           onClick={() => setSearchOpen(true)}
           aria-label="Search students, coaches and pages (Ctrl K)"
-          className="ml-auto md:ml-0 flex items-center gap-2 h-9 px-3 rounded-md border border-border bg-surface-muted text-fg-muted text-sm hover:text-fg cursor-pointer md:w-80"
+          className="ml-auto md:ml-0 flex items-center gap-2 h-[var(--cm-control-h)] px-3 rounded-md border border-border bg-surface-muted text-fg-muted text-sm hover:text-fg transition-colors cursor-pointer md:w-80"
         >
           <Search className="w-4 h-4" />
-          <span className="hidden sm:inline">Search students, coaches, pages…</span>
-          <kbd className="hidden md:inline ml-auto text-[0.625rem] font-mono px-1.5 py-0.5 rounded border border-border">Ctrl K</kbd>
+          <span className="hidden sm:inline">Search</span>
+          <kbd className="hidden md:inline ml-auto text-xs font-mono px-1.5 rounded border border-border bg-surface text-fg-subtle">Ctrl K</kbd>
         </button>
         <div className="md:ml-auto flex items-center gap-1">
           <OfflineIndicator />
@@ -172,7 +182,7 @@ export const AppShell: React.FC = () => {
         </div>
       </header>
 
-      <main className={cx('px-4 sm:px-6 py-5 max-w-7xl mx-auto', !isStaff && 'pb-safe md:pb-5')}>
+      <main className={cx('px-4 sm:px-6 lg:px-8 py-6 max-w-[var(--cm-content-max)] mx-auto', !isStaff && 'pb-safe md:pb-6')}>
         <BackBar />
         <StudentPanelProvider>
           <Outlet />
@@ -187,11 +197,11 @@ export const AppShell: React.FC = () => {
               key={i.path}
               to={i.path}
               className={({ isActive }) =>
-                cx('flex flex-col items-center justify-center gap-0.5 h-[var(--cm-bottombar-height)] text-[0.6875rem] font-medium', isActive ? 'text-nav-active-fg' : 'text-nav-fg')
+                cx('flex flex-col items-center justify-center gap-1 h-[var(--cm-bottombar-height)] text-xs font-medium transition-colors', isActive ? 'text-primary-700' : 'text-nav-fg')
               }
             >
               <i.icon className="w-5 h-5" />
-              {i.label.replace('My ', '')}
+              {shortLabel(i.label)}
             </NavLink>
           ))}
         </nav>
@@ -205,12 +215,18 @@ export const AppShell: React.FC = () => {
   );
 };
 
-const Brand: React.FC<{ iconOnly?: boolean }> = ({ iconOnly }) => (
-  <div className={cx('h-[var(--cm-topbar-height)] flex items-center gap-2 border-b border-border', iconOnly ? 'justify-center px-2' : 'px-4')}>
-    <span className="w-7 h-7 rounded-md bg-primary text-on-primary flex items-center justify-center font-bold text-sm" aria-hidden>
-      C
-    </span>
-    {iconOnly ? <span className="sr-only">{BRAND}</span> : <span className="font-bold text-fg">{BRAND}</span>}
+/** The academy's mark and name (Settings → Academy); the product name sits under it, quietly. */
+const Brand: React.FC<{ name: string; iconOnly?: boolean }> = ({ name, iconOnly }) => (
+  <div className={cx('h-[var(--cm-topbar-height)] flex items-center gap-3 border-b border-border', iconOnly ? 'justify-center px-2' : 'px-4')} title={iconOnly ? name : undefined}>
+    <BoardMark name={name} />
+    {iconOnly ? (
+      <span className="sr-only">{name}</span>
+    ) : (
+      <span className="min-w-0 leading-tight">
+        <span className="block font-semibold text-fg truncate">{name}</span>
+        {name !== PRODUCT_NAME && <span className="block text-xs text-fg-subtle">{PRODUCT_NAME}</span>}
+      </span>
+    )}
   </div>
 );
 
@@ -236,14 +252,14 @@ const NavGroup: React.FC<{ title: string; collapsible: boolean; children: React.
     });
   };
   return (
-    <div className="mb-2">
+    <div className="mt-5 first:mt-0">
       {collapsible ? (
-        <button onClick={toggle} className="w-full flex items-center justify-between px-2 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle hover:text-fg-muted cursor-pointer" aria-expanded={open}>
+        <button onClick={toggle} className="w-full flex items-center justify-between px-2.5 pb-1 text-xs font-medium text-fg-subtle hover:text-fg-muted transition-colors cursor-pointer" aria-expanded={open}>
           {title}
           <ChevronDown className={cx('w-3.5 h-3.5 transition-transform', !open && '-rotate-90')} />
         </button>
       ) : (
-        <div className="px-2 py-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-fg-subtle">{title}</div>
+        <div className="px-2.5 pb-1 text-xs font-medium text-fg-subtle">{title}</div>
       )}
       {open && <div className="flex flex-col gap-0.5">{children}</div>}
     </div>
@@ -257,15 +273,18 @@ const SideLink: React.FC<{ item: NavItem; count?: number; locked?: boolean; icon
     aria-label={iconOnly ? `${item.label}${count ? `, ${count} waiting` : ''}${locked ? ', locked' : ''}` : undefined}
     className={({ isActive }) =>
       cx(
-        'relative flex items-center rounded-md font-medium transition-colors',
-        iconOnly ? 'justify-center h-9' : 'gap-2.5 px-2.5 py-2',
-        isActive ? 'bg-nav-active text-nav-active-fg' : 'text-nav-fg hover:bg-surface-muted'
+        'relative flex items-center rounded-md transition-colors h-[var(--cm-nav-row-h)]',
+        iconOnly ? 'justify-center' : 'gap-2.5 px-2.5',
+        // Selected: a raised square with a thin accent mark on its left edge
+        isActive
+          ? 'bg-nav-active text-nav-active-fg font-medium shadow-sm before:absolute before:left-0 before:top-2 before:bottom-2 before:w-0.5 before:rounded-full before:bg-nav-active-mark'
+          : 'text-nav-fg hover:bg-surface-muted'
       )
     }
   >
     <item.icon className="w-4 h-4 shrink-0" />
     {iconOnly ? (
-      count ? <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-danger-600 text-white text-[0.625rem] leading-[1rem] text-center animate-pulse">{count > 99 ? '99+' : count}</span> : null
+      count ? <span className="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 rounded-full bg-danger-600 text-on-solid text-xs leading-4 text-center tabular-nums">{count > 99 ? '99+' : count}</span> : null
     ) : (
       <>
         <span className="truncate">{item.label}</span>

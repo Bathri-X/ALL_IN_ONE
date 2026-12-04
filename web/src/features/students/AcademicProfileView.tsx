@@ -185,7 +185,7 @@ const SyllabusSection: React.FC<{ p: AcademicProfile; studentId: string; staff: 
                 {remaining.map((t) => (
                   <li key={t.topic_id} className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs text-fg">
                     {t.name}
-                    {t.status !== 'remaining' && <Badge tone={TOPIC[t.status].tone} className="!py-0 !px-1.5 text-[0.625rem]">{t.status === 'missed' && t.missed_on ? `missed ${dmy(t.missed_on)}` : TOPIC[t.status].label.toLowerCase()}</Badge>}
+                    {t.status !== 'remaining' && <Badge tone={TOPIC[t.status].tone} className="!py-0 !px-1.5 text-xs">{t.status === 'missed' && t.missed_on ? `missed ${dmy(t.missed_on)}` : TOPIC[t.status].label.toLowerCase()}</Badge>}
                   </li>
                 ))}
               </ul>

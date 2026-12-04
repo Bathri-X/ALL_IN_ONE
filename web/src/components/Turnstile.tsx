@@ -127,7 +127,7 @@ export const Turnstile: React.FC<{ onToken: (token: string) => void; resetSignal
     <div>
       <div ref={box} id="turnstile-widget" className="min-h-[65px] w-full" />
       {problem && (
-        <div className="mt-1 text-[0.6875rem] text-red-600 space-y-1">
+        <div className="mt-1 text-xs text-danger-600 space-y-1">
           <p>{PROBLEM_TEXT[problem]}</p>
           {problem !== 'unsupported' && (
             <button
@@ -136,7 +136,7 @@ export const Turnstile: React.FC<{ onToken: (token: string) => void; resetSignal
                 tokenCb.current('');
                 setAttempt((n) => n + 1);
               }}
-              className="underline font-semibold text-blue-700"
+              className="underline font-semibold text-primary-700"
             >
               Try again
             </button>

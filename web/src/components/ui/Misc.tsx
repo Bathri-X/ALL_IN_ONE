@@ -24,7 +24,7 @@ export const Toggle: React.FC<{
         checked ? 'bg-primary border-primary' : 'bg-neutral-300 border-neutral-300'
       )}
     >
-      <span className={cx('absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform', checked ? 'translate-x-4' : 'translate-x-0.5')} />
+      <span className={cx('absolute top-0.5 h-3.5 w-3.5 rounded-full bg-on-primary shadow-sm transition-transform', checked ? 'translate-x-4' : 'translate-x-0.5')} />
     </button>
     {(label || description) && (
       <span className="min-w-0">
@@ -58,7 +58,7 @@ export const PageHeader: React.FC<{ title: string; description?: React.ReactNode
 }) => (
   <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
     <div className="min-w-0">
-      <h1 className="text-xl font-bold text-fg flex items-center gap-2">
+      <h1 className="text-xl font-semibold text-fg flex items-center gap-2">
         {icon && <span className="text-fg-muted">{icon}</span>}
         {title}
       </h1>
@@ -71,7 +71,7 @@ export const PageHeader: React.FC<{ title: string; description?: React.ReactNode
 export const Skeleton: React.FC<{ className?: string; lines?: number }> = ({ className, lines = 1 }) => (
   <div className="space-y-2" aria-busy="true" aria-live="polite">
     {Array.from({ length: lines }).map((_, i) => (
-      <div key={i} className={cx('h-4 rounded bg-surface-muted animate-pulse', className)} />
+      <div key={i} className={cx('h-4 rounded bg-surface-muted', className)} />
     ))}
   </div>
 );
@@ -130,8 +130,56 @@ export const ProgressBar: React.FC<{ value: number; max: number; tone?: 'primary
   return (
     <div className="w-full" aria-label={label || `${value} of ${max}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
       <div className="h-2 rounded-full bg-surface-muted overflow-hidden">
-        <div className={cx('h-full rounded-full transition-all', bar)} style={{ width: `${pct}%` }} />
+        <div className={cx('h-full rounded-full transition-[width]', bar)} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
 };
+
+/**
+ * Page header with tabs underneath: title, one quiet line of meta, actions on the right (fix plan step 4).
+ * Replaces the dark header panels of the older screens; looks like PageHeader + Tabs.
+ */
+export const PageBand: React.FC<{
+  title: React.ReactNode;
+  meta?: React.ReactNode;
+  actions?: React.ReactNode;
+  tabs?: React.ReactNode;
+  /** Kept for callers; the page container sets the width. */
+  width?: 'wide' | 'narrow';
+  metaId?: string;
+}> = ({ title, meta, actions, tabs, metaId }) => (
+  <div className={cx('w-full', tabs ? 'mb-4 border-b border-border' : 'mb-2')}>
+    <div className={cx('flex flex-wrap items-start justify-between gap-3', tabs ? 'mb-3' : 'mb-2')}>
+      <div className="min-w-0">
+        <h1 className="text-xl font-semibold text-fg">{title}</h1>
+        {meta && (
+          <p id={metaId} className="text-sm text-fg-muted mt-1">
+            {meta}
+          </p>
+        )}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+    {tabs && (
+      <nav role="tablist" className="flex gap-1 overflow-x-auto -mb-px">
+        {tabs}
+      </nav>
+    )}
+  </div>
+);
+
+export const BandTab: React.FC<{ id?: string; active: boolean; onClick: () => void; children: React.ReactNode }> = ({ id, active, onClick, children }) => (
+  <button
+    id={id}
+    role="tab"
+    aria-selected={active}
+    onClick={onClick}
+    className={cx(
+      'px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 inline-flex items-center gap-1.5 transition-colors cursor-pointer',
+      active ? 'border-primary text-fg' : 'border-transparent text-fg-muted hover:text-fg'
+    )}
+  >
+    {children}
+  </button>
+);

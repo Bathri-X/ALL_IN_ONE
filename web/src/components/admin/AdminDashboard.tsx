@@ -35,20 +35,20 @@ interface AdminDashboardProps {
   description?: string;
 }
 
-const StatCard: React.FC<{ label: string; value: number | string; icon: React.ReactNode; tone?: string }> = ({ label, value, icon, tone = 'text-blue-600' }) => (
-  <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-2xs">
-    <div className={`flex items-center gap-2 text-[0.625rem] font-bold uppercase tracking-wider text-slate-500`}>
+const StatCard: React.FC<{ label: string; value: number | string; icon: React.ReactNode; tone?: string }> = ({ label, value, icon, tone = 'text-primary-600' }) => (
+  <div className="bg-surface border border-neutral-200 rounded-lg p-4">
+    <div className={`flex items-center gap-2 text-xs font-semibold text-neutral-500`}>
       <span className={tone}>{icon}</span>
       {label}
     </div>
-    <div className="mt-1 text-2xl font-extrabold text-slate-900">{value}</div>
+    <div className="mt-1 text-2xl font-semibold text-neutral-900">{value}</div>
   </div>
 );
 
 const StatusPill: React.FC<{ status: string }> = ({ status }) => (
   <span
-    className={`px-1.5 py-0.5 rounded border text-[0.625rem] font-bold uppercase ${
-      status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'
+    className={`px-1.5 py-0.5 rounded border text-xs font-semibold capitalize ${
+      status === 'active' ? 'bg-success-50 text-success-700 border-success-200' : 'bg-neutral-100 text-neutral-500 border-neutral-200'
     }`}
   >
     {status}
@@ -182,19 +182,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   const canManage = (p: UserProfile) => (p.role !== 'super_admin' || isSuper) && (!isOwnerAcct(p) || p.id === profile.id);
   const comboOfP = (p: UserProfile) => comboOf(p.role, coachById.get(p.id)?.coach_status === 'active');
   const comboLabel = (p: UserProfile) => (
-    <span title={COMBO_HINTS[comboOfP(p)]} className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-semibold text-slate-700">
+    <span title={COMBO_HINTS[comboOfP(p)]} className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-semibold text-neutral-700">
       {COMBO_LABELS[comboOfP(p)]}
     </span>
   );
   const badges = (p: UserProfile) => (
     <>
-      {isOwnerAcct(p) && <span className="ml-1 text-[0.625rem] font-semibold text-violet-700" title="The academy owner's account (first Super Admin): permanent">• owner</span>}
-      {p.role === 'admin' && p.can_approve_attendance && <span className="ml-1 text-[0.625rem] font-semibold text-emerald-700" title="Chosen attendance approver">• approver</span>}
+      {isOwnerAcct(p) && <span className="ml-1 text-xs font-semibold text-primary-700" title="The academy owner's account (first Super Admin): permanent">• owner</span>}
+      {p.role === 'admin' && p.can_approve_attendance && <span className="ml-1 text-xs font-semibold text-success-700" title="Chosen attendance approver">• approver</span>}
     </>
   );
   const roleButton = (p: UserProfile) =>
     isSuper && p.id !== profile.id && !isOwnerAcct(p) ? (
-      <button onClick={() => setRoleChanging(p)} data-change-role={p.username} title="Change role (Coach / Admin / Super Admin)" className="p-1 rounded text-violet-700 hover:bg-violet-50">
+      <button onClick={() => setRoleChanging(p)} data-change-role={p.username} title="Change role (Coach / Admin / Super Admin)" className="p-1 rounded text-primary-700 hover:bg-primary-50">
         <ShieldCheck className="w-3.5 h-3.5" />
       </button>
     ) : null;
@@ -206,9 +206,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   };
 
   const renderPeopleTable = (list: UserProfile[], kind: 'coach' | 'staff') => (
-    <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+    <div className="bg-surface border border-neutral-200 rounded-lg overflow-x-auto">
       <table id={kind === 'coach' ? 'coaches-table' : 'admins-table'} className="w-full text-xs">
-        <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
+        <thead className="bg-neutral-50 text-xs text-neutral-500">
           <tr>
             <th className="text-left px-3 py-2">Name</th>
             <th className="text-left px-3 py-2">{kind === 'coach' ? 'Coach ID' : 'Username'}</th>
@@ -223,17 +223,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         </thead>
         <tbody>
           {list.length === 0 ? (
-            <tr><td colSpan={9} className="px-3 py-6 text-center text-slate-500">No accounts found.</td></tr>
+            <tr><td colSpan={9} className="px-3 py-6 text-center text-neutral-500">No accounts found.</td></tr>
           ) : (
             list.map((p) => {
               const s = perUser.get(p.id);
               return (
-                <tr key={p.id} className="border-t border-slate-100 hover:bg-slate-50/60">
-                  <td className="px-3 py-2 font-semibold text-slate-900">
+                <tr key={p.id} className="border-t border-neutral-100 hover:bg-neutral-50/60">
+                  <td className="px-3 py-2 font-semibold text-neutral-900">
                     {p.full_name}
-                    {p.id === profile.id && <span className="ml-1 text-[0.625rem] text-blue-600">(you)</span>}
+                    {p.id === profile.id && <span className="ml-1 text-xs text-primary-600">(you)</span>}
                     {badges(p)}
-                    {p.must_change_password && <span className="ml-1 text-[0.625rem] text-amber-600" title="Has not set their own password yet">• temp pw</span>}
+                    {p.must_change_password && <span className="ml-1 text-xs text-warning-600" title="Has not set their own password yet">• temp pw</span>}
                   </td>
                   <td className="px-3 py-2 font-mono">{p.username}</td>
                   {kind === 'staff' && <td className="px-3 py-2 whitespace-nowrap">{comboLabel(p)}</td>}
@@ -241,35 +241,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   <td className="px-3 py-2 text-right">{s?.class_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.month_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.syllabus_count ?? 0}</td>
-                  <td className="px-3 py-2 max-w-[200px] truncate text-slate-600" title={p.availability}>{p.availability || '—'}</td>
+                  <td className="px-3 py-2 max-w-[200px] truncate text-neutral-600" title={p.availability}>{p.availability || '—'}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <button onClick={() => setViewing(p)} title="View profile & syllabus" className="p-1 rounded text-slate-600 hover:bg-slate-100"><Eye className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => setViewing(p)} title="View profile & syllabus" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><Eye className="w-3.5 h-3.5" /></button>
                     <button
                       onClick={() => {
                         setClassesCoach(p.id);
                         setTab('classes');
                       }}
                       title="View classes"
-                      className="p-1 rounded text-slate-600 hover:bg-slate-100"
+                      className="p-1 rounded text-neutral-600 hover:bg-neutral-100"
                     >
                       <CalendarDays className="w-3.5 h-3.5" />
                     </button>
                     {canManage(p) && (
                       <>
                         {kind === 'staff' && !coachingOn(p) && (
-                          <button onClick={() => setCoachEditing(p)} title="Add Coach role" className="p-1 rounded text-emerald-700 hover:bg-emerald-50"><GraduationCap className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => setCoachEditing(p)} title="Add Coach role" className="p-1 rounded text-success-700 hover:bg-success-50"><GraduationCap className="w-3.5 h-3.5" /></button>
                         )}
-                        <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit" className="p-1 rounded text-primary-600 hover:bg-primary-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
-                        {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
+                        {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-warning-600 hover:bg-warning-50"><KeyRound className="w-3.5 h-3.5" /></button>}
                         {isSuper && p.account_status === 'inactive' && !isOwnerAcct(p) && p.id !== profile.id && (
-                          <button onClick={() => { setDeleteErr(''); setDeleting(p); }} title="Delete this account completely" data-delete-account={p.username} className="p-1 rounded text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => { setDeleteErr(''); setDeleting(p); }} title="Delete this account completely" data-delete-account={p.username} className="p-1 rounded text-danger-600 hover:bg-danger-50"><Trash2 className="w-3.5 h-3.5" /></button>
                         )}
                         {p.id !== profile.id && (
                           <button
                             onClick={() => toggleStatus(p)}
                             title={p.account_status === 'active' ? 'Deactivate' : 'Activate'}
-                            className={`p-1 rounded ${p.account_status === 'active' ? 'text-red-500 hover:bg-red-50' : 'text-emerald-600 hover:bg-emerald-50'}`}
+                            className={`p-1 rounded ${p.account_status === 'active' ? 'text-danger-500 hover:bg-danger-50' : 'text-success-600 hover:bg-success-50'}`}
                           >
                             <Power className="w-3.5 h-3.5" />
                           </button>
@@ -287,9 +287,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   );
 
   const renderCoachesTable = (list: UserProfile[]) => (
-    <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+    <div className="bg-surface border border-neutral-200 rounded-lg overflow-x-auto">
       <table id="coaches-table" className="w-full text-xs">
-        <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
+        <thead className="bg-neutral-50 text-xs text-neutral-500">
           <tr>
             <th className="text-left px-3 py-2">Name</th>
             <th className="text-left px-3 py-2">Coach ID</th>
@@ -308,23 +308,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         </thead>
         <tbody>
           {list.length === 0 ? (
-            <tr><td colSpan={13} className="px-3 py-6 text-center text-slate-500">No coaches found.</td></tr>
+            <tr><td colSpan={13} className="px-3 py-6 text-center text-neutral-500">No coaches found.</td></tr>
           ) : (
             list.map((p) => {
               const s = perUser.get(p.id);
               const c = coachById.get(p.id)!;
               return (
-                <tr key={p.id} data-coach-row={p.username} className="border-t border-slate-100 hover:bg-slate-50/60">
-                  <td className="px-3 py-2 font-semibold text-slate-900 whitespace-nowrap">
+                <tr key={p.id} data-coach-row={p.username} className="border-t border-neutral-100 hover:bg-neutral-50/60">
+                  <td className="px-3 py-2 font-semibold text-neutral-900 whitespace-nowrap">
                     {displayCoachName(p.full_name, (p as any).name_keep_exact)}
-                    {p.id === profile.id && <span className="ml-1 text-[0.625rem] text-blue-600">(you)</span>}
+                    {p.id === profile.id && <span className="ml-1 text-xs text-primary-600">(you)</span>}
                     {badges(p)}
                   </td>
                   <td className="px-3 py-2 font-mono">{p.username}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{comboLabel(p)}</td>
                   <td className="px-3 py-2">
                     <StatusPill status={coachActive(p) ? 'active' : 'inactive'} />
-                    {p.account_status !== 'active' && <span className="block text-[0.625rem] text-slate-400">login disabled</span>}
+                    {p.account_status !== 'active' && <span className="block text-xs text-neutral-400">login disabled</span>}
                   </td>
                   <td className="px-3 py-2 max-w-[160px] truncate" title={c.specialization}>{c.specialization || '—'}</td>
                   <td className="px-3 py-2 max-w-[160px] truncate" title={c.experience}>{c.experience || '—'}</td>
@@ -332,25 +332,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                   <td className="px-3 py-2 text-right">{s?.upcoming_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.month_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{s?.syllabus_count ?? 0}</td>
-                  <td className="px-3 py-2 max-w-[180px] truncate text-slate-600" title={p.availability}>{p.availability || '—'}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-slate-600">{new Date(c.created_at).toLocaleDateString()}</td>
+                  <td className="px-3 py-2 max-w-[180px] truncate text-neutral-600" title={p.availability}>{p.availability || '—'}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-neutral-600">{new Date(c.created_at).toLocaleDateString()}</td>
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <button onClick={() => setViewing(p)} title="View profile & syllabus" className="p-1 rounded text-slate-600 hover:bg-slate-100"><Eye className="w-3.5 h-3.5" /></button>
-                    <button onClick={() => { setClassesCoach(p.id); setTab('classes'); }} title="View / assign classes" className="p-1 rounded text-slate-600 hover:bg-slate-100"><CalendarDays className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => setViewing(p)} title="View profile & syllabus" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><Eye className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => { setClassesCoach(p.id); setTab('classes'); }} title="View / assign classes" className="p-1 rounded text-neutral-600 hover:bg-neutral-100"><CalendarDays className="w-3.5 h-3.5" /></button>
                     {canManage(p) && (
                       <>
-                        <button onClick={() => setCoachEditing(p)} title="Edit coach profile" className="p-1 rounded text-emerald-700 hover:bg-emerald-50"><GraduationCap className="w-3.5 h-3.5" /></button>
-                        <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit account" className="p-1 rounded text-blue-600 hover:bg-blue-50"><Edit3 className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => setCoachEditing(p)} title="Edit coach profile" className="p-1 rounded text-success-700 hover:bg-success-50"><GraduationCap className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit account" className="p-1 rounded text-primary-600 hover:bg-primary-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
-                        {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-amber-600 hover:bg-amber-50"><KeyRound className="w-3.5 h-3.5" /></button>}
+                        {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-warning-600 hover:bg-warning-50"><KeyRound className="w-3.5 h-3.5" /></button>}
                         {/* Owner 2026-12-04: any Coach account (active or past) can be deleted permanently, with its students */}
                         {isSuper && !isOwnerAcct(p) && p.id !== profile.id && p.role === 'coach' && (
-                          <button onClick={() => setPurging(p)} title="Delete this coach permanently (login, students and all their data)" aria-label={`Delete ${p.full_name} permanently`} data-purge-coach={p.username} className="p-1 rounded text-red-600 hover:bg-red-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => setPurging(p)} title="Delete this coach permanently (login, students and all their data)" aria-label={`Delete ${p.full_name} permanently`} data-purge-coach={p.username} className="p-1 rounded text-danger-600 hover:bg-danger-50"><Trash2 className="w-3.5 h-3.5" /></button>
                         )}
                         <button
                           onClick={() => toggleCoachStatus(p)}
                           title={c.coach_status === 'active' ? 'Set coaching status to inactive' : 'Set coaching status to active'}
-                          className={`p-1 rounded ${c.coach_status === 'active' ? 'text-red-500 hover:bg-red-50' : 'text-emerald-600 hover:bg-emerald-50'}`}
+                          className={`p-1 rounded ${c.coach_status === 'active' ? 'text-danger-500 hover:bg-danger-50' : 'text-success-600 hover:bg-success-50'}`}
                         >
                           <Power className="w-3.5 h-3.5" />
                         </button>
@@ -367,38 +367,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   );
 
   const roleLegend = (
-    <details className="bg-white border border-slate-200 rounded-lg p-3 text-xs" open>
-      <summary className="cursor-pointer font-bold text-slate-700">What each account type can do</summary>
+    <details className="bg-surface border border-neutral-200 rounded-lg p-3 text-xs" open>
+      <summary className="cursor-pointer font-semibold text-neutral-700">What each account type can do</summary>
       <ul className="mt-2 grid md:grid-cols-2 gap-x-6 gap-y-1.5">
         {ROLE_COMBOS.map((c) => (
-          <li key={c}><b className="text-slate-900">{COMBO_LABELS[c]}</b> — <span className="text-slate-600">{COMBO_HINTS[c]}</span></li>
+          <li key={c}><b className="text-neutral-900">{COMBO_LABELS[c]}</b> — <span className="text-neutral-600">{COMBO_HINTS[c]}</span></li>
         ))}
       </ul>
-      <p className="mt-2 text-slate-500">The Coaches list shows only Coach, Admin + Coach and Super Admin + Coach accounts. Admin and Super Admin accounts without "+ Coach" are in the Admins list. Only a Super Admin changes account types.</p>
+      <p className="mt-2 text-neutral-500">The Coaches list shows only Coach, Admin + Coach and Super Admin + Coach accounts. Admin and Super Admin accounts without "+ Coach" are in the Admins list. Only a Super Admin changes account types.</p>
     </details>
   );
 
   const renderSearchBar = (createLabel: string, onCreate: () => void, withStatus = true) => (
-    <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-lg p-3">
+    <div className="flex flex-wrap items-center gap-2 bg-surface border border-neutral-200 rounded-lg p-3">
       <div className="relative flex-1 min-w-[200px]">
-        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+        <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
         <input
           id="people-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search name, ID or phone…"
           aria-label="Search name, ID or phone"
-          className="w-full pl-8 pr-3 py-1.5 rounded-md bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:border-blue-600"
+          className="w-full pl-8 pr-3 py-1.5 rounded-md bg-neutral-50 border border-neutral-200 text-xs focus:outline-none focus:border-primary-600"
         />
       </div>
       {withStatus && (
-        <select aria-label="Account status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="rounded-md bg-white border border-slate-200 px-2.5 py-1.5 text-xs">
+        <select aria-label="Account status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="rounded-md bg-surface border border-neutral-200 px-2.5 py-1.5 text-xs">
           <option value="">All statuses</option>
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
         </select>
       )}
-      <button onClick={onCreate} className="px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+      <button onClick={onCreate} className="px-3 py-1.5 rounded bg-primary-600 hover:bg-primary-700 text-on-primary text-xs font-semibold inline-flex items-center gap-1.5">
         <UserPlus className="w-3.5 h-3.5" /> {createLabel}
       </button>
     </div>
@@ -421,7 +421,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
       <div className="w-full bg-surface border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-fg font-bold text-lg">{title}</h1>
+            <h1 className="text-fg font-semibold text-lg">{title}</h1>
             <p className="text-xs text-fg-muted">{description || `Signed in as ${profile.full_name} · ${COMBO_LABELS[comboOf(profile.role, coachingOn(profile))]}`}</p>
           </div>
           <button onClick={load} className="px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-muted text-fg text-xs font-semibold inline-flex items-center gap-1.5">
@@ -438,7 +438,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 if (t.id === 'classes') setClassesCoach(undefined);
                 setQuery('');
               }}
-              className={`px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5 border-b-2 whitespace-nowrap ${
+              className={`px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5 border-b-2 whitespace-nowrap ${
                 tab === t.id ? 'border-primary text-fg' : 'border-transparent text-fg-muted hover:text-fg'
               }`}
             >
@@ -450,33 +450,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
       </div>
 
       <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-4">
-        {toast && <div id="admin-toast" className="rounded-lg bg-white border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 shadow-2xs">{toast}</div>}
-        {error && <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700">{error}</div>}
+        {toast && <div id="admin-toast" className="rounded-lg bg-surface border border-success-200 px-4 py-2.5 text-xs text-success-800">{toast}</div>}
+        {error && <div className="rounded-lg bg-danger-50 border border-danger-200 px-4 py-2.5 text-xs text-danger-700">{error}</div>}
 
         {tab === 'overview' && (
           <>
             <div id="admin-overview" className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <StatCard label="Total Coaches" value={stats?.total_coaches ?? '—'} icon={<Users className="w-3.5 h-3.5" />} />
-              <StatCard label="Active Coaches" value={stats?.active_coaches ?? '—'} icon={<UserCheck className="w-3.5 h-3.5" />} tone="text-emerald-600" />
-              <StatCard label="Inactive Coaches" value={stats?.inactive_coaches ?? '—'} icon={<UserX className="w-3.5 h-3.5" />} tone="text-slate-500" />
-              <StatCard label="Total Admins" value={stats?.total_admins ?? '—'} icon={<Shield className="w-3.5 h-3.5" />} tone="text-indigo-600" />
+              <StatCard label="Active Coaches" value={stats?.active_coaches ?? '—'} icon={<UserCheck className="w-3.5 h-3.5" />} tone="text-success-600" />
+              <StatCard label="Inactive Coaches" value={stats?.inactive_coaches ?? '—'} icon={<UserX className="w-3.5 h-3.5" />} tone="text-neutral-500" />
+              <StatCard label="Total Admins" value={stats?.total_admins ?? '—'} icon={<Shield className="w-3.5 h-3.5" />} tone="text-primary-600" />
               <StatCard label="Total Classes" value={stats?.total_classes ?? '—'} icon={<Layers className="w-3.5 h-3.5" />} />
-              <StatCard label="Total Syllabuses" value={stats?.total_syllabuses ?? '—'} icon={<BookOpen className="w-3.5 h-3.5" />} tone="text-amber-600" />
-              <StatCard label="Today's Classes" value={stats?.today_classes ?? '—'} icon={<CalendarClock className="w-3.5 h-3.5" />} tone="text-purple-600" />
-              <StatCard label="This Month's Classes" value={stats?.month_classes ?? '—'} icon={<CalendarDays className="w-3.5 h-3.5" />} tone="text-sky-600" />
+              <StatCard label="Total Syllabuses" value={stats?.total_syllabuses ?? '—'} icon={<BookOpen className="w-3.5 h-3.5" />} tone="text-warning-600" />
+              <StatCard label="Today's Classes" value={stats?.today_classes ?? '—'} icon={<CalendarClock className="w-3.5 h-3.5" />} tone="text-primary-600" />
+              <StatCard label="This Month's Classes" value={stats?.month_classes ?? '—'} icon={<CalendarDays className="w-3.5 h-3.5" />} tone="text-primary-600" />
             </div>
-            <div className="bg-white border border-slate-200 rounded-lg p-4">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Coach availability</div>
+            <div className="bg-surface border border-neutral-200 rounded-lg p-4">
+              <div className="text-xs font-semibold text-neutral-500 mb-2">Coach availability</div>
               {coaches.length === 0 ? (
-                <p className="text-xs text-slate-500">No coaches yet. Go to the Coaches tab to create the first account.</p>
+                <p className="text-xs text-neutral-500">No coaches yet. Go to the Coaches tab to create the first account.</p>
               ) : (
                 <ul className="grid sm:grid-cols-2 gap-2 text-xs">
                   {coaches.map((c) => (
-                    <li key={c.id} className="p-2.5 rounded border border-slate-200 bg-slate-50/60 flex justify-between gap-2">
+                    <li key={c.id} className="p-2.5 rounded border border-neutral-200 bg-neutral-50/60 flex justify-between gap-2">
                       <span>
-                        <b>{displayCoachName(c.full_name)}</b> <span className="font-mono text-slate-500">{c.username}</span>
-                        <span className="block text-[0.625rem] text-slate-500">{rolesLabel(c.role, coachingOn(c))}</span>
-                        <span className="block text-slate-600">{c.availability || 'No availability set'}</span>
+                        <b>{displayCoachName(c.full_name)}</b> <span className="font-mono text-neutral-500">{c.username}</span>
+                        <span className="block text-xs text-neutral-500">{rolesLabel(c.role, coachingOn(c))}</span>
+                        <span className="block text-neutral-600">{c.availability || 'No availability set'}</span>
                       </span>
                       <StatusPill status={coachActive(c) ? 'active' : 'inactive'} />
                     </li>
@@ -492,17 +492,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
             <div className="flex flex-wrap gap-1" role="tablist" aria-label="Coaches: current, past or all">
               {([['current', 'Current (active)'], ['past', 'Past (inactive)'], ['all', 'All coaches']] as const).map(([v, label]) => (
                 <button key={v} role="tab" aria-selected={coachView === v} onClick={() => setCoachView(v)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-bold ${coachView === v ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold ${coachView === v ? 'bg-primary text-on-primary' : 'bg-surface border border-neutral-200 text-neutral-600 hover:bg-neutral-50'}`}>
                   {label} ({coachCounts[v]})
                 </button>
               ))}
             </div>
-            {coachView === 'past' && <p className="text-[0.6875rem] text-slate-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
+            {coachView === 'past' && <p className="text-xs text-neutral-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
             {roleLegend}
             {renderSearchBar('Create Coach', () => openCreate('coach'), false)}
             {renderCoachesTable(coachesInView(people, coachState, coachView, query))}
-            <p className="text-[0.6875rem] text-slate-500">
-              Admins and Super Admins can also be coaches: use <b>Add Coach role</b> (🎓) in the Admins tab. They keep one account and one login.
+            <p className="text-xs text-neutral-500">
+              Admins and Super Admins can also be coaches: use <b>Add Coach role</b> in the Admins tab. They keep one account and one login.
             </p>
           </>
         )}
@@ -513,7 +513,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
             {renderSearchBar('Create Admin', () => openCreate('admin'))}
             {renderPeopleTable(filterPeople(staff), 'staff')}
             {!isSuper && (
-              <p className="text-[0.6875rem] text-slate-500">Only a Super Admin can grant, change or remove Super Admin privileges.</p>
+              <p className="text-xs text-neutral-500">Only a Super Admin can grant, change or remove Super Admin privileges.</p>
             )}
           </>
         )}
@@ -577,7 +577,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
           }
         }}
       >
-        {deleteErr && <div className="mt-2 rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{deleteErr}</div>}
+        {deleteErr && <div className="mt-2 rounded bg-danger-50 border border-danger-200 px-3 py-2 text-xs text-danger-700">{deleteErr}</div>}
       </StrictConfirm>
       <CoachPurgeDialog
         coach={purging}
@@ -591,7 +591,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
       <ResetPasswordModal user={resetting} onClose={() => setResetting(null)} />
       {settingsLocked && (
         <ModalShell title="Settings PIN needed" onClose={() => setSettingsLocked(false)}>
-          <p className="mt-3 text-xs text-slate-600">Creating and changing accounts is part of Settings, which is locked. Enter the Settings PIN, then save again.</p>
+          <p className="mt-3 text-xs text-neutral-600">Creating and changing accounts is part of Settings, which is locked. Enter the Settings PIN, then save again.</p>
           <LockedScreen
             page="settings"
             inline
@@ -623,32 +623,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
       />
 
       {viewing && (
-        <ModalShell title={`${viewing.full_name} — ${viewing.username}`} icon={<Eye className="w-4 h-4 text-blue-600" />} onClose={() => setViewing(null)} wide>
+        <ModalShell title={`${viewing.full_name} — ${viewing.username}`} icon={<Eye className="w-4 h-4 text-primary-600" />} onClose={() => setViewing(null)} wide>
           <div className="mt-4 grid md:grid-cols-5 gap-4 text-xs">
-            <div className="md:col-span-2 space-y-2 p-3 rounded-md bg-slate-50 border border-slate-200">
-              <div><span className="text-slate-500">Roles:</span> <b>{COMBO_LABELS[comboOf(viewing.role, coachingOn(viewing))]}</b></div>
-              <div><span className="text-slate-500">Login status:</span> <StatusPill status={viewing.account_status} /></div>
+            <div className="md:col-span-2 space-y-2 p-3 rounded-md bg-neutral-50 border border-neutral-200">
+              <div><span className="text-neutral-500">Roles:</span> <b>{COMBO_LABELS[comboOf(viewing.role, coachingOn(viewing))]}</b></div>
+              <div><span className="text-neutral-500">Login status:</span> <StatusPill status={viewing.account_status} /></div>
               {coachById.has(viewing.id) && (
                 <>
-                  <div><span className="text-slate-500">Coaching status:</span> <StatusPill status={coachById.get(viewing.id)!.coach_status} /></div>
-                  <div><span className="text-slate-500">Specialisation:</span> {coachById.get(viewing.id)!.specialization || '—'}</div>
-                  <div><span className="text-slate-500">Experience:</span> {coachById.get(viewing.id)!.experience || '—'}</div>
+                  <div><span className="text-neutral-500">Coaching status:</span> <StatusPill status={coachById.get(viewing.id)!.coach_status} /></div>
+                  <div><span className="text-neutral-500">Specialisation:</span> {coachById.get(viewing.id)!.specialization || '—'}</div>
+                  <div><span className="text-neutral-500">Experience:</span> {coachById.get(viewing.id)!.experience || '—'}</div>
                 </>
               )}
-              <div><span className="text-slate-500">Coach ID:</span> <span className="font-mono">{viewing.username}</span></div>
-              <div><span className="text-slate-500">Linked user ID:</span> <span className="font-mono text-[0.625rem] break-all">{viewing.id}</span></div>
-              <div><span className="text-slate-500">Email:</span> {viewing.contact_email || '—'}</div>
-              <div><span className="text-slate-500">Phone:</span> {viewing.phone || '—'}</div>
-              <div><span className="text-slate-500">Availability:</span> {viewing.availability || '—'}</div>
-              <div><span className="text-slate-500">Classes:</span> {perUser.get(viewing.id)?.class_count ?? 0} total · {perUser.get(viewing.id)?.upcoming_count ?? 0} upcoming · {perUser.get(viewing.id)?.month_count ?? 0} this month</div>
-              <div><span className="text-slate-500">Created:</span> {new Date(viewing.created_at).toLocaleDateString()}</div>
+              <div><span className="text-neutral-500">Coach ID:</span> <span className="font-mono">{viewing.username}</span></div>
+              <div><span className="text-neutral-500">Linked user ID:</span> <span className="font-mono text-xs break-all">{viewing.id}</span></div>
+              <div><span className="text-neutral-500">Email:</span> {viewing.contact_email || '—'}</div>
+              <div><span className="text-neutral-500">Phone:</span> {viewing.phone || '—'}</div>
+              <div><span className="text-neutral-500">Availability:</span> {viewing.availability || '—'}</div>
+              <div><span className="text-neutral-500">Classes:</span> {perUser.get(viewing.id)?.class_count ?? 0} total · {perUser.get(viewing.id)?.upcoming_count ?? 0} upcoming · {perUser.get(viewing.id)?.month_count ?? 0} this month</div>
+              <div><span className="text-neutral-500">Created:</span> {new Date(viewing.created_at).toLocaleDateString()}</div>
               <button
                 onClick={() => {
                   setClassesCoach(viewing.id);
                   setTab('classes');
                   setViewing(null);
                 }}
-                className="mt-2 px-3 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold inline-flex items-center gap-1.5"
+                className="mt-2 px-3 py-1.5 rounded bg-primary-600 hover:bg-primary-700 text-on-primary font-semibold inline-flex items-center gap-1.5"
               >
                 <CalendarDays className="w-3.5 h-3.5" /> View classes
               </button>
@@ -710,8 +710,8 @@ export const SettingsView: React.FC<{ settings: AppSettings | null; onSaved: () 
 
   return (
     <div className="grid md:grid-cols-2 gap-4 text-xs">
-      <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
-        <div className="font-bold uppercase tracking-wider text-slate-500">Coach permissions</div>
+      <div className="bg-surface border border-neutral-200 rounded-lg p-4 space-y-3">
+        <div className="font-semibold text-neutral-500">Coach permissions</div>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={form.coach_can_delete_classes} onChange={(e) => setForm({ ...form, coach_can_delete_classes: e.target.checked })} />
           Coaches may delete their own individual classes (with PIN)
@@ -728,29 +728,29 @@ export const SettingsView: React.FC<{ settings: AppSettings | null; onSaved: () 
             max={365}
             value={form.archive_retention_days}
             onChange={(e) => setForm({ ...form, archive_retention_days: Number(e.target.value) })}
-            className="w-16 rounded border border-slate-200 px-2 py-1"
+            className="w-16 rounded border border-neutral-200 px-2 py-1"
           />
           days
         </label>
-        {err && <div className="text-red-700">{err}</div>}
-        <button onClick={save} className="px-4 py-2 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold">Save settings</button>
+        {err && <div className="text-danger-700">{err}</div>}
+        <button onClick={save} className="px-4 py-2 rounded bg-primary-600 hover:bg-primary-700 text-on-primary font-semibold">Save settings</button>
       </div>
 
-      <form onSubmit={changePin} className="bg-white border border-slate-200 rounded-lg p-4 space-y-3">
-        <div className="font-bold uppercase tracking-wider text-slate-500">Change deletion PIN</div>
-        <p className="text-slate-600">The PIN is stored as a secure hash. Enter the current PIN, then the new 4-digit PIN.</p>
+      <form onSubmit={changePin} className="bg-surface border border-neutral-200 rounded-lg p-4 space-y-3">
+        <div className="font-semibold text-neutral-500">Change deletion PIN</div>
+        <p className="text-neutral-600">The PIN is stored as a secure hash. Enter the current PIN, then the new 4-digit PIN.</p>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <div className="mb-1 font-semibold text-slate-600">Current PIN</div>
+            <div className="mb-1 font-semibold text-neutral-600">Current PIN</div>
             <PinEntry pin={currentPin} onChange={setCurrentPin} inputId="current-pin-input" />
           </div>
           <div>
-            <div className="mb-1 font-semibold text-slate-600">New PIN</div>
+            <div className="mb-1 font-semibold text-neutral-600">New PIN</div>
             <PinEntry pin={newPin} onChange={setNewPin} inputId="new-pin-input" />
           </div>
         </div>
-        {pinMsg && <div className={pinMsg.startsWith('✓') ? 'text-emerald-700 font-semibold' : 'text-red-700 font-semibold'}>{pinMsg}</div>}
-        <button type="submit" disabled={currentPin.length !== 4 || newPin.length !== 4} className="px-4 py-2 rounded bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold">
+        {pinMsg && <div className={pinMsg.startsWith('✓') ? 'text-success-700 font-semibold' : 'text-danger-700 font-semibold'}>{pinMsg}</div>}
+        <button type="submit" disabled={currentPin.length !== 4 || newPin.length !== 4} className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary disabled:opacity-50 font-medium">
           Change PIN
         </button>
       </form>

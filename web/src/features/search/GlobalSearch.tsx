@@ -150,7 +150,7 @@ export const GlobalSearch: React.FC<{ open: boolean; onClose: () => void }> = ({
                   {h.detail && <span className="block truncate text-xs text-fg-muted">{h.detail}</span>}
                 </span>
                 {h.locked && <Lock className="w-3.5 h-3.5 text-fg-subtle" aria-label="May need a PIN" />}
-                <span className="text-[0.625rem] uppercase tracking-wide text-fg-subtle">{h.kind}</span>
+                <span className="text-xs capitalize text-fg-subtle">{h.kind}</span>
               </button>
             </li>
           ))}

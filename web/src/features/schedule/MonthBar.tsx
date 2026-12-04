@@ -122,7 +122,7 @@ export const MonthBar: React.FC<{ month: string; onMonth: (m: string) => void; b
               <span className="w-10 h-10 rounded-lg bg-primary-50 text-primary-700 flex items-center justify-center shrink-0" aria-hidden><CalendarDays className="w-5 h-5" /></span>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base font-bold text-fg">{monthLabel(month)} Schedule</h2>
+                  <h2 className="text-base font-semibold text-fg">{monthLabel(month)} Schedule</h2>
                   {status}
                   {stats?.is_stale && <Badge tone="warning" title={stats.stale_reason}>Out of date</Badge>}
                 </div>

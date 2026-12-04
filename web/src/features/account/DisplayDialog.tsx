@@ -2,31 +2,57 @@ import React, { useEffect, useState } from 'react';
 import { Type } from 'lucide-react';
 import { Alert, Button, Modal, Toggle, cx, toast } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
-import { DisplayPrefs, FontStyle, TEXT_SIZES, TextSize, applyDisplay, getCachedDisplay, setDisplay } from '../../lib/display';
+import { Density, DisplayPrefs, FontStyle, TEXT_SIZES, TextSize, applyDensity, applyDisplay, getCachedDisplay, getDensity, setDensity, setDisplay } from '../../lib/display';
+import { ThemePref, applyTheme, getThemePref, setThemePref } from '../../lib/theme';
 
 const SIZE_LABEL: Record<TextSize, string> = { 100: 'Normal', 112: 'Large', 125: 'Larger', 150: 'Very large', 175: 'Largest' };
+const DENSITIES: { id: Density; label: string; hint: string }[] = [
+  { id: 'comfortable', label: 'Comfortable', hint: 'More room around rows and buttons' },
+  { id: 'compact', label: 'Compact', hint: 'More rows on the screen' },
+];
+const THEMES: { id: ThemePref; label: string }[] = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'system', label: 'Same as this device' },
+];
 const FONTS: { id: FontStyle; label: string; hint: string }[] = [
-  { id: 'standard', label: 'Standard', hint: 'The usual font of this device' },
+  { id: 'standard', label: 'Standard', hint: 'Figtree, the font of the app' },
   { id: 'easy', label: 'Easy to read', hint: 'Clear letter shapes for low vision (Atkinson Hyperlegible)' },
 ];
 
 /**
- * Text size and font style for the signed-in person. Changes show at once (a live preview on the real page);
- * Save keeps them on the account, Cancel puts back what was there.
+ * Text size, font, density and theme for the signed-in person. Changes show at once (a live preview on the real page);
+ * Save keeps text size and font on the account and density and theme on this browser; Cancel puts back what was there.
  */
 export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const [start, setStart] = useState<DisplayPrefs>(getCachedDisplay);
   const [prefs, setPrefs] = useState<DisplayPrefs>(getCachedDisplay);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [startLook, setStartLook] = useState(() => ({ density: getDensity(), theme: getThemePref() }));
+  const [density, setDensityState] = useState<Density>(getDensity);
+  const [theme, setThemeState] = useState<ThemePref>(getThemePref);
 
   useEffect(() => {
     if (!open) return;
     const now = getCachedDisplay();
     setStart(now);
     setPrefs(now);
+    const look = { density: getDensity(), theme: getThemePref() };
+    setStartLook(look);
+    setDensityState(look.density);
+    setThemeState(look.theme);
     setError('');
   }, [open]);
+
+  const pickDensity = (d: Density) => {
+    setDensityState(d);
+    applyDensity(d);
+  };
+  const pickTheme = (t: ThemePref) => {
+    setThemeState(t);
+    applyTheme(t);
+  };
 
   const change = (p: Partial<DisplayPrefs>) => {
     const next = { ...prefs, ...p };
@@ -36,6 +62,8 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
 
   const cancel = () => {
     applyDisplay(start);
+    applyDensity(startLook.density);
+    applyTheme(startLook.theme);
     onClose();
   };
 
@@ -45,10 +73,12 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
     try {
       await apiFetch('/api/account/display', { method: 'PUT', body: prefs });
       setDisplay(prefs);
-      toast.show('Text settings saved — they follow your account to every device.', { tone: 'success' });
+      setDensity(density);
+      setThemePref(theme);
+      toast.show('Display saved. Text size and font follow your account; density and theme stay on this device.', { tone: 'success' });
       onClose();
     } catch (e: any) {
-      setError(e?.message || 'Could not save the text settings.');
+      setError(e?.message || 'Could not save the display settings.');
     } finally {
       setBusy(false);
     }
@@ -58,11 +88,17 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
     <Modal
       open={open}
       onClose={cancel}
-      title="Text size and font"
-      description="Make the words easier to read. Saved on your account, so every phone, tablet and computer you sign in on uses it."
+      title="Display"
+      description="Text size and font are saved on your account, so every device you sign in on uses them. Density and theme are for this device."
       footer={
         <>
-          <Button onClick={() => change({ text_size: 100, font: 'standard', bold: false })} disabled={busy}>
+          <Button
+            onClick={() => {
+              change({ text_size: 100, font: 'standard', bold: false });
+              pickDensity('comfortable');
+            }}
+            disabled={busy}
+          >
             Reset
           </Button>
           <span className="flex-1" />
@@ -119,9 +155,9 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
               >
                 <span
                   className="block text-base text-fg"
-                  style={{ fontFamily: f.id === 'easy' ? '"Atkinson Hyperlegible", sans-serif' : 'ui-sans-serif, system-ui, sans-serif' }}
+                  style={{ fontFamily: f.id === 'easy' ? '"Atkinson Hyperlegible", sans-serif' : '"Figtree Variable", ui-sans-serif, system-ui, sans-serif' }}
                 >
-                  {f.label} — Il1 O0 rn m
+                  {f.label} · Il1 O0 rn m
                 </span>
                 <span className="block text-xs text-fg-muted mt-0.5">{f.hint}</span>
               </button>
@@ -130,6 +166,51 @@ export const DisplayDialog: React.FC<{ open: boolean; onClose: () => void }> = (
         </fieldset>
 
         <Toggle checked={prefs.bold} onChange={(bold) => change({ bold })} label="Bold text" description="Makes every word on every page heavier." />
+
+        <fieldset>
+          <legend className="text-sm font-medium text-fg mb-2">Density</legend>
+          <div className="grid sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Density">
+            {DENSITIES.map((d) => (
+              <button
+                key={d.id}
+                id={`display-density-${d.id}`}
+                type="button"
+                role="radio"
+                aria-checked={density === d.id}
+                onClick={() => pickDensity(d.id)}
+                className={cx(
+                  'text-left p-3 rounded-md border cursor-pointer',
+                  density === d.id ? 'border-primary bg-primary-50 ring-2 ring-primary' : 'border-border hover:bg-surface-muted'
+                )}
+              >
+                <span className="block text-sm font-medium text-fg">{d.label}</span>
+                <span className="block text-xs text-fg-muted mt-0.5">{d.hint}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="text-sm font-medium text-fg mb-2">Theme</legend>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Theme">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                id={`display-theme-${t.id}`}
+                type="button"
+                role="radio"
+                aria-checked={theme === t.id}
+                onClick={() => pickTheme(t.id)}
+                className={cx(
+                  'p-3 rounded-md border text-sm text-fg cursor-pointer',
+                  theme === t.id ? 'border-primary bg-primary-50 ring-2 ring-primary' : 'border-border hover:bg-surface-muted'
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="rounded-md border border-border bg-surface-muted p-3">
           <div className="text-xs text-fg-muted mb-1">Preview</div>
@@ -149,8 +230,8 @@ export const DisplayButton: React.FC = () => {
     <>
       <button
         className="p-2 rounded-md hover:bg-surface-muted text-fg-muted cursor-pointer"
-        title="Text size and font"
-        aria-label="Text size and font"
+        title="Display: text size, font, density and theme"
+        aria-label="Display settings"
         onClick={() => setOpen(true)}
       >
         <Type className="w-4 h-4" />

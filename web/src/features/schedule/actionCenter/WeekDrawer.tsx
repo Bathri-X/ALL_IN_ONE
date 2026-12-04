@@ -3,7 +3,7 @@
  * free seats, free times; previous / next week.
  */
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CalendarDays, Plus } from 'lucide-react';
 import { Alert, Badge, Button, Drawer, Skeleton } from '../../../components/ui';
 import { engine } from '../engineApi';
 import { addDays, weekStart } from '../shared';
@@ -56,8 +56,8 @@ export const WeekDrawer: React.FC<{ target: WeekTarget | null; month: string; on
               <div className="font-medium">{d.label}</div>
               {target.type === 'student' ? (
                 <>
-                  {d.booked.map((b: any, i: number) => <div key={i}>🗓 {b.time} · {b.coach}{b.batch ? ` · ${b.batch}` : ''}</div>)}
-                  {d.suggested.map((b: any, i: number) => <div key={i} className="text-primary">➕ Suggested {b.time} · {b.coach}{b.new ? ' (new class)' : ''}</div>)}
+                  {d.booked.map((b: any, i: number) => <div key={i} className="flex items-center gap-1.5"><CalendarDays className="w-3.5 h-3.5 text-fg-muted shrink-0" aria-hidden /> {b.time} · {b.coach}{b.batch ? ` · ${b.batch}` : ''}</div>)}
+                  {d.suggested.map((b: any, i: number) => <div key={i} className="text-primary-700 flex items-center gap-1.5"><Plus className="w-3.5 h-3.5 shrink-0" aria-hidden /> Suggested {b.time} · {b.coach}{b.new ? ' (new class)' : ''}</div>)}
                   {d.free_seats.length > 0 && (
                     <div className="text-fg-muted">Free seats: {d.free_seats.map((s: any) => `${s.time} ${s.coach} (${s.taken}/${s.capacity})`).join(' · ')}</div>
                   )}

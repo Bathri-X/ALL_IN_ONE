@@ -1,21 +1,25 @@
 /*
- * Clevermate design tokens — the ONLY place colours, radius, spacing and type are defined.
+ * Clevermate design tokens — the ONLY place colours, radius, spacing, type and motion are defined.
  *
- * The owner will hand over final branding later. To re-brand, change the values in this file:
- *   --cm-neutral-*  greys used for text, borders and surfaces
- *   --cm-primary-*  brand / accent colour
- *   --cm-success-*, --cm-warning-*, --cm-danger-*  status colours
+ * Direction (fix plan step 4, 2026-12-04): calm, exact, a little warm — a tournament hall: wooden boards, score sheets
+ * in ink, the clock. Quiet graphite surfaces; one accent, used for the primary action, the selection and the one figure
+ * that matters. Times, IDs and counts are set in mono, like a score sheet.
+ *
+ * Re-branding / customizing:
+ *   --cm-neutral-*        graphite greys for text, borders and surfaces (shared by every academy)
+ *   [data-accent="…"]     the academy's accent (Settings → Academy): ink · board · walnut · clay · plum · slate.
+ *                         Each palette is an 11-step ramp; --cm-primary-* points at it (mirrored in dark mode).
+ *                         Contrast of every palette is checked by scripts/check-contrast.ts (npm run check:contrast).
+ *   --cm-success/warning/danger-*  status colours (meaning only)
+ * Per person (src/lib/display.ts, src/lib/theme.ts): data-theme (light / dark / system), text size, data-font,
+ * data-bold, data-density (comfortable / compact).
  * Every component and page reads these through Tailwind utilities (see index.css) or var(--cm-*).
- *
- * Dark mode: the ramps are mirrored (50 <-> 950, 100 <-> 900 …) so every "light text on dark"
- * pairing stays readable in both themes without page-specific overrides.
- * Theme selection: <html data-theme="light|dark">, set by src/lib/theme.ts (light / dark / system).
  */
 
 :root {
-  /* ── Typography ── */
-  --cm-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --cm-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* ── Typography ── (bundled with the app, no outside font server: src/lib/display.ts) */
+  --cm-font-sans: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --cm-font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --cm-text-xs: 0.75rem;
   --cm-text-sm: 0.875rem;
   --cm-text-base: 1rem;
@@ -23,95 +27,113 @@
   --cm-text-xl: 1.25rem;
   --cm-text-2xl: 1.5rem;
 
-  /* ── Radius ── */
+  /* ── Radius ── controls 8 · cards 12 · panels 16 (nested: inner = outer − padding, never below 4) */
   --cm-radius-sm: 0.375rem;
   --cm-radius-md: 0.5rem;
   --cm-radius-lg: 0.75rem;
   --cm-radius-xl: 1rem;
   --cm-radius-full: 9999px;
 
-  /* ── Spacing scale (components use these through Tailwind's spacing) ── */
+  /* ── Spacing ── 4px grid. Density (per person) scales the inside of controls, rows and cards. */
   --cm-space-unit: 0.25rem;
+  --cm-control-h: 2.25rem;      /* buttons, inputs, selects */
+  --cm-control-h-sm: 2rem;
+  --cm-row-y: 0.625rem;         /* table cell padding top / bottom */
+  --cm-card-pad: 1.25rem;
+  --cm-nav-row-h: 2.25rem;
 
-  /* ── Elevation ── */
-  --cm-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
-  --cm-shadow-md: 0 4px 12px rgb(0 0 0 / 0.08);
-  --cm-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.14);
+  /* ── Elevation ── neutral, soft and small */
+  --cm-shadow-sm: 0 1px 2px rgb(16 15 14 / 0.05);
+  --cm-shadow-md: 0 8px 24px rgb(16 15 14 / 0.07);
+  --cm-shadow-lg: 0 16px 40px rgb(16 15 14 / 0.12);
+
+  /* ── Motion ── one curve; short for feedback, longer for things that enter */
+  --cm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cm-dur-fast: 140ms;
+  --cm-dur-menu: 200ms;
+  --cm-dur-enter: 320ms;
 
   /* ── Layout ── */
-  --cm-sidebar-width: 15rem;
+  --cm-sidebar-width: 16rem;
   --cm-topbar-height: 3.5rem;
   --cm-bottombar-height: 4rem;
+  --cm-content-max: 90rem;
 
-  /* ── Colour ramps (light) ── */
+  /* ── Graphite, very slightly warm (light) ── 400 / 500 are text greys: ≥ 4.5:1 on 50, 100 and white */
   --cm-white: #ffffff;
-  --cm-black: #0b0d10;
+  --cm-black: #100f0e;
+  --cm-neutral-50: #fafaf9;
+  --cm-neutral-100: #f3f3f1;
+  --cm-neutral-200: #e6e5e2;
+  --cm-neutral-300: #d2d0cc;
+  --cm-neutral-400: #67645f;
+  --cm-neutral-500: #5b5853;
+  --cm-neutral-600: #4a4743;
+  --cm-neutral-700: #363431;
+  --cm-neutral-800: #262523;
+  --cm-neutral-900: #1a1918;
+  --cm-neutral-950: #100f0e;
 
-  --cm-neutral-50: #f7f8fa;
-  --cm-neutral-100: #eff1f4;
-  --cm-neutral-200: #e2e5ea;
-  --cm-neutral-300: #cbd0d8;
-  /* 400 / 500 are text greys: ≥ 4.5:1 on white, bg and surface-muted (browser accessibility pass, 2026-11-18) */
-  --cm-neutral-400: #656d7a;
-  --cm-neutral-500: #5c6370;
-  --cm-neutral-600: #4d5562;
-  --cm-neutral-700: #383f4a;
-  --cm-neutral-800: #252a32;
-  --cm-neutral-900: #171b21;
-  --cm-neutral-950: #0e1115;
+  /* ── Accent palettes (light steps). Default: ink. ── */
+  --cm-accent-50: #eef3ff;  --cm-accent-100: #dbe5fe; --cm-accent-200: #bfd1fd; --cm-accent-300: #93b2fb;
+  --cm-accent-400: #6590f7; --cm-accent-500: #4170ee; --cm-accent-600: #2a55d6; --cm-accent-700: #2244ae;
+  --cm-accent-800: #213b8b; --cm-accent-900: #20346f; --cm-accent-950: #162144;
 
-  --cm-primary-50: #eef4ff;
-  --cm-primary-100: #dce8ff;
-  --cm-primary-200: #bfd3fe;
-  --cm-primary-300: #93b4fb;
-  --cm-primary-400: #618cf6;
-  --cm-primary-500: #3f6ae9;
-  --cm-primary-600: #2f53d1;
-  --cm-primary-700: #2843aa;
-  --cm-primary-800: #263b87;
-  --cm-primary-900: #24346b;
-  --cm-primary-950: #182142;
+  /* ── Status ── */
+  --cm-success-50: #edfaf2;
+  --cm-success-100: #d4f3e0;
+  --cm-success-200: #ade6c4;
+  --cm-success-300: #77d29f;
+  --cm-success-400: #40b878;
+  --cm-success-500: #1f9a5c;
+  --cm-success-600: #137a48; /* white text on it ≥ 5:1 */
+  --cm-success-700: #11653d;
+  --cm-success-800: #115033;
+  --cm-success-900: #0f422b;
+  --cm-success-950: #062617;
 
-  --cm-success-50: #edfcf3;
-  --cm-success-100: #d3f7e1;
-  --cm-success-200: #aaeec7;
-  --cm-success-300: #73dfa6;
-  --cm-success-400: #3cc781;
-  --cm-success-500: #1aab66;
-  --cm-success-600: #0e7d4b; /* white text on it: 5.2:1 */
-  --cm-success-700: #0d6e44;
-  --cm-success-800: #0e5738;
-  --cm-success-900: #0d4830;
-  --cm-success-950: #05281a;
+  --cm-warning-50: #fff9eb;
+  --cm-warning-100: #feefc7;
+  --cm-warning-200: #fddd8a;
+  --cm-warning-300: #fbc54d;
+  --cm-warning-400: #f7ad25;
+  --cm-warning-500: #ec8c0d;
+  --cm-warning-600: #c96708;
+  --cm-warning-700: #a24a0b;
+  --cm-warning-800: #843b10;
+  --cm-warning-900: #6d3111;
+  --cm-warning-950: #3f1705;
 
-  --cm-warning-50: #fffaeb;
-  --cm-warning-100: #fef0c7;
-  --cm-warning-200: #fde08a;
-  --cm-warning-300: #fcc94d;
-  --cm-warning-400: #fbb424;
-  --cm-warning-500: #f5930b;
-  --cm-warning-600: #d96d06;
-  --cm-warning-700: #b44c09;
-  --cm-warning-800: #923b0e;
-  --cm-warning-900: #78310f;
-  --cm-warning-950: #451703;
+  --cm-danger-50: #fdf3f2;
+  --cm-danger-100: #fbe3e1;
+  --cm-danger-200: #f8cbc7;
+  --cm-danger-300: #f1a7a0;
+  --cm-danger-400: #e6766b;
+  --cm-danger-500: #d94f43;
+  --cm-danger-600: #c2362b;
+  --cm-danger-700: #a22a21;
+  --cm-danger-800: #852720;
+  --cm-danger-900: #6f2620;
+  --cm-danger-950: #3c0f0c;
 
-  --cm-danger-50: #fef2f2;
-  --cm-danger-100: #fde3e3;
-  --cm-danger-200: #fccccc;
-  --cm-danger-300: #f9a8a8;
-  --cm-danger-400: #f37575;
-  --cm-danger-500: #e84a4a;
-  --cm-danger-600: #d42f2f;
-  --cm-danger-700: #b22424;
-  --cm-danger-800: #932222;
-  --cm-danger-900: #7a2323;
-  --cm-danger-950: #420d0d;
+  /* ── Primary = the accent (light: same steps) ── */
+  --cm-primary-50: var(--cm-accent-50);
+  --cm-primary-100: var(--cm-accent-100);
+  --cm-primary-200: var(--cm-accent-200);
+  --cm-primary-300: var(--cm-accent-300);
+  --cm-primary-400: var(--cm-accent-400);
+  --cm-primary-500: var(--cm-accent-500);
+  --cm-primary-600: var(--cm-accent-600);
+  --cm-primary-700: var(--cm-accent-700);
+  --cm-primary-800: var(--cm-accent-800);
+  --cm-primary-900: var(--cm-accent-900);
+  --cm-primary-950: var(--cm-accent-950);
 
-  /* ── Semantic aliases (prefer these in new code) ── */
+  /* ── Semantic aliases (use these) ── */
   --cm-bg: var(--cm-neutral-50);
   --cm-surface: var(--cm-white);
   --cm-surface-muted: var(--cm-neutral-100);
+  --cm-surface-raised: var(--cm-white);
   --cm-border: var(--cm-neutral-200);
   --cm-border-strong: var(--cm-neutral-300);
   --cm-fg: var(--cm-neutral-900);
@@ -119,88 +141,142 @@
   --cm-fg-subtle: var(--cm-neutral-400);
   --cm-primary: var(--cm-primary-600);
   --cm-primary-hover: var(--cm-primary-700);
-  --cm-on-primary: var(--cm-white);
-  --cm-focus-ring: var(--cm-primary-400);
-  --cm-overlay: rgb(14 17 21 / 0.45);
-  --cm-nav-bg: var(--cm-white);
-  --cm-nav-fg: var(--cm-neutral-700);
-  --cm-nav-active-bg: var(--cm-primary-50);
-  --cm-nav-active-fg: var(--cm-primary-700);
+  --cm-on-primary: #ffffff;
+  /* Text and icons on any solid colour fill (primary, success, danger): white in light, near-black in dark */
+  --cm-on-solid: #ffffff;
+  /* Text on an amber fill: always dark (white on amber is below 4.5:1) */
+  --cm-on-warning: #1c1307;
+  --cm-focus-ring: var(--cm-primary-500);
+  --cm-overlay: rgb(16 15 14 / 0.45);
+  --cm-nav-bg: var(--cm-neutral-50);
+  --cm-nav-fg: var(--cm-neutral-600);
+  --cm-nav-active-bg: var(--cm-white);
+  --cm-nav-active-fg: var(--cm-neutral-900);
+  --cm-nav-active-mark: var(--cm-primary-600);
 
   color-scheme: light;
 }
 
-/* Mirrored ramps for dark mode. "Follow system" is resolved in src/lib/theme.ts, which sets
-   data-theme on <html> from prefers-color-scheme, so this single block serves both cases. */
+/* ── The academy's accent (light steps; dark mode mirrors them below) ── */
+/* [data-swatch] re-scopes the ramp on one element (the colour picker in Settings → Academy shows every accent);
+   ink is the :root default, so its swatch repeats the two steps the picker uses. */
+[data-swatch="ink"] { --cm-accent-100: #dbe5fe; --cm-accent-600: #2a55d6; }
+:root[data-accent="board"],
+[data-swatch="board"] {
+  --cm-accent-50: #eef8f3;  --cm-accent-100: #d6efe2; --cm-accent-200: #b0dfc8; --cm-accent-300: #7fc8a8;
+  --cm-accent-400: #4fad87; --cm-accent-500: #2e916c; --cm-accent-600: #1f7557; --cm-accent-700: #1a5e47;
+  --cm-accent-800: #174b3a; --cm-accent-900: #143e31; --cm-accent-950: #0a231c;
+}
+:root[data-accent="walnut"],
+[data-swatch="walnut"] {
+  --cm-accent-50: #faf6f1;  --cm-accent-100: #f2e8dc; --cm-accent-200: #e3cfb8; --cm-accent-300: #d0af8e;
+  --cm-accent-400: #ba8c66; --cm-accent-500: #a27049; --cm-accent-600: #86593a; --cm-accent-700: #6c4731;
+  --cm-accent-800: #583b2b; --cm-accent-900: #493125; --cm-accent-950: #281912;
+}
+:root[data-accent="clay"],
+[data-swatch="clay"] {
+  --cm-accent-50: #fdf4f1;  --cm-accent-100: #fbe6df; --cm-accent-200: #f6cfc2; --cm-accent-300: #efae9a;
+  --cm-accent-400: #e4846a; --cm-accent-500: #d26346; --cm-accent-600: #b04a31; --cm-accent-700: #923c29;
+  --cm-accent-800: #783426; --cm-accent-900: #642e23; --cm-accent-950: #36150f;
+}
+:root[data-accent="plum"],
+[data-swatch="plum"] {
+  --cm-accent-50: #f9f4f9;  --cm-accent-100: #f2e7f2; --cm-accent-200: #e6cfe6; --cm-accent-300: #d4abd3;
+  --cm-accent-400: #bd80bb; --cm-accent-500: #a45ca2; --cm-accent-600: #874486; --cm-accent-700: #70386f;
+  --cm-accent-800: #5d305c; --cm-accent-900: #4f2a4e; --cm-accent-950: #31122f;
+}
+:root[data-accent="slate"],
+[data-swatch="slate"] {
+  --cm-accent-50: #f5f6f8;  --cm-accent-100: #eaecf0; --cm-accent-200: #d3d7df; --cm-accent-300: #adb5c4;
+  --cm-accent-400: #8390a6; --cm-accent-500: #65728a; --cm-accent-600: #4f5b72; --cm-accent-700: #414a5e;
+  --cm-accent-800: #383f4f; --cm-accent-900: #313643; --cm-accent-950: #20232c;
+}
+
+/* ── Dark mode: graphite surfaces, the ramps mirrored (50 <-> 950 …) so every pairing stays readable in both themes.
+   "Follow system" is resolved in src/lib/theme.ts, which sets data-theme on <html>. Depth comes from surface steps
+   and hairlines, not shadows. ── */
 :root[data-theme="dark"] {
-  --cm-white: #14171c;
-  --cm-black: #f3f4f6;
-  --cm-neutral-50: #0e1115;
-  --cm-neutral-100: #171b21;
-  --cm-neutral-200: #252a32;
-  --cm-neutral-300: #383f4a;
-  --cm-neutral-400: #4d5562;
-  --cm-neutral-500: #7b8390;
-  --cm-neutral-600: #9aa2ae;
-  --cm-neutral-700: #cbd0d8;
-  --cm-neutral-800: #e2e5ea;
-  --cm-neutral-900: #eff1f4;
-  --cm-neutral-950: #f7f8fa;
+  --cm-white: #1b1a19;
+  --cm-black: #f2f1ef;
+  --cm-neutral-50: #121211;
+  --cm-neutral-100: #1f1e1d;
+  --cm-neutral-200: #2c2b29;
+  --cm-neutral-300: #3d3b38;
+  --cm-neutral-400: #8e8b85;
+  --cm-neutral-500: #a3a09a;
+  --cm-neutral-600: #b9b6b0;
+  --cm-neutral-700: #d2d0cc;
+  --cm-neutral-800: #e6e5e2;
+  --cm-neutral-900: #f2f1ef;
+  --cm-neutral-950: #fafaf9;
 
-  --cm-primary-50: #182142;
-  --cm-primary-100: #24346b;
-  --cm-primary-200: #263b87;
-  --cm-primary-300: #2843aa;
-  --cm-primary-400: #2f53d1;
-  --cm-primary-500: #4f78ee;
-  --cm-primary-600: #7397f7;
-  --cm-primary-700: #93b4fb;
-  --cm-primary-800: #bfd3fe;
-  --cm-primary-900: #dce8ff;
-  --cm-primary-950: #eef4ff;
+  --cm-primary-50: var(--cm-accent-950);
+  --cm-primary-100: var(--cm-accent-900);
+  --cm-primary-200: var(--cm-accent-800);
+  --cm-primary-300: var(--cm-accent-700);
+  --cm-primary-400: var(--cm-accent-600);
+  --cm-primary-500: var(--cm-accent-500);
+  --cm-primary-600: var(--cm-accent-400);
+  --cm-primary-700: var(--cm-accent-300);
+  --cm-primary-800: var(--cm-accent-200);
+  --cm-primary-900: var(--cm-accent-100);
+  --cm-primary-950: var(--cm-accent-50);
 
-  --cm-success-50: #05281a;
-  --cm-success-100: #0d4830;
-  --cm-success-200: #0e5738;
-  --cm-success-300: #0d6e44;
-  --cm-success-400: #0f8a52;
-  --cm-success-500: #1aab66;
-  --cm-success-600: #3cc781;
-  --cm-success-700: #73dfa6;
-  --cm-success-800: #aaeec7;
-  --cm-success-900: #d3f7e1;
-  --cm-success-950: #edfcf3;
+  --cm-success-50: #062617;
+  --cm-success-100: #0f422b;
+  --cm-success-200: #115033;
+  --cm-success-300: #11653d;
+  --cm-success-400: #178552;
+  --cm-success-500: #1f9a5c;
+  --cm-success-600: #40b878;
+  --cm-success-700: #77d29f;
+  --cm-success-800: #ade6c4;
+  --cm-success-900: #d4f3e0;
+  --cm-success-950: #edfaf2;
 
-  --cm-warning-50: #451703;
-  --cm-warning-100: #78310f;
-  --cm-warning-200: #923b0e;
-  --cm-warning-300: #b44c09;
-  --cm-warning-400: #d96d06;
-  --cm-warning-500: #f5930b;
-  --cm-warning-600: #fbb424;
-  --cm-warning-700: #fcc94d;
-  --cm-warning-800: #fde08a;
-  --cm-warning-900: #fef0c7;
-  --cm-warning-950: #fffaeb;
+  --cm-warning-50: #3f1705;
+  --cm-warning-100: #6d3111;
+  --cm-warning-200: #843b10;
+  --cm-warning-300: #a24a0b;
+  --cm-warning-400: #c96708;
+  --cm-warning-500: #ec8c0d;
+  --cm-warning-600: #f7ad25;
+  --cm-warning-700: #fbc54d;
+  --cm-warning-800: #fddd8a;
+  --cm-warning-900: #feefc7;
+  --cm-warning-950: #fff9eb;
 
-  --cm-danger-50: #420d0d;
-  --cm-danger-100: #7a2323;
-  --cm-danger-200: #932222;
-  --cm-danger-300: #b22424;
-  --cm-danger-400: #d42f2f;
-  --cm-danger-500: #e84a4a;
-  --cm-danger-600: #f37575;
-  --cm-danger-700: #f9a8a8;
-  --cm-danger-800: #fccccc;
-  --cm-danger-900: #fde3e3;
-  --cm-danger-950: #fef2f2;
+  --cm-danger-50: #3c0f0c;
+  --cm-danger-100: #6f2620;
+  --cm-danger-200: #852720;
+  --cm-danger-300: #a22a21;
+  --cm-danger-400: #c2362b;
+  --cm-danger-500: #d94f43;
+  --cm-danger-600: #e6766b;
+  --cm-danger-700: #f1a7a0;
+  --cm-danger-800: #f8cbc7;
+  --cm-danger-900: #fbe3e1;
+  --cm-danger-950: #fdf3f2;
 
+  --cm-surface-raised: var(--cm-neutral-100);
   --cm-on-primary: var(--cm-neutral-50);
+  --cm-on-solid: var(--cm-neutral-50);
   --cm-overlay: rgb(0 0 0 / 0.6);
-  --cm-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --cm-shadow-md: 0 4px 12px rgb(0 0 0 / 0.45);
-  --cm-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+  --cm-nav-bg: #0d0d0c;
+  --cm-nav-active-bg: var(--cm-neutral-100);
+  --cm-shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.02);
+  --cm-shadow-md: 0 8px 24px rgb(0 0 0 / 0.45);
+  --cm-shadow-lg: 0 16px 40px rgb(0 0 0 / 0.55);
   color-scheme: dark;
+}
+
+/* ── Density, per person (Display → Spacing). Compact fits more rows on a laptop; comfortable is easier to tap. ── */
+:root[data-density="compact"] {
+  --cm-control-h: 2rem;
+  --cm-control-h-sm: 1.75rem;
+  --cm-row-y: 0.375rem;
+  --cm-card-pad: 1rem;
+  --cm-nav-row-h: 2rem;
 }
 
 /* ── Reading comfort, per person (src/lib/display.ts; owner 2026-12-03) ──

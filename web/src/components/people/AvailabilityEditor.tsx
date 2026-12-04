@@ -84,7 +84,7 @@ export const AvailabilityEditor: React.FC<{
             <div key={d} className="flex flex-wrap items-start gap-2 px-3 py-2">
               <div className="w-24 shrink-0 pt-1.5">
                 <div className="text-sm font-medium text-fg">{name}</div>
-                <div className="text-[0.6875rem] text-fg-muted">
+                <div className="text-xs text-fg-muted">
                   {closed ? 'Closed' : h?.is_open ? `${clock12(h.opens)}–${clock12(h.closes)}` : 'Morning only'}
                 </div>
               </div>

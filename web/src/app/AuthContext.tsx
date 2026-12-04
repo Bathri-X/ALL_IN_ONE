@@ -1,3 +1,4 @@
+import { rememberBranding } from '../lib/branding';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { AppSettings, CoachProfile, UserProfile, isStaffRole } from '../types';
 import { getSupabase } from '../lib/supabase';
@@ -60,7 +61,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const reloadSettings = useCallback(async () => {
     const { data } = await getSupabase()!.from('app_settings').select('*').eq('id', 1).maybeSingle();
-    if (data) setSettings(data as AppSettings);
+    if (data) {
+      setSettings(data as AppSettings);
+      rememberBranding((data as any).academy_name, (data as any).accent);
+    }
   }, []);
 
   const loadProfile = useCallback(

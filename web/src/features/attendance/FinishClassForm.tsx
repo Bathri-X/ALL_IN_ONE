@@ -141,7 +141,7 @@ export const FinishClassForm: React.FC<{ session: ClassSession | null; onClose: 
                   <input type="checkbox" className="w-4 h-4 accent-[var(--cm-primary)]" checked={present.has(s.id)} onChange={() => toggle(s.id)} />
                   <span className="flex-1 text-sm text-fg"><StudentName id={s.id}>{displayStudentName(s.full_name)}</StudentName></span>
                   {s.compensation && (
-                    <span title={`Compensation for ${s.compensation.missed_label || 'a missed class'}`} className="text-xs font-bold rounded-full bg-success-100 text-success-800 px-1.5">C</span>
+                    <span title={`Compensation for ${s.compensation.missed_label || 'a missed class'}`} className="text-xs font-semibold rounded-full bg-success-100 text-success-800 px-1.5">C</span>
                   )}
                   <span className="text-xs text-fg-muted">Level {s.level}</span>
                   {extra.some((x) => x.id === s.id) && <span className="text-xs text-primary-700">added</span>}

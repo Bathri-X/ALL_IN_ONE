@@ -451,7 +451,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
                         return m.set(k, [...(m.get(k) || []), it]);
                       }, new Map<string, AcItem[]>()).entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, its]) => (
                         <div key={k} className="mb-3">
-                          <h4 className="text-xs font-semibold uppercase tracking-wide text-fg-muted mb-1.5">{k} ({its.length})</h4>
+                          <h4 className="text-xs font-semibold text-fg-muted mb-1.5">{k} ({its.length})</h4>
                           <ul className="space-y-2">{its.map(renderCard)}</ul>
                         </div>
                       ))}

@@ -4,11 +4,12 @@ import { apiFetch } from '../../lib/api';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { AppRole, CoachProfile, UserProfile, ROLE_LABELS } from '../../types';
 import { saveCoachProfile } from '../../lib/coaches';
+import { useAcademyName } from '../../lib/branding';
 import { MIN_PASSWORD_LENGTH } from '../../../shared/accounts';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, creatableCombos, RoleCombo, ROLE_COMBOS, splitCombo } from '../../../shared/roles';
 
 const input =
-  'w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white';
+  'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
 
 export const ModalShell: React.FC<{ title: string; icon?: React.ReactNode; onClose: () => void; children: React.ReactNode; wide?: boolean }> = ({
   title,
@@ -17,14 +18,14 @@ export const ModalShell: React.FC<{ title: string; icon?: React.ReactNode; onClo
   children,
   wide,
 }) => (
-  <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in">
-    <div className={`w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} rounded-lg bg-white border border-slate-200 p-5 sm:p-6 shadow-2xl text-slate-900 my-8`}>
-      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+  <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-overlay p-4 overflow-y-auto">
+    <div className={`w-full ${wide ? 'max-w-4xl' : 'max-w-lg'} rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900 my-8`}>
+      <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
         <div className="flex items-center gap-2">
           {icon}
-          <h3 className="text-base font-bold">{title}</h3>
+          <h3 className="text-base font-semibold">{title}</h3>
         </div>
-        <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100 cursor-pointer">
+        <button onClick={onClose} className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded hover:bg-neutral-100 cursor-pointer">
           <X className="w-5 h-5" />
         </button>
       </div>
@@ -36,11 +37,12 @@ export const ModalShell: React.FC<{ title: string; icon?: React.ReactNode; onClo
 /** Shows a credential once with a copy button. */
 export const CredentialNotice: React.FC<{ username: string; password: string }> = ({ username, password }) => {
   const [copied, setCopied] = useState(false);
-  const text = `Clevermate login\nID: ${username}\nTemporary password: ${password}\n(You will be asked to set a new password when you first sign in.)`;
+  const academy = useAcademyName();
+  const text = `${academy} login\nID: ${username}\nTemporary password: ${password}\n(You will be asked to set a new password when you first sign in.)`;
   return (
-    <div className="mt-4 p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-2">
-      <p className="font-bold">Share these login details with the user securely. The password will not be shown again.</p>
-      <div className="font-mono bg-white border border-emerald-200 rounded p-2">
+    <div className="mt-4 p-3 rounded-md bg-success-50 border border-success-200 text-xs text-success-900 space-y-2">
+      <p className="font-semibold">Share these login details with the user securely. The password will not be shown again.</p>
+      <div className="font-mono bg-surface border border-success-200 rounded p-2">
         <div>ID: <b id="credential-username">{username}</b></div>
         <div>Password: <b id="credential-password">{password}</b></div>
       </div>
@@ -51,7 +53,7 @@ export const CredentialNotice: React.FC<{ username: string; password: string }> 
             setTimeout(() => setCopied(false), 2500);
           }
         }}
-        className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5"
+        className="px-3 py-1.5 rounded bg-success-600 hover:bg-success-700 text-on-solid font-semibold inline-flex items-center gap-1.5"
       >
         {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
         {copied ? 'Copied' : 'Copy login details'}
@@ -169,26 +171,26 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
   return (
     <ModalShell
       title={editing ? `Edit ${editing.username}` : `Create ${roleLabel} Account`}
-      icon={<UserPlus className="w-4 h-4 text-blue-600" />}
+      icon={<UserPlus className="w-4 h-4 text-primary-600" />}
       onClose={onClose}
     >
       {created ? (
         <>
           <CredentialNotice username={created.username} password={created.password} />
           <div className="mt-4 flex justify-end">
-            <button onClick={onClose} className="px-4 py-2 rounded-md bg-slate-900 text-white text-xs font-bold">Done</button>
+            <button onClick={onClose} className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-xs font-medium">Done</button>
           </div>
         </>
       ) : (
         <form onSubmit={submit} className="mt-4 space-y-3 text-xs">
-          {error && <div id="user-form-error" className="p-2.5 rounded-md bg-red-50 border border-red-200 text-red-700">{error}</div>}
+          {error && <div id="user-form-error" className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-danger-700">{error}</div>}
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">Full name *</label>
+              <label className="block font-semibold text-neutral-600 mb-1">Full name *</label>
               <input id="user-form-name" required value={form.full_name} onChange={set('full_name')} className={input} placeholder="Enter full name" />
             </div>
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">Coach ID / Username *</label>
+              <label className="block font-semibold text-neutral-600 mb-1">Coach ID / Username *</label>
               <input
                 id="user-form-username"
                 required
@@ -198,12 +200,12 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
                 className={`${input} font-mono disabled:opacity-60`}
                 placeholder="e.g. PAXTON01"
               />
-              {!editing && <p className="mt-1 text-[0.6875rem] text-slate-500">3–32 letters, numbers, . - _ (must be unique)</p>}
+              {!editing && <p className="mt-1 text-xs text-neutral-500">3–32 letters, numbers, . - _ (must be unique)</p>}
             </div>
           </div>
           {!editing && (
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">Initial password</label>
+              <label className="block font-semibold text-neutral-600 mb-1">Initial password</label>
               <input
                 id="user-form-password"
                 type="text"
@@ -213,36 +215,36 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
                 className={`${input} font-mono`}
                 placeholder="Leave empty to generate one"
               />
-              <p className="mt-1 text-[0.6875rem] text-slate-500">
+              <p className="mt-1 text-xs text-neutral-500">
                 Min {MIN_PASSWORD_LENGTH} characters with a letter and a number. The user must change it at first login.
               </p>
             </div>
           )}
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">Email (optional)</label>
+              <label className="block font-semibold text-neutral-600 mb-1">Email (optional)</label>
               <input id="user-form-email" type="email" value={form.contact_email} onChange={set('contact_email')} className={input} />
             </div>
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">Phone (optional)</label>
+              <label className="block font-semibold text-neutral-600 mb-1">Phone (optional)</label>
               <input id="user-form-phone" value={form.phone} onChange={set('phone')} className={input} />
             </div>
           </div>
           <div>
-            <label htmlFor="user-form-availability" className="block font-semibold text-slate-600 mb-1">Note about availability</label>
+            <label htmlFor="user-form-availability" className="block font-semibold text-neutral-600 mb-1">Note about availability</label>
             <input id="user-form-availability" value={form.availability} onChange={set('availability')} className={input} placeholder="Enter a note (optional)" />
-            <p className="mt-1 text-[0.6875rem] text-slate-500">A note only. The teaching hours the scheduler uses are set in Coaches → Scheduling rules, or by the coach on their Profile.</p>
+            <p className="mt-1 text-xs text-neutral-500">A note only. The teaching hours the scheduler uses are set in Coaches → Scheduling rules, or by the coach on their Profile.</p>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             {editing ? (
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Account type</label>
-                <div id="user-form-role" className="rounded-md bg-slate-100 border border-slate-200 px-3 py-2 text-sm text-slate-700">{ROLE_LABELS[form.role]}{editCoach ? ' + Coach' : ''}</div>
-                <p className="mt-1 text-[0.6875rem] text-slate-500">Changed with the shield icon (Change role) in the list — Super Admins only.</p>
+                <label className="block font-semibold text-neutral-600 mb-1">Account type</label>
+                <div id="user-form-role" className="rounded-md bg-neutral-100 border border-neutral-200 px-3 py-2 text-sm text-neutral-700">{ROLE_LABELS[form.role]}{editCoach ? ' + Coach' : ''}</div>
+                <p className="mt-1 text-xs text-neutral-500">Changed with the shield icon (Change role) in the list — Super Admins only.</p>
               </div>
             ) : (
               <div>
-                <label htmlFor="user-form-combo" className="block font-semibold text-slate-600 mb-1">Account type *</label>
+                <label htmlFor="user-form-combo" className="block font-semibold text-neutral-600 mb-1">Account type *</label>
                 <select id="user-form-combo" value={form.combo} onChange={(e) => setForm({ ...form, combo: e.target.value as RoleCombo })} className={input}>
                   {combos.map((c) => (
                     <option key={c} value={c}>{COMBO_LABELS[c]}</option>
@@ -251,25 +253,25 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
               </div>
             )}
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">Account status</label>
+              <label className="block font-semibold text-neutral-600 mb-1">Account status</label>
               <select id="user-form-status" value={form.account_status} onChange={set('account_status')} className={input}>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
             </div>
           </div>
-          {!editing && <p className="text-[0.6875rem] text-slate-500">{COMBO_HINTS[form.combo]}</p>}
+          {!editing && <p className="text-xs text-neutral-500">{COMBO_HINTS[form.combo]}</p>}
           {!editing && splitCombo(form.combo).isCoach && (
-            <div className="space-y-2 p-3 rounded-md bg-blue-50/50 border border-blue-100">
-              <div className="font-semibold text-slate-700">Coach profile</div>
+            <div className="space-y-2 p-3 rounded-md bg-primary-50/50 border border-primary-100">
+              <div className="font-semibold text-neutral-700">Coach profile</div>
               {(
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Specialisation</label>
+                    <label className="block font-semibold text-neutral-600 mb-1">Specialisation</label>
                     <input id="user-form-specialization" value={form.specialization} onChange={set('specialization')} maxLength={200} className={input} placeholder="e.g. Openings, Endgames" />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Experience</label>
+                    <label className="block font-semibold text-neutral-600 mb-1">Experience</label>
                     <input id="user-form-experience" value={form.experience} onChange={set('experience')} maxLength={300} className={input} placeholder="e.g. 6 years, FIDE 1850" />
                   </div>
                 </div>
@@ -277,8 +279,8 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
             </div>
           )}
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">Cancel</button>
-            <button id="user-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold inline-flex items-center gap-1.5">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
+            <button id="user-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
               <Save className="w-3.5 h-3.5" />
               {busy ? 'Saving…' : editing ? 'Save changes' : 'Create account'}
             </button>
@@ -335,42 +337,42 @@ export const CoachProfileModal: React.FC<{
   return (
     <ModalShell
       title={adding ? `Add Coach role — ${user.username}` : `Coach profile — ${user.username}`}
-      icon={<GraduationCap className="w-4 h-4 text-blue-600" />}
+      icon={<GraduationCap className="w-4 h-4 text-primary-600" />}
       onClose={onClose}
     >
       <form onSubmit={submit} className="mt-4 space-y-3 text-xs">
-        {error && <div id="coach-form-error" className="p-2.5 rounded-md bg-red-50 border border-red-200 text-red-700">{error}</div>}
+        {error && <div id="coach-form-error" className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-danger-700">{error}</div>}
         {adding && (
-          <p className="text-slate-600">
+          <p className="text-neutral-600">
             <b>{user.full_name}</b> keeps the same login, password and <b>{ROLE_LABELS[user.role]}</b> access, and also becomes a coach.
           </p>
         )}
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Specialisation</label>
+            <label className="block font-semibold text-neutral-600 mb-1">Specialisation</label>
             <input id="coach-form-specialization" value={form.specialization} onChange={(e) => setForm({ ...form, specialization: e.target.value })} maxLength={200} className={input} placeholder="e.g. Openings, Endgames" />
           </div>
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Experience</label>
+            <label className="block font-semibold text-neutral-600 mb-1">Experience</label>
             <input id="coach-form-experience" value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} maxLength={300} className={input} placeholder="e.g. 6 years, FIDE 1850" />
           </div>
         </div>
         <div>
-          <label htmlFor="coach-form-availability" className="block font-semibold text-slate-600 mb-1">Note about availability</label>
+          <label htmlFor="coach-form-availability" className="block font-semibold text-neutral-600 mb-1">Note about availability</label>
           <input id="coach-form-availability" value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })} maxLength={1000} className={input} placeholder="Enter a note (optional)" />
-          <p className="mt-1 text-[0.6875rem] text-slate-500">A note only. The teaching hours the scheduler uses are set in Coaches → Scheduling rules, or by the coach on their Profile.</p>
+          <p className="mt-1 text-xs text-neutral-500">A note only. The teaching hours the scheduler uses are set in Coaches → Scheduling rules, or by the coach on their Profile.</p>
         </div>
         <div>
-          <label className="block font-semibold text-slate-600 mb-1">Coaching status</label>
+          <label className="block font-semibold text-neutral-600 mb-1">Coaching status</label>
           <select id="coach-form-status" value={form.coach_status} onChange={(e) => setForm({ ...form, coach_status: e.target.value as 'active' | 'inactive' })} className={input}>
             <option value="active">Active — can be assigned classes</option>
             <option value="inactive">Inactive — not assigned new classes</option>
           </select>
-          <p className="mt-1 text-[0.6875rem] text-slate-500">This only affects coaching. Login access is controlled by the account status.</p>
+          <p className="mt-1 text-xs text-neutral-500">This only affects coaching. Login access is controlled by the account status.</p>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">Cancel</button>
-          <button id="coach-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold inline-flex items-center gap-1.5">
+          <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
+          <button id="coach-form-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary font-semibold inline-flex items-center gap-1.5">
             <Save className="w-3.5 h-3.5" />
             {busy ? 'Saving…' : adding ? 'Add Coach role' : 'Save coach profile'}
           </button>
@@ -412,18 +414,18 @@ export const ResetPasswordModal: React.FC<{ user: UserProfile | null; onClose: (
   };
 
   return (
-    <ModalShell title={`Reset password — ${user.username}`} icon={<KeyRound className="w-4 h-4 text-amber-600" />} onClose={onClose}>
+    <ModalShell title={`Reset password — ${user.username}`} icon={<KeyRound className="w-4 h-4 text-warning-600" />} onClose={onClose}>
       {done ? (
         <>
           <CredentialNotice username={user.username} password={done} />
           <div className="mt-4 flex justify-end">
-            <button onClick={onClose} className="px-4 py-2 rounded-md bg-slate-900 text-white text-xs font-bold">Done</button>
+            <button onClick={onClose} className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-on-primary text-xs font-medium">Done</button>
           </div>
         </>
       ) : (
         <form onSubmit={submit} className="mt-4 space-y-3 text-xs">
-          {error && <div className="p-2.5 rounded-md bg-red-50 border border-red-200 text-red-700">{error}</div>}
-          <p className="text-slate-600">
+          {error && <div className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-danger-700">{error}</div>}
+          <p className="text-neutral-600">
             Sets a new temporary password for <b>{user.full_name}</b>. They will have to choose their own password at next sign-in.
           </p>
           <input
@@ -436,8 +438,8 @@ export const ResetPasswordModal: React.FC<{ user: UserProfile | null; onClose: (
             className={`${input} font-mono`}
           />
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">Cancel</button>
-            <button id="reset-password-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">Cancel</button>
+            <button id="reset-password-submit" type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-warning-600 hover:bg-warning-700 disabled:opacity-50 text-on-warning font-semibold">
               {busy ? 'Resetting…' : 'Reset password'}
             </button>
           </div>
@@ -501,45 +503,45 @@ export const RoleChangeModal: React.FC<{
   };
 
   return (
-    <ModalShell title={`Change role · ${user.full_name}`} icon={<Shield className="w-5 h-5 text-blue-600" />} onClose={onClose}>
+    <ModalShell title={`Change role · ${user.full_name}`} icon={<Shield className="w-5 h-5 text-primary-600" />} onClose={onClose}>
       <div className="pt-4 space-y-3 text-sm">
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-neutral-600">
           Current: <b>{COMBO_LABELS[current]}</b> · Login ID <span className="font-mono">{user.username}</span> stays the same.
         </p>
         <div className="space-y-2" role="radiogroup" aria-label="New account type">
           {ROLE_COMBOS.map((c) => (
             <label
               key={c}
-              className={`flex items-start gap-2 p-2.5 rounded-md border cursor-pointer ${combo === c ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}
+              className={`flex items-start gap-2 p-2.5 rounded-md border cursor-pointer ${combo === c ? 'border-primary-500 bg-primary-50' : 'border-neutral-200 hover:bg-neutral-50'}`}
             >
               <input type="radio" name="new-role" value={c} data-role-option={c} checked={combo === c} onChange={() => setCombo(c)} className="mt-0.5" />
               <span>
-                <span className="block text-sm font-bold text-slate-900">
+                <span className="block text-sm font-semibold text-neutral-900">
                   {COMBO_LABELS[c]}
-                  {c === current && <span className="ml-1 text-[0.625rem] font-semibold text-slate-500">(current)</span>}
+                  {c === current && <span className="ml-1 text-xs font-semibold text-neutral-500">(current)</span>}
                 </span>
-                <span className="block text-[0.6875rem] text-slate-600">{COMBO_HINTS[c]}</span>
+                <span className="block text-xs text-neutral-600">{COMBO_HINTS[c]}</span>
               </span>
             </label>
           ))}
         </div>
         {changed && (
-          <div className="rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
+          <div className="rounded-md bg-warning-50 border border-warning-200 px-3 py-2 text-xs text-warning-900">
             {promoting ? 'Promote' : demoting ? 'Demote' : 'Change'} <b>{user.full_name}</b> from <b>{COMBO_LABELS[current]}</b> to <b>{COMBO_LABELS[combo]}</b>?
             {' '}It takes effect immediately. Their classes, students and password are not changed.
             {splitCombo(current).isCoach && !to.isCoach ? ' Their coaching is paused (coach profile and class history are kept).' : ''}
             {user.role === 'admin' && user.can_approve_attendance && to.role !== 'admin' ? ' They stop being an attendance approver.' : ''}
           </div>
         )}
-        {error && <div id="role-change-error" className="rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{error}</div>}
+        {error && <div id="role-change-error" className="rounded bg-danger-50 border border-danger-200 px-3 py-2 text-xs text-danger-700">{error}</div>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="px-3 py-2 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Cancel</button>
+          <button type="button" onClick={onClose} className="px-3 py-2 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold">Cancel</button>
           <button
             type="button"
             id="role-change-confirm"
             disabled={!changed || saving}
             onClick={save}
-            className="px-3 py-2 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50"
+            className="px-3 py-2 rounded bg-primary-600 hover:bg-primary-700 text-on-primary text-xs font-semibold disabled:opacity-50"
           >
             {saving ? 'Saving…' : 'Confirm role change'}
           </button>

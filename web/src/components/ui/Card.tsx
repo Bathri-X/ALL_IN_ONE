@@ -7,7 +7,7 @@ export const Card: React.FC<React.HTMLAttributes<HTMLDivElement> & { padded?: bo
   children,
   ...rest
 }) => (
-  <div className={cx('bg-surface border border-border rounded-lg shadow-sm', padded && 'p-4', className)} {...rest}>
+  <div className={cx('bg-surface border border-border rounded-lg shadow-sm', padded && 'p-[var(--cm-card-pad)]', className)} {...rest}>
     {children}
   </div>
 );
@@ -51,7 +51,7 @@ export const StatCard: React.FC<{
         {icon && <span className={toneClass}>{icon}</span>}
         {label}
       </div>
-      <div className="mt-1 text-2xl font-bold text-fg tabular-nums">{value}</div>
+      <div className="mt-1 text-2xl font-semibold text-fg tabular-nums">{value}</div>
       {hint && <div className="mt-0.5 text-xs text-fg-muted">{hint}</div>}
     </Card>
   );

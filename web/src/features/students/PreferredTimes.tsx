@@ -11,6 +11,7 @@ import { Button, Field, Input, Select, Toggle, toast } from '../../components/ui
 import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
 import { copyToClipboard } from '../../lib/reportUtils';
 import { AcademyConfig, Availability, clock12, normalizeAvailability, WEEKDAYS, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
+import { useAcademyName } from '../../lib/branding';
 
 export interface TempChange { start: string; end: string; note: string; availability: Availability }
 export interface TimePrefs {
@@ -72,7 +73,9 @@ export const PreferredTimes: React.FC<{
   academyName?: string;
   errors?: Record<string, string>;
   allowMorning?: boolean;
-}> = ({ config, value, onChange, childName, academyName, errors: errorsIn, allowMorning }) => {
+}> = ({ config, value, onChange, childName, academyName: academyNameIn, errors: errorsIn, allowMorning }) => {
+  const academyFromSettings = useAcademyName();
+  const academyName = academyNameIn || academyFromSettings;
   const errors: Record<string, string> = errorsIn || {};
   const starts = useMemo(() => academyStarts(config), [config]);
   const set = <K extends keyof TimePrefs>(k: K, v: TimePrefs[K]) => onChange({ ...value, [k]: v });
@@ -164,7 +167,7 @@ export const PreferredTimes: React.FC<{
           </div>
         ))}
       </div>
-      <p className="text-[0.6875rem] text-fg-muted">Weekdays: {WEEKDAYS.join(', ')}. Times are academy time (IST).</p>
+      <p className="text-xs text-fg-muted">Weekdays: {WEEKDAYS.join(', ')}. Times are academy time (IST).</p>
     </fieldset>
   );
 };

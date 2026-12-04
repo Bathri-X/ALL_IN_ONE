@@ -41,7 +41,7 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
   return (
     <nav
       id="daily-workspace-header"
-      className="w-full bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 shadow-xs"
+      className="w-full bg-surface border-b border-neutral-200 px-4 sm:px-6 py-3.5"
     >
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Navigation Action Buttons */}
@@ -50,7 +50,7 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
           <button
             id="prev-day-btn"
             onClick={handlePrevDay}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer shadow-2xs active:scale-98"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-neutral-200 bg-surface hover:bg-neutral-50 text-neutral-700 transition-colors cursor-pointer active:scale-98"
             title="Go to Previous Day"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -61,10 +61,10 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
           <button
             id="today-btn"
             onClick={onGoToToday}
-            className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer shadow-2xs active:scale-98 ${
+            className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer active:scale-98 ${
               isCurrentDayToday
-                ? 'bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100/80 ring-1 ring-blue-400/20'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'
+                ? 'bg-primary-50 text-primary-600 border border-primary-200 hover:bg-primary-100/80 ring-1 ring-primary-400/20'
+                : 'bg-surface hover:bg-neutral-50 text-neutral-700 border border-neutral-200'
             }`}
             title="Jump to Today's Date"
           >
@@ -76,7 +76,7 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
           <button
             id="next-day-btn"
             onClick={handleNextDay}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition-colors cursor-pointer shadow-2xs active:scale-98"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-neutral-200 bg-surface hover:bg-neutral-50 text-neutral-700 transition-colors cursor-pointer active:scale-98"
             title="Go to Next Day"
           >
             <span>Next Day</span>
@@ -97,10 +97,10 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
             <button
               id="open-calendar-picker-btn"
               onClick={() => dateInputRef.current?.showPicker?.() || dateInputRef.current?.focus()}
-              className="p-2 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition-colors cursor-pointer"
+              className="p-2 rounded-lg bg-surface hover:bg-neutral-50 text-neutral-600 border border-neutral-200 transition-colors cursor-pointer"
               title="Select specific date from calendar"
             >
-              <CalendarIcon className="w-4 h-4 text-amber-600" />
+              <CalendarIcon className="w-4 h-4 text-warning-600" />
             </button>
           </div>
 
@@ -108,29 +108,29 @@ export const DateNavigation: React.FC<DateNavigationProps> = ({
           <button
             id="search-history-btn"
             onClick={onOpenSearch}
-            className="p-2 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition-colors cursor-pointer"
+            className="p-2 rounded-lg bg-surface hover:bg-neutral-50 text-neutral-600 border border-neutral-200 transition-colors cursor-pointer"
             title="Search classes and homework in history"
           >
-            <Search className="w-4 h-4 text-blue-600" />
+            <Search className="w-4 h-4 text-primary-600" />
           </button>
         </div>
 
         {/* Date Display */}
         <div className="text-left md:text-right">
-          <div className="text-[0.625rem] font-bold text-slate-400 uppercase tracking-widest">
+          <div className="text-xs font-semibold text-neutral-400">
             Active Date
           </div>
           <div
             id="workspace-current-date-title"
-            className="text-base sm:text-lg font-bold text-slate-800 flex items-center md:justify-end gap-2 flex-wrap"
+            className="text-base sm:text-lg font-semibold text-neutral-800 flex items-center md:justify-end gap-2 flex-wrap"
           >
             <span>{formattedFullDate}</span>
             {isCurrentDayToday && (
-              <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                TODAY
+              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-warning-100 text-warning-800 border border-warning-200">
+                Today
               </span>
             )}
-            <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-neutral-100 text-neutral-600 border border-neutral-200">
               {batchCount} {batchCount === 1 ? 'batch' : 'batches'}
             </span>
           </div>

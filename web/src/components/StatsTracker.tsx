@@ -1,5 +1,6 @@
 import React from 'react';
 import { TrackingPeriod, TrackingStats, WeekdayThemeConfig } from '../types';
+import { AcademyName } from './AcademyName';
 
 interface StatsTrackerProps {
   period: TrackingPeriod;
@@ -13,12 +14,11 @@ export const StatsTracker: React.FC<StatsTrackerProps> = ({
   period,
   onPeriodChange,
   stats,
-  theme,
 }) => {
   const periods: { id: TrackingPeriod; label: string }[] = [
-    { id: 'MONTHLY', label: 'MONTHLY' },
-    { id: 'YEARLY', label: 'YEARLY' },
-    { id: 'SO_FAR', label: 'SO FAR' },
+    { id: 'MONTHLY', label: 'This month' },
+    { id: 'YEARLY', label: 'This year' },
+    { id: 'SO_FAR', label: 'So far' },
   ];
 
   // Format Grand total nicely (e.g. integer or with .5)
@@ -26,46 +26,39 @@ export const StatsTracker: React.FC<StatsTrackerProps> = ({
     ? stats.grand.toString()
     : stats.grand.toFixed(1);
 
-  const headerBg = theme.headerBgClass || 'bg-blue-600';
+  const tiles: { id: string; label: string; value: React.ReactNode; hint: string }[] = [
+    { id: 'stat-grand-count', label: 'Grand total', value: displayGrand, hint: 'G + (D ÷ 2)' },
+    { id: 'stat-general-count', label: 'General classes (G)', value: stats.general, hint: '1 hour classes' },
+    { id: 'stat-demo-count', label: 'Demo classes (D)', value: stats.demo, hint: 'Half a credit each' },
+  ];
 
   return (
-    <header
-      id="class-stats-tracker"
-      className={`w-full ${headerBg} text-white p-5 sm:p-6 shadow-md transition-colors`}
-    >
-      <div className="max-w-7xl mx-auto">
+    <header id="class-stats-tracker" className="w-full bg-surface border border-border rounded-lg">
+      <div className="p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          {/* Brand & Workspace Status */}
-          <div className="flex items-center gap-3">
-            <span className="text-3xl sm:text-4xl drop-shadow-xs">♟️</span>
-            <div>
-              <h1 className="text-lg sm:text-xl font-black tracking-tight uppercase">
-                Clevermate
-              </h1>
-              <p className="text-white/80 text-xs font-medium tracking-wide flex items-center gap-1.5 mt-0.5">
-                <span>PRIVATE WORKSPACE</span>
-                <span>•</span>
-                <span>PERSISTENT SESSION ACTIVE</span>
-              </p>
-            </div>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-fg">
+              <AcademyName />
+            </h1>
+            <p className="text-xs text-fg-muted mt-0.5">Your classes · only you see this count</p>
           </div>
 
-          {/* View Switcher buttons */}
           <div
             id="tracking-period-selector"
-            className="flex bg-black/20 rounded-lg p-1 border border-white/20 text-xs self-start sm:self-auto backdrop-blur-xs"
+            role="tablist"
+            className="flex bg-surface-muted rounded-md p-1 border border-border text-xs self-start sm:self-auto"
           >
             {periods.map((p) => {
               const isActive = period === p.id;
               return (
                 <button
                   key={p.id}
+                  role="tab"
+                  aria-selected={isActive}
                   id={`period-btn-${p.id.toLowerCase()}`}
                   onClick={() => onPeriodChange(p.id)}
-                  className={`px-3.5 py-1.5 text-xs font-bold rounded transition-all cursor-pointer whitespace-nowrap ${
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-white/80 hover:text-white hover:bg-white/10'
+                  className={`px-3 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'
                   }`}
                 >
                   {p.label}
@@ -75,55 +68,16 @@ export const StatsTracker: React.FC<StatsTrackerProps> = ({
           </div>
         </div>
 
-        {/* Stats Counters Grid */}
-        <div className="grid grid-cols-3 mt-6 gap-3 sm:gap-4">
-          {/* Grand Total */}
-          <div className="bg-white/10 border border-white/20 p-3 sm:p-4 rounded-md">
-            <span className="block text-[0.625rem] uppercase font-bold opacity-80 tracking-wider">
-              Grand Total
-            </span>
-            <span
-              id="stat-grand-count"
-              className="block mt-1 text-2xl sm:text-3xl font-black tracking-tight"
-            >
-              {displayGrand}
-            </span>
-            <span className="block text-[0.625rem] opacity-90 mt-0.5">
-              G + (D ÷ 2)
-            </span>
-          </div>
-
-          {/* General Classes (G) */}
-          <div className="bg-white/10 border border-white/20 p-3 sm:p-4 rounded-md">
-            <span className="block text-[0.625rem] uppercase font-bold opacity-80 tracking-wider">
-              General Classes (G)
-            </span>
-            <span
-              id="stat-general-count"
-              className="block mt-1 text-2xl sm:text-3xl font-black tracking-tight"
-            >
-              {stats.general}
-            </span>
-            <span className="block text-[0.625rem] opacity-90 mt-0.5">
-              1.0 hr classes
-            </span>
-          </div>
-
-          {/* Demo Classes (D) */}
-          <div className="bg-white/10 border border-white/20 p-3 sm:p-4 rounded-md">
-            <span className="block text-[0.625rem] uppercase font-bold opacity-80 tracking-wider">
-              Demo Classes (D)
-            </span>
-            <span
-              id="stat-demo-count"
-              className="block mt-1 text-2xl sm:text-3xl font-black tracking-tight"
-            >
-              {stats.demo}
-            </span>
-            <span className="block text-[0.625rem] opacity-90 mt-0.5">
-              0.5 credit each
-            </span>
-          </div>
+        <div className="grid grid-cols-3 mt-5 gap-3 sm:gap-4">
+          {tiles.map((t, i) => (
+            <div key={t.id} className="bg-bg border border-border p-3 sm:p-4 rounded-md">
+              <span className="block text-xs font-medium text-fg-muted">{t.label}</span>
+              <span id={t.id} className={`block mt-1 text-2xl sm:text-3xl font-semibold tabular-nums ${i === 0 ? 'text-primary-700' : 'text-fg'}`}>
+                {t.value}
+              </span>
+              <span className="block text-xs text-fg-subtle mt-0.5">{t.hint}</span>
+            </div>
+          ))}
         </div>
       </div>
     </header>

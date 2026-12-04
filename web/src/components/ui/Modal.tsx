@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { cx } from './cx';
+import { Button } from './Button';
 
 /** Open dialogs and drawers, newest last: Escape closes only the one on top (e.g. a student panel over a dialog). */
 const openOverlays: symbol[] = [];
@@ -117,19 +118,10 @@ export const ConfirmDialog: React.FC<{
     size="sm"
     footer={
       <>
-        <button className="h-9 px-3.5 text-sm rounded-md border border-border bg-surface hover:bg-surface-muted cursor-pointer" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          disabled={busy || confirmDisabled}
-          onClick={onConfirm}
-          className={cx(
-            'h-9 px-3.5 text-sm font-semibold rounded-md cursor-pointer disabled:opacity-50',
-            danger ? 'bg-danger-600 text-white hover:bg-danger-700' : 'bg-primary text-on-primary hover:bg-primary-hover'
-          )}
-        >
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant={danger ? 'danger' : 'primary'} disabled={confirmDisabled} loading={busy} onClick={onConfirm}>
           {busy ? 'Working…' : confirmLabel}
-        </button>
+        </Button>
       </>
     }
   >

@@ -5,6 +5,27 @@ import { handleApiRequest } from './server/apiCore';
 import { securityHeaders } from './server/security';
 import { inProcessKicker, setResyncKicker } from './server/core/resync';
 import { gzipJson } from './server/core/compress';
+import { getBranding } from './server/core/branding';
+import fs from 'fs';
+
+const readText = (file: string): string | null => {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+};
+const readJson = (file: string): Record<string, unknown> | null => {
+  const t = readText(file);
+  try {
+    return t ? JSON.parse(t) : null;
+  } catch {
+    return null;
+  }
+};
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+/** Home-screen label: the name if short, else its first word (phones cut labels at about 12 characters). */
+const shortName = (v: string) => (v.length <= 12 ? v : v.split(/\s+/)[0].slice(0, 12));
 
 dotenv.config();
 // Fix round 1 (1.1): this server runs as long as it likes, so the re-sync queue is worked here, right after the answer.
@@ -85,11 +106,32 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
+    // The academy's own name (Settings → Academy) in the installed app's name and the browser tab before the app loads
+    // (fix plan step 4). The built files are read once; the name is cached for a minute by getBranding().
+    const builtManifest = readJson(path.join(distPath, 'manifest.webmanifest'));
+    const builtIndex = readText(path.join(distPath, 'index.html'));
+    app.get('/manifest.webmanifest', async (_req, res, next) => {
+      if (!builtManifest) return next();
+      const { academyName } = await getBranding();
+      res.type('application/manifest+json').set('Cache-Control', 'no-cache')
+        .send(JSON.stringify({ ...builtManifest, name: academyName, short_name: shortName(academyName) }));
+    });
+    const sendIndex = async (_req: express.Request, res: express.Response) => {
+      if (!builtIndex) return res.sendFile(path.join(distPath, 'index.html'));
+      const { academyName } = await getBranding();
+      const name = escapeHtml(academyName);
+      res.type('html').set('Cache-Control', 'no-cache').send(
+        builtIndex
+          .replace(/<title>[^<]*<\/title>/, `<title>${name}</title>`)
+          .replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*(")/, `$1${name}$2`)
+          .replace(/(<meta property="og:title" content=")[^"]*(")/, `$1${name}$2`)
+      );
+    };
+    app.get('/', sendIndex);
+    app.get('/index.html', sendIndex);
     app.use(express.static(distPath, { index: false, dotfiles: 'deny' }));
     // SPA fallback: only for non-API routes
-    app.get(/^(?!\/api).*$/, (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+    app.get(/^(?!\/api).*$/, sendIndex);
   }
 
   // No host argument → listens on IPv6 and IPv4, so http://localhost works whichever one the browser picks.

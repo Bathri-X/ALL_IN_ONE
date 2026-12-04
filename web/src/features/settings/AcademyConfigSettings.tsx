@@ -322,7 +322,7 @@ export const AcademyConfigSettings: React.FC = () => {
       <ConfigHistory versions={versions} />
 
       {/* Sticky save bar */}
-      <div className="fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/95 backdrop-blur px-4 py-3 md:pl-[calc(var(--cm-sidebar-width)+1rem)]">
+      <div className="fixed bottom-0 inset-x-0 z-30 border-t border-border bg-surface/95 px-4 py-3 md:pl-[calc(var(--cm-sidebar-width)+1rem)]">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-2">
           <span className="text-sm text-fg-muted mr-auto">{dirty ? 'Unsaved changes' : `Version ${config.version}`}</span>
           {dirty && (

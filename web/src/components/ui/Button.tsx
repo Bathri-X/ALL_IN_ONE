@@ -9,15 +9,16 @@ const VARIANTS: Record<Variant, string> = {
   primary: 'bg-primary text-on-primary hover:bg-primary-hover border border-transparent',
   secondary: 'bg-surface text-fg border border-border hover:bg-surface-muted',
   ghost: 'bg-transparent text-fg hover:bg-surface-muted border border-transparent',
-  danger: 'bg-danger-600 text-white hover:bg-danger-700 border border-transparent',
-  success: 'bg-success-600 text-white hover:bg-success-700 border border-transparent',
+  danger: 'bg-danger-600 text-on-solid hover:bg-danger-700 border border-transparent',
+  success: 'bg-success-600 text-on-solid hover:bg-success-700 border border-transparent',
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-8 px-3 text-xs gap-1.5',
-  md: 'h-9 px-3.5 text-sm gap-2',
+  // Heights follow the density setting (tokens.css --cm-control-h*)
+  sm: 'h-[var(--cm-control-h-sm)] px-3 text-xs gap-1.5',
+  md: 'h-[var(--cm-control-h)] px-3.5 text-sm gap-2',
   lg: 'h-11 px-5 text-sm gap-2',
-  icon: 'h-9 w-9 justify-center',
+  icon: 'h-[var(--cm-control-h)] w-[var(--cm-control-h)] justify-center',
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -37,7 +38,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       type={type}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex items-center rounded-md font-semibold transition-colors cursor-pointer select-none',
+        'inline-flex items-center rounded-md font-medium transition-colors cursor-pointer select-none',
         'disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap',
         VARIANTS[variant],
         SIZES[size],

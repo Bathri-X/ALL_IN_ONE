@@ -3,32 +3,39 @@ import { Lock, User, LogIn, AlertCircle, KeyRound, Check } from 'lucide-react';
 import { signInWithUsername, apiFetch } from '../lib/api';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '../../shared/accounts';
 import { Turnstile, TURNSTILE_SITE_KEY } from './Turnstile';
+import { PRODUCT_NAME, usePublicBranding } from '../lib/branding';
+import { BoardMark } from './BoardMark';
 
-const Shell: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({ title, subtitle, children }) => (
-  <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4">
-    <div className="w-full max-w-md rounded-lg bg-white border border-slate-200 p-6 shadow-2xl text-slate-900">
-      <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100">
-        <span className="text-2xl">♟️</span>
-        <div>
-          <h1 className="text-base sm:text-lg font-bold text-slate-900">{title}</h1>
-          <p className="text-xs text-slate-500">{subtitle}</p>
-        </div>
+/** Sign-in and account screens: the academy's mark and name above one quiet card (fix plan step 4). */
+const Shell: React.FC<{ title: string; subtitle?: string; children: React.ReactNode }> = ({ title, subtitle, children }) => {
+  const { name } = usePublicBranding();
+  return (
+    <div className="min-h-screen bg-bg flex flex-col items-center justify-center p-4">
+      <div className="flex items-center gap-3 mb-6">
+        <BoardMark name={name} size="lg" />
+        <span className="text-lg font-semibold text-fg">{name}</span>
       </div>
-      {children}
+      <div className="w-full max-w-md rounded-xl bg-surface border border-border p-6 shadow-md text-fg">
+        <div className="pb-4 border-b border-border">
+          <h1 className="text-lg font-semibold text-fg">{title}</h1>
+          {subtitle && <p className="text-sm text-fg-muted mt-1">{subtitle}</p>}
+        </div>
+        {children}
+      </div>
+      <p className="mt-6 text-xs text-fg-subtle">{PRODUCT_NAME} · chess academy management</p>
     </div>
-    <p className="mt-4 text-[0.6875rem] text-slate-500 tracking-wide uppercase">Clevermate · Chess academy management</p>
-  </div>
-);
+  );
+};
 
 const ErrorBox: React.FC<{ message: string }> = ({ message }) => (
-  <div id="auth-error-alert" className="mt-4 p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
-    <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+  <div id="auth-error-alert" className="mt-4 p-3 rounded-md bg-danger-50 border border-danger-200 text-xs text-danger-700 flex items-start gap-2">
+    <AlertCircle className="w-4 h-4 text-danger-600 shrink-0 mt-0.5" />
     <p>{message}</p>
   </div>
 );
 
 const inputClass =
-  'w-full pl-10 pr-3.5 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white placeholder:text-slate-400';
+  'w-full pl-10 pr-3.5 py-2.5 rounded-md bg-surface border border-border text-sm text-fg focus:outline-none focus:ring-2 focus:ring-focus focus:border-primary-600 placeholder:text-fg-subtle';
 
 export const LoginScreen: React.FC<{ notice?: string }> = ({ notice }) => {
   const [username, setUsername] = useState('');
@@ -64,16 +71,16 @@ export const LoginScreen: React.FC<{ notice?: string }> = ({ notice }) => {
   };
 
   return (
-    <Shell title="Sign In" subtitle="Use the ID and password given to you by your Admin">
+    <Shell title="Sign in" subtitle="Use the ID and password your admin gave you">
       {notice && !error && (
-        <div className="mt-4 p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-800">{notice}</div>
+        <div className="mt-4 p-3 rounded-md bg-warning-50 border border-warning-200 text-xs text-warning-800">{notice}</div>
       )}
       {error && <ErrorBox message={error} />}
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Coach ID / Username <span className="font-normal text-slate-400">(capital letters don’t matter)</span></label>
+          <label className="block text-sm font-medium text-fg mb-1">Coach ID or username <span className="font-normal text-fg-subtle">(capital letters don’t matter)</span></label>
           <div className="relative">
-            <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <User className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="login-username-input"
               autoFocus
@@ -89,9 +96,9 @@ export const LoginScreen: React.FC<{ notice?: string }> = ({ notice }) => {
           </div>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+          <label className="block text-sm font-medium text-fg mb-1">Password</label>
           <div className="relative">
-            <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               id="login-password-input"
               type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -108,13 +115,13 @@ export const LoginScreen: React.FC<{ notice?: string }> = ({ notice }) => {
           id="login-submit-btn"
           type="submit"
           disabled={loading || waitingForCaptcha}
-          className="w-full py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold shadow-2xs flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full py-2.5 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary text-sm font-medium flex items-center justify-center gap-2 cursor-pointer"
         >
           <LogIn className="w-4 h-4" />
-          <span>{loading ? 'Signing in…' : waitingForCaptcha ? 'Verifying you’re human…' : 'Log In'}</span>
+          <span>{loading ? 'Signing in…' : waitingForCaptcha ? 'Verifying you’re human…' : 'Sign in'}</span>
         </button>
-        <p className="text-[0.6875rem] text-slate-500 text-center">
-          Forgot your password? Ask your Admin to reset it. Accounts are created by Admins only.
+        <p className="text-xs text-neutral-500 text-center">
+          Forgot your password? Ask your admin to reset it. Only admins create accounts.
         </p>
       </form>
     </Shell>
@@ -175,26 +182,26 @@ export const ChangePasswordScreen: React.FC<{
       {error && <ErrorBox message={error} />}
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">
+          <label className="block text-sm font-medium text-fg mb-1">
             {forced ? 'Temporary password (from your Admin)' : 'Current password'}
           </label>
           <div className="relative">
-            <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input id="current-password-input" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={inputClass} />
           </div>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">New password</label>
+          <label className="block text-sm font-medium text-fg mb-1">New password</label>
           <div className="relative">
-            <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <KeyRound className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input id="new-password-input" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className={inputClass} />
           </div>
-          <p className="mt-1 text-[0.6875rem] text-slate-500">At least {MIN_PASSWORD_LENGTH} characters, with a letter and a number.</p>
+          <p className="mt-1 text-xs text-neutral-500">At least {MIN_PASSWORD_LENGTH} characters, with a letter and a number.</p>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">Confirm new password</label>
+          <label className="block text-sm font-medium text-fg mb-1">Confirm new password</label>
           <div className="relative">
-            <Check className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Check className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input id="confirm-password-input" type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} className={inputClass} />
           </div>
         </div>
@@ -203,15 +210,15 @@ export const ChangePasswordScreen: React.FC<{
           id="change-password-submit"
           type="submit"
           disabled={loading || waitingForCaptcha}
-          className="w-full py-2.5 rounded-md bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold shadow-2xs cursor-pointer"
+          className="w-full py-2.5 rounded-md bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-on-primary text-sm font-medium cursor-pointer"
         >
-          {loading ? 'Saving…' : waitingForCaptcha ? 'Verifying you’re human…' : 'Save New Password'}
+          {loading ? 'Saving…' : waitingForCaptcha ? 'Verifying you’re human…' : 'Save new password'}
         </button>
-        <div className="flex justify-between text-xs text-slate-500">
+        <div className="flex justify-between text-xs text-neutral-500">
           {onCancel && !forced ? (
-            <button type="button" onClick={onCancel} className="underline hover:text-slate-700">Cancel</button>
+            <button type="button" onClick={onCancel} className="underline hover:text-neutral-700">Cancel</button>
           ) : <span />}
-          <button type="button" onClick={() => onSignOut()} className="underline hover:text-slate-700">Sign out</button>
+          <button type="button" onClick={() => onSignOut()} className="underline hover:text-neutral-700">Sign out</button>
         </div>
       </form>
     </Shell>
@@ -219,10 +226,10 @@ export const ChangePasswordScreen: React.FC<{
 };
 
 export const MessageScreen: React.FC<{ title: string; message: string; onSignOut?: () => void }> = ({ title, message, onSignOut }) => (
-  <Shell title={title} subtitle="Clevermate">
-    <p className="mt-4 text-sm text-slate-700">{message}</p>
+  <Shell title={title}>
+    <p className="mt-4 text-sm text-neutral-700">{message}</p>
     {onSignOut && (
-      <button onClick={onSignOut} className="mt-4 w-full py-2.5 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">
+      <button onClick={onSignOut} className="mt-4 w-full py-2.5 rounded-md border border-border bg-surface hover:bg-surface-muted text-sm font-medium text-fg">
         Sign out
       </button>
     )}

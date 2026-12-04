@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react';
 import { Badge, Button, Input } from '../../components/ui';
 import type { EngineClass } from './engineApi';
 
@@ -77,7 +77,7 @@ export const ClassChips: React.FC<{ c: EngineClass }> = ({ c }) => (
   <div className="flex flex-wrap gap-1">
     <Badge tone="primary">{c.student_level}</Badge>
     <Badge>{BATCH_LABEL[c.batch_type] || c.batch_type}</Badge>
-    {(c.is_tournament || c.tournament) && <Badge tone="warning">🏆 {c.tournament?.label || 'Tournament'}</Badge>}
+    {(c.is_tournament || c.tournament) && <Badge tone="warning"><Trophy className="w-3 h-3" aria-hidden /> {c.tournament?.label || 'Tournament'}</Badge>}
     {c.warnings?.length ? <Badge tone="warning" title={c.warnings.join('\n')}>{c.warnings.length} note{c.warnings.length > 1 ? 's' : ''}</Badge> : null}
   </div>
 );

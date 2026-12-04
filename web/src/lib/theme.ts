@@ -19,6 +19,10 @@ function resolve(pref: ThemePref): 'light' | 'dark' {
 
 export function applyTheme(pref: ThemePref = getThemePref()) {
   document.documentElement.setAttribute('data-theme', resolve(pref));
+  // The phone's status bar takes the page's surface colour (tokens.css), so it follows light / dark
+  const surface = getComputedStyle(document.documentElement).getPropertyValue('--cm-surface').trim();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (surface && meta) meta.setAttribute('content', surface);
 }
 
 export function setThemePref(pref: ThemePref) {

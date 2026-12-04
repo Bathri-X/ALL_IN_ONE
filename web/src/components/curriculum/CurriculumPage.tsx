@@ -10,9 +10,11 @@ import {
 } from '../../lib/curriculum';
 import { useFlash } from '../../lib/useFlash';
 import { ModalShell } from '../admin/AccountModals';
+import { BandTab, Button, PageBand } from '../ui';
+import { AcademyName } from '../AcademyName';
 
 const inputCls =
-  'w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white';
+  'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
 
 interface PendingChange {
   title: string;
@@ -45,7 +47,7 @@ function highlight(text: string, q: string) {
   return (
     <>
       {text.slice(0, i)}
-      <mark className="bg-amber-200 text-slate-900 rounded px-0.5">{text.slice(i, i + query.length)}</mark>
+      <mark className="bg-warning-200 text-neutral-900 rounded px-0.5">{text.slice(i, i + query.length)}</mark>
       {text.slice(i + query.length)}
     </>
   );
@@ -120,21 +122,21 @@ const LevelCard: React.FC<{
   };
 
   return (
-    <section id={`level-card-${level.level_number}`} data-level-card={level.level_number} className="bg-white border border-slate-200 rounded-lg shadow-2xs scroll-mt-24">
-      <header className="flex items-start justify-between gap-2 px-4 py-3 border-b border-slate-100">
+    <section id={`level-card-${level.level_number}`} data-level-card={level.level_number} className="bg-surface border border-neutral-200 rounded-lg scroll-mt-24">
+      <header className="flex items-start justify-between gap-2 px-4 py-3 border-b border-neutral-100">
         <div className="min-w-0">
-          <div className="text-[0.625rem] font-bold uppercase tracking-wider text-blue-600">Level {level.level_number}</div>
-          <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-900 break-words" data-level-title={level.level_number}>
+          <div className="text-xs font-semibold text-primary-600">Level {level.level_number}</div>
+          <h3 className="text-sm font-semibold text-neutral-900 break-words" data-level-title={level.level_number}>
             Level {level.level_number} – {level.name}
           </h3>
-          <p className="text-[0.6875rem] text-slate-500">{regularCount} topic{regularCount === 1 ? '' : 's'}{other ? ' + Other' : ''}</p>
+          <p className="text-xs text-neutral-500">{regularCount} topic{regularCount === 1 ? '' : 's'}{other ? ' + Other' : ''}</p>
         </div>
         {canEdit && (
           <button
             type="button"
             data-rename-level={level.level_number}
             onClick={() => onRename(level)}
-            className="shrink-0 p-1.5 rounded border border-slate-200 hover:bg-slate-50 text-slate-600"
+            className="shrink-0 p-1.5 rounded border border-neutral-200 hover:bg-neutral-50 text-neutral-600"
             title="Rename this level"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -143,14 +145,14 @@ const LevelCard: React.FC<{
       </header>
 
       <ol ref={listRef} className="px-2 py-2 space-y-1" data-topic-list={level.level_number}>
-        {shown.length === 0 && <li className="px-2 py-3 text-xs text-slate-400">No topics yet.</li>}
+        {shown.length === 0 && <li className="px-2 py-3 text-xs text-neutral-400">No topics yet.</li>}
         {shown.map((t, i) => (
           <li
             key={t.id}
             data-topic-id={t.id}
             data-topic-name={t.name}
             className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
-              dragId === t.id ? 'bg-blue-50 ring-2 ring-blue-400 shadow-md relative z-10' : 'hover:bg-slate-50'
+              dragId === t.id ? 'bg-primary-50 ring-2 ring-primary-400 shadow-md relative z-10' : 'hover:bg-neutral-50'
             }`}
           >
             {canEdit && (
@@ -164,19 +166,19 @@ const LevelCard: React.FC<{
                 onPointerUp={end}
                 onPointerCancel={cancel}
                 onKeyDown={(e) => keyMove(e, t.id)}
-                className="shrink-0 p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-grab active:cursor-grabbing touch-none"
+                className="shrink-0 p-1 rounded text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-grab active:cursor-grabbing touch-none"
               >
                 <GripVertical className="w-4 h-4" />
               </button>
             )}
-            <span className="shrink-0 w-6 text-right text-xs font-bold text-slate-400">{i + 1}.</span>
-            <span className="flex-1 min-w-0 break-words text-slate-800">{t.name}</span>
+            <span className="shrink-0 w-6 text-right text-xs font-semibold text-neutral-400">{i + 1}.</span>
+            <span className="flex-1 min-w-0 break-words text-neutral-800">{t.name}</span>
             {canEdit && (
               <span className="shrink-0 flex gap-1">
-                <button type="button" data-edit-topic={t.name} onClick={() => onEdit(level, t)} className="p-1 rounded text-blue-600 hover:bg-blue-50" title="Edit topic">
+                <button type="button" data-edit-topic={t.name} onClick={() => onEdit(level, t)} className="p-1 rounded text-primary-600 hover:bg-primary-50" title="Edit topic">
                   <Edit3 className="w-3.5 h-3.5" />
                 </button>
-                <button type="button" data-delete-topic={t.name} onClick={() => onDelete(level, t)} className="p-1 rounded text-red-500 hover:bg-red-50" title="Delete topic">
+                <button type="button" data-delete-topic={t.name} onClick={() => onDelete(level, t)} className="p-1 rounded text-danger-500 hover:bg-danger-50" title="Delete topic">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </span>
@@ -189,12 +191,12 @@ const LevelCard: React.FC<{
             data-topic-id={other.id}
             data-topic-name="Other"
             data-topic-other
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm border border-dashed border-amber-300 bg-amber-50/50"
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm border border-dashed border-warning-300 bg-warning-50/50"
           >
             {canEdit && <span className="shrink-0 w-6" aria-hidden />}
-            <span className="shrink-0 w-6 text-right text-xs font-bold text-slate-400">·</span>
-            <span className="flex-1 min-w-0 break-words text-slate-800">
-              Other <span className="text-[0.6875rem] text-slate-500">— fixed in every level; the coach describes what was taught; never counted in the percentage</span>
+            <span className="shrink-0 w-6 text-right text-xs font-semibold text-neutral-400">·</span>
+            <span className="flex-1 min-w-0 break-words text-neutral-800">
+              Other <span className="text-xs text-neutral-500">— fixed in every level; the coach describes what was taught; never counted in the percentage</span>
             </span>
           </li>
         )}
@@ -206,7 +208,7 @@ const LevelCard: React.FC<{
             type="button"
             data-add-topic={level.level_number}
             onClick={() => onAdd(level)}
-            className="w-full py-1.5 rounded-md border border-dashed border-blue-300 text-blue-700 hover:bg-blue-50 text-xs font-bold inline-flex items-center justify-center gap-1"
+            className="w-full py-1.5 rounded-md border border-dashed border-primary-300 text-primary-700 hover:bg-primary-50 text-xs font-semibold inline-flex items-center justify-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" /> Add Topic
           </button>
@@ -308,7 +310,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
       message: (
         <>
           <p>Are you sure you want to change the topic order of <b>Level {level.level_number} – {level.name}</b>? This update will be reflected across all dashboards.</p>
-          <ol className="mt-2 list-decimal pl-6 text-xs text-slate-700 space-y-0.5 max-h-48 overflow-y-auto">
+          <ol className="mt-2 list-decimal pl-6 text-xs text-neutral-700 space-y-0.5 max-h-48 overflow-y-auto">
             {names.map((n, i) => <li key={i}>{n}</li>)}
           </ol>
         </>
@@ -414,48 +416,40 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
     <div className="flex flex-col">
       {navbar}
 
-      <div className="w-full bg-slate-900 border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-white font-extrabold tracking-wide text-sm sm:text-base uppercase">General Curriculum</h1>
-            <p id="curriculum-meta" className="text-[0.6875rem] text-slate-400">
-              Clevermate Chess Academy · {cur ? `${cur.levels.length} levels · ${totalTopics} topics${canEdit ? ` · version ${cur.version}` : ''}` : 'loading…'}
-              {cur?.updated_at ? ` · updated ${fmtWhen(cur.updated_at)}` : ''}
-              {canEdit ? '' : ' · view only'}
-            </p>
-          </div>
-          <button onClick={() => load()} className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5">
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-        </div>
-        <nav className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
-          {([
-            ['levels', 'Level Curriculum', Layers],
-            ['entire', 'Entire Curriculum', ListTree],
-          ] as const).map(([id, label, Icon]) => (
-            <button
-              key={id}
-              id={`curriculum-tab-${id}`}
-              onClick={() => setTab(id)}
-              className={`px-3 py-2 text-xs font-bold whitespace-nowrap border-b-2 inline-flex items-center gap-1.5 ${
-                tab === id ? 'border-blue-500 text-white' : 'border-transparent text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" /> {label}
-            </button>
-          ))}
-        </nav>
-      </div>
+      <PageBand
+        title="General curriculum"
+        metaId="curriculum-meta"
+        meta={
+          <>
+            <AcademyName /> · {cur ? `${cur.levels.length} levels · ${totalTopics} topics${canEdit ? ` · version ${cur.version}` : ''}` : 'loading…'}
+            {cur?.updated_at ? ` · updated ${fmtWhen(cur.updated_at)}` : ''}
+            {canEdit ? '' : ' · view only'}
+          </>
+        }
+        actions={
+          <Button size="sm" onClick={() => load()} icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}>
+            Refresh
+          </Button>
+        }
+        tabs={([
+          ['levels', 'Level curriculum', Layers],
+          ['entire', 'Entire curriculum', ListTree],
+        ] as const).map(([id, label, Icon]) => (
+          <BandTab key={id} id={`curriculum-tab-${id}`} active={tab === id} onClick={() => setTab(id)}>
+            <Icon className="w-4 h-4" /> {label}
+          </BandTab>
+        ))}
+      />
 
       <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 space-y-3">
-        {toast && <div id="curriculum-toast" className="rounded-lg bg-white border border-emerald-200 px-4 py-2.5 text-xs text-emerald-800 shadow-2xs">{toast}</div>}
-        {error && <div id="curriculum-error" className="rounded-lg bg-red-50 border border-red-200 px-4 py-2.5 text-xs text-red-700">{error}</div>}
-        {!cur && loading && <div className="text-xs text-slate-500">Loading the curriculum…</div>}
+        {toast && <div id="curriculum-toast" className="rounded-lg bg-surface border border-success-200 px-4 py-2.5 text-xs text-success-800">{toast}</div>}
+        {error && <div id="curriculum-error" className="rounded-lg bg-danger-50 border border-danger-200 px-4 py-2.5 text-xs text-danger-700">{error}</div>}
+        {!cur && loading && <div className="text-xs text-neutral-500">Loading the curriculum…</div>}
 
         {cur && tab === 'levels' && (
           <>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[0.6875rem] font-semibold text-slate-500 mr-1">Jump to:</span>
+              <span className="text-xs font-semibold text-neutral-500 mr-1">Jump to:</span>
               {cur.levels.map((l) => (
                 <a
                   key={l.level_number}
@@ -465,14 +459,14 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                     document.getElementById(`level-card-${l.level_number}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
                   title={`Level ${l.level_number} – ${l.name}`}
-                  className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[0.6875rem] font-bold text-slate-600 hover:border-blue-400"
+                  className="px-2 py-0.5 rounded-full bg-surface border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-primary-400"
                 >
                   L{l.level_number}
                 </a>
               ))}
             </div>
             {canEdit && (
-              <p className="text-[0.6875rem] text-slate-500">
+              <p className="text-xs text-neutral-500">
                 Drag <GripVertical className="w-3 h-3 inline -mt-0.5" /> to reorder topics within a level. Every change asks for confirmation and is then published to everyone.
               </p>
             )}
@@ -496,9 +490,9 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
 
         {cur && tab === 'entire' && (
           <>
-            <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap gap-2 items-center">
+            <div className="bg-surface border border-neutral-200 rounded-lg p-3 flex flex-wrap gap-2 items-center">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="curriculum-search"
                   type="search"
@@ -509,22 +503,22 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                   autoComplete="off"
                 />
               </div>
-              <button onClick={() => setCollapsed({})} className="px-2.5 py-2 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Expand all</button>
+              <button onClick={() => setCollapsed({})} className="px-2.5 py-2 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold text-neutral-700">Expand all</button>
               <button
                 onClick={() => setCollapsed(Object.fromEntries(cur.levels.map((l) => [l.level_number, true])))}
-                className="px-2.5 py-2 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
+                className="px-2.5 py-2 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold text-neutral-700"
               >
                 Collapse all
               </button>
             </div>
             {q && (
-              <p id="curriculum-search-count" className="text-[0.6875rem] text-slate-500">
+              <p id="curriculum-search-count" className="text-xs text-neutral-500">
                 {matchCount} topic{matchCount === 1 ? '' : 's'} found for “{query.trim()}”.
               </p>
             )}
-            <div id="entire-curriculum" className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
+            <div id="entire-curriculum" className="bg-surface border border-neutral-200 rounded-lg divide-y divide-neutral-100">
               {entire.length === 0 ? (
-                <div className="px-4 py-8 text-center text-xs text-slate-500">No topics match your search.</div>
+                <div className="px-4 py-8 text-center text-xs text-neutral-500">No topics match your search.</div>
               ) : (
                 entire.map(({ level, topics }) => {
                   const open = q ? true : !collapsed[level.level_number];
@@ -533,19 +527,19 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                       <button
                         type="button"
                         onClick={() => setCollapsed((c) => ({ ...c, [level.level_number]: !c[level.level_number] }))}
-                        className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left hover:bg-slate-50"
+                        className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left hover:bg-neutral-50"
                         aria-expanded={open}
                       >
                         <span className="flex items-center gap-2 min-w-0">
-                          {open ? <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />}
-                          <span className="text-sm font-extrabold uppercase tracking-wide text-slate-900 break-words">
+                          {open ? <ChevronDown className="w-4 h-4 text-neutral-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />}
+                          <span className="text-sm font-semibold text-neutral-900 break-words">
                             Level {level.level_number} – {highlight(level.name, query)}
                           </span>
                         </span>
-                        <span className="text-[0.6875rem] text-slate-500 shrink-0">{level.topics.length} topics</span>
+                        <span className="text-xs text-neutral-500 shrink-0">{level.topics.length} topics</span>
                       </button>
                       {open && (
-                        <ol className="pb-3 pl-12 pr-4 list-decimal space-y-1 text-sm text-slate-800 marker:text-slate-400 marker:font-bold">
+                        <ol className="pb-3 pl-12 pr-4 list-decimal space-y-1 text-sm text-neutral-800 marker:text-neutral-400 marker:font-semibold">
                           {topics.map((t) => (
                             <li key={t.id} value={level.topics.indexOf(t) + 1} data-entire-topic={t.name}>
                               {highlight(t.name, query)}
@@ -566,12 +560,12 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
       {editor && (
         <ModalShell
           title={editor.kind === 'add-topic' ? `Add topic · Level ${editor.level.level_number}` : editor.kind === 'edit-topic' ? 'Edit topic' : `Rename Level ${editor.level.level_number}`}
-          icon={<BookOpenCheck className="w-5 h-5 text-blue-600" />}
+          icon={<BookOpenCheck className="w-5 h-5 text-primary-600" />}
           onClose={() => setEditor(null)}
         >
           <form onSubmit={submitEditor} className="pt-4 space-y-3 text-sm" noValidate>
             <label className="block">
-              <span className="text-xs font-semibold text-slate-600">
+              <span className="text-xs font-semibold text-neutral-600">
                 {editor.kind === 'rename-level' ? `Name of Level ${editor.level.level_number}` : 'Topic name'}
               </span>
               <input
@@ -584,10 +578,10 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                 placeholder={editor.kind === 'rename-level' ? 'e.g. Chess Explorer' : 'e.g. Basic forks'}
               />
             </label>
-            {editorError && <div id="curriculum-editor-error" className="rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{editorError}</div>}
+            {editorError && <div id="curriculum-editor-error" className="rounded bg-danger-50 border border-danger-200 px-3 py-2 text-xs text-danger-700">{editorError}</div>}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditor(null)} className="px-3 py-2 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Cancel</button>
-              <button id="curriculum-editor-next" type="submit" className="px-3 py-2 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Continue</button>
+              <button type="button" onClick={() => setEditor(null)} className="px-3 py-2 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold">Cancel</button>
+              <button id="curriculum-editor-next" type="submit" className="px-3 py-2 rounded bg-primary-600 hover:bg-primary-700 text-on-primary text-xs font-semibold">Continue</button>
             </div>
           </form>
         </ModalShell>
@@ -595,10 +589,10 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
 
       {/* Confirmation before publishing */}
       {pending && (
-        <ModalShell title={pending.title} icon={<BookOpenCheck className={`w-5 h-5 ${pending.danger ? 'text-red-600' : 'text-blue-600'}`} />} onClose={closePending}>
+        <ModalShell title={pending.title} icon={<BookOpenCheck className={`w-5 h-5 ${pending.danger ? 'text-danger-600' : 'text-primary-600'}`} />} onClose={closePending}>
           <div id="curriculum-confirm" className="pt-4 space-y-3 text-sm">
             {pending.message}
-            {pendingError && <div id="curriculum-confirm-error" className="rounded bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">{pendingError}</div>}
+            {pendingError && <div id="curriculum-confirm-error" className="rounded bg-danger-50 border border-danger-200 px-3 py-2 text-xs text-danger-700">{pendingError}</div>}
             <div className="flex flex-wrap justify-end gap-2">
               {pending.onBack && (
                 <button
@@ -609,12 +603,12 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                     setPending(null);
                     back();
                   }}
-                  className="px-3 py-2 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold disabled:opacity-50"
+                  className="px-3 py-2 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold disabled:opacity-50"
                 >
                   Back
                 </button>
               )}
-              <button type="button" id="curriculum-cancel" disabled={busy} onClick={closePending} className="px-3 py-2 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold disabled:opacity-50">
+              <button type="button" id="curriculum-cancel" disabled={busy} onClick={closePending} className="px-3 py-2 rounded bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold disabled:opacity-50">
                 Cancel
               </button>
               <button
@@ -622,7 +616,7 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
                 id="curriculum-confirm-btn"
                 disabled={busy}
                 onClick={confirm}
-                className={`px-3 py-2 rounded text-white text-xs font-bold disabled:opacity-60 ${pending.danger ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}
+                className={`px-3 py-2 rounded text-on-primary text-xs font-semibold disabled:opacity-60 ${pending.danger ? 'bg-danger-600 hover:bg-danger-700' : 'bg-primary-600 hover:bg-primary-700'}`}
               >
                 {busy ? 'Updating…' : pending.confirmLabel || 'Confirm Update'}
               </button>

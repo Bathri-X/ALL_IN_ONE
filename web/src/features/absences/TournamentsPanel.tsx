@@ -87,7 +87,7 @@ export const TournamentsPanel: React.FC<{ month: string; onMonth: (m: string) =>
               <h3 className="font-semibold text-sm">In the schedule</h3>
               {[...byDate.entries()].map(([d, rows]) => (
                 <div key={d}>
-                  <div className="text-xs font-semibold text-fg-muted uppercase tracking-wide">{shortDate(d)}</div>
+                  <div className="text-xs font-semibold text-fg-muted">{shortDate(d)}</div>
                   <ul className="text-sm">
                     {rows.map((s: any) => (
                       <li key={s.id} className={cx('flex flex-wrap items-center gap-2 py-1', s.status === 'cancelled' && 'line-through text-fg-muted')}>

@@ -4,6 +4,7 @@
  * these routes also need the Settings PIN when that lock is ON (Group G) — except the two links that arrive by e-mail
  * (verify the recovery address, reset a forgotten PIN), which must work even when the Settings PIN is the one forgotten.
  */
+import { mailSubject } from '../core/branding';
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { hashIp, hashToken, isLockKey, LOCK_LABELS, LockKey, newToken } from '../core/locks';
@@ -103,7 +104,7 @@ export const securityRoutes: RouteDef[] = [
       await rpc('recovery_set_email', { p_actor: ctx.actor.id, p_email: email, p_token_hash: hashToken(token) });
       await sendMail({
         to: email.toLowerCase(),
-        subject: 'Clevermate: confirm your recovery e-mail',
+        subject: await mailSubject('confirm your recovery e-mail'),
         text:
           `Hello ${ctx.actor.fullName},\n\nConfirm this address for page-PIN recovery by opening this link while signed in to Clevermate (valid 24 hours):\n` +
           `${appUrl()}/security/verify-email?token=${encodeURIComponent(token)}\n\nIf you did not ask for this, ignore this e-mail.`,
@@ -139,7 +140,7 @@ export const securityRoutes: RouteDef[] = [
       if (r.email) {
         await sendMail({
           to: r.email,
-          subject: `Clevermate: the ${LOCK_LABELS[r.page]} PIN was reset`,
+          subject: await mailSubject(`the ${LOCK_LABELS[r.page]} PIN was reset`),
           text: `The ${LOCK_LABELS[r.page]} page PIN was reset just now from your account. All open unlock sessions were ended.`,
         }).catch((e) => console.warn('[security] confirmation mail failed:', e.message));
       }
@@ -202,7 +203,7 @@ export const securityRoutes: RouteDef[] = [
       try {
         await sendMail({
           to,
-          subject: 'Clevermate: test e-mail',
+          subject: await mailSubject('test e-mail'),
           text: `This is a test from Clevermate (Settings → Page locks & PINs → E-mail sending), sent by ${ctx.actor.fullName}.\n\nIf you received it, "Forgot PIN" e-mails will arrive too.`,
         });
       } catch (e: any) {

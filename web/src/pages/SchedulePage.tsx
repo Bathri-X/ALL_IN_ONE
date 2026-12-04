@@ -17,6 +17,7 @@ import { MonthBar } from '../features/schedule/MonthBar';
 import { HolidaysPanel } from '../features/absences/HolidaysPanel';
 import { TournamentsPanel } from '../features/absences/TournamentsPanel';
 import { rememberedMonth } from '../lib/scheduleMonth';
+import { SCHEDULE_TAB_LIST } from '../lib/navigation';
 
 type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attention' | 'waiting' | 'changes' | 'capacity' | 'workload' | 'tournaments' | 'holidays';
 
@@ -55,21 +56,7 @@ export const SchedulePage: React.FC = () => {
       <Tabs<Tab>
         value={tab as Tab}
         onChange={(t) => go(t)}
-        tabs={[
-          { id: 'day', label: 'Day Planner' },
-          { id: 'week', label: 'Week' },
-          { id: 'full', label: 'Full schedule' },
-          { id: 'students', label: 'Student schedule' },
-          { id: 'coaches', label: 'Coach schedule' },
-          { id: 'months', label: 'Month Plans' },
-          { id: 'attention', label: 'Action Center' },
-          { id: 'waiting', label: 'Waiting lists' },
-          { id: 'changes', label: 'Changes' },
-          { id: 'capacity', label: 'Capacity' },
-          { id: 'workload', label: 'Coach Workload' },
-          { id: 'tournaments', label: 'Tournaments' },
-          { id: 'holidays', label: 'Holidays' },
-        ]}
+        tabs={SCHEDULE_TAB_LIST.map(([id, label]) => ({ id, label }))}
       />
       {tab !== 'holidays' && <MonthBar month={month} onMonth={pickMonth} />}
       {tab === 'day' && <DayPlanner date={date} onDate={setDate} />}

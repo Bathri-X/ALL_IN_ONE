@@ -100,8 +100,15 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   console.log('\n── Offline: route registry ──');
   const all = buildRoutes();
   const publicRoutes = all.filter((r) => r.auth === 'public').map((r) => r.path);
-  const allowedPublic = new Set(['/api/health', '/api/config-status', '/api/supabase/status']);
-  check('Only health/config routes are public', publicRoutes.every((p) => allowedPublic.has(p)), publicRoutes.filter((p) => !allowedPublic.has(p)).join(', '));
+  // /api/branding: the sign-in page shows the academy name and accent before anyone signs in (fix plan step 4)
+  const allowedPublic = new Set(['/api/health', '/api/config-status', '/api/supabase/status', '/api/branding']);
+  check('Only health/config/branding routes are public', publicRoutes.every((p) => allowedPublic.has(p)), publicRoutes.filter((p) => !allowedPublic.has(p)).join(', '));
+  {
+    const br = all.find((r) => r.path === '/api/branding');
+    const res: any = br ? await br.handler({ body: undefined, query: {}, params: {} } as any) : null;
+    const keys = Object.keys(res?.body ?? res ?? {}).filter((k) => k !== 'success').sort();
+    check('GET /api/branding answers the academy name and accent only', br?.method === 'GET' && keys.join(',') === 'academy_name,accent', keys.join(','));
+  }
 
   const sensitivePrefixes: Record<LockKey, RegExp> = {
     contacts: /^\/api\/contacts(\/|$)/,

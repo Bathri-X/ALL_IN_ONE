@@ -4,7 +4,7 @@ import { cx } from './cx';
 
 /** The shared look of inputs; full width unless the caller gives its own width (cx() does not merge classes). */
 const controlBase =
-  'rounded-md border bg-surface text-fg text-sm px-3 py-2 placeholder:text-fg-subtle ' +
+  'rounded-md border bg-surface text-fg text-sm px-3 py-1.5 min-h-[var(--cm-control-h)] placeholder:text-fg-subtle ' +
   'focus:outline-none focus:ring-2 focus:ring-focus focus:border-primary-400 disabled:opacity-60';
 const control = (className?: string) => cx(controlBase, /(^|\s)!?w-/.test(className || '') ? '' : 'w-full');
 

@@ -4,7 +4,7 @@
  * rules — with Revert (restore the baseline).
  */
 import React, { useState } from 'react';
-import { Undo2 } from 'lucide-react';
+import { Undo2, Trophy } from 'lucide-react';
 import { Badge, Button } from '../../components/ui';
 import { engine, EngineClass } from './engineApi';
 import { StudentName } from '../students/StudentPanel';
@@ -26,7 +26,7 @@ export const compensationText = (info: { missed_label?: string; missed_date?: st
 /** Small "C" next to a student's name. */
 export const StudentC: React.FC<{ c: EngineClass; id: string }> = ({ c, id }) => {
   const info = compensationOf(c, id);
-  return info ? <span title={compensationText(info)} className="ml-0.5 inline-flex items-center justify-center rounded-full bg-success-100 text-success-800 text-[0.625rem] font-bold w-4 h-4" aria-label={compensationText(info)}>C</span> : null;
+  return info ? <span title={compensationText(info)} className="ml-0.5 inline-flex items-center justify-center rounded-full bg-success-100 text-success-800 text-xs font-semibold w-4 h-4" aria-label={compensationText(info)}>C</span> : null;
 };
 
 export const ClassMarkers: React.FC<{ c: EngineClass; onReverted?: () => void }> = ({ c, onReverted }) => {
@@ -53,7 +53,7 @@ export const ClassMarkers: React.FC<{ c: EngineClass; onReverted?: () => void }>
   };
   return (
     <span className="relative inline-flex items-center gap-1">
-      {tournament && <Badge tone="warning" title={c.tournament?.label || 'Tournament'}>🏆</Badge>}
+      {tournament && <Badge tone="warning" title={c.tournament?.label || 'Tournament'}><Trophy className="w-3 h-3" aria-label="Tournament" /></Badge>}
       {(m || comp) && (
         <button type="button" aria-expanded={open} aria-label={comp ? 'Compensation class — details' : 'Changed class — details'} onClick={() => setOpen((v) => !v)} className="cursor-pointer">
           <Badge tone={comp ? 'success' : 'primary'}>{comp ? 'C' : 'Changed'}</Badge>

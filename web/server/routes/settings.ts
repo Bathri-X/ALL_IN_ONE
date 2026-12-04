@@ -8,9 +8,20 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { rpc } from '../core/supabase';
+import { ACCENTS, clearBrandingCache } from '../core/branding';
 
-const call = (ctx: RouteContext, fn: string, args: Record<string, unknown>) =>
-  rpc<{ ok: boolean }>('settings_call', { p_actor: ctx.actor.id, p_fn: fn, p_args: args });
+/**
+ * Runs one Settings function as the signed-in person. The database answers { ok: false, message } when it refuses
+ * (role, bad value): that is an error here, never "saved" (fix plan step 4: the academy name looked refused because the
+ * page could not tell a refusal from a save, and the name was shown nowhere).
+ */
+const call = async (ctx: RouteContext, fn: string, args: Record<string, unknown>) => {
+  const r = await rpc<{ ok: boolean; changed?: boolean; error?: string; message?: string }>('settings_call', { p_actor: ctx.actor.id, p_fn: fn, p_args: args });
+  if (r && r.ok === false) {
+    throw new HttpError(r.error === 'not_authorized' ? 403 : 400, r.message || 'The setting was not saved.', r.error || 'refused');
+  }
+  return r;
+};
 
 const optBool = (v: unknown, what: string): boolean | null => {
   if (v === undefined || v === null) return null;
@@ -50,7 +61,22 @@ export const settingsRoutes: RouteDef[] = [
       const name = typeof ctx.body?.academy_name === 'string' ? ctx.body.academy_name.trim() : '';
       if (!name || name.length > 120) throw new HttpError(400, 'Academy name must be 1–120 characters.');
       await call(ctx, 'academy_name', { academy_name: name });
+      clearBrandingCache();
       return ok({ success: true });
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/api/settings/accent',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Settings → Academy: the accent colour (one of the listed palettes; audited from → to)',
+    handler: async (ctx) => {
+      const accent = typeof ctx.body?.accent === 'string' ? ctx.body.accent : '';
+      if (!(ACCENTS as readonly string[]).includes(accent)) throw new HttpError(400, 'Pick one of the listed colours.');
+      const r = await call(ctx, 'accent', { accent });
+      clearBrandingCache();
+      return ok({ success: true, changed: r?.changed !== false });
     },
   },
   {

@@ -109,16 +109,16 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in overflow-y-auto">
-      <div className="w-full max-w-md rounded-lg bg-white border border-slate-200 p-5 sm:p-6 shadow-2xl text-slate-900">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4 overflow-y-auto">
+      <div className="w-full max-w-md rounded-lg bg-surface border border-neutral-200 p-5 sm:p-6 shadow-lg text-neutral-900">
+        <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded bg-red-50 text-red-600 border border-red-200">
+            <div className="p-1.5 rounded bg-danger-50 text-danger-600 border border-danger-200">
               <CalendarX className="w-4 h-4" />
             </div>
-            <h3 className="text-base font-bold">Delete Entire Month</h3>
+            <h3 className="text-base font-semibold">Delete Entire Month</h3>
           </div>
-          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100">
+          <button onClick={onClose} className="p-1 text-neutral-400 hover:text-neutral-700 rounded hover:bg-neutral-100">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -127,7 +127,7 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
           <div className="mt-4 space-y-3 text-xs">
             {isAdminMode && (
               <div>
-                <label className="block font-semibold text-slate-600 mb-1" htmlFor="month-delete-coach">Coach</label>
+                <label className="block font-semibold text-neutral-600 mb-1" htmlFor="month-delete-coach">Coach</label>
                 <label className="flex items-center gap-2 mb-1.5 text-xs">
                   <input type="checkbox" checked={coach === ALL} onChange={(e) => setCoach(e.target.checked ? ALL : '')} /> All coaches
                 </label>
@@ -138,12 +138,12 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
             )}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Month</label>
+                <label className="block font-semibold text-neutral-600 mb-1">Month</label>
                 <select
                   id="month-delete-month"
                   value={month}
                   onChange={(e) => setMonth(Number(e.target.value))}
-                  className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm"
                 >
                   {MONTH_NAMES.map((m, i) => (
                     <option key={m} value={i + 1}>
@@ -153,12 +153,12 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Year</label>
+                <label className="block font-semibold text-neutral-600 mb-1">Year</label>
                 <select
                   id="month-delete-year"
                   value={year}
                   onChange={(e) => setYear(Number(e.target.value))}
-                  className="w-full rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm"
                 >
                   {years.map((y) => (
                     <option key={y} value={y}>
@@ -169,21 +169,21 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1">
+            <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 space-y-1">
               <div>Coach: <b>{coachLabel}</b></div>
               <div>Period: <b>{periodLabel}</b></div>
               <div>
                 Classes affected:{' '}
-                <b id="month-delete-count" className="text-red-700">
+                <b id="month-delete-count" className="text-danger-700">
                   {coachIdForRpc === undefined ? '—' : counting ? '…' : count ?? '—'}
                 </b>
               </div>
             </div>
 
-            {error && <div className="p-2.5 rounded-md bg-red-50 border border-red-200 text-red-700">{error}</div>}
+            {error && <div className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-danger-700">{error}</div>}
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button onClick={onClose} className="py-2.5 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">
+              <button onClick={onClose} className="py-2.5 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">
                 Cancel
               </button>
               <button
@@ -193,7 +193,7 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
                   setError('');
                   setStep('confirm');
                 }}
-                className="py-2.5 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold"
+                className="py-2.5 rounded-md bg-danger-600 hover:bg-danger-700 disabled:opacity-50 text-on-solid font-semibold"
               >
                 Continue
               </button>
@@ -201,10 +201,10 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleDelete} className="mt-4 space-y-3 text-xs">
-            <div className="p-3 rounded-md bg-red-50 border border-red-200 text-red-800 flex gap-2">
+            <div className="p-3 rounded-md bg-danger-50 border border-danger-200 text-danger-800 flex gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-bold">
+                <p className="font-semibold">
                   This will delete {count} class{count === 1 ? '' : 'es'} for {coachLabel} in {periodLabel}.
                 </p>
                 <p>
@@ -215,13 +215,13 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
               </div>
             </div>
 
-            <label className="block font-bold uppercase tracking-wider text-slate-500 text-center">
+            <label className="block font-semibold text-neutral-500 text-center">
               Enter 4-digit deletion PIN
             </label>
             <PinEntry pin={pin} onChange={(p) => { setPin(p); setError(''); }} autoFocus inputId="month-delete-pin" />
 
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">
+              <label className="block font-semibold text-neutral-600 mb-1">
                 Type <b>DELETE</b> to confirm
               </label>
               <input
@@ -229,21 +229,21 @@ export const MonthDeleteModal: React.FC<MonthDeleteModalProps> = ({
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}
                 autoComplete="off"
-                className="w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:border-red-600"
+                className="w-full rounded-md bg-neutral-50 border border-neutral-300 px-3 py-2 text-sm font-mono focus:outline-none focus:border-danger-600"
               />
             </div>
 
-            {error && <div className="p-2.5 rounded-md bg-red-50 border border-red-200 text-red-700 font-semibold">{error}</div>}
+            {error && <div className="p-2.5 rounded-md bg-danger-50 border border-danger-200 text-danger-700 font-semibold">{error}</div>}
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button type="button" onClick={() => setStep('select')} className="py-2.5 rounded-md bg-slate-100 hover:bg-slate-200 font-semibold text-slate-700">
+              <button type="button" onClick={() => setStep('select')} className="py-2.5 rounded-md bg-neutral-100 hover:bg-neutral-200 font-semibold text-neutral-700">
                 Back
               </button>
               <button
                 id="month-delete-submit"
                 type="submit"
                 disabled={busy || pin.length !== PIN_LENGTH || confirmText !== 'DELETE'}
-                className="py-2.5 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold"
+                className="py-2.5 rounded-md bg-danger-600 hover:bg-danger-700 disabled:opacity-50 text-on-solid font-semibold"
               >
                 {busy ? 'Deleting…' : `Delete ${count} Classes`}
               </button>

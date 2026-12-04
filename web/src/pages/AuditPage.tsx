@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, ScrollText } from 'lucide-react';
+import { RefreshCw, ScrollText, Lock } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
 import { apiFetch } from '../lib/api';
 import { useUrlState } from '../lib/navigation';
@@ -163,7 +163,7 @@ export const AuditPage: React.FC = () => {
           return (
             <button key={m.id || 'all'} role="tab" aria-selected={(module || '') === m.id} onClick={() => setModule(m.id, { push: true })}
               className={cx('rounded-full border px-3 py-1.5 text-sm inline-flex items-center gap-1.5', (module || '') === m.id ? 'border-primary bg-primary-50 text-fg font-medium' : 'border-border bg-surface text-fg-muted')}>
-              {m.label}{'lock' in m && m.lock && !unlocked.includes(m.id) ? ' 🔒' : ''}
+              {m.label}{'lock' in m && m.lock && !unlocked.includes(m.id) ? <Lock className="w-3.5 h-3.5 text-fg-subtle" aria-label="locked" /> : null}
               <span className="text-xs tabular-nums text-fg-muted">{n}</span>
             </button>
           );
