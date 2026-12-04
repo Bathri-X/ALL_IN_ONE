@@ -18,6 +18,18 @@ const pageParam = (ctx: RouteContext): LockKey => {
   if (!isLockKey(ctx.params.page)) throw new HttpError(404, 'Unknown page.');
   return ctx.params.page;
 };
+/** The owner's two PINs that "Forgot PIN" can reset by e-mail. */
+export const OWNER_PIN_LABELS = { force: 'Force delete PIN', delete: 'deletion PIN' } as const;
+export type OwnerPinKind = keyof typeof OWNER_PIN_LABELS;
+export const ownerPinKind = (v: unknown): OwnerPinKind => {
+  if (v !== 'force' && v !== 'delete') throw new HttpError(404, 'Unknown PIN.');
+  return v;
+};
+/** "ow…@example.com": enough to recognise your own address, not more. */
+export const maskEmail = (email: string) => {
+  const [user, domain] = String(email).split('@');
+  return domain ? `${user.slice(0, 2)}…@${domain}` : '…';
+};
 const ip = (ctx: RouteContext) => hashIp(ctx.req.clientIp);
 const ua = (ctx: RouteContext) => (ctx.req.userAgent || '').slice(0, 120) || null;
 
@@ -156,6 +168,57 @@ export const securityRoutes: RouteDef[] = [
         }).catch((e) => console.warn('[security] confirmation mail failed:', e.message));
       }
       return ok({ success: true, page: r.page });
+    },
+  },
+  // ── Forgot PIN for the owner's two PINs (handover, owner 2026-12-04): the Force delete PIN and the coaches' deletion PIN.
+  //    Like the page-PIN links: Super Admin route, no Settings lock (a forgotten PIN must be resettable); the database
+  //    accepts only the owner, sends only to the owner's confirmed recovery e-mail, and the link works only signed in. ──
+  {
+    method: 'POST',
+    path: '/api/security/owner-pin/:kind/forgot',
+    auth: 'super_admin',
+    summary: 'Owner: e-mail a single-use, 30-minute link to reset the Force delete PIN or the deletion PIN (confirmed recovery e-mail only; audited)',
+    handler: async (ctx) => {
+      const kind = ownerPinKind(ctx.params.kind);
+      forgetMailConfig();
+      if (deliveryOf(await getMailConfig()) === 'none') throw new HttpError(409, NOT_SET_UP);
+      const token = newToken();
+      const r = await rpc<{ email: string }>('owner_pin_reset_request', { p_actor: ctx.actor.id, p_kind: kind, p_token_hash: hashToken(token) });
+      const label = OWNER_PIN_LABELS[kind];
+      let how: 'sent' | 'logged';
+      try {
+        how = await sendMail({
+          to: r.email,
+          subject: await mailSubject(`reset the ${label}`),
+          text:
+            `Hello ${ctx.actor.fullName},\n\nYou asked to reset the ${label}. Open this link while signed in to Clevermate as yourself ` +
+            `(valid 30 minutes, works once; only the newest link works):\n` +
+            `${appUrl()}/security/reset-owner-pin?kind=${kind}&token=${encodeURIComponent(token)}\n\n` +
+            `If you did not ask for this, ignore this e-mail — the PIN stays unchanged.`,
+        });
+      } catch (e) {
+        throw new HttpError(502, `The reset link was not sent: ${mailFailureText(e)}`);
+      }
+      if (how === 'logged') {
+        return ok({ success: true, delivered: false, message: 'Not e-mailed: this development server only writes e-mails to its log (MAIL_PROVIDER=console). The link is there.' });
+      }
+      return ok({ success: true, delivered: true, message: `A reset link was sent to ${maskEmail(r.email)}. Open it within 30 minutes while signed in as yourself.` });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/security/owner-pin/:kind/reset',
+    auth: 'super_admin',
+    summary: 'Owner: set a new Force delete PIN or deletion PIN with the e-mailed link (owner signed in; PIN rules checked in the database; audited, never the PIN)',
+    handler: async (ctx) => {
+      const kind = ownerPinKind(ctx.params.kind);
+      const token = typeof ctx.body?.token === 'string' ? ctx.body.token : '';
+      const pin = typeof ctx.body?.new_pin === 'string' ? ctx.body.new_pin.trim() : '';
+      if (!token || token.length > 200) throw new HttpError(400, 'Invalid link.');
+      if (!/^\d{4,8}$/.test(pin)) throw new HttpError(400, kind === 'delete' ? 'The deletion PIN must be exactly 4 digits.' : 'The PIN must be 4 to 8 digits.');
+      await rpc('owner_pin_reset_consume', { p_actor: ctx.actor.id, p_kind: kind, p_token_hash: hashToken(token), p_new: pin });
+      const label = OWNER_PIN_LABELS[kind];
+      return ok({ success: true, message: `${label[0].toUpperCase()}${label.slice(1)} changed. Use the new PIN from now on.` });
     },
   },
   // ── E-mail sending, set in Settings (owner 2026-12-04). Super Admin + Settings PIN. The API key is never returned. ──

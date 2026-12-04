@@ -23,7 +23,7 @@ import { MorePage } from './pages/coach/MorePage';
 import { MyRequestsPage } from './pages/coach/MyRequestsPage';
 import { MySchedulePage } from './pages/coach/MySchedulePage';
 import { ProfilePage } from './pages/coach/ProfilePage';
-import { PinResetPage, VerifyEmailPage } from './pages/PinResetPage';
+import { OwnerPinResetPage, PinResetPage, VerifyEmailPage } from './pages/PinResetPage';
 import { MonthEndPage } from './pages/MonthEndPage';
 import { BatchesPage } from './pages/BatchesPage';
 
@@ -123,6 +123,7 @@ const AppRoutes: React.FC = () => (
       <Route path="/month-end" element={<RequireStaff><MonthEndPage /></RequireStaff>} />
       <Route path="/security/reset-pin" element={<RequireSuperAdmin><PinResetPage /></RequireSuperAdmin>} />
       <Route path="/security/verify-email" element={<RequireSuperAdmin><VerifyEmailPage /></RequireSuperAdmin>} />
+      <Route path="/security/reset-owner-pin" element={<RequireSuperAdmin><OwnerPinResetPage /></RequireSuperAdmin>} />
 
       {/* Coach pages (an Admin needs the Coach role for them; the API also scopes every answer to the signed-in coach) */}
       <Route path="/my-students" element={<RequireCoachRole><MyStudentsPage /></RequireCoachRole>} />

@@ -143,6 +143,12 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   check('Changing the Force delete PIN needs the Settings PIN when that lock is ON', force.some((r) => r.method === 'PUT' && r.path === '/api/force-delete/pin' && r.page === 'settings'));
   const emailed = all.filter((r) => /^\/api\/security\/(recover|recovery-email\/verify)$/.test(r.path));
   check('The e-mailed recovery links work while Settings is locked (a forgotten Settings PIN can be reset)', emailed.length === 2 && emailed.every((r) => !r.page && r.auth === 'super_admin'));
+  // Handover (owner 2026-12-04): the owner's Forgot-PIN links and login-ID change are Super Admin routes (the database accepts
+  // only the owner), and the links work while Settings is locked — like the page-PIN links
+  const ownerPin = all.filter((r) => /^\/api\/security\/owner-pin\/:kind\/(forgot|reset)$/.test(r.path));
+  check('The owner’s Forgot-PIN links are Super Admin only and work while Settings is locked', ownerPin.length === 2 && ownerPin.every((r) => r.auth === 'super_admin' && !r.page));
+  const loginId = all.find((r) => r.method === 'POST' && r.path === '/api/account/login-id');
+  check('Changing the owner’s login ID is a Super Admin route (owner checked in the database)', loginId?.auth === 'super_admin');
   const proxy = all.filter((r) => r.path === '/api/schedule/engine/*');
   check('The engine proxy guards its Settings paths with the Settings lock', proxy.length === 5 && proxy.every((r) => r.pageIf?.page === 'settings'));
 

@@ -339,6 +339,7 @@ Everything else (≈250 functions) is **SR**. Each of them takes `p_actor`, chec
 65. `…219000000_display_prefs`: user_display_prefs.
 66. `…220000000_purge`: data_clear_all, coach_purge, purge_snapshots, purge bypass flag.
 67. `…221000000_mail_settings`: mail_settings + save.
+- Later: `…228000000_owner_pin_reset`: owner_pin_resets (Forgot PIN links for the Force delete / deletion PIN), force_pin_problem / delete_pin_problem (one set of rules; the two PINs never equal), owner_pin_reset_request / _consume.
 - Later: `…227000000_force_delete`: Force delete PIN, account / student / page force deletes, purged_identities, data_clear_all(actor, pin); coach_purge dropped.
 
 ---

@@ -22,6 +22,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `GET` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Own teaching hours (what the scheduling engine uses), the Admin's preferred timing (read-only) and the academy hours for the editor |
 | `PUT` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after |
 | `PUT` | `/api/account/display` | — | ✓ | ✓ | ✓ | Own text size and font style (100–175 %, standard / easy to read, bold); follows the person to every device; audited |
+| `POST` | `/api/account/login-id` | — | — | — | ✓ | The owner changes their own login ID (current password required; owner only, checked in the database; audited) |
 | `POST` | `/api/account/password` | — | ✓ | ✓ | ✓ | Change own password |
 | `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile |
 | `GET` | `/api/action-center/clashes` | — | — | ✓ | ✓ | Reschedule coach clashes waiting for a decision (both classes on each card) |
@@ -178,6 +179,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/security/mail` | — | — | — | 🔒 settings | Save e-mail sending: service, sender, API key (stored encrypted; empty key = keep the saved one); audited without the key |
 | `POST` | `/api/security/mail/test` | — | — | — | 🔒 settings | Send a test e-mail with the saved settings; answers with the service’s own reason when it refuses |
 | `GET` | `/api/security/overview` | — | — | — | 🔒 settings | Locks, PIN status, recent access, recovery set-up |
+| `POST` | `/api/security/owner-pin/:kind/forgot` | — | — | — | ✓ | Owner: e-mail a single-use, 30-minute link to reset the Force delete PIN or the deletion PIN (confirmed recovery e-mail only; audited) |
+| `POST` | `/api/security/owner-pin/:kind/reset` | — | — | — | ✓ | Owner: set a new Force delete PIN or deletion PIN with the e-mailed link (owner signed in; PIN rules checked in the database; audited, never the PIN) |
 | `POST` | `/api/security/recover` | — | — | — | ✓ | Reset a page PIN with the e-mailed token (owner signed in) |
 | `POST` | `/api/security/recovery-email` | — | — | — | 🔒 settings | Set the recovery e-mail (owner only) and send a verification link |
 | `POST` | `/api/security/recovery-email/verify` | — | — | — | ✓ | Confirm the recovery e-mail with the link token |

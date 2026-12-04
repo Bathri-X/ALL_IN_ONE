@@ -18,6 +18,7 @@ import { SyllabusPanel } from '../SyllabusPanel';
 import { PinEntry } from '../DeletePinModal';
 import { CoachView, coachesInView, coachViewCounts } from './coachFilter';
 import { AccountForceDelete } from '../../features/forceDelete/AccountForceDelete';
+import { OwnerPinForgot } from '../../features/settings/OwnerPinForgot';
 import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 
 export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'settings';
@@ -749,6 +750,7 @@ export const SettingsView: React.FC<{ settings: AppSettings | null; onSaved: () 
         <button type="submit" disabled={currentPin.length !== 4 || newPin.length !== 4} className="px-4 py-2 rounded bg-primary hover:bg-primary-hover text-on-primary disabled:opacity-50 font-medium">
           Change PIN
         </button>
+        <OwnerPinForgot kind="delete" />
       </form>
     </div>
   );

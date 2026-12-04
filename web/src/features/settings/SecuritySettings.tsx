@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { MailSettingsCard } from './MailSettings';
 import { KeyRound, Lock, Mail, ShieldCheck, Unlock } from 'lucide-react';
 import { ForcePinSettings } from './ForcePinSettings';
+import { OwnerLoginIdCard } from './OwnerLoginIdCard';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Skeleton, Toggle } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { downloadApiFile } from '../../lib/download';
@@ -74,6 +75,7 @@ export const SecuritySettings: React.FC = () => {
       <ForcePinSettings />
       <MailSettingsCard />
       <RecoveryCard info={data.recovery} onChanged={load} />
+      <OwnerLoginIdCard />
       <Card>
         <CardHeader title="Backup / export" subtitle="One JSON file of the academy's data. Contacts, Achievements and Fees are included only if you unlocked those pages in this session (or their lock is off). PINs and recovery data are never exported." />
         <Button onClick={() => downloadApiFile('/api/admin/export', 'clevermate-export.json').catch((e) => setError(e.message))}>Download export</Button>

@@ -589,6 +589,45 @@ async function changeOwnPassword(actor: Actor, body: any): Promise<ApiResponse> 
   return ok({ success: true });
 }
 
+/**
+ * Handing the academy to a client (owner 2026-12-04): the owner changes their own login ID. Current password required; the
+ * database (owner_change_login) refuses anyone but the owner and audits from → to; then the sign-in record follows. If the
+ * sign-in record can't follow, the login ID is put back, so the two never disagree.
+ */
+async function changeOwnLoginId(actor: Actor, body: any): Promise<ApiResponse> {
+  const next = typeof body?.login_id === 'string' ? body.login_id.trim() : '';
+  const current = body?.current_password;
+  if (!USERNAME_PATTERN.test(next)) {
+    throw new HttpError(400, 'A login ID is 3–32 characters: letters, numbers, dot, dash or underscore.');
+  }
+  if (typeof current !== 'string' || !current || current.length > 128) throw new HttpError(400, 'Enter your current password.');
+  if (next.toLowerCase() === actor.username.toLowerCase()) throw new HttpError(400, 'That is already your login ID.');
+
+  getAdmin();
+  const verifier = serverClient(supabaseUrl(), env('SUPABASE_SERVICE_ROLE_KEY'));
+  const { error: verifyErr } = await verifier.auth.signInWithPassword({ email: actor.email, password: current });
+  if (verifyErr) {
+    securityLog('login_id_change.wrong_current_password', { user_id: actor.id });
+    throw new HttpError(400, 'Your current password is incorrect.');
+  }
+
+  const r = await rpc<{ from: string; to: string }>('owner_change_login', { p_actor: actor.id, p_new: next });
+  const { error } = await getAdmin().auth.admin.updateUserById(actor.id, {
+    email: usernameToAuthEmail(next),
+    email_confirm: true,
+    user_metadata: { username: next },
+  });
+  if (error) {
+    await rpc('owner_change_login', { p_actor: actor.id, p_new: r.from }).catch((e: any) =>
+      console.error('[accounts] login ID could not be put back after a sign-in update failure:', e?.message || e));
+    throw new HttpError(
+      error.code === 'email_exists' ? 409 : 500,
+      error.code === 'email_exists' ? `The ID "${next}" is already taken.` : 'The sign-in could not be changed, so your login ID stays the same. Try again.',
+    );
+  }
+  return ok({ success: true, login_id: next, message: `Your login ID is now ${next}. Use it the next time you sign in.` });
+}
+
 // Public (the setup screen shows it before anyone can sign in): yes/no flags only — no project URL, no raw error text.
 let statusCache: { at: number; body: Record<string, unknown> } | null = null;
 async function supabaseStatus(): Promise<ApiResponse> {
@@ -651,6 +690,7 @@ export const accountRoutes: RouteDef[] = [
     },
   },
   { method: 'POST', path: '/api/account/password', auth: 'user', summary: 'Change own password', handler: (c) => changeOwnPassword(c.actor, c.body) },
+  { method: 'POST', path: '/api/account/login-id', auth: 'super_admin', summary: 'The owner changes their own login ID (current password required; owner only, checked in the database; audited)', handler: (c) => changeOwnLoginId(c.actor, c.body) },
   {
     method: 'PUT',
     path: '/api/account/display',

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Skeleton } from '../../components/ui';
 import { ForcePinStatus, forceApi } from '../forceDelete/api';
+import { OwnerPinForgot } from './OwnerPinForgot';
 
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 8);
 
@@ -81,6 +82,7 @@ export const ForcePinSettings: React.FC = () => {
           </div>
         </form>
       )}
+      {st?.is_owner && st.configured && <OwnerPinForgot kind="force" className="mt-3" />}
       {msg && (
         <div className="mt-3">
           <Alert tone={msg.tone}>{msg.text}</Alert>

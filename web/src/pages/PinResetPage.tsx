@@ -94,3 +94,71 @@ export const VerifyEmailPage: React.FC = () => {
     </>
   );
 };
+
+/**
+ * Opened from the owner's "Forgot the PIN?" e-mail (handover, owner 2026-12-04): a new Force delete PIN (4–8 digits) or
+ * deletion PIN (4 digits). Needs the owner signed in (route + database check); the link works once, for 30 minutes.
+ */
+export const OwnerPinResetPage: React.FC = () => {
+  const [params] = useSearchParams();
+  const token = params.get('token') || '';
+  const kind = params.get('kind') === 'delete' ? 'delete' : params.get('kind') === 'force' ? 'force' : null;
+  const [pin, setPin] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const isForce = kind === 'force';
+  const title = isForce ? 'Reset the Force delete PIN' : 'Reset the deletion PIN';
+  const rule = isForce ? '4 to 8 digits, not one digit repeated or a simple run like 1234, and not the deletion PIN.' : 'Exactly 4 digits, not the Force delete PIN.';
+  const max = isForce ? 8 : 4;
+  const shapeOk = isForce ? /^\d{4,8}$/.test(pin) : /^\d{4}$/.test(pin);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    if (!shapeOk || pin !== again) return setMsg({ tone: 'danger', text: `Enter the same PIN twice: ${rule}` });
+    setBusy(true);
+    try {
+      const r = await apiFetch<{ message: string }>(`/api/security/owner-pin/${kind}/reset`, { method: 'POST', body: { token, new_pin: pin } });
+      setMsg({ tone: 'success', text: r.message });
+      setPin('');
+      setAgain('');
+    } catch (err: any) {
+      setMsg({ tone: 'danger', text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader title={kind ? title : 'Reset a PIN'} icon={<KeyRound className="w-5 h-5" />} description="The link works once, for 30 minutes, while you are signed in as the owner." />
+      <Card className="max-w-md">
+        {!token || !kind ? (
+          <Alert tone="danger">This link is incomplete. Open it from the e-mail again.</Alert>
+        ) : msg?.tone === 'success' ? (
+          <div className="space-y-3">
+            <Alert tone="success">{msg.text}</Alert>
+            <Link to="/settings/security">
+              <Button>Page locks &amp; PINs</Button>
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="space-y-3" id="owner-pin-reset-form">
+            <p className="text-sm text-fg-muted">{rule}</p>
+            <Field label="New PIN" htmlFor="opr-new">
+              <Input id="opr-new" type="password" inputMode="numeric" maxLength={max} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, max))} autoComplete="new-password" placeholder={isForce ? '4 to 8 digits' : '4 digits'} />
+            </Field>
+            <Field label="New PIN again" htmlFor="opr-again">
+              <Input id="opr-again" type="password" inputMode="numeric" maxLength={max} value={again} onChange={(e) => setAgain(e.target.value.replace(/\D/g, '').slice(0, max))} autoComplete="new-password" placeholder={isForce ? '4 to 8 digits' : '4 digits'} />
+            </Field>
+            {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+            <Button type="submit" variant="primary" loading={busy} disabled={!shapeOk || again.length === 0}>
+              Set new PIN
+            </Button>
+          </form>
+        )}
+      </Card>
+    </>
+  );
+};

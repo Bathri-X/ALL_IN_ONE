@@ -118,6 +118,9 @@ All `rpc` arguments include `p_actor = ctx.actor.id` unless noted.
 | POST `/api/admin/users/:id/reset-password` (`:633`, `:503`) | S | settings | new/temp password, `must_change_password=true` | `account_action_check('reset_password')`, auth admin | srv:`account.reset_password` |
 | POST `/api/admin/users/:id/delete` (`:634`, `:530`) | SA | settings | typed login ID; delete inactive account; then delete auth user | `rpc account_delete` | DB |
 | POST `/api/admin/data/clear-all` | SA | settings | Force delete PIN + typed `DELETE`; wipe students, the schedule, curriculum, holidays + audit (snapshot kept) | `rpc data_clear_all` | DB (rule 6 exception) |
+| POST `/api/account/login-id` (`accounts.ts`) | SA | — | the owner changes their own login ID (current password; `owner_change_login` refuses anyone else); sign-in e-mail follows, put back on failure | `rpc owner_change_login`, auth admin | DB |
+| POST `/api/security/owner-pin/:kind/forgot` (`security.ts`) | SA | — | owner: e-mail a 30-minute single-use link to reset the Force delete PIN (`force`) or deletion PIN (`delete`) | `rpc owner_pin_reset_request`, mailer | DB |
+| POST `/api/security/owner-pin/:kind/reset` | SA | — | owner signed in: new PIN with the link | `rpc owner_pin_reset_consume` | DB |
 | GET / PUT `/api/force-delete/pin` (`forceDelete.ts`) | SA | PUT: settings | Force delete PIN status / create or change (owner only, DB-checked) | `rpc force_pin_status`, `force_pin_set` | DB |
 | GET / POST `/api/force-delete/accounts/:id` | SA | — | preview / delete one account for good (PIN + `DELETE`); then delete the login, engine forget, queue resync of current + later months | `rpc account_force_preview`, `account_force_delete`, auth admin | DB |
 | POST `/api/force-delete/students` | SA | — | delete 1–5000 students for good (PIN + `DELETE`); engine forget, resync | `rpc students_force_delete` | DB |
