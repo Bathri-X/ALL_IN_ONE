@@ -18,9 +18,8 @@ import { env, getAdmin, rpc, serverClient, supabaseUrl } from '../core/supabase'
 import { audit } from '../core/audit';
 import { syncContactFromAccount } from '../core/contactSync';
 import type { RouteDef } from '../core/router';
-import { queueResync } from '../core/resync';
-import { istMonth } from '../core/dates';
 import { getAcademyConfig } from '../core/config';
+import { forceInput } from './forceDelete';
 
 /** Structured security event for the server/function logs. Never pass passwords, PINs or tokens. */
 export function securityLog(event: string, data: Record<string, unknown>) {
@@ -549,27 +548,12 @@ async function deleteAccount(actor: Actor, id: string, body: any): Promise<ApiRe
 }
 
 /**
- * Owner 2026-12-04: delete a coach permanently — their login, students and every linked record (coach_purge; a hidden
- * snapshot stays in the database). Super Admin, Settings PIN, typed login ID. Published months that had the coach's
- * classes are re-published by the worker (never inside this request).
+ * Owner 2026-12-04: Clear all data — every student, the whole schedule and everything linked; accounts, coach details and
+ * rules, academy and engine settings stay. Super Admin + the Force delete PIN + typed DELETE (checked again in the database).
  */
-async function purgeCoach(actor: Actor, id: string, body: any): Promise<ApiResponse> {
-  const target = await loadTarget(id);
-  if (String(body?.confirm || '').trim().toLowerCase() !== target.username.toLowerCase()) {
-    throw new HttpError(400, 'Type the login ID to confirm.');
-  }
-  const r = await rpc<{ months: string[]; students: number; classes: number }>('coach_purge', { p_actor: actor.id, p_coach: id });
-  const { error } = await getAdmin().auth.admin.deleteUser(id);
-  if (error) console.error('[accounts] coach purged but the login could not be removed:', error.message);
-  const thisMonth = istMonth();
-  await queueResync((r.months || []).filter((m) => m >= thisMonth), 'coach deleted permanently').catch(() => []);
-  return ok({ success: true, students: r.students, classes: r.classes, login_removed: !error });
-}
-
-/** Owner 2026-12-04: Clear all data — every student and everything linked; accounts, curriculum and settings stay. */
 async function clearAllData(actor: Actor, body: any): Promise<ApiResponse> {
-  if (String(body?.confirm || '').trim() !== 'CLEAR') throw new HttpError(400, 'Type CLEAR to confirm.');
-  const r = await rpc<{ students: number; classes: number; removed: Record<string, number> }>('data_clear_all', { p_actor: actor.id });
+  const pin = forceInput(body);
+  const r = await rpc<{ students: number; classes: number; removed: Record<string, number> }>('data_clear_all', { p_actor: actor.id, p_pin: pin });
   return ok({ success: true, students: r.students, classes: r.classes, removed: r.removed });
 }
 
@@ -641,9 +625,7 @@ export const accountRoutes: RouteDef[] = [
   { method: 'PATCH', path: '/api/admin/users/:id', auth: 'staff', page: 'settings', summary: 'Update account / change role combination (Super Admin) / activate · deactivate; never the owner account', handler: (c) => updateUser(c.actor, c.params.id, c.body) },
   { method: 'POST', path: '/api/admin/users/:id/reset-password', auth: 'staff', page: 'settings', summary: 'Reset password (never the owner account; Admins never a Super Admin)', handler: (c) => resetPassword(c.actor, c.params.id, c.body) },
   { method: 'POST', path: '/api/admin/users/:id/delete', auth: 'super_admin', page: 'settings', summary: 'Super Admin: delete an inactive / left account (Coach, Admin, Super Admin) completely; never the owner; refused while counted attendance exists; typed login ID', handler: (c) => deleteAccount(c.actor, c.params.id, c.body) },
-  { method: 'GET', path: '/api/admin/coaches/:id/purge-preview', auth: 'super_admin', page: 'settings', summary: 'Super Admin: what deleting this coach permanently removes (students, classes, class reports, attendance)', handler: async (c) => ok(await rpc('coach_purge_preview', { p_actor: c.actor.id, p_coach: c.params.id })) },
-  { method: 'POST', path: '/api/admin/coaches/:id/purge', auth: 'super_admin', page: 'settings', summary: 'Super Admin: delete a coach permanently with their login, students and every linked record; typed login ID; audited; hidden snapshot kept', handler: (c) => purgeCoach(c.actor, c.params.id, c.body) },
-  { method: 'POST', path: '/api/admin/data/clear-all', auth: 'super_admin', page: 'settings', summary: 'Super Admin: clear all data (every student and linked record, audit history); accounts, curriculum, settings stay; typed CLEAR; hidden snapshot kept', handler: (c) => clearAllData(c.actor, c.body) },
+  { method: 'POST', path: '/api/admin/data/clear-all', auth: 'super_admin', page: 'settings', summary: 'Super Admin + Force delete PIN + DELETE: clear all data (every student, the whole schedule, holidays, curriculum, audit history); accounts, coach rules and settings stay; hidden snapshot kept', handler: (c) => clearAllData(c.actor, c.body) },
   { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role', handler: (c) => upsertCoach(c.actor, c.params.id, c.body) },
   { method: 'PATCH', path: '/api/account/profile', auth: 'user', summary: 'Update own profile', handler: (c) => updateOwnProfile(c.actor, c.body) },
   {

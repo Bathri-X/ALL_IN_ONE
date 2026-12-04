@@ -185,13 +185,13 @@ Views:
   - bumps the live counters and `data_version`;
   - writes one `data.cleared_all` row.
   - **Kept**: accounts, coach rules, curriculum, settings, holidays, PINs.
-- **`coach_purge(actor, coach)`**: same mechanism, scoped to one coach.
-  - Scope = the coach's assigned students and their sessions.
-  - Snapshots the scoped rows plus the coach's profile, coach_profile, scheduling, priorities, contacts and syllabus.
-  - Deletes the scoped rows, then the profile (cascade), then the engine_events and audit_logs about the coach or those students.
-  - Writes `coach.purged`.
-  - `coach_purge_check` refuses if the account is not a plain coach, and checks Super Admin.
-- **`coach_purge_preview`**: counts only.
+- **Force delete (227000000)** replaces `coach_purge` / `coach_purge_preview` (dropped) and redefines `data_clear_all(actor, pin)`. Every public function is service_role only and starts with `app_private.force_gate(actor, pin)`: 42501 for a non-Super-Admin, else a jsonb refusal (`not_configured` 409, `locked` 429, `invalid_pin` 403) that commits the failed try (`force_pin_attempts`, 5 / 15 min), or null when the PIN is right.
+  - PIN: `force_pin_status`, `force_pin_set` (owner only, 4–8 digits, no trivial PIN, never the deletion PIN; bcrypt in `app_secrets.force_delete_pin`; audit `security.force_pin_set`).
+  - Accounts: `account_force_preview`, `account_force_delete` (audit `account.force_deleted`) → `app_private.account_purge_one(actor, target, keep_account)`; refusals in `account_purge_refusal` (self, owner, Super Admin unless the owner) and `coaching_purge_refusal`. Students stay (FK set null); classes, class logs, attendance taken, rules, syllabus, the profile and its audit lines go. Keep-account mode (Admin + Coach on the Coaches page) removes only the coaching.
+  - Students: `students_force_delete(actor, pin, ids[])` (1–5000; also non-tournament sessions left with only them; audit `students.force_deleted`).
+  - Pages: `force_page_preview`, `force_delete_page(actor, pin, page)`; tables per page in `app_private.page_tables(page)`; accounts per page in `page_accounts`. The audit page writes `audit.cleared` after the wipe, the others `data.page_force_deleted`.
+  - `public.purged_identities` (coach engine names / student codes) feeds the engine forget step and the publish guard (`purged_identities_list`, `purged_identities_done`).
+  - `purge_all_only()` now also has holidays and the curriculum; `curriculum_reset()` keeps the levels as "Level N"; `purge_touch()` bumps every live counter and `data_version`. Clear all also deletes the engine's `action_%`, `attention_%` and `latest_schedule_%` metadata.
 - **Older deletes**: `account_delete` / `coach_delete` (128040000) delete an inactive account and audit `account.deleted` / `coach.deleted`.
 - **Archived class logs**: `purge_deleted_batches` was disabled in 124010000 (returns 0) and its cron job was unscheduled.
 - **Demo data**: `demo_remove` removes rows flagged `is_demo` (`demo.removed`).
@@ -339,6 +339,7 @@ Everything else (≈250 functions) is **SR**. Each of them takes `p_actor`, chec
 65. `…219000000_display_prefs`: user_display_prefs.
 66. `…220000000_purge`: data_clear_all, coach_purge, purge_snapshots, purge bypass flag.
 67. `…221000000_mail_settings`: mail_settings + save.
+- Later: `…227000000_force_delete`: Force delete PIN, account / student / page force deletes, purged_identities, data_clear_all(actor, pin); coach_purge dropped.
 
 ---
 
@@ -354,7 +355,8 @@ Everything else (≈250 functions) is **SR**. Each of them takes `p_actor`, chec
 | Page lock timings / limits | `lock_check`, `lock_unlock` (117000000 / 203000000), `leave_seconds` |
 | A new locked page | `page_locks_page_key_check` (128000000:241) + seed row + server route `page` |
 | A new settings action behind the PIN | `settings_call` CASE (128000000:248) |
-| What Clear all / Delete coach removes | `app_private.purge_tables`, `purge_all_only` (220000000:71-120) |
+| What Clear all / an account force delete removes | `app_private.purge_tables`, `purge_all_only` (227000000) |
+| What a page's Force delete removes | `app_private.page_tables`, `page_accounts` (227000000) |
 | Student validation / codes | `students_before_write` (latest 127000000:118), `student_save` (127000000:508), `next_clevermate_id` |
 | Coach-visible student columns | the column grant in 212000000 (new columns stay private by default) |
 | Coach academic profile content | `student_header_json`, `syllabus_json`, `student_month_json` (205000000) |

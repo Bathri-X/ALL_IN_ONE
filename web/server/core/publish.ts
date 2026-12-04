@@ -10,6 +10,7 @@ import { getAdmin, rpc } from './supabase';
 import { schedulerFetch } from './scheduler';
 import { audit } from './audit';
 import { EngineClass, mapEngineClasses } from '../lib/sessions';
+import { loadForgotten } from './forget';
 
 const MONTH = /^\d{4}-\d{2}$/;
 
@@ -21,16 +22,20 @@ export async function publishMonth(month: string, actorId: string | null, opts: 
   const classes: EngineClass[] = r.json?.scheduled_classes || [];
 
   const admin = getAdmin();
-  const [coachRows, studentRows, levelRows] = await Promise.all([
+  const [coachRows, studentRows, levelRows, forgotten] = await Promise.all([
     rpc<{ coach_name: string; profile_id: string | null }[]>('scheduler_coach_map', {}),
     admin.from('students').select('id, student_code').not('student_code', 'is', null),
     admin.from('level_names').select('name, level'),
+    loadForgotten(),
   ]);
   if (studentRows.error || levelRows.error) throw new HttpError(500, 'Could not load students or levels.');
   const mapped = mapEngineClasses(classes, {
     coachIdByName: new Map((coachRows || []).map((c) => [c.coach_name.trim().toLowerCase(), c.profile_id])),
     studentIdByCode: new Map((studentRows.data || []).map((s: any) => [String(s.student_code).toUpperCase(), s.id])),
     levelByName: new Map((levelRows.data || []).map((l: any) => [String(l.name).toLowerCase(), l.level])),
+    // Force delete: what was deleted for good is never published again, whatever the engine still says
+    forgottenCoaches: forgotten.coaches,
+    forgottenStudents: forgotten.students,
   });
   const res = await rpc<{ sessions: number; cancelled: number }>('publish_class_sessions', { p_month: month, p_sessions: mapped.sessions });
   // Classes a declared holiday cancelled keep their "holiday" tag (features/05): the engine lists them

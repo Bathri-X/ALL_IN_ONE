@@ -80,9 +80,13 @@ export function mapEngineClasses(
     coachIdByName: Map<string, string | null>;
     studentIdByCode: Map<string, string>;
     levelByName: Map<string, number | null>;
+    /** Force delete (owner 2026-12-04): engine names / student codes deleted for good (upper case). */
+    forgottenCoaches?: Set<string>;
+    forgottenStudents?: Set<string>;
   }
-): { sessions: SessionInput[]; unmatchedStudents: string[]; unmatchedCoaches: string[]; badTimes: string[] } {
+): { sessions: SessionInput[]; unmatchedStudents: string[]; unmatchedCoaches: string[]; badTimes: string[]; dropped: string[] } {
   const sessions: SessionInput[] = [];
+  const dropped: string[] = [];
   const unmatchedStudents = new Set<string>();
   const unmatchedCoaches = new Set<string>();
   const badTimes: string[] = [];
@@ -98,12 +102,26 @@ export function mapEngineClasses(
     }
     const coachKey = (c.coach_name || '').trim().toLowerCase();
     const coachId = maps.coachIdByName.get(coachKey) ?? null;
+    const isTournamentClass = Boolean(c.tournament) || Boolean(c.is_tournament);
+    // A deleted coach's class never comes back (unless someone in Clevermate has that name again)
+    if (!coachId && c.coach_name && maps.forgottenCoaches?.has(c.coach_name.trim().toUpperCase())) {
+      dropped.push(c.class_id);
+      continue;
+    }
     if (!coachId && c.coach_name) unmatchedCoaches.add(c.coach_name);
     const ids: string[] = [];
+    let forgotten = 0;
     for (const raw of c.student_ids || []) {
-      const id = maps.studentIdByCode.get(String(raw).trim().toUpperCase());
+      const code = String(raw).trim().toUpperCase();
+      const id = maps.studentIdByCode.get(code);
       if (id) ids.push(id);
+      else if (maps.forgottenStudents?.has(code)) forgotten++;
       else unmatchedStudents.add(String(raw));
+    }
+    // ...nor a class whose every student was deleted
+    if (!ids.length && forgotten > 0 && !isTournamentClass) {
+      dropped.push(c.class_id);
+      continue;
     }
     const levelName = c.student_level || null;
     const compensation: Record<string, Record<string, unknown>> = {};
@@ -111,7 +129,7 @@ export function mapEngineClasses(
       const id = maps.studentIdByCode.get(String(code).trim().toUpperCase());
       if (id && ids.includes(id)) compensation[id] = info || {};
     }
-    const isTournament = Boolean(c.tournament) || Boolean(c.is_tournament);
+    const isTournament = isTournamentClass;
     sessions.push({
       session_key: c.class_id,
       date: c.date,
@@ -134,5 +152,5 @@ export function mapEngineClasses(
       tournament: c.tournament ? { ...c.tournament } : isTournament ? { kind: 'engine', label: c.batch_name || 'Tournament' } : null,
     });
   }
-  return { sessions, unmatchedStudents: [...unmatchedStudents], unmatchedCoaches: [...unmatchedCoaches], badTimes };
+  return { sessions, unmatchedStudents: [...unmatchedStudents], unmatchedCoaches: [...unmatchedCoaches], badTimes, dropped };
 }

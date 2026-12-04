@@ -313,7 +313,7 @@ test('one shared refresh check: browsers of ACTIVE accounts read the counters di
   assert.ok((await lv()).curriculum_version > before.curriculum_version, 'curriculum');
 });
 
-test('delete any inactive account (Admin, Super Admin too); never active ones, the owner or yourself', async () => {
+test('delete any inactive account (Admin; a Super Admin only by the owner, 2026-12-04); never active ones, the owner or yourself', async () => {
   const del = (actor: string, id: string) => rpc('account_delete', [actor, id]);
   const a = await t.createAccount({ role: 'admin', username: 'left_admin' });
   const sa = await t.createAccount({ role: 'super_admin', username: 'left_super' });
@@ -322,7 +322,8 @@ test('delete any inactive account (Admin, Super Admin too); never active ones, t
   await assert.rejects(del(a, sa), /Only a Super Admin/, 'an inactive account cannot act');
   await assert.rejects(rpc('account_delete', [admin2, sa]), /Only a Super Admin/, 'an Admin never deletes');
   assert.equal((await del(super2, a)).ok, true, 'an inactive Admin');
-  assert.equal((await del(super2, sa)).ok, true, 'an inactive Super Admin');
+  assert.match((await del(super2, sa)).message, /Only the owner/, 'another Super Admin is for the owner to delete');
+  assert.equal((await del(owner, sa)).ok, true, 'an inactive Super Admin, by the owner');
   assert.equal((await t.service(`select count(*)::int n from public.profiles where id = any($1)`, [[a, sa]]))[0].n, 0);
   const rows = await t.service(`select metadata from public.audit_logs where action = 'account.deleted' order by id`);
   assert.deepEqual(rows.map((r) => [r.metadata.username, r.metadata.account_type]), [['left_admin', 'admin'], ['left_super', 'super_admin']]);

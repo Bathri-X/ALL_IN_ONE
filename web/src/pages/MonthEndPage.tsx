@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { Link } from 'react-router-dom';
 import { CalendarCheck, CheckCircle2, Circle } from 'lucide-react';
 import { Alert, Badge, Button, Card, FilterBar, PageHeader, Skeleton, cx } from '../components/ui';
@@ -44,7 +45,12 @@ export const MonthEndPage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Month-end close" icon={<CalendarCheck className="w-5 h-5" />} description="Close a month in six steps. Ticks are saved, so several people can share the work." />
+      <PageHeader
+        title="Month-end close"
+        icon={<CalendarCheck className="w-5 h-5" />}
+        description="Close a month in six steps. Ticks are saved, so several people can share the work."
+        actions={<ForcePageButton page="month_end" onDone={load} what="Every month's month-end checklist (the ticked steps) goes for good. The counts on this page come from attendance and the schedule, which stay." />}
+      />
       <FilterBar><MonthPicker value={month} onChange={setMonth} /></FilterBar>
       {error && <Alert tone="danger" className="mb-3">{error}</Alert>}
       {!d ? <Card><Skeleton lines={6} /></Card> : (

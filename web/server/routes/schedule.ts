@@ -30,7 +30,8 @@ const settingsEngine = {
 /** Engine paths the proxy never forwards (old self-hosted UI, docs, file serving). */
 // master/clear-all (2026-12-04): the engine-only clear left every published class, attendance and quota behind (Today kept
 // showing them). Clear all is now POST /api/admin/data/clear-all, which clears both in one transaction.
-const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./, /^deleted-records\/[^/]+\/permanent$/, /^master\/all$/, /^master\/clear-all$/];
+// master/forget (force delete, 2026-12-04): only the server asks the engine to forget deleted people (server/core/forget.ts)
+const BLOCKED = [/^(docs|redoc|openapi\.json)/, /\.\./, /^deleted-records\/[^/]+\/permanent$/, /^master\/all$/, /^master\/clear-all$/, /^master\/forget$/];
 /**
  * Engine writes for data Clevermate now owns (the engine reads them from Clevermate, so an engine-side edit would be
  * overwritten and silently lost). Refused with where to make the change instead.

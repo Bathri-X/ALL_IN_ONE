@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import {
   BookOpenCheck, ChevronDown, ChevronRight, Edit3, GripVertical, ListTree, Plus, RefreshCw, Search, Trash2, Layers,
@@ -427,9 +428,12 @@ export const CurriculumPage: React.FC<Props> = ({ profile, navbar }) => {
           </>
         }
         actions={
-          <Button size="sm" onClick={() => load()} icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}>
-            Refresh
-          </Button>
+          <>
+            <ForcePageButton page="curriculum" onDone={() => load()} what="The whole curriculum goes for good: every topic, the syllabus marks given on them and the change history. The ten levels stay (with plain names) because the academy's level rules and the coaches' level priorities use them. Class reports keep the topic names they recorded." />
+            <Button size="sm" onClick={() => load()} icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}>
+              Refresh
+            </Button>
+          </>
         }
         tabs={([
           ['levels', 'Level curriculum', Layers],

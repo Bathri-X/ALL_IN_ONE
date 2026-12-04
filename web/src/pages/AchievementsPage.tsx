@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { formatFideRating } from '../../shared/fide';
 import { PersonPicker } from '../components/people/PersonPicker';
 import { useSearchParams } from 'react-router-dom';
@@ -40,14 +41,22 @@ export const ordinal = (n: number) => {
 };
 
 /** Achievements (features/02) — 🔒 lockable. */
-export const AchievementsPage: React.FC = () => (
-  <>
-    <PageHeader title="Achievements" icon={<Trophy className="w-5 h-5" />} description="Tournament participation and achievements of every student." />
-    <LockGate page="records">
-      <RecordsPanel />
-    </LockGate>
-  </>
-);
+export const AchievementsPage: React.FC = () => {
+  const [gen, setGen] = useState(0); // a Force delete reloads the list
+  return (
+    <>
+      <PageHeader
+        title="Achievements"
+        icon={<Trophy className="w-5 h-5" />}
+        description="Tournament participation and achievements of every student."
+        actions={<ForcePageButton page="achievements" onDone={() => setGen((g) => g + 1)} what="Every achievement and tournament record goes for good, for every student. FIDE IDs and ratings on the student profile stay." />}
+      />
+      <LockGate page="records">
+        <RecordsPanel key={gen} />
+      </LockGate>
+    </>
+  );
+};
 
 /** The records list + form. With `studentId` it is the Student Profile → Achievements tab. */
 export const RecordsPanel: React.FC<{ studentId?: string; studentName?: string }> = ({ studentId, studentName }) => {

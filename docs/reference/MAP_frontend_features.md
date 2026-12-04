@@ -11,7 +11,7 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
 - **Live refresh**: `useLiveVersion(reload)` re-fetches when anyone changes the schedule. `invalidateShared` / `refreshNavCounts` refresh the badges.
 - **Engine reads**: `schedule/useEngine.tsx`. It returns `{state, reload}`; `EngineView` renders spinner, "engine waking up", error with Retry, then the children.
   - Engine proxy: `schedule/engineApi.ts:10` `E='/api/schedule/engine'`.
-- **Typed confirmations**: `StrictConfirm` makes the user type a word: UNDO, APPLY, CONFIRM, LEFT, CLEAR, the month (unlock), or the coach username (purge).
+- **Typed confirmations**: `StrictConfirm` makes the user type a word: UNDO, APPLY, CONFIRM, LEFT, CLEAR, the month (unlock). Every force delete uses `features/forceDelete/ForceDeleteDialog.tsx` instead: the Force delete PIN plus DELETE.
 - **Idempotent saves**: `students/lifecycle.ts` `saveSafely` adds a `request_id`, so retrying a timed-out save does not apply it twice.
 - **URL state**: filters live in the URL via `useUrlState` (`lib/navigation`).
 - **Dates**: shown in IST (`toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})`).
@@ -55,9 +55,15 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
 - Both folders are empty. Achievements live in pages/; the lock label `records` is "Achievements" (`locks/api.ts`).
 
 ## coaches/
-- **CoachPurgeDialog.tsx**: SA plus Settings PIN.
-  - GET `/api/admin/coaches/:id/purge-preview`, then POST purge.
-  - The confirm field must match the coach's username.
+- The old CoachPurgeDialog is gone; see `forceDelete/` below.
+
+## forceDelete/ (Super Admin only; the server and DB refuse everyone else)
+- **api.ts**: `forceApi` for `/api/force-delete/*` and Clear all; `TABLE_LABELS` names the tables a page delete reports.
+- **ForceDeleteDialog.tsx**: the one confirm step (what goes, PIN, DELETE; a `blocked` reason disables it).
+- **AccountForceDelete.tsx**: one account (Coaches and Admins tables, trash button on rows that are not the owner or you).
+- **ForcePageButton.tsx**: a page's Force delete (Coaches page tabs, Class reports, Curriculum, Attendance & quota, Month-end close, Fees, Achievements, Contacts, Audit).
+- Students page: tick boxes, Select all and a per-row delete, using `forceApi.deleteStudents`.
+- `settings/ForcePinSettings.tsx`: the owner creates / changes the PIN; other Super Admins see whether it is set.
 - **CoachRules.tsx**: scheduling rules per coach. GET `/api/coaches/scheduling`, shown as a table with a drawer form.
   - Saves with PATCH `/api/coaches/:id/scheduling`, then **separate** PUTs for max-in-a-row and max-per-week (not atomic).
   - Default caps `[4,4,4,4,4,5,2]`.
@@ -111,7 +117,7 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
 | EngineExplained.tsx | Rule registry, read only | engine.config |
 | EnginePolicySettings.tsx | Engine policy. Shadow sections need the `ENGINE_V2_SHADOW` / `ENGINE_V2_APPLY` flags | GET/PUT `/api/settings/engine-policy`; `/api/engine/shadow`, `/shadow/run`, `/shadow/runs/:id` (polls 100x3s), `/shadow/apply` (polls 60x3s); `/api/engine/switchover`, `/preferences/infer`, `/rule-book` |
 | EngineSettings.tsx | Engine settings in a generic JSON form; rebuilds the month after saving. PriorityMatrix keeps paused coaches last | engine.updateSettings; PUT `/api/coach-priority/:level` |
-| ImportSettings.tsx | Excel master upload and template. **Clear all data** (SA, typed CLEAR) | `scheduling.upload('master')`; POST `/api/admin/data/clear-all` |
+| ImportSettings.tsx | Excel master upload and template. **Clear all data** (SA, Force delete PIN + DELETE) | `scheduling.upload('master')`; POST `/api/admin/data/clear-all` |
 | LearningSuggestions.tsx | Applies learned weights | `/api/engine/learning`; engine.updateSettings or the student's time-preferences PUT |
 | MailSettings.tsx | Mail service, sender, API key (write only); test e-mail | GET/PUT `/api/security/mail`, POST `/api/security/mail/test` |
 | SecuritySettings.tsx | Per lock: on/off, timer, PIN. Recovery e-mail. Export | `/api/security/overview`, PUT `/api/security/locks/:page`, `/locks/:page/timer`, POST `/locks/:page/pin`, `/api/security/recovery-email`, `/api/admin/export` |
@@ -290,7 +296,8 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
 | Holiday add / undo | `absences/HolidaysPanel.tsx`, `absences/AbsenceSections.tsx` |
 | Cancel-class reasons | `absences/AbsenceSections.tsx:21` |
 | Coach caps defaults | `coaches/CoachRules.tsx` (`[4,4,4,4,4,5,2]`) |
-| Delete coach permanently | `coaches/CoachPurgeDialog.tsx` |
+| Delete an account / students / a page for good | `forceDelete/*`, `students/StudentsPage.tsx` |
+| Force delete PIN | `settings/ForcePinSettings.tsx` |
 | Clear all data | `settings/ImportSettings.tsx` |
 | Mail service settings | `settings/MailSettings.tsx` |
 | Student convert / break / left dialogs | `students/StudentActions.tsx`, `students/lifecycle.ts` |

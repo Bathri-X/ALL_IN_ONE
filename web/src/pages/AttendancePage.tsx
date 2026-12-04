@@ -1,4 +1,5 @@
 import { useAuth } from '../app/AuthContext';
+import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { useLiveVersion } from '../lib/useLiveVersion';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, RotateCcw, Save, Trophy } from 'lucide-react';
@@ -79,7 +80,12 @@ export const AttendancePage: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Attendance & Quota" icon={<Activity className="w-5 h-5" />} description="Monthly class quota per student. Only approved or directly recorded attendance counts; updates automatically." />
+      <PageHeader
+        title="Attendance & Quota"
+        icon={<Activity className="w-5 h-5" />}
+        description="Monthly class quota per student. Only approved or directly recorded attendance counts; updates automatically."
+        actions={<ForcePageButton page="attendance" onDone={load} what="Every attendance record, attendance request and monthly quota goes for good, for every month. The schedule stays; quotas come back from the schedule the next time a month is published." />}
+      />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
         <StatCard label="Students" value={all.length} />
         <StatCard label="Classes done / quota" value={`${totalDone} / ${totalQuota}`} tone="primary" />

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { useSearchParams } from 'react-router-dom';
 import { displayStudentName } from '../../shared/names';
 import { BadgeIndianRupee, Check, ChevronLeft, ChevronRight, Pencil, Plus, Undo2 } from 'lucide-react';
@@ -35,6 +36,7 @@ const CELL: Record<CellState, { cls: string; label: string }> = {
 /** Fees (features/04 A) — 🔒 lockable, optional module. */
 export const FeesPage: React.FC = () => {
   const { settings } = useAuth();
+  const [gen, setGen] = useState(0); // a Force delete reloads the page body
   if (settings && settings.fees_module_enabled === false)
     return (
       <>
@@ -44,9 +46,14 @@ export const FeesPage: React.FC = () => {
     );
   return (
     <>
-      <PageHeader title="Fees" icon={<BadgeIndianRupee className="w-5 h-5" />} description="Monthly fees per student: who has paid, what was collected, what is pending." />
+      <PageHeader
+        title="Fees"
+        icon={<BadgeIndianRupee className="w-5 h-5" />}
+        description="Monthly fees per student: who has paid, what was collected, what is pending."
+        actions={<ForcePageButton page="fees" onDone={() => setGen((g) => g + 1)} what="Every fee plan and every payment goes for good, for every student and year. Fee settings stay." />}
+      />
       <LockGate page="fees">
-        <FeesBody />
+        <FeesBody key={gen} />
       </LockGate>
     </>
   );

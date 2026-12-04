@@ -75,3 +75,30 @@ test('mapEngineClasses: C per student (engine codes → Clevermate ids), tournam
   assert.equal(r.sessions[1].end_time, '20:30:00', 'the 90-minute grand tournament');
   assert.equal(r.sessions[2].kind, 'regular', 'a name containing "Tournament" no longer makes a tournament');
 });
+
+test('mapEngineClasses: a deleted coach\'s class or a class of only deleted students is never published (force delete)', () => {
+  const maps = {
+    coachIdByName: new Map([['coachx', 'p1']]),
+    studentIdByCode: new Map([['ZZS00001', 's1']]),
+    levelByName: new Map<string, number | null>(),
+    forgottenCoaches: new Set(['GONECOACH', 'COACHX']),
+    forgottenStudents: new Set(['ZZS00009']),
+  };
+  const r = mapEngineClasses(
+    [
+      { class_id: 'A', date: '2026-12-07', time_slot: '05:00 PM', coach_name: 'GoneCoach', student_ids: ['ZZS00001'] },
+      { class_id: 'B', date: '2026-12-07', time_slot: '06:00 PM', coach_name: 'COACHX', student_ids: ['ZZS00001'] },
+      { class_id: 'C', date: '2026-12-07', time_slot: '07:00 PM', coach_name: 'COACHX', student_ids: ['ZZS00009'] },
+      { class_id: 'D', date: '2026-12-07', time_slot: '08:00 PM', coach_name: 'COACHX', student_ids: ['ZZS00009', 'ZZS00001'] },
+      { class_id: 'T', date: '2026-12-07', time_slot: '09:00 AM', coach_name: 'COACHX', is_tournament: true, student_ids: ['ZZS00009'] },
+    ],
+    maps
+  );
+  // A: the coach was deleted and nobody in Clevermate has that name; C: its only student was deleted
+  assert.deepEqual(r.dropped.sort(), ['A', 'C']);
+  // B: COACHX was deleted once but someone has that name again → kept; D: the deleted student just leaves; T: tournaments stay
+  assert.deepEqual(r.sessions.map((s) => s.session_key), ['B', 'D', 'T']);
+  assert.deepEqual(r.sessions.find((s) => s.session_key === 'D')!.student_ids, ['s1']);
+  assert.deepEqual(r.unmatchedStudents, [], 'a deleted student is not reported as unmatched');
+  assert.deepEqual(r.unmatchedCoaches, []);
+});

@@ -19,6 +19,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/academy-config` | — | — | 🔒 settings | 🔒 settings | Save the configuration (version check, impact confirmation, audited) |
 | `POST` | `/api/academy-config/preview` | — | — | 🔒 settings | 🔒 settings | Check a proposed configuration: errors and what it would affect (changes nothing) |
 | `GET` | `/api/academy-config/versions` | — | — | 🔒 settings | 🔒 settings | Configuration history (who changed what, when, why) |
+| `GET` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Own teaching hours (what the scheduling engine uses), the Admin's preferred timing (read-only) and the academy hours for the editor |
+| `PUT` | `/api/account/availability` | — | ✓ | ✓ | ✓ | Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after |
 | `PUT` | `/api/account/display` | — | ✓ | ✓ | ✓ | Own text size and font style (100–175 %, standard / easy to read, bold); follows the person to every device; audited |
 | `POST` | `/api/account/password` | — | ✓ | ✓ | ✓ | Change own password |
 | `PATCH` | `/api/account/profile` | — | ✓ | ✓ | ✓ | Update own profile |
@@ -28,9 +30,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/action-center/clashes/:id/preview` | — | — | ✓ | ✓ | Settle a clash the chosen way → a Reschedule change set (apply closes the card; Undo opens it again) |
 | `POST` | `/api/action-center/fix-all/preview` | — | — | ✓ | ✓ | Fix all safe ones: every one-click fix that moves nobody and needs no OK, as ONE change set (one Undo); the engine checks every class |
 | `POST` | `/api/action-center/fix/preview` | — | — | ✓ | ✓ | Action Center v2: a fix by reference → the engine checks every class → a change set preview (apply / undo through the change-set routes) |
-| `POST` | `/api/admin/coaches/:id/purge` | — | — | — | 🔒 settings | Super Admin: delete a coach permanently with their login, students and every linked record; typed login ID; audited; hidden snapshot kept |
-| `GET` | `/api/admin/coaches/:id/purge-preview` | — | — | — | 🔒 settings | Super Admin: what deleting this coach permanently removes (students, classes, class reports, attendance) |
-| `POST` | `/api/admin/data/clear-all` | — | — | — | 🔒 settings | Super Admin: clear all data (every student and linked record, audit history); accounts, curriculum, settings stay; typed CLEAR; hidden snapshot kept |
+| `POST` | `/api/admin/data/clear-all` | — | — | — | 🔒 settings | Super Admin + Force delete PIN + DELETE: clear all data (every student, the whole schedule, holidays, curriculum, audit history); accounts, coach rules and settings stay; hidden snapshot kept |
 | `GET` | `/api/admin/export` | — | — | — | 🔒 settings | Super Admin: download a JSON export (locked data only if unlocked now) |
 | `POST` | `/api/admin/users` | — | — | 🔒 settings | 🔒 settings | Create account (one of the five role combinations; an Admin never creates a Super Admin one) |
 | `PATCH` | `/api/admin/users/:id` | — | — | 🔒 settings | 🔒 settings | Update account / change role combination (Super Admin) / activate · deactivate; never the owner account |
@@ -52,6 +52,8 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/attendance/requests/approve-matching` | — | — | ✓ approver | ✓ | Approver: approve all requests that match the schedule exactly |
 | `GET` | `/api/attendance/status-summary` | — | — | ✓ | ✓ | Official attendance per day and per coach for a date range (So far this month, Coach workload) |
 | `GET` | `/api/audit/events` | — | — | ✓ | ✓ | Audit page: every history by module (who, what, where, when, result, before → after); locked modules only after unlock |
+| `GET` | `/api/branding` | ✓ | ✓ | ✓ | ✓ | The academy name, accent colour and logo address for the sign-in page (nothing else; not secret) |
+| `GET` | `/api/branding/logo` | ✓ | ✓ | ✓ | ✓ | The academy logo picture (PNG / JPEG / WebP, checked on upload) for every page and the sign-in page; 404 when none |
 | `GET` | `/api/change-sets` | — | — | ✓ | ✓ | Change sets (holiday / make-up / tournament history with Undo) |
 | `POST` | `/api/change-sets/:id/apply` | — | — | ✓ | ✓ | Apply a previewed change set (engine all-or-nothing, records, re-publish) |
 | `POST` | `/api/change-sets/:id/discard` | — | — | ✓ | ✓ | Discard a preview |
@@ -63,7 +65,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/coach-priority/:level` | — | — | 🔒 settings | 🔒 settings | Who may teach a level, in priority order (first = first choice) |
 | `PUT` | `/api/coaches/:id/max-in-a-row` | — | — | ✓ | ✓ | A coach's most classes in a row (empty = no limit; audited) |
 | `PUT` | `/api/coaches/:id/max-per-week` | — | — | ✓ | ✓ | H9 upgrade 9: a coach's most classes a week, Monday–Sunday (empty = no limit; audited) |
-| `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role) |
+| `PATCH` | `/api/coaches/:id/scheduling` | — | — | ✓ | ✓ | Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role); optional limits {max_in_a_row, max_per_week} are saved in the same transaction |
 | `GET` | `/api/coaches/scheduling` | — | — | ✓ | ✓ | Coach scheduling rules (availability, limits, levels and priority) for every coach account |
 | `GET` | `/api/compensation-requests` | — | — | ✓ | ✓ | Compensation requests (Action Center · Compensation): month / status / student filters, what is left to give |
 | `POST` | `/api/compensation-requests` | — | — | ✓ | ✓ | Create a compensation request (1–10 classes, day-wise times, Sunday override) — nothing is booked |
@@ -106,6 +108,13 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/fees/payments/:id/void` | — | — | 🔒 fees | 🔒 fees | Undo a payment (void with a reason; never deleted) |
 | `POST` | `/api/fees/plans` | — | — | 🔒 fees | 🔒 fees | Set a student's monthly fee from a month on (history kept) |
 | `GET` | `/api/fees/summary` | — | — | 🔒 fees | 🔒 fees | Dashboard numbers (year, or one month) |
+| `GET` | `/api/force-delete/accounts/:id` | — | — | — | ✓ | Super Admin: what deleting this account removes (classes, class reports, attendance; students who lose this coach) |
+| `POST` | `/api/force-delete/accounts/:id` | — | — | — | ✓ | Super Admin + Force delete PIN + DELETE: delete an account and everything it made; its students stay with no coach; never the owner or yourself; only the owner deletes a Super Admin |
+| `GET` | `/api/force-delete/pages/:page` | — | — | — | ✓ | Super Admin: what one page's Force delete removes (counts, or the accounts it deletes and keeps) |
+| `POST` | `/api/force-delete/pages/:page` | — | — | — | ✓ | Super Admin + Force delete PIN + DELETE: empty one page (Coaches tabs, Class reports, Curriculum, Attendance, Month-end, Fees, Achievements, Contacts, Audit); hidden snapshot first |
+| `GET` | `/api/force-delete/pin` | — | — | — | ✓ | Super Admin: is the Force delete PIN set, and am I the owner (never the PIN) |
+| `PUT` | `/api/force-delete/pin` | — | — | — | 🔒 settings | Owner only: set or change the Force delete PIN (4–8 digits, not the deletion PIN); audited without the PIN |
+| `POST` | `/api/force-delete/students` | — | — | — | ✓ | Super Admin + Force delete PIN + DELETE: delete one or many students and everything linked, from every page and month |
 | `GET` | `/api/health` | ✓ | ✓ | ✓ | ✓ | Health check |
 | `GET` | `/api/holidays` | — | — | ✓ | ✓ | Declared holidays and coach leave, with their make-up progress |
 | `POST` | `/api/holidays/:id/compensate/preview` | — | — | ✓ | ✓ | Preview the suggested make-up of every open case of a holiday (one change set, one Undo) |
@@ -133,7 +142,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/planning/smallest-change` | — | — | ✓ | ✓ | H9 upgrade 8: the one changes that would place a student who is short of classes, smallest first, each tried by the engine (read-only) |
 | `GET` | `/api/planning/tasks/:id` | — | — | ✓ | ✓ | A what-if / hiring / months-ahead / forecast task: queued, running, completed (with the answer) or failed |
 | `POST` | `/api/planning/whatif` | — | — | ✓ | ✓ | What-if: one lever → a queued engine task with the KPI change (Admins / Super Admins; nothing applied) |
-| `GET` | `/api/recent-changes` | — | — | ✓ | ✓ | Recent changes (Legacy Scheduler feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused |
+| `GET` | `/api/recent-changes` | — | — | ✓ | ✓ | Recent changes (feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused |
 | `GET` | `/api/records` | — | — | 🔒 records | 🔒 records | Tournament & achievement records (optionally one student) |
 | `POST` | `/api/records` | — | — | 🔒 records | 🔒 records | Create a record |
 | `DELETE` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Delete a record (soft) |
@@ -174,11 +183,14 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/security/recovery-email/verify` | — | — | — | ✓ | Confirm the recovery e-mail with the link token |
 | `GET` | `/api/sessions` | — | — | ✓ | ✓ | Staff: sessions by date range (optionally one coach) |
 | `PUT` | `/api/settings/academy` | — | — | 🔒 settings | 🔒 settings | Settings → Academy: the academy name (used in messages and exports; audited) |
+| `PUT` | `/api/settings/accent` | — | — | 🔒 settings | 🔒 settings | Settings → Academy: the accent colour (one of the listed palettes; audited from → to) |
 | `POST` | `/api/settings/delete-pin` | — | — | — | 🔒 settings | Settings → Deletion & archive: change the 4-digit deletion PIN (current PIN required; rate-limited; audited) |
 | `PUT` | `/api/settings/deletion` | — | — | — | 🔒 settings | Settings → Deletion & archive: coach deletion switches and archive retention (audited) |
 | `GET` | `/api/settings/engine-policy` | — | — | 🔒 settings | 🔒 settings | Settings → Engine policy: the saved policy and the engine's defaults (golden hour, held seats, churn budget, weights) |
 | `PUT` | `/api/settings/engine-policy` | — | — | 🔒 settings | 🔒 settings | Settings → Engine policy: save (checked by the engine's policy model first; audited before → after) |
 | `PUT` | `/api/settings/fees-module` | — | — | — | 🔒 settings | Settings → Academy: Fees module on / off (hidden when off; no fee data is deleted) |
+| `DELETE` | `/api/settings/logo` | — | — | 🔒 settings | 🔒 settings | Settings → Academy: remove the academy logo (the board mark with the initials shows again; audited) |
+| `PUT` | `/api/settings/logo` | — | — | 🔒 settings | 🔒 settings | Settings → Academy: the academy logo (PNG / JPEG / WebP up to 256 KB, type read from the file itself; audited by fingerprint) |
 | `GET` | `/api/settings/tournament-targets` | — | — | 🔒 settings | 🔒 settings | Group I, I3a: outside-tournament targets per level (T3); 0 / empty = no target |
 | `PUT` | `/api/settings/tournament-targets` | — | — | — | 🔒 settings | Group I, I3a: save the tournament targets per level (Super Admin only; audited before -> after) |
 | `PUT` | `/api/settings/validation` | — | — | 🔒 settings | 🔒 settings | Settings → Validation: the two "Enable Required Details" switches (changes no records; audited) |

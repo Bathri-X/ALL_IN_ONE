@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveVersion } from '../../lib/useLiveVersion';
-import { Search, UserPlus, RefreshCw, ExternalLink } from 'lucide-react';
+import { Search, UserPlus, RefreshCw, ExternalLink, Trash2 } from 'lucide-react';
 import { ACADEMY_LEVELS, CoachDirectoryEntry, Student, StudentStatus, UserProfile, isStaffRole } from '../../types';
 import {
   chesscomGamesUrl,
@@ -25,6 +25,9 @@ import { engine } from '../../features/schedule/engineApi';
 import { WEEKDAYS } from '../../../shared/academyConfig';
 import { BandTab, Button, PageBand } from '../ui';
 import { AcademyName } from '../AcademyName';
+import { ForceDeleteDialog } from '../../features/forceDelete/ForceDeleteDialog';
+import { forceApi } from '../../features/forceDelete/api';
+import { refreshLiveVersion } from '../../lib/useLiveVersion';
 
 const input =
   'w-full rounded-md bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:outline-none focus:border-primary-600 focus:bg-surface';
@@ -101,6 +104,10 @@ interface StudentsPageProps {
 
 export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) => {
   const canEdit = isStaffRole(profile.role);
+  // Owner 2026-12-04: Super Admins tick students (or Select all) and delete them for good with the Force delete PIN
+  const isSuper = profile.role === 'super_admin';
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [toDelete, setToDelete] = useState<Student[] | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [coaches, setCoaches] = useState<CoachDirectoryEntry[]>([]);
   // Level names come from the General Curriculum (e.g. Level 3 – Tactics Starter).
@@ -194,6 +201,18 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           : a.full_name.localeCompare(b.full_name)
     );
   }, [students, tab, query, levelFilter, coachFilter, typeFilter, missingOnly, sort, coachById, profile.id, batchNames]);
+  // a selection belongs to the list on screen: switching Current / Past starts again
+  useEffect(() => setPicked(new Set()), [tab]);
+  const pickedRows = useMemo(() => visible.filter((s) => picked.has(s.id)), [visible, picked]);
+  const allPicked = visible.length > 0 && pickedRows.length === visible.length;
+  const togglePick = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const pickAll = (on: boolean) => setPicked(on ? new Set(visible.map((s) => s.id)) : new Set());
   const missingCount = useMemo(() => students.filter((s) => s.status === tab && missingDetails(s).length > 0).length, [students, tab]);
 
   const changed = (msg: string) => {
@@ -289,6 +308,24 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           </select>
         </div>
 
+        {isSuper && visible.length > 0 && (
+          <div id="students-select-bar" className="bg-surface border border-neutral-200 rounded-lg px-3 py-2 flex flex-wrap items-center gap-2 text-xs">
+            <label className="inline-flex items-center gap-1.5 font-medium text-neutral-700">
+              <input type="checkbox" id="students-select-all" checked={allPicked} onChange={(e) => pickAll(e.target.checked)} />
+              Select all {visible.length} shown
+            </label>
+            <span className="text-neutral-500 tabular-nums">{pickedRows.length} selected</span>
+            {pickedRows.length > 0 && (
+              <>
+                <Button size="sm" variant="ghost" onClick={() => pickAll(false)}>Clear selection</Button>
+                <Button size="sm" variant="danger" id="students-delete-selected" icon={<Trash2 className="w-4 h-4" />} onClick={() => setToDelete(pickedRows)}>
+                  Delete {pickedRows.length} permanently…
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+
         <p className="text-xs text-neutral-500">
           Showing {visible.length} of {counts[tab]} {tab} student{counts[tab] === 1 ? '' : 's'}. Click an ID to open the profile, or “games” to see their games.
         </p>
@@ -298,6 +335,11 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
           <table id="students-table" className="w-full text-xs">
             <thead className="bg-neutral-50 text-xs text-neutral-500">
               <tr>
+                {isSuper && (
+                  <th className="px-3 py-2 w-8">
+                    <input type="checkbox" aria-label="Select all students shown" checked={allPicked} onChange={(e) => pickAll(e.target.checked)} />
+                  </th>
+                )}
                 <th className="text-left px-3 py-2">Student</th>
                 <th className="text-left px-3 py-2">Batch</th>
                 <th className="text-left px-3 py-2">Free days</th>
@@ -315,13 +357,18 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             <tbody>
               {visible.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="px-3 py-8 text-center text-neutral-500">
+                  <td colSpan={13} className="px-3 py-8 text-center text-neutral-500">
                     {loading ? 'Loading…' : query || levelFilter !== 'all' || coachFilter !== 'all' ? 'No students match your search.' : tab === 'current' ? 'No current students yet.' : 'No past students.'}
                   </td>
                 </tr>
               ) : (
                 visible.map((s) => (
                   <tr key={s.id} data-student-row={s.full_name} className="border-t border-neutral-100 hover:bg-neutral-50/60">
+                    {isSuper && (
+                      <td className="px-3 py-2 w-8">
+                        <input type="checkbox" aria-label={`Select ${s.full_name}`} checked={picked.has(s.id)} onChange={() => togglePick(s.id)} />
+                      </td>
+                    )}
                     <td className="px-3 py-2 font-semibold text-neutral-900">
                       <StudentName id={s.id}>{displayStudentName(s.full_name, s.name_keep_exact)}</StudentName>
                       {s.student_code && <span className="ml-1.5 font-mono text-xs text-neutral-500">{s.student_code}</span>}
@@ -350,7 +397,18 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                         <div className="text-neutral-500">{past.get(s.id)?.last_class ? `Last class ${fmtDate(past.get(s.id)!.last_class)} · ${past.get(s.id)!.attended} attended` : 'No attended class'}</div>
                       </td>
                     )}
-                    {canEdit && <td className="px-3 py-2">{actions(s)}</td>}
+                    {canEdit && (
+                      <td className="px-3 py-2">
+                        <div className="flex items-center justify-end gap-1">
+                          {actions(s)}
+                          {isSuper && (
+                            <button type="button" onClick={() => setToDelete([s])} title="Delete this student permanently" aria-label={`Delete ${s.full_name} permanently`} data-delete-student={s.id} className="p-1 rounded text-danger-600 hover:bg-danger-50">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -368,7 +426,10 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             visible.map((s) => (
               <div key={s.id} data-student-card={s.full_name} className="bg-surface border border-neutral-200 rounded-lg p-3 text-xs space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  {isSuper && (
+                    <input type="checkbox" className="mt-1" aria-label={`Select ${s.full_name}`} checked={picked.has(s.id)} onChange={() => togglePick(s.id)} />
+                  )}
+                  <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm text-neutral-900"><StudentName id={s.id}>{displayStudentName(s.full_name, s.name_keep_exact)}</StudentName> {s.student_code && <span className="font-mono text-xs text-neutral-500">{s.student_code}</span>}</div>
                     <div className="text-neutral-500 mt-0.5">
                       Joined {fmtDate(s.joining_date)}
@@ -390,12 +451,53 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
                   <span className="text-neutral-500">Free days</span><AvailLetters a={s.availability} />
                   <span className="text-neutral-500">FIDE</span><FideCell s={s} />
                 </div>
-                <div className="overflow-x-auto">{actions(s, true)}</div>
+                <div className="overflow-x-auto flex items-center justify-end gap-1">
+                  {actions(s, true)}
+                  {isSuper && (
+                    <button type="button" onClick={() => setToDelete([s])} aria-label={`Delete ${s.full_name} permanently`} className="p-1 rounded text-danger-600 hover:bg-danger-50">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
               </div>
             ))
           )}
         </div>
       </div>
+
+      <ForceDeleteDialog
+        open={Boolean(toDelete)}
+        title={toDelete?.length === 1 ? `Delete ${toDelete[0].full_name} permanently?` : `Delete ${toDelete?.length || 0} students permanently?`}
+        message={
+          <>
+            {toDelete?.length === 1 ? 'This student' : 'These students'} and everything linked are removed from every page: classes this month and
+            later, attendance, quota, fees, achievements, contacts and their history. A class left with nobody in it goes too. They never
+            come back in a schedule.
+          </>
+        }
+        confirmLabel={toDelete?.length === 1 ? 'Delete student' : `Delete ${toDelete?.length || 0} students`}
+        onClose={() => setToDelete(null)}
+        onConfirm={async (pin) => {
+          const r = await forceApi.deleteStudents((toDelete || []).map((s) => s.id), pin);
+          return `${r.count} student${r.count === 1 ? '' : 's'} deleted for good${r.classes_removed ? `; ${r.classes_removed} empty class${r.classes_removed === 1 ? '' : 'es'} removed` : ''}.`;
+        }}
+        onDone={(msg) => {
+          setToDelete(null);
+          setPicked(new Set());
+          flash(msg);
+          refreshLiveVersion();
+          load();
+        }}
+      >
+        {toDelete && toDelete.length > 1 && (
+          <ul className="rounded-md border border-border bg-surface-muted px-3 py-2 text-sm max-h-40 overflow-y-auto" id="students-delete-list">
+            {toDelete.slice(0, 50).map((s) => (
+              <li key={s.id}>{s.full_name} {s.student_code && <span className="font-mono text-fg-muted">{s.student_code}</span>}</li>
+            ))}
+            {toDelete.length > 50 && <li className="text-fg-muted">and {toDelete.length - 50} more</li>}
+          </ul>
+        )}
+      </ForceDeleteDialog>
 
       {editing && (
         <StudentForm

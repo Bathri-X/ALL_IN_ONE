@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { useSearchParams } from 'react-router-dom';
 import { displayName } from '../../shared/names';
 import { Camera, Contact, Plus, Trash2, User } from 'lucide-react';
@@ -13,14 +14,22 @@ import { StudentProfileButton } from '../features/students/StudentPanel';
 type Tab = 'students' | 'coaches';
 
 /** Contacts (features/01) — 🔒 lockable. Nothing is fetched until the page is unlocked. */
-export const ContactsPage: React.FC = () => (
-  <>
-    <PageHeader title="Contacts" icon={<Contact className="w-5 h-5" />} description="Contact details of students and coaches." />
-    <LockGate page="contacts">
-      <ContactsBody />
-    </LockGate>
-  </>
-);
+export const ContactsPage: React.FC = () => {
+  const [gen, setGen] = useState(0); // a Force delete reloads the list
+  return (
+    <>
+      <PageHeader
+        title="Contacts"
+        icon={<Contact className="w-5 h-5" />}
+        description="Contact details of students and coaches."
+        actions={<ForcePageButton page="contacts" onDone={() => setGen((g) => g + 1)} what="Every student and staff contact card goes for good (phones, e-mails, addresses, parents' details, photos on the card). Students and accounts stay; an account's own sign-in details stay." />}
+      />
+      <LockGate page="contacts">
+        <ContactsBody key={gen} />
+      </LockGate>
+    </>
+  );
+};
 
 interface Row {
   id: string;

@@ -71,7 +71,7 @@ autoRepair (safe auto-repairs Q90) · coachFilter (Current/Past/All, R2) · comp
 | integrity | the integrity checks catch each breakage; S/L codes; I16 inactive coach leaves engine list; security invariants |
 | copyProject | project copy: dry run writes nothing, exact apply, rerun guard, all-or-nothing |
 | displayPrefs | per-person text prefs, audited, own row only, inactive refused |
-| purge | Clear all / coach purge Super Admin only, scope, hidden snapshot, audit append-only otherwise |
+| purge | Force delete: PIN rules and lockout, owner rules, account / student / page deletes, audit wipe keeps one line, Clear all scope, hidden snapshot, audit append-only otherwise |
 | mailSettings | Super Admin only, key never audited, empty key keeps the old one, browsers refused |
 
 Helpers: `db/harness.ts` (PGlite + Supabase stubs, applies migrations like db:migrate), `db/serve.ts`.

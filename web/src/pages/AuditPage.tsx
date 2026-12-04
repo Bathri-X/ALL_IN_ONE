@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ForcePageButton } from '../features/forceDelete/ForcePageButton';
 import { RefreshCw, ScrollText, Lock } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
 import { apiFetch } from '../lib/api';
@@ -153,8 +154,13 @@ export const AuditPage: React.FC = () => {
       <PageHeader
         title="Audit Log"
         icon={<ScrollText className="w-5 h-5" />}
-        description="Every change, by module: who, what, where, when (IST) and the result — refused changes with the reason. Permanent and append-only: nothing here can be edited or deleted. Views and refreshes are not recorded."
-        actions={<Button icon={<RefreshCw className="w-4 h-4" />} onClick={load}>Refresh</Button>}
+        description="Every change, by module: who, what, where, when (IST) and the result — refused changes with the reason. Append-only: nothing here can be edited; only the owner can clear it all with the Force delete PIN, and one line then records who cleared it and when. Views and refreshes are not recorded."
+        actions={
+          <>
+            <ForcePageButton page="audit" onDone={load} what="The whole audit history goes for good: every audit, attendance, fee, security and engine activity line, and the engine's recycle bin. One new line records who cleared it and when." />
+            <Button icon={<RefreshCw className="w-4 h-4" />} onClick={load}>Refresh</Button>
+          </>
+        }
       />
       <div role="tablist" aria-label="Modules" className="flex flex-wrap gap-2 mb-3">
         {[{ id: '' as const, label: 'All modules' }, ...MODULES.filter((m) => !m.superOnly || isSuperAdmin)].map((m) => {

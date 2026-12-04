@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { Download, Trash2, Upload } from 'lucide-react';
-import { Alert, Button, Card, CardHeader, ConfirmDialog, Field, Input, StatCard } from '../../components/ui';
+import { Alert, Button, Card, CardHeader, StatCard } from '../../components/ui';
+import { ForceDeleteDialog } from '../forceDelete/ForceDeleteDialog';
+import { forceApi } from '../forceDelete/api';
 import { useAuth } from '../../app/AuthContext';
 import { engine, engineFiles, scheduling } from '../schedule/engineApi';
 import { EngineView, useEngine } from '../schedule/useEngine';
 import { rebuildMonth } from '../schedule/rebuild';
-import { apiFetch } from '../../lib/api';
 import { invalidateShared } from '../../lib/sharedCache';
 import { refreshLiveVersion } from '../../lib/useLiveVersion';
 import { refreshNavCounts } from '../../app/useNavCounts';
@@ -20,7 +21,6 @@ export const ImportSettings: React.FC = () => {
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
-  const [typed, setTyped] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const upload = async (f: File) => {
@@ -80,68 +80,56 @@ export const ImportSettings: React.FC = () => {
 
       {isSuperAdmin && (
         <Card className="border-danger-200">
-          <CardHeader title="Clear all data" subtitle="Super Admin only. Starts the academy again with its coaches and nothing else." />
+          <CardHeader title="Clear all data" subtitle="Super Admin only, with the owner's Force delete PIN. Starts the academy again with its accounts, coach details and rules, and nothing else." />
           <div className="grid sm:grid-cols-2 gap-3 text-sm mb-3">
             <div>
               <div className="font-medium text-fg mb-1">Removed for good</div>
               <ul className="list-disc pl-5 text-fg-muted space-y-0.5">
                 <li>Every student (current and past) and their profiles</li>
-                <li>Schedules, month plans, classes and rosters</li>
+                <li>The whole schedule: month plans, classes and rosters, changes, waiting lists</li>
+                <li>Action Center: absences, compensation, vacancies, every issue marked done</li>
+                <li>Tournaments and holidays</li>
                 <li>Attendance, approvals and monthly quota</li>
-                <li>Class reports (coach work logs)</li>
-                <li>Records: fees, achievements and tournaments, contacts</li>
-                <li>Compensation, vacancies, waiting lists, Action Center items</li>
+                <li>Class reports (coach work logs) and the curriculum's topics</li>
+                <li>Records: fees, achievements, contacts</li>
                 <li>The audit history (a new history starts with this clear)</li>
               </ul>
             </div>
             <div>
               <div className="font-medium text-fg mb-1">Kept</div>
               <ul className="list-disc pl-5 text-fg-muted space-y-0.5">
-                <li>Every coach, with login and password</li>
-                <li>Admin and Super Admin accounts</li>
-                <li>Curriculum</li>
-                <li>Coaches' scheduling rules and syllabus documents</li>
-                <li>Settings: academy, engine rules, holidays, fee settings, PINs</li>
+                <li>Every account (coaches, Admins, Super Admins) with login and password</li>
+                <li>Coach details, availability and scheduling rules; coaches' syllabus documents</li>
+                <li>Academy settings and rules, level names, engine rules, fee settings</li>
+                <li>Page-lock PINs, the deletion PIN and the Force delete PIN</li>
               </ul>
             </div>
           </div>
-          <Button variant="danger" icon={<Trash2 className="w-4 h-4" />} onClick={() => setClearOpen(true)}>
+          <Button variant="danger" icon={<Trash2 className="w-4 h-4" />} onClick={() => setClearOpen(true)} id="clear-all-open">
             Clear all data…
           </Button>
         </Card>
       )}
-      <ConfirmDialog
+      <ForceDeleteDialog
         open={clearOpen}
         title="Clear all data?"
-        message="Every student and everything linked to them is removed from the app, including the audit history. Coaches, their logins, Curriculum and Settings stay. This cannot be undone from the app. Type CLEAR to confirm."
+        message="Every student, the whole schedule and everything linked are removed from the app, including the audit history. Accounts, coach details and rules, and settings stay."
         confirmLabel="Clear all data"
-        busy={busy}
-        confirmDisabled={typed.trim() !== 'CLEAR'}
-        onClose={() => { setClearOpen(false); setTyped(''); }}
-        onConfirm={async () => {
-          if (typed.trim() !== 'CLEAR') return;
-          setBusy(true);
-          try {
-            const r = await apiFetch<{ students: number; classes: number }>('/api/admin/data/clear-all', { method: 'POST', body: { confirm: typed.trim() } });
-            setMsg({ tone: 'success', text: `All data cleared: ${r.students} students and ${r.classes} classes removed. Coaches, Curriculum and Settings are kept.` });
-            // every screen and badge reloads now (other people's screens follow within 30 s)
-            invalidateShared();
-            refreshLiveVersion();
-            refreshNavCounts();
-            reload();
-          } catch (e: any) {
-            setMsg({ tone: 'danger', text: e.message });
-          } finally {
-            setBusy(false);
-            setClearOpen(false);
-            setTyped('');
-          }
+        onClose={() => setClearOpen(false)}
+        onConfirm={async (pin) => {
+          const r = await forceApi.clearAll(pin);
+          return `All data cleared: ${r.students} students and ${r.classes} classes removed. Accounts, coach rules and settings are kept.`;
         }}
-      >
-        <Field label="Type CLEAR" htmlFor="clear-typed" className="mt-3">
-          <Input id="clear-typed" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
-        </Field>
-      </ConfirmDialog>
+        onDone={(text) => {
+          setClearOpen(false);
+          setMsg({ tone: 'success', text });
+          // every screen and badge reloads now (other people's screens follow within 30 s)
+          invalidateShared();
+          refreshLiveVersion();
+          refreshNavCounts();
+          reload();
+        }}
+      />
     </div>
   );
 };

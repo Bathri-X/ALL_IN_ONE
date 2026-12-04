@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { displayCoachName } from '../../../shared/names';
 import { COMBO_HINTS, COMBO_LABELS, comboOf, ROLE_COMBOS } from '../../../shared/roles';
-import { LockedScreen, StrictConfirm } from '../ui';
+import { LockedScreen } from '../ui';
 import { refreshLiveVersion, useLiveVersion } from '../../lib/useLiveVersion';
 import { getSupabase } from '../../lib/supabase';
 import { apiFetch } from '../../lib/api';
@@ -17,7 +17,8 @@ import { AdminClasses, AdminArchive } from './AdminClasses';
 import { SyllabusPanel } from '../SyllabusPanel';
 import { PinEntry } from '../DeletePinModal';
 import { CoachView, coachesInView, coachViewCounts } from './coachFilter';
-import { CoachPurgeDialog } from '../../features/coaches/CoachPurgeDialog';
+import { AccountForceDelete } from '../../features/forceDelete/AccountForceDelete';
+import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 
 export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'settings';
 
@@ -78,10 +79,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   // Coaches tab: Current coaches / Past coaches (inactive; their classes and history stay) / All coaches — one control
   // (Fix round 1, 2.1: it replaced a status dropdown that showed nobody). Super Admin may delete a past coach.
   const [coachView, setCoachView] = useState<CoachView>('current');
-  const [deleting, setDeleting] = useState<UserProfile | null>(null);
+  // Owner 2026-12-04: any account except the owner's and your own can be deleted for good (Force delete PIN)
   const [purging, setPurging] = useState<UserProfile | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteErr, setDeleteErr] = useState('');
   // Group G: account management is "Users" of Settings — when the Settings lock is ON an account change answers 423 and
   // the Settings PIN is asked for here (the change is then saved again by the person)
   const [settingsLocked, setSettingsLocked] = useState(false);
@@ -262,8 +261,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit" className="p-1 rounded text-primary-600 hover:bg-primary-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
                         {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-warning-600 hover:bg-warning-50"><KeyRound className="w-3.5 h-3.5" /></button>}
-                        {isSuper && p.account_status === 'inactive' && !isOwnerAcct(p) && p.id !== profile.id && (
-                          <button onClick={() => { setDeleteErr(''); setDeleting(p); }} title="Delete this account completely" data-delete-account={p.username} className="p-1 rounded text-danger-600 hover:bg-danger-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                        {isSuper && !isOwnerAcct(p) && p.id !== profile.id && (
+                          <button onClick={() => setPurging(p)} title="Delete this account permanently" aria-label={`Delete ${p.full_name} permanently`} data-delete-account={p.username} className="p-1 rounded text-danger-600 hover:bg-danger-50"><Trash2 className="w-3.5 h-3.5" /></button>
                         )}
                         {p.id !== profile.id && (
                           <button
@@ -343,9 +342,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                         <button onClick={() => { setEditing(p); setFormRole(p.role); setFormOpen(true); }} title="Edit account" className="p-1 rounded text-primary-600 hover:bg-primary-50"><Edit3 className="w-3.5 h-3.5" /></button>
                         {roleButton(p)}
                         {!isOwnerAcct(p) && <button onClick={() => setResetting(p)} title="Reset password" className="p-1 rounded text-warning-600 hover:bg-warning-50"><KeyRound className="w-3.5 h-3.5" /></button>}
-                        {/* Owner 2026-12-04: any Coach account (active or past) can be deleted permanently, with its students */}
-                        {isSuper && !isOwnerAcct(p) && p.id !== profile.id && p.role === 'coach' && (
-                          <button onClick={() => setPurging(p)} title="Delete this coach permanently (login, students and all their data)" aria-label={`Delete ${p.full_name} permanently`} data-purge-coach={p.username} className="p-1 rounded text-danger-600 hover:bg-danger-50"><Trash2 className="w-3.5 h-3.5" /></button>
+                        {/* Owner 2026-12-04: any account (active or past) can be deleted for good; its students stay, with no coach */}
+                        {isSuper && !isOwnerAcct(p) && p.id !== profile.id && (
+                          <button onClick={() => setPurging(p)} title="Delete this account permanently (login, classes, class reports; students stay)" aria-label={`Delete ${p.full_name} permanently`} data-purge-coach={p.username} className="p-1 rounded text-danger-600 hover:bg-danger-50"><Trash2 className="w-3.5 h-3.5" /></button>
                         )}
                         <button
                           onClick={() => toggleCoachStatus(p)}
@@ -500,6 +499,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
             {coachView === 'past' && <p className="text-xs text-neutral-500">Inactive coaches. Their past classes, class logs and attendance stay on record; they are not given new classes. Switch the power icon back on to make a coach current again.</p>}
             {roleLegend}
             {renderSearchBar('Create Coach', () => openCreate('coach'), false)}
+            <div className="flex justify-end">
+              <ForcePageButton
+                page="coaches"
+                onDone={load}
+                what="Every Coach account goes for good, with its login, classes, class reports and the attendance it took. Admin + Coach and Super Admin + Coach accounts keep their login and lose only the coaching. Students stay, with no coach. The owner and your own account are never deleted."
+              />
+            </div>
             {renderCoachesTable(coachesInView(people, coachState, coachView, query))}
             <p className="text-xs text-neutral-500">
               Admins and Super Admins can also be coaches: use <b>Add Coach role</b> in the Admins tab. They keep one account and one login.
@@ -511,6 +517,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
           <>
             {roleLegend}
             {renderSearchBar('Create Admin', () => openCreate('admin'))}
+            <div className="flex justify-end">
+              <ForcePageButton
+                page="admins"
+                onDone={load}
+                what="Every Admin and Super Admin account in this list goes for good, with its login and everything it made. The owner's account and your own are never deleted; only the owner deletes another Super Admin."
+              />
+            </div>
             {renderPeopleTable(filterPeople(staff), 'staff')}
             {!isSuper && (
               <p className="text-xs text-neutral-500">Only a Super Admin can grant, change or remove Super Admin privileges.</p>
@@ -519,9 +532,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
         )}
 
         {tab === 'classes' && (
+          <div className="flex justify-end">
+            <ForcePageButton page="classes" onDone={load} what="Every class report (coach work log) in this list goes for good, with its students and topics. Archived ones and the schedule stay." />
+          </div>
+        )}
+        {tab === 'classes' && (
           <AdminClasses people={people} coachProfiles={coachProfiles} initialCoachId={classesCoach} onChanged={load} flash={flash} />
         )}
 
+        {tab === 'archive' && (
+          <div className="flex justify-end">
+            <ForcePageButton page="archive" onDone={load} what="Every archived (deleted) class report goes for good. Live class reports stay." />
+          </div>
+        )}
         {tab === 'archive' && (
           <AdminArchive people={people} retentionDays={settings?.archive_retention_days ?? 30} flash={flash} onChanged={load} />
         )}
@@ -552,35 +575,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
                 : ['coach', 'admin']
         }
       />
-      <StrictConfirm
-        open={Boolean(deleting)}
-        danger
-        title={`Delete ${deleting?.full_name || 'this account'} completely?`}
-        message={<>This removes the login, class logs and syllabus of <b>{deleting?.username}</b> from the project. Past classes stay in the schedule with the name; students lose this assigned coach; the Audit log keeps every entry. It cannot be undone. An account whose classes' attendance was counted in student quotas cannot be deleted — keep it inactive.</>}
-        word={deleting?.username}
-        confirmLabel="Delete account"
-        busy={deleteBusy}
-        onClose={() => setDeleting(null)}
-        onConfirm={async () => {
-          if (!deleting) return;
-          setDeleteBusy(true);
-          setDeleteErr('');
-          try {
-            await apiFetch(`/api/admin/users/${deleting.id}/delete`, { method: 'POST', body: { confirm: deleting.username } });
-            flash(`${deleting.full_name} was deleted.`);
-            setDeleting(null);
-            load();
-          } catch (e: any) {
-            setDeleteErr(e.message);
-          } finally {
-            setDeleteBusy(false);
-          }
-        }}
-      >
-        {deleteErr && <div className="mt-2 rounded bg-danger-50 border border-danger-200 px-3 py-2 text-xs text-danger-700">{deleteErr}</div>}
-      </StrictConfirm>
-      <CoachPurgeDialog
-        coach={purging}
+      <AccountForceDelete
+        account={purging}
         onClose={() => setPurging(null)}
         onDone={(msg) => {
           setPurging(null);

@@ -69,6 +69,7 @@ So in every table below, "auth" means service token (or loopback in dev). **R/O*
 | GET | /api/coach-availability | 1028 | Date-specific availability and engagements |
 | GET/POST | /api/deleted-records; POST …/{id}/scope, …/{id}/restore; DELETE …/{id}/permanent | 1061-1164 | Recycle bin |
 | GET | /api/download-template | 1172 | Excel template |
+| POST | /api/master/forget | — | Forget deleted coaches (engine names) and students (codes) in every stored schedule, baseline, exception, assignment and recycle-bin entry (`storage/forget.py`); emits a change per affected month. Called only by the web server after a force delete (blocked in the page proxy) |
 | POST /api/master/clear-all, DELETE /api/master/all | | 1184-1185 | Wipes master data and schedules (`database.py:1406`); takes a backup first and writes an audit row; audit_logs are kept |
 
 ### routers/engine.py

@@ -17,6 +17,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { HttpError } from './http';
 import { env, rpc } from './supabase';
 import { publishMonth } from './publish';
+import { forgetInEngine } from './forget';
 
 const MONTH = /^\d{4}-\d{2}$/;
 
@@ -70,6 +71,8 @@ export interface ResyncRun {
 export async function runResyncQueue(opts: { worker: string; budgetMs: number; engineTimeoutMs: number; maxMonths?: number }): Promise<ResyncRun> {
   const started = Date.now();
   const run: ResyncRun = { worker: opts.worker, done: [], busy: [], failed: [], ms: 0 };
+  // Force delete: the engine forgets deleted people before any month is built from its data again (retried every run)
+  await forgetInEngine();
   for (let n = 0; n < (opts.maxMonths ?? 24); n++) {
     const left = opts.budgetMs - (Date.now() - started);
     const engineWait = Math.min(opts.engineTimeoutMs, left - 6_000);

@@ -137,6 +137,10 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   ];
   const settingsApis = all.filter((r) => SETTINGS_APIS.some(([m, re]) => (m === '*' || m === r.method) && re.test(r.path)));
   check(`Every Settings API declares page lock "settings" (${settingsApis.length} routes)`, settingsApis.length >= 12 && settingsApis.every((r) => r.page === 'settings'), settingsApis.filter((r) => r.page !== 'settings').map((r) => `${r.method} ${r.path}`).join(', '));
+  // Force delete (owner 2026-12-04): Super Admin only on every route; the Force delete PIN itself is changed behind the Settings lock
+  const force = all.filter((r) => r.path.startsWith('/api/force-delete/'));
+  check(`Every Force delete route is Super Admin only (${force.length} routes)`, force.length >= 7 && force.every((r) => r.auth === 'super_admin'), force.filter((r) => r.auth !== 'super_admin').map((r) => `${r.method} ${r.path}`).join(', '));
+  check('Changing the Force delete PIN needs the Settings PIN when that lock is ON', force.some((r) => r.method === 'PUT' && r.path === '/api/force-delete/pin' && r.page === 'settings'));
   const emailed = all.filter((r) => /^\/api\/security\/(recover|recovery-email\/verify)$/.test(r.path));
   check('The e-mailed recovery links work while Settings is locked (a forgotten Settings PIN can be reset)', emailed.length === 2 && emailed.every((r) => !r.page && r.auth === 'super_admin'));
   const proxy = all.filter((r) => r.path === '/api/schedule/engine/*');

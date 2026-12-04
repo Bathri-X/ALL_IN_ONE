@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { MailSettingsCard } from './MailSettings';
 import { KeyRound, Lock, Mail, ShieldCheck, Unlock } from 'lucide-react';
+import { ForcePinSettings } from './ForcePinSettings';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Skeleton, Toggle } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
 import { downloadApiFile } from '../../lib/download';
@@ -70,6 +71,7 @@ export const SecuritySettings: React.FC = () => {
           <LockCard key={l.page} info={l} onChanged={load} />
         ))}
       </div>
+      <ForcePinSettings />
       <MailSettingsCard />
       <RecoveryCard info={data.recovery} onChanged={load} />
       <Card>

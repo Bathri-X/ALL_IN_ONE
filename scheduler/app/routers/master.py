@@ -1184,6 +1184,36 @@ def download_excel_template():
     )
 
 
+class ForgetRequest(BaseModel):
+    student_ids: List[str] = []
+    coach_names: List[str] = []
+
+
+@router.post("/api/master/forget")
+def forget_people(req: ForgetRequest):
+    """
+    Clevermate force delete (owner 2026-12-04): forget permanently deleted students (codes) and coaches (engine names)
+    in every stored structure — batches, month plans, saved runs, changes, assignments, recycle bin — so no build or
+    republish brings their classes back. Called by the Clevermate server only (never through the page proxy).
+    """
+    from app.storage.forget import forget_people_db
+    students = [s for s in (req.student_ids or []) if str(s or "").strip()][:5000]
+    coaches = [c for c in (req.coach_names or []) if str(c or "").strip()][:500]
+    result = forget_people_db(students, coaches)
+    _m.ACTIVE_DATA["students"] = [s for s in _m.ACTIVE_DATA.get("students", [])
+                                  if str(s.get("student_id") or "").strip().upper() not in set(result["students"])]
+    _m.ACTIVE_DATA["coaches"] = [c for c in _m.ACTIVE_DATA.get("coaches", [])
+                                 if str(c.get("coach_name") or "").strip().upper() not in set(result["coaches"])]
+    if result["changed"]:
+        log_audit_event_db(user="Clevermate", action="FORGET_PEOPLE", entity_type="DATABASE", entity_id="FORGET",
+                           before={}, after={"students": len(students), "coaches": len(coaches), "changed": result["changed"]},
+                           violated_rules=[], source_page="Clevermate", month=current_month())
+        months = sorted({b.get("month") for b in list_active_baselines_db() if b.get("month")} | {current_month()})
+        for m in months:
+            ScheduleEventBus.emit_change(m)
+    return {"status": "success", **result}
+
+
 @router.post("/api/master/clear-all")
 @router.delete("/api/master/all")
 def clear_all_master_data():

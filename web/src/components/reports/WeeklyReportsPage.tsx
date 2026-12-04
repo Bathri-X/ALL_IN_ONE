@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ForcePageButton } from '../../features/forceDelete/ForcePageButton';
 import { useLiveVersion } from '../../lib/useLiveVersion';
 import {
   CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Edit3, Plus, RefreshCw, Search, Trash2, X, History,
@@ -456,9 +457,12 @@ export const WeeklyReportsPage: React.FC<Props> = ({ profile, navbar }) => {
         title="Weekly class reports"
         meta={<>Every coach’s daily class reports, week by week{staff ? '' : ' · view only'}</>}
         actions={
+          <>
+          <ForcePageButton page="class_reports" onDone={() => load()} what="Every class report (coach work log) goes for good: live and archived, with their students and topics. The schedule, attendance and the curriculum stay." />
           <Button size="sm" onClick={() => load()} icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />}>
             Refresh
           </Button>
+          </>
         }
       />
 
