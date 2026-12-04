@@ -45,6 +45,7 @@ const COACH_OWN_WORK = new Set([
   'PATCH /api/account/profile',
   'POST /api/account/password',
   'PUT /api/account/display',           // own text size and font (2026-12-03): only the caller's own row, audited
+  'PUT /api/account/availability',      // own teaching hours (2026-12-04): only the caller's own coach_scheduling row, checked, audited
   'POST /api/locks/revoke-all',
 ]);
 

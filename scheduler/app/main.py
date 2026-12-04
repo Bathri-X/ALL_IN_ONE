@@ -1,3 +1,4 @@
+from app.engine.clock import current_month
 import os
 import re
 import copy
@@ -13,7 +14,7 @@ from typing import List, Dict, Any, Optional
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Query, Body
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.security import install_security, allowed_origins, read_excel_upload
 from app.engine.plan_cache import cached_option_sets
@@ -958,7 +959,7 @@ class ReviewNoteRequest(BaseModel):
 class ConvertBatchRequest(BaseModel):
     student_id: str
     new_batch_type: str
-    month: Optional[str] = "2026-10"
+    month: Optional[str] = Field(default_factory=current_month)
     effective_date: Optional[str] = None   # Clevermate: release classes from this date only
     dry_run: bool = False                  # Clevermate's Convert preview: nothing is saved
 
@@ -967,7 +968,7 @@ class ChangeLevelRequest(BaseModel):
     student_id: str
     new_level: str
     reason: Optional[str] = ""
-    month: Optional[str] = "2026-10"
+    month: Optional[str] = Field(default_factory=current_month)
 
 
 class MasterCoachRequest(BaseModel):
@@ -1098,7 +1099,7 @@ def plans_for_student(s_obj: Dict[str, Any], needed: int, month: str, eff: Dict[
 
 class AcceptSuggestionRequest(BaseModel):
     student_id: str
-    month: str = "2026-10"
+    month: Optional[str] = Field(default_factory=current_month)
     schedule_version: Optional[int] = 1
     suggestion_item: Optional[Dict[str, Any]] = None
     is_option_set: Optional[bool] = False
@@ -1344,7 +1345,7 @@ def save_engine_run_baseline(res_dict: Dict[str, Any], month: str) -> Optional[D
     """
     from app.engine.reference_scheduler import ENGINE_RUN_GENERATOR, get_protected_month_source
     from app.storage.database import list_baselines_for_month_db
-    if month == ABSOLUTE_SCHEDULE_MONTH or res_dict.get("status") == "Finalized" or get_protected_month_source(month) is not None:
+    if is_legacy_absolute_month(month) or res_dict.get("status") == "Finalized" or get_protected_month_source(month) is not None:
         return None
 
     classes = [copy.deepcopy(c) for c in res_dict.get("scheduled_classes", []) if str(c.get("date", "")).startswith(month)]
@@ -1504,9 +1505,15 @@ def create_class_via_exception(date_str: str, time_slot: str, coach_name: str, s
     return {"status": "success", "created_class_id": (created or {}).get("class_id"),
             "exception_id": (res or {}).get("exception_id") or ((res or {}).get("record") or {}).get("id")}
 
+def is_legacy_absolute_month(month: str) -> bool:
+    """MKCA only: October 2026 was its protected absolute month. Clevermate has no such month (its locked months are
+    protected through get_protected_month_source), so October 2026 is an ordinary month there."""
+    return month == ABSOLUTE_SCHEDULE_MONTH and getattr(CURRENT_CONFIG, "profile", "") != "clevermate"
+
+
 def month_needs_exception_flow(res_dict: Optional[Dict[str, Any]], date_str: str) -> bool:
     """A Finalized schedule or the protected absolute month is changed only through ⓒ exception records."""
-    return bool((res_dict and res_dict.get("status") == "Finalized") or (date_str or "")[:7] == ABSOLUTE_SCHEDULE_MONTH)
+    return bool((res_dict and res_dict.get("status") == "Finalized") or is_legacy_absolute_month((date_str or "")[:7]))
 
 
 class CreateClassForStudentRequest(BaseModel):
@@ -1657,7 +1664,7 @@ class BaselineActivationRequest(BaseModel):
 # ==============================================================================
 
 class ValidateExceptionRequest(BaseModel):
-    month: str = "2026-10"
+    month: Optional[str] = Field(default_factory=current_month)
     date: str
     time_slot: str
     coach_name: str
@@ -1671,7 +1678,7 @@ class ValidateExceptionRequest(BaseModel):
 
 
 class ApplyExceptionRequest(BaseModel):
-    month: str = "2026-10"
+    month: Optional[str] = Field(default_factory=current_month)
     date: str
     time_slot: str
     coach_name: str
@@ -1801,7 +1808,7 @@ class ReassignBatchCoachRequest(BaseModel):
     batch_name: Optional[str] = None
     old_coach_name: Optional[str] = None
     new_coach_name: str
-    month: str = "2026-10"
+    month: Optional[str] = Field(default_factory=current_month)
     day: Optional[str] = None
     time_slot: Optional[str] = None
     class_ids: Optional[List[str]] = None
@@ -1861,7 +1868,7 @@ def _handle_month_build(payload: Dict[str, Any]):
     return build_summary(trigger_scheduling_run(req))
 
 engine_queue.register_handler("month_build", _handle_month_build)
-engine_queue.register_handler("recompute", lambda payload: get_effective_schedule(payload.get("month", "2026-10")))
+engine_queue.register_handler("recompute", lambda payload: get_effective_schedule((payload.get("month") or current_month())))
 
 
 # Routers split out of this file (Part 0, step 0b). Included here, before the Action Center and the SPA

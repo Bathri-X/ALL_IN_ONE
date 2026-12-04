@@ -17,6 +17,7 @@ Read-only: nothing here writes to the database. Every rule comes from config (sp
 - Same input, same output: every list is sorted on explicit keys.
 """
 
+from app.engine.clock import current_month
 import calendar
 from datetime import datetime, date
 from app.engine import clock
@@ -547,7 +548,9 @@ def evaluate_hard_feasibility(
     if candidate.get("is_tournament", False):
         return False, "tournament_rule"
     t_ok, t_day, _ = tournament_eligibility(s_lvl, s_btype, cfg)
-    if day_name == "Sunday" and t_ok and t_day == "Sunday":
+    # MKCA keeps Sunday free for the tournament. Clevermate: the tournament is a class of its own, so joining a regular
+    # Sunday class is allowed (same rule as new Sunday classes in _PlanContext.sunday_tournament_student)
+    if day_name == "Sunday" and t_ok and t_day == "Sunday" and getattr(cfg, "profile", "") != "clevermate":
         return False, "sunday_tournament_student"
 
     # Rule 1: Strict Batch Type Compatibility (Mandatory Hard Constraint — Zero Exceptions)
@@ -794,7 +797,7 @@ def find_single_class_suggestions(
     student: Dict[str, Any],
     all_classes: List[Dict[str, Any]],
     coaches_master_map: Dict[str, Any],
-    target_month: str = "2026-10",
+    target_month: Optional[str] = None,
     settings: Dict[str, Any] = ENGINE_SETTINGS
 ) -> Tuple[List[Dict[str, Any]], List[str]]:
     """
@@ -804,6 +807,7 @@ def find_single_class_suggestions(
     Never offers a lower tier while a higher tier has at least one valid option.
     Returns: (ranked_suggestions, reasons_rejected_summary)
     """
+    target_month = target_month or current_month()
     ctx = _PlanContext(student, all_classes, target_month)
     rejection_reasons = defaultdict(int)
     if level_number(ctx.level, ctx.cfg) is None:
@@ -843,7 +847,7 @@ def generate_new_slot_candidates(
     student: Dict[str, Any],
     all_classes: List[Dict[str, Any]],
     coaches_master_map: Dict[str, Any],
-    target_month: str = "2026-10",
+    target_month: Optional[str] = None,
     settings: Dict[str, Any] = ENGINE_SETTINGS,
     max_candidates: int = 150,
     ctx: Optional[_PlanContext] = None,
@@ -858,6 +862,7 @@ def generate_new_slot_candidates(
     - T5: Any other feasible start.
     max_candidates: upper bound of options kept per coach (earliest dates first).
     """
+    target_month = target_month or current_month()
     ctx = ctx or _PlanContext(student, all_classes, target_month)
     if level_number(ctx.level, ctx.cfg) is None or not ctx.btype:
         return []
@@ -928,11 +933,12 @@ def solve_multi_class_options(
     needed_count: int,
     all_classes: List[Dict[str, Any]],
     coaches_master_map: Dict[str, Any],
-    target_month: str = "2026-10",
+    target_month: Optional[str] = None,
     settings: Dict[str, Any] = ENGINE_SETTINGS,
     waiting_students: Optional[List[Dict[str, Any]]] = None
 ) -> List[Dict[str, Any]]:
     """The plans for a student missing `needed_count` classes (SET_A_* / SET_B_* / SET_C_*)."""
+    target_month = target_month or current_month()
     from app.engine.option_builder import build_option_sets
     return build_option_sets(student, needed_count, all_classes, target_month, settings, waiting_students)["option_sets"]
 
@@ -945,13 +951,14 @@ def generate_smart_batch_opportunities(
     student_master_map: Dict[str, Any],
     all_classes: List[Dict[str, Any]],
     coaches_master_map: Dict[str, Any],
-    target_month: str = "2026-10"
+    target_month: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Scans all unresolved Attention records for students of the exact same level and batch type
     (Group or Limited) who share a permitted start time, to propose one pooled new class.
     E.g. "1 new slot resolves 4 students at once". Read-only; capacity, slot gate and coach windows apply.
     """
+    target_month = target_month or current_month()
     from app.engine.coach_availability_service import get_unified_coaches_dict, get_derived_coach_availability
     cfg = get_active_config()
     opportunities = []
@@ -1034,13 +1041,14 @@ def generate_smart_batch_opportunities(
 
 def generate_consolidation_advisory(
     all_classes: List[Dict[str, Any]],
-    target_month: str = "2026-10"
+    target_month: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Read-only advisory report listing underfilled batches (single-student Group/Limited)
     that could be merged next month with expected seat gain. Never auto-applies.
     Tournament classes are not regular batches and are skipped.
     """
+    target_month = target_month or current_month()
     underfilled = []
     for cls in all_classes:
         if not cls.get("date", "").startswith(target_month) or cls.get("is_tournament"):

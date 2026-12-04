@@ -1,3 +1,4 @@
+from app.config import active_config
 import os
 from app.data_paths import data_file
 import json
@@ -591,7 +592,7 @@ def recurring_monthly_quota(pattern: Optional[Dict[str, Any]], year: int, month:
 def get_recurring_patterns(absolute_source: Optional[Dict[str, Any]] = None):
     """(patterns, one_offs) of the absolute schedule (DB active baseline, JSON fallback)."""
     src = absolute_source if absolute_source is not None else load_absolute_source()
-    return derive_recurring_patterns(src.get("classes", []))
+    return derive_recurring_patterns(src.get("classes", []), src.get("routine_overrides"))
 
 def _member_from(sid: str, name: str, student_map: Dict[str, StudentModel], info_map: Dict[str, Dict[str, Any]]):
     from app.engine.batch_builder import ClassMember
@@ -698,7 +699,8 @@ def get_historical_class_index(month: str, absolute_source: Optional[Dict[str, A
     """
     from app.config import canonical_coach_name
     from app.engine.time_utils import parse_time_to_minutes
-    src = absolute_source if absolute_source is not None else load_absolute_source()
+    # The month's own source carries the permanent routine changes since the locked month (as the real build reads it)
+    src = absolute_source if absolute_source is not None else load_absolute_source(month)
     index: Dict[Tuple[str, int, str], set] = defaultdict(set)
     protected = get_protected_month_source(month, src)
     if protected is not None:
@@ -713,7 +715,7 @@ def get_historical_class_index(month: str, absolute_source: Optional[Dict[str, A
         _, last = calendar.monthrange(year, mon)
     except (ValueError, IndexError):
         return {}
-    patterns, _ = derive_recurring_patterns(src.get("classes", []))
+    patterns, _ = derive_recurring_patterns(src.get("classes", []), src.get("routine_overrides"))
     dates = [datetime.date(year, mon, d) for d in range(1, last + 1)]
     for cls in project_recurring_classes(patterns, list(patterns.keys()), dates):
         index[(cls.date, cls.start_min, cls.coach_key)] |= set(cls.member_ids())
@@ -722,7 +724,7 @@ def get_historical_class_index(month: str, absolute_source: Optional[Dict[str, A
 def generate_reference_schedule(
     start_date: datetime.date,
     end_date: datetime.date,
-    config: SystemConfig = DEFAULT_CONFIG,
+    config: Optional[SystemConfig] = None,
     schedule_id: Optional[str] = None,
     students: Optional[List[StudentModel]] = None,
     coaches: Optional[List[CoachModel]] = None
@@ -734,6 +736,7 @@ def generate_reference_schedule(
       applied to every matching date (dynamic quota = number of those dates).
     With no students given, every student of the absolute schedule is used.
     """
+    config = config if config is not None else active_config()
     from app.engine.scheduler import run_existing_schedule
     if not students:
         src = load_absolute_source()

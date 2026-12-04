@@ -229,8 +229,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
             </div>
           </div>
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Availability</label>
-            <input id="user-form-availability" value={form.availability} onChange={set('availability')} className={input} placeholder="e.g. Mon–Fri 5–9 PM, Sat mornings" />
+            <label htmlFor="user-form-availability" className="block font-semibold text-slate-600 mb-1">Note about availability</label>
+            <input id="user-form-availability" value={form.availability} onChange={set('availability')} className={input} placeholder="Enter a note (optional)" />
+            <p className="mt-1 text-[0.6875rem] text-slate-500">A note only. The teaching hours the scheduler uses are set in Coaches → Scheduling rules, or by the coach on their Profile.</p>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             {editing ? (
@@ -355,8 +356,9 @@ export const CoachProfileModal: React.FC<{
           </div>
         </div>
         <div>
-          <label className="block font-semibold text-slate-600 mb-1">Availability</label>
-          <input id="coach-form-availability" value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })} maxLength={1000} className={input} placeholder="e.g. Mon–Fri 5–9 PM" />
+          <label htmlFor="coach-form-availability" className="block font-semibold text-slate-600 mb-1">Note about availability</label>
+          <input id="coach-form-availability" value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })} maxLength={1000} className={input} placeholder="Enter a note (optional)" />
+          <p className="mt-1 text-[0.6875rem] text-slate-500">A note only. The teaching hours the scheduler uses are set in Coaches → Scheduling rules, or by the coach on their Profile.</p>
         </div>
         <div>
           <label className="block font-semibold text-slate-600 mb-1">Coaching status</label>

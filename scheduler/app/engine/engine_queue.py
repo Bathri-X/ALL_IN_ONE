@@ -7,6 +7,7 @@ for the Clevermate scheduling engine.
 - Auto-pushes updates to connected clients via ScheduleEventBus upon completion.
 """
 
+from app.engine.clock import current_month
 import threading
 import queue
 import time
@@ -85,7 +86,7 @@ class EngineQueueManager:
         """
         with self._lock:
             # Reconcile duplicate pending tasks of same type and month
-            month = payload.get("month", "2026-10")
+            month = (payload.get("month") or current_month())
             # H9 upgrade 10: a task that names its scope (what-if, hiring, months ahead, sandbox …) is merged only into a queued
             # task of the SAME scope — two different questions about one month each get their own answer
             scope = payload.get("scope")
@@ -153,7 +154,7 @@ class EngineQueueManager:
                 try:
                     if task.task_type not in self._quiet_types:
                         from app.engine.effective_schedule_service import ScheduleEventBus
-                        month = task.payload.get("month", "2026-10")
+                        month = (task.payload.get("month") or current_month())
                         ScheduleEventBus.emit_change(month)
                 except Exception as sse_err:
                     logger.warning(f"Could not emit SSE for completed task {task.task_id}: {sse_err}")

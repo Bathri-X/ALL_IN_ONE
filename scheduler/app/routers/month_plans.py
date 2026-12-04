@@ -4,6 +4,8 @@ Moved out of app/main.py unchanged (UPGRADE_PLAN Part 0, step 0b): same paths, b
 Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG are read through `_m`
 because main replaces those objects.
 """
+from typing import Optional
+from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
 
@@ -13,7 +15,8 @@ globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__") an
 router = APIRouter()
 
 @router.get("/api/baseline/status")
-def get_baseline_status_api(month: str = Query(default="2026-10")):
+def get_baseline_status_api(month: Optional[str] = Query(default=None)):
+    month = month or current_month()
     seed_october_baseline_if_missing()
     active_b = get_active_baseline_db(month)
     draft_b = get_draft_baseline_db(month)
@@ -31,7 +34,8 @@ def get_baseline_status_api(month: str = Query(default="2026-10")):
 
 
 @router.get("/api/baseline/template")
-def download_baseline_template_api(month: str = Query(default="2026-10")):
+def download_baseline_template_api(month: Optional[str] = Query(default=None)):
+    month = month or current_month()
     try:
         parts = month.split("-")
         yr, mo = int(parts[0]), int(parts[1])
@@ -154,14 +158,15 @@ def activate_baseline_api(req: BaselineActivationRequest):
 
 @router.post("/api/baseline/discard")
 def discard_baseline_api(req: Dict[str, Any]):
-    month = req.get("month", "2026-10")
+    month = (req.get("month") or current_month())
     discard_draft_baseline_db(month)
     ScheduleEventBus.emit_change(month)
     return {"status": "success", "month": month}
 
 
 @router.get("/api/baseline/export-active")
-def export_active_baseline_api(month: str = Query(default="2026-10")):
+def export_active_baseline_api(month: Optional[str] = Query(default=None)):
+    month = month or current_month()
     active_b = get_active_baseline_db(month)
     if not active_b:
         raise HTTPException(status_code=404, detail="No active baseline found for this month.")
@@ -195,7 +200,7 @@ def export_active_baseline_api(month: str = Query(default="2026-10")):
 
 @router.get("/api/baseline/actual-completed")
 def get_actual_completed_schedule_api(
-    month: str = Query(default="2026-10"),
+    month: Optional[str] = Query(default=None),
     current_date: Optional[str] = Query(default=None)
 ):
     """
@@ -204,6 +209,7 @@ def get_actual_completed_schedule_api(
     Strictly excludes the current day's schedule and all upcoming dates in the current month.
     Pure non-destructive read filter over effective schedule without mutating underlying database records.
     """
+    month = month or current_month()
     ref_date_str = current_date or date.today().isoformat()
     try:
         ref_dt = datetime.strptime(ref_date_str, "%Y-%m-%d").date()
@@ -265,7 +271,7 @@ def get_actual_completed_schedule_api(
 
 @router.post("/api/baseline/generate-next-month")
 def generate_next_month_api(req: Dict[str, Any]):
-    source_month = req.get("source_month", "2026-10")
+    source_month = (req.get("source_month") or current_month())
     target_year = int(req.get("target_year", 2026))
     target_month = int(req.get("target_month", 11))
     user = req.get("user", "Admin")
@@ -296,7 +302,7 @@ def generate_next_month_api(req: Dict[str, Any]):
 
 @router.post("/api/baseline/promote-effective")
 def promote_effective_api(req: Dict[str, Any]):
-    month = req.get("month", "2026-10")
+    month = (req.get("month") or current_month())
     user = req.get("user", "Admin")
     if month in PROTECTED_BASELINE_MONTHS:
         raise HTTPException(

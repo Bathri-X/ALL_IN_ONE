@@ -533,8 +533,8 @@ def removed_coach_issues(month: str, classes: List[Dict[str, Any]], coaches: Lis
     One issue per coach who is no longer active but still has upcoming classes in the month (past classes stay
     as they were). Suggests active, qualified coaches, ranked by how many of those classes they are free for.
     """
-    from app.config import DEFAULT_CONFIG
-    cfg = config or DEFAULT_CONFIG
+    from app.config import active_config
+    cfg = config or active_config()
     active = _active_coach_names(coaches)
     label = month_label(month)
     upcoming: Dict[str, List[Dict[str, Any]]] = defaultdict(list)

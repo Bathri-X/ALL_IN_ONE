@@ -53,7 +53,8 @@ def _recurring_allowance(student_ids: List[str], start_date_str: str, end_date_s
     try:
         s_date = datetime.strptime(start_date_str[:10], "%Y-%m-%d").date()
         e_date = datetime.strptime(end_date_str[:10], "%Y-%m-%d").date()
-        patterns, _ = derive_recurring_patterns(load_absolute_source().get("classes", []))
+        src = load_absolute_source(start_date_str[:7])   # with the month's permanent routine changes, like the build
+        patterns, _ = derive_recurring_patterns(src.get("classes", []), src.get("routine_overrides"))
     except Exception:
         return {}
     dates = generate_date_range(s_date, e_date)

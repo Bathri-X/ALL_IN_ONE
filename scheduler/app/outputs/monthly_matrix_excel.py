@@ -1,3 +1,4 @@
+from app.config import active_config
 import io
 import re
 import calendar
@@ -19,7 +20,7 @@ def generate_monthly_matrix_excel(
     result: ScheduleResult,
     students: List[StudentModel],
     coaches: List[CoachModel],
-    config: SystemConfig = DEFAULT_CONFIG
+    config: Optional[SystemConfig] = None
 ) -> Tuple[bytes, bool, List[str]]:
     """
     Generates a full monthly Excel schedule following the exact structure of the reference workbook.
@@ -29,6 +30,7 @@ def generate_monthly_matrix_excel(
     - Automatically validates the schedule state before finalizing.
     - If validation fails, marks output as DRAFT / VALIDATION FAILED and lists errors.
     """
+    config = config if config is not None else active_config()
     # 1. Server-side integrity validation
     schedule_dict = result.model_dump()
     student_dicts = [s.model_dump() for s in students]

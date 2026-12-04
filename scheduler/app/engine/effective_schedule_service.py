@@ -1,3 +1,4 @@
+from app.engine.clock import current_month
 from app.branding import ACADEMY_NAME
 import copy
 import json
@@ -122,11 +123,12 @@ def _effective_cache_key(month: str) -> Optional[tuple]:
     return (month, token, ScheduleEventBus._version_counter, config_hash())
 
 
-def get_effective_schedule(month: str = "2026-10", pending_exceptions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+def get_effective_schedule(month: Optional[str] = None, pending_exceptions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """
     The month's Effective Schedule (see _build_effective_schedule). Every caller gets its own copy, so changing
     the result never affects another caller. A dry run (pending_exceptions) is never cached.
     """
+    month = month or current_month()
     if pending_exceptions:
         # A check of several classes builds "before" (earlier changes) and "after" (plus this one) for each class,
         # so each "before" repeats the previous "after". Remember a few dry runs, keyed by the saved data and the
@@ -191,7 +193,7 @@ def effective_schedule_json(month: str) -> bytes:
     return body
 
 
-def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """
     Computes the Effective Schedule (Part A2):
     Effective Schedule = Baseline (Layer 1) + Assignments (Layer 2) + ⓒ Overlay (Layer 3).
@@ -201,6 +203,7 @@ def _build_effective_schedule(month: str = "2026-10", pending_exceptions: Option
     auto-seeded baseline built from the old data is flagged in baseline_notice.
     pending_exceptions: unsaved exception records applied after the stored ones (a dry run of a change).
     """
+    month = month or current_month()
     cfg = get_active_config()
     if not get_active_baseline_db(ABSOLUTE_SCHEDULE_MONTH):
         # Legacy fallback only when no Absolute schedule baseline exists at all

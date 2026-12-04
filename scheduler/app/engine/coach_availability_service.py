@@ -9,6 +9,7 @@ Windows, daily caps and monthly caps come from config.coach_schedule_limits (§5
 (GURU, MANIKANDAN, SARAVANAN) use the weekday start times and daily maximums they taught in the Absolute schedule.
 """
 
+from app.engine.clock import current_month
 from datetime import datetime, date, timedelta
 from typing import Dict, Any, List, Optional, Set, Tuple
 from collections import defaultdict
@@ -268,7 +269,7 @@ def _build_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
 
 
 def calculate_coach_availability_records(
-    month: str = "2026-10",
+    month: Optional[str] = None,
     filter_date: Optional[str] = None,
     filter_coach: Optional[str] = None,
     filter_level: Optional[str] = None,
@@ -282,6 +283,7 @@ def calculate_coach_availability_records(
     by comparing recorded preferences against existing class engagements.
     The coordinator (HEMA) are not teaching coaches and are not listed.
     """
+    month = month or current_month()
     from app.engine.effective_schedule_service import get_effective_schedule
 
     eff = get_effective_schedule(month)

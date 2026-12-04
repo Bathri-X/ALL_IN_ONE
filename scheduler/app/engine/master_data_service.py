@@ -10,6 +10,7 @@ F1 Master Data Hub business logic:
 - Trainer Deletion & Qualification Loss handling
 """
 
+from app.engine.clock import current_month
 import uuid
 import copy
 from datetime import datetime, date
@@ -423,7 +424,7 @@ def handle_batch_type_conversion(
     new_batch_type: str,
     all_classes: List[Dict[str, Any]],
     student_master_map: Dict[str, Any],
-    month: str = "2026-10",
+    month: Optional[str] = None,
     effective_date: Optional[str] = None,
     dry_run: bool = False
 ) -> Dict[str, Any]:
@@ -436,6 +437,7 @@ def handle_batch_type_conversion(
     - Conversion to Individual removes tournament assignments and turns Sunday attendance into regular Individual classes
     - Persists accepted assignments, updates student record
     """
+    month = month or current_month()
     s_obj = student_master_map.get(student_id)
     if not s_obj:
         return {"status": "error", "message": f"Student {student_id} not found"}

@@ -4,6 +4,7 @@ Moved out of app/main.py unchanged (UPGRADE_PLAN Part 0, step 0b): same paths, b
 Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG are read through `_m`
 because main replaces those objects.
 """
+from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
 
@@ -65,7 +66,7 @@ def update_system_config(config_data: Dict[str, Any]):
         set_current_config(new_cfg)
         persist_current_config()
         sync_active_schedule_master_data()
-        ScheduleEventBus.emit_change(ABSOLUTE_SCHEDULE_MONTH)
+        ScheduleEventBus.emit_change(current_month())
         return {"status": "success", "config": _m.CURRENT_CONFIG.model_dump()}
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid configuration: {str(e)}")
@@ -87,7 +88,7 @@ def update_engine_settings_api(settings_data: Dict[str, Any]):
         else:
             ENGINE_SETTINGS[k] = v
     save_engine_settings_db(ENGINE_SETTINGS)
-    ScheduleEventBus.emit_change("2026-10")
+    ScheduleEventBus.emit_change(current_month())
     return {"status": "success", "engine_settings": ENGINE_SETTINGS}
 
 

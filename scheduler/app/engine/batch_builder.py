@@ -1,3 +1,4 @@
+from app.config import active_config
 import math
 from typing import List, Dict, Any, Tuple, Optional
 from app.models.student import StudentModel
@@ -134,12 +135,13 @@ class EngineClass:
     def distinct_batch_types(self) -> List[str]:
         return sorted(set(m.batch_type for m in self.members))
 
-    def join_compatibility(self, level: str, batch_type: str, config: SystemConfig = DEFAULT_CONFIG) -> Tuple[Optional[str], str]:
+    def join_compatibility(self, level: str, batch_type: str, config: Optional[SystemConfig] = None) -> Tuple[Optional[str], str]:
         """
         Whether a student of this level and batch type may join. Returns ('exact' | 'adjacent' | None, reason).
         Batch type is strict (an I class is never shared), capacity is G 8 / L 3 / I 1, levels may be at most one
         step apart from every member and Basic 1 never mixes.
         """
+        config = config if config is not None else active_config()
         s_type = normalize_batch_type(batch_type)
         types = self.distinct_batch_types()
         if self.tournament:
@@ -184,11 +186,12 @@ class EngineClass:
         type_label = types[0] if len(types) == 1 else ("MIXED" if types else "G")
         return level_label, type_label, level_label
 
-    def to_scheduled_class(self, visible_ids: Optional[set] = None, config: SystemConfig = DEFAULT_CONFIG) -> Optional[ScheduledClass]:
+    def to_scheduled_class(self, visible_ids: Optional[set] = None, config: Optional[SystemConfig] = None) -> Optional[ScheduledClass]:
         """
         ScheduledClass for the output, showing only students in visible_ids (None = everyone).
         Returns None when no visible student is left.
         """
+        config = config if config is not None else active_config()
         shown = [m for m in self.members if visible_ids is None or m.student_id in visible_ids]
         if not shown:
             return None

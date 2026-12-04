@@ -4,6 +4,8 @@ Moved out of app/main.py unchanged (UPGRADE_PLAN Part 0, step 0b): same paths, b
 Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG are read through `_m`
 because main replaces those objects.
 """
+from typing import Optional
+from app.engine.clock import current_month
 from fastapi import APIRouter
 
 from app.storage.database import load_clevermate_config_db, read_only_request
@@ -137,11 +139,12 @@ def _finish_run(req, result, s_date: date, e_date: date, mode: str, engine: str,
 
 
 @router.get("/api/schedule/latest/active")
-def get_active_or_latest_schedule(month: str = Query(default="2026-10")):
+def get_active_or_latest_schedule(month: Optional[str] = Query(default=None)):
     """
     Retrieves the authoritative Effective Schedule for the specified month (Part A1 & A2).
     Baseline + Assignments + ⓒ Overlay = One Central Source of Truth.
     """
+    month = month or current_month()
     ensure_active_data()
     seed_october_baseline_if_missing()
     
@@ -213,7 +216,8 @@ def get_active_or_latest_schedule(month: str = Query(default="2026-10")):
 
 
 @router.get("/api/schedule/exceptions")
-def list_exceptions_api(month: str = Query(default="2026-10"), status: Optional[str] = "active"):
+def list_exceptions_api(month: Optional[str] = Query(default=None), status: Optional[str] = "active"):
+    month = month or current_month()
     return {
         "month": month,
         "exceptions": get_exception_records_db(month, status=status)
@@ -221,13 +225,15 @@ def list_exceptions_api(month: str = Query(default="2026-10"), status: Optional[
 
 
 @router.get("/api/schedule/{schedule_id}")
-def get_schedule_by_id(schedule_id: str, month: str = Query(default="2026-10")):
+def get_schedule_by_id(schedule_id: str, month: Optional[str] = Query(default=None)):
+    month = month or current_month()
     eff = get_effective_schedule(month)
     return eff
 
 
 @router.get("/api/schedule/{schedule_id}/output2")
-def get_output2_admin_schedule(schedule_id: str, month: str = Query(default="2026-10")):
+def get_output2_admin_schedule(schedule_id: str, month: Optional[str] = Query(default=None)):
+    month = month or current_month()
     eff = get_effective_schedule(month)
     return {
         "schedule_id": schedule_id,
@@ -300,7 +306,8 @@ def validate_schedule_endpoint(schedule_id: str, month: Optional[str] = Query(de
 
 
 @router.get("/api/schedule/{schedule_id}/output5")
-def get_output5_student_schedules(schedule_id: str, month: str = Query(default="2026-10")):
+def get_output5_student_schedules(schedule_id: str, month: Optional[str] = Query(default=None)):
+    month = month or current_month()
     eff = get_effective_schedule(month)
     return {
         "schedule_id": schedule_id,
@@ -478,7 +485,7 @@ def apply_manual_edit(schedule_id: str, req: ManualOverrideRequest):
         )
 
     ensure_active_data()
-    month = (req.date or "2026-10")[:7]
+    month = (req.date or current_month())[:7]
     res_dict = get_schedule_db(schedule_id)
     # Protected classes (Finalized schedule / absolute baseline) change only through the exception flow
     raise_if_protected(res_dict, req.class_id)
@@ -744,7 +751,7 @@ def create_class_for_unscheduled_student(schedule_id: str, req: CreateClassForSt
     save_schedule_db(updated_schedule)
 
     # Persist ExceptionRecord
-    month = (req.date or "2026-10")[:7]
+    month = (req.date or current_month())[:7]
     canon_coach = resolve_coach_canonical_name(req.coach_name)
     exc_id = f"EXC_{uuid.uuid4().hex[:8].upper()}"
     rec = {
@@ -833,7 +840,7 @@ def create_custom_schedule_class(schedule_id: str, req: CreateClassGeneralReques
     save_schedule_db(updated_schedule)
 
     # Persist ExceptionRecord
-    month = (req.date or "2026-10")[:7]
+    month = (req.date or current_month())[:7]
     canon_coach = resolve_coach_canonical_name(req.coach_name)
     exc_id = f"EXC_{uuid.uuid4().hex[:8].upper()}"
     rec = {
@@ -934,8 +941,9 @@ def delete_class_from_schedule(schedule_id: str, class_id: str):
 
 
 @router.get("/api/effective-schedule")
-def get_effective_schedule_api(month: str = Query(default="2026-10")):
+def get_effective_schedule_api(month: Optional[str] = Query(default=None)):
     """Returns the single-source-of-truth computed Effective Schedule (Part A1 & A2)."""
+    month = month or current_month()
     return get_effective_schedule(month)
 
 
@@ -1112,10 +1120,11 @@ def apply_exception_api(req: ApplyExceptionRequest):
 
 
 @router.post("/api/schedule/exception/{exception_id}/revert")
-def revert_exception_api(exception_id: str, month: str = Query(default="2026-10")):
+def revert_exception_api(exception_id: str, month: Optional[str] = Query(default=None)):
     """
     Reverts a single-occurrence ExceptionRecord (ⓒ) and restores baseline occurrence.
     """
+    month = month or current_month()
     ok = revert_exception_record_db(exception_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Exception not found or already reverted.")

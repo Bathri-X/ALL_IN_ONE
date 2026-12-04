@@ -26,10 +26,13 @@ def _parse_time_to_minutes(time_str: str) -> Optional[int]:
     s = time_str.strip().upper()
     
     # Check 12-hour format e.g. "6:00 AM", "05:00 PM", "9 PM"
-    match12 = re.search(r'(\d{1,2})(?::(\d{2}))?\s*(AM|PM)', s)
+    # (?<![\d.:]) so "6.30 PM" is never read as "30 PM" (it was 30:00); a dot works like a colon
+    match12 = re.search(r'(?<![\d.:])(\d{1,2})(?:[:.](\d{2}))?\s*(AM|PM)', s)
     if match12:
         hr = int(match12.group(1))
         mn = int(match12.group(2)) if match12.group(2) else 0
+        if not 1 <= hr <= 12 or mn > 59:
+            return None
         ampm = match12.group(3)
         if ampm == "PM" and hr < 12:
             hr += 12
@@ -88,7 +91,8 @@ def is_slot_in_preference(slot_str: str, preference_str: str) -> bool:
     pref_start, pref_end = parse_slot_range(preference_str)
 
     if slot_start is not None and slot_end is not None and pref_start is not None and pref_end is not None:
-        if not re.search(r'[\-–—to]', preference_str):
+        # A range is written with a dash or the word "to" (was the character class [-–—to]: any "t" or "o" counted)
+        if not re.search(r'[\-–—]|\bto\b', preference_str, re.IGNORECASE):
             # Single time requested e.g. "05:00 PM"
             return slot_start == pref_start or abs(slot_start - pref_start) <= 60
         return slot_start >= pref_start and slot_end <= pref_end
@@ -243,6 +247,8 @@ _WEEK_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday
 def _cfg(config):
     if config is not None:
         return config
+    from app.config import active_config
+    return active_config()
     from app.config import DEFAULT_CONFIG
     return DEFAULT_CONFIG
 

@@ -9,6 +9,7 @@ import { GraduationCap, Edit3, Save, X, CalendarClock, Users, History } from 'lu
 import { Batch, CoachProfile, UserProfile, rolesLabel } from '../types';
 import { getTodayString, sortBatchesByTime } from '../lib/dateUtils';
 import { updateMyProfile } from '../lib/coaches';
+import { Link } from 'react-router-dom';
 
 const input =
   'w-full rounded-md bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white';
@@ -129,9 +130,14 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
               </label>
             </div>
           )}
-          <label className="block space-y-0.5"><span className="font-semibold text-slate-600">My availability</span>
-            <input id="my-coach-availability" value={form.availability} onChange={set('availability')} maxLength={1000} className={input} placeholder="e.g. Mon–Fri 5–9 PM" />
+          <label className="block space-y-0.5"><span className="font-semibold text-slate-600">Note about my availability</span>
+            <input id="my-coach-availability" value={form.availability} onChange={set('availability')} maxLength={1000} className={input} placeholder="Enter a note (optional)" />
           </label>
+          {coachProfile && (
+            <p className="text-[0.6875rem] text-slate-500">
+              The hours the scheduler uses are set on <Link to="/more/profile" className="underline">Profile → My teaching hours</Link>.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-0.5"><span className="font-semibold text-slate-600">Phone</span>
               <input value={form.phone} onChange={set('phone')} maxLength={32} className={input} />
@@ -150,7 +156,7 @@ export const MyCoachCard: React.FC<MyCoachCardProps> = ({ profile, coachProfile,
           <dt className="text-slate-500">Coach ID</dt><dd className="font-mono font-semibold text-slate-800">{profile.username}</dd>
           {coachProfile && (<><dt className="text-slate-500">Specialisation</dt><dd className="text-slate-800">{coachProfile.specialization || '—'}</dd></>)}
           {coachProfile && (<><dt className="text-slate-500">Experience</dt><dd className="text-slate-800">{coachProfile.experience || '—'}</dd></>)}
-          <dt className="text-slate-500">My availability</dt><dd id="my-coach-availability-text" className="text-slate-800">{profile.availability || '—'}</dd>
+          <dt className="text-slate-500">Availability note</dt><dd id="my-coach-availability-text" className="text-slate-800">{profile.availability || '—'}</dd>
           <dt className="text-slate-500">Phone</dt><dd className="text-slate-800">{profile.phone || '—'}</dd>
           <dt className="text-slate-500">Email</dt><dd className="text-slate-800 break-all">{profile.contact_email || '—'}</dd>
           {coachProfile && (<><dt className="text-slate-500">Coach since</dt><dd className="text-slate-800">{new Date(coachProfile.created_at).toLocaleDateString()}</dd></>)}

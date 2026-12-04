@@ -236,7 +236,7 @@ def get_coach_schedule_limits(coach_name: str, config: Optional["SystemConfig"] 
     None is the hook: the engine must derive that coach's availability from the absolute schedule
     (see time_utils.derive_coach_availability_from_classes).
     """
-    cfg = config or DEFAULT_CONFIG
+    cfg = config or active_config()
     return cfg.coach_schedule_limits.get(canonical_coach_name(coach_name))
 
 def level_number(level: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[int]:
@@ -269,6 +269,15 @@ def level_step_distance(level_a: Optional[str], level_b: Optional[str], config: 
     if a is None or b is None:
         return None
     return abs(a - b)
+
+def active_config() -> "SystemConfig":
+    """
+    The configuration the running app uses (main.set_current_config keeps CURRENT_CONFIG in step); DEFAULT_CONFIG only
+    before anything is loaded. Helpers called without a config use this, never MKCA's DEFAULT_CONFIG directly
+    (fix plan 2026-12-04: a forgotten argument silently applied MKCA's rules — mixed levels, its class sizes).
+    """
+    return globals().get("CURRENT_CONFIG") or DEFAULT_CONFIG
+
 
 def level_compatibility(student_level: Optional[str], class_level: Optional[str], config: Optional["SystemConfig"] = None) -> str:
     """
@@ -317,7 +326,7 @@ def batch_types_compatible(student_batch_type: Optional[str], class_batch_type: 
 
 def batch_max_capacity(batch_type: Optional[str], config: Optional["SystemConfig"] = None) -> int:
     """Hard max students per class for a batch type (G 8, L 3, I 1)."""
-    cfg = config or DEFAULT_CONFIG
+    cfg = config or active_config()
     b = cfg.batch_types.get(normalize_batch_type(batch_type))
     return b.max_capacity if b else 0
 
@@ -363,7 +372,7 @@ def tournament_coach_order(
     priority order), with ARSHATH last and DHAANUSH never. Coordinators are staff, not coach records, so
     they are offered whether or not they appear in active_coaches.
     """
-    cfg = config or DEFAULT_CONFIG
+    cfg = config or active_config()
     rules = cfg.tournament_rules
     active = [canonical_coach_name(c) for c in active_coaches]
     lvls = sorted(set(str(l).strip() for l in levels if l))

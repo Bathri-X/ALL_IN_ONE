@@ -4,6 +4,8 @@ Moved out of app/main.py unchanged (UPGRADE_PLAN Part 0, step 0b): same paths, b
 Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG are read through `_m`
 because main replaces those objects.
 """
+from typing import Optional
+from app.engine.clock import current_month
 from fastapi import APIRouter
 
 from app.storage.database import read_only_request
@@ -19,8 +21,9 @@ router = APIRouter()
 def get_engine_suggestions_api(
     student_id: str,
     needed_classes: int = 1,
-    month: str = "2026-10"
+    month: Optional[str] = None
 ):
+    month = month or current_month()
     s_obj = student_for_planning(student_id)
     if not s_obj:
         raise HTTPException(status_code=404, detail=f"Student {student_id} not found in master data.")
@@ -64,7 +67,8 @@ def accept_engine_suggestion_api(req: AcceptSuggestionRequest):
 
 
 @router.get("/api/engine/smart-batches")
-def get_smart_batches_api(month: str = "2026-10"):
+def get_smart_batches_api(month: Optional[str] = None):
+    month = month or current_month()
     ensure_active_data()
     eff = get_effective_schedule(month)
     attn = eff.get("attention_records", [])
@@ -81,7 +85,8 @@ def get_smart_batches_api(month: str = "2026-10"):
 
 
 @router.get("/api/engine/consolidation-advisor")
-def get_consolidation_advisor_api(month: str = "2026-10"):
+def get_consolidation_advisor_api(month: Optional[str] = None):
+    month = month or current_month()
     eff = get_effective_schedule(month)
     advisory = generate_consolidation_advisory(
         all_classes=eff.get("scheduled_classes", []),

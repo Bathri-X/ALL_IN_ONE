@@ -24,6 +24,7 @@ a fallback when the DB has no such baseline.
    A new placement that breaks a hard rule raises ScheduleIntegrityError; historical violations never block.
 """
 
+from app.config import active_config
 import uuid
 import datetime
 import calendar
@@ -66,7 +67,7 @@ def validate_schedule_integrity(
     students: List[StudentModel],
     coaches: List[CoachModel],
     result: ScheduleResult,
-    config: SystemConfig = DEFAULT_CONFIG
+    config: Optional[SystemConfig] = None
 ) -> List[str]:
     """
     Validates schedule integrity:
@@ -77,6 +78,7 @@ def validate_schedule_integrity(
     NOTE: Coach caps and the §3 placement rules are checked for NEW placements only
     (validate_new_placements); the protected absolute schedule is kept as-is.
     """
+    config = config if config is not None else active_config()
     violations = []
 
     # 1. Student daily uniqueness: count(student_id, calendar_date) <= 1
@@ -106,11 +108,12 @@ def validate_schedule_integrity(
     return violations
 
 def validate_new_placements(classes: list, student_map: Dict[str, StudentModel], coaches: List[CoachModel],
-                            config: SystemConfig = DEFAULT_CONFIG) -> List[str]:
+                            config: Optional[SystemConfig] = None) -> List[str]:
     """
     Hard-rule check of the placements made by this run (classes created this run, and students who joined an
     existing class). Classes nobody was placed into are historical and are not checked here.
     """
+    config = config if config is not None else active_config()
     violations = []
     duration = config.class_duration_minutes or 60
     coach_map = {c.canonical_name(): c for c in coaches}
@@ -379,7 +382,7 @@ def _run_engine(
     coaches: List[CoachModel],
     start_date: datetime.date,
     end_date: datetime.date,
-    config: SystemConfig = DEFAULT_CONFIG,
+    config: Optional[SystemConfig] = None,
     schedule_id: Optional[str] = None,
     place_new: bool = True,
     reschedule_student_ids: Optional[Iterable[str]] = None,
@@ -391,12 +394,16 @@ def _run_engine(
     """engine: 'v1' (today's placer) or 'v2' (Group H, H3: the CP-SAT solver places the same students in the same
     months; everything else — replay, recurring routines, tournaments, accountability — is shared). collector receives
     v2's run information."""
+    config = config if config is not None else active_config()
     from app.engine.dynamic_scheduler import place_new_students, derive_all_coach_availability, build_coach_schedule
 
     if not schedule_id:
         schedule_id = f"SCH_{uuid.uuid4().hex[:8].upper()}"
     target_dates = generate_date_range(start_date, end_date)
-    source = load_absolute_source(month_key(target_dates[0])) if target_dates else load_absolute_source()
+    if not target_dates:
+        # Before 2026-12-04 an end date before the start date crashed later with an AttributeError (state stayed None)
+        raise ValueError(f"Nothing to schedule: the end date {end_date} is before the start date {start_date}.")
+    source = load_absolute_source(month_key(target_dates[0]))
     patterns, _ = derive_recurring_patterns(source.get("classes", []), source.get("routine_overrides"))
     info_map = source.get("students", {})
     student_map = {s.student_id: s for s in students}
@@ -619,10 +626,11 @@ def run_existing_schedule(
     coaches: List[CoachModel],
     start_date: datetime.date,
     end_date: datetime.date,
-    config: SystemConfig = DEFAULT_CONFIG,
+    config: Optional[SystemConfig] = None,
     schedule_id: Optional[str] = None
 ) -> ScheduleResult:
     """Existing students only: protected replay and recurring patterns, no new placements."""
+    config = config if config is not None else active_config()
     return _run_engine(students, coaches, start_date, end_date, config, schedule_id, place_new=False)
 
 def run_scheduler(
@@ -630,7 +638,7 @@ def run_scheduler(
     coaches: List[CoachModel],
     start_date: datetime.date,
     end_date: datetime.date,
-    config: SystemConfig = DEFAULT_CONFIG,
+    config: Optional[SystemConfig] = None,
     schedule_id: Optional[str] = None,
     reschedule_student_ids: Optional[Iterable[str]] = None,
     engine: str = "v1",
@@ -647,6 +655,7 @@ def run_scheduler(
     - With no students, protected months replay every class and other months are empty.
     Raises ScheduleIntegrityError if a new placement breaks a hard rule.
     """
+    config = config if config is not None else active_config()
     if not students:
         if all(get_protected_month_source(m) is not None for m, _ in _month_segments(generate_date_range(start_date, end_date))):
             return generate_reference_schedule(start_date, end_date, config, schedule_id, None, coaches)
@@ -686,7 +695,7 @@ def collect_engine_issues(
     coaches: List[CoachModel],
     start_date: datetime.date,
     end_date: datetime.date,
-    config: SystemConfig = DEFAULT_CONFIG
+    config: Optional[SystemConfig] = None
 ) -> List[Dict[str, Any]]:
     """
     Plain-text issues for the Attention page about how the engine treats each student / coach in the period:
@@ -696,8 +705,10 @@ def collect_engine_issues(
     Each issue: {id, category, severity ('action' | 'info'), text, student_id, coach, date}. Ids are stable.
     Unplaced new students are in the generated schedule's unscheduled_records.
     """
-    source = load_absolute_source()
-    patterns, one_offs = derive_recurring_patterns(source.get("classes", []))
+    config = config if config is not None else active_config()
+    # Same source as the real build (_run_engine): the month's locked source plus its permanent routine changes
+    source = load_absolute_source(month_key(start_date))
+    patterns, one_offs = derive_recurring_patterns(source.get("classes", []), source.get("routine_overrides"))
     kinds = classify_students(students, source, patterns)
     target_dates = generate_date_range(start_date, end_date)
     generated = [(m, d) for m, d in _month_segments(target_dates) if get_protected_month_source(m, source) is None]
@@ -823,8 +834,8 @@ def generate_assignments(students, target_year, target_month):
     """
     Generates target month assignments from each absolute-schedule student's recurring weekday pattern.
     """
-    source = load_absolute_source()
-    patterns, _ = derive_recurring_patterns(source.get("classes", []))
+    source = load_absolute_source(f"{target_year:04d}-{target_month:02d}")
+    patterns, _ = derive_recurring_patterns(source.get("classes", []), source.get("routine_overrides"))
     num_days = calendar.monthrange(target_year, target_month)[1]
     all_dates = [datetime.date(target_year, target_month, d) for d in range(1, num_days + 1)]
 

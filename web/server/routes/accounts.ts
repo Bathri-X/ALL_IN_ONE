@@ -20,6 +20,7 @@ import { syncContactFromAccount } from '../core/contactSync';
 import type { RouteDef } from '../core/router';
 import { queueResync } from '../core/resync';
 import { istMonth } from '../core/dates';
+import { getAcademyConfig } from '../core/config';
 
 /** Structured security event for the server/function logs. Never pass passwords, PINs or tokens. */
 export function securityLog(event: string, data: Record<string, unknown>) {
@@ -645,6 +646,28 @@ export const accountRoutes: RouteDef[] = [
   { method: 'POST', path: '/api/admin/data/clear-all', auth: 'super_admin', page: 'settings', summary: 'Super Admin: clear all data (every student and linked record, audit history); accounts, curriculum, settings stay; typed CLEAR; hidden snapshot kept', handler: (c) => clearAllData(c.actor, c.body) },
   { method: 'PUT', path: '/api/admin/users/:id/coach', auth: 'staff', page: 'settings', summary: 'Add / update coach role', handler: (c) => upsertCoach(c.actor, c.params.id, c.body) },
   { method: 'PATCH', path: '/api/account/profile', auth: 'user', summary: 'Update own profile', handler: (c) => updateOwnProfile(c.actor, c.body) },
+  {
+    method: 'GET',
+    path: '/api/account/availability',
+    auth: 'user',
+    summary: 'Own teaching hours (what the scheduling engine uses), the Admin\'s preferred timing (read-only) and the academy hours for the editor',
+    handler: async (c) => {
+      const [mine, config] = await Promise.all([rpc<any>('coach_own_availability', { p_actor: c.actor.id }), getAcademyConfig()]);
+      return ok({ success: true, ...(mine || { is_coach: false }), config });
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/api/account/availability',
+    auth: 'user',
+    summary: 'Coach: save own teaching hours (the engine follows them from the next build); checked like the Admin form; audited before → after',
+    handler: async (c) => {
+      const av = c.body?.general_availability;
+      if (!av || typeof av !== 'object' || Array.isArray(av)) throw new HttpError(400, 'Send the hours for each day.');
+      const r = await rpc<any>('coach_own_availability_save', { p_actor: c.actor.id, p_availability: av });
+      return ok({ success: true, changed: Boolean(r.changed), general_availability: r.general_availability, days_without_limit: r.days_without_limit || [] });
+    },
+  },
   { method: 'POST', path: '/api/account/password', auth: 'user', summary: 'Change own password', handler: (c) => changeOwnPassword(c.actor, c.body) },
   {
     method: 'PUT',

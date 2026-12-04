@@ -4,6 +4,8 @@ Moved out of app/main.py unchanged (UPGRADE_PLAN Part 0, step 0b): same paths, b
 Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG are read through `_m`
 because main replaces those objects.
 """
+from typing import Optional
+from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
 
@@ -13,7 +15,8 @@ globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__") an
 router = APIRouter()
 
 @router.get("/api/schedule/{schedule_id}/output1")
-def get_output1_coach_schedule(schedule_id: str, month: str = Query(default="2026-10")):
+def get_output1_coach_schedule(schedule_id: str, month: Optional[str] = Query(default=None)):
+    month = month or current_month()
     eff = get_effective_schedule(month)
     return {
         "schedule_id": schedule_id,

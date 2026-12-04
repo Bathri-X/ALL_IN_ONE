@@ -4,6 +4,7 @@ Moved out of app/main.py unchanged (UPGRADE_PLAN Part 0, step 0b): same paths, b
 Shared helpers and models still live in app.main; ACTIVE_DATA and CURRENT_CONFIG are read through `_m`
 because main replaces those objects.
 """
+from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
 
@@ -213,7 +214,7 @@ def save_master_batch(req: MasterBatchRequest):
     remove_others = bool(b_dict.pop("remove_from_other_batches", False))
     move_students_into_batch(b_dict, newly_added, remove_from_others=remove_others)
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change(ABSOLUTE_SCHEDULE_MONTH)
+    ScheduleEventBus.emit_change(current_month())
     return {"status": "success", "batch": b_dict}
 
 
@@ -231,7 +232,7 @@ def delete_master_batch(batch_id: str, scope: str = Query(default="remove_from_s
     upc_count = 0
     affected_students = set()
     try:
-        eff = get_effective_schedule("2026-10")
+        eff = get_effective_schedule(current_month())
         all_cls = eff.get("scheduled_classes", [])
         now = clock.now()
         today_str = now.strftime("%Y-%m-%d")
@@ -277,7 +278,7 @@ def delete_master_batch(batch_id: str, scope: str = Query(default="remove_from_s
     })
 
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change("2026-10")
+    ScheduleEventBus.emit_change(current_month())
     return {
         "status": "success",
         "deleted_batch_id": batch_id,
@@ -313,7 +314,7 @@ def import_batch_dataset():
             save_single_student_db(s)
             existing_stu_ids.add(s["student_id"])
 
-    ScheduleEventBus.emit_change(ABSOLUTE_SCHEDULE_MONTH)
+    ScheduleEventBus.emit_change(current_month())
     return {
         "status": "success",
         "batches_imported": len(b_list),
@@ -381,7 +382,7 @@ def save_master_student(req: MasterStudentRequest):
                 })
                 s_dict["level_history"] = history
             if prev_s.get("batch_type") != req.batch_type:
-                eff = get_effective_schedule("2026-10")
+                eff = get_effective_schedule(current_month())
                 s_map = {s["student_id"]: s for s in existing_students}
                 s_map[req.student_id] = s_dict
                 handle_batch_type_conversion(
@@ -389,7 +390,7 @@ def save_master_student(req: MasterStudentRequest):
                     new_batch_type=req.batch_type,
                     all_classes=eff.get("scheduled_classes", []),
                     student_master_map=s_map,
-                    month="2026-10"
+                    month=current_month()
                 )
 
     # The edit form does not send the absolute-schedule fields, so keep them from the stored record (spec §1).
@@ -423,7 +424,7 @@ def save_master_student(req: MasterStudentRequest):
         move_students_into_batch(target_batch, [req.student_id], remove_from_others=bool(req.remove_from_other_batches))
 
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change("2026-10", student_ids=[req.student_id])
+    ScheduleEventBus.emit_change(current_month(), student_ids=[req.student_id])
     return {"status": "success", "student": s_dict}
 
 
@@ -519,7 +520,7 @@ def delete_master_student(student_id: str, scope: str = Query(default="remove_fr
     })
 
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change(ABSOLUTE_SCHEDULE_MONTH, student_ids=[student_id])
+    ScheduleEventBus.emit_change(current_month(), student_ids=[student_id])
     return {
         "status": "success",
         "deleted_student_id": student_id,
@@ -841,7 +842,7 @@ def save_master_coach(req: MasterCoachRequest):
     mirror_priorities_to_coaches()
     c_dict = next((c for c in _m.ACTIVE_DATA["coaches"] if resolve_coach_canonical_name(c.get("coach_name", "")) == canon_name), c_dict)
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change("2026-10", coach_ids=[canon_name])
+    ScheduleEventBus.emit_change(current_month(), coach_ids=[canon_name])
     return {"status": "success", "coach": c_dict}
 
 
@@ -881,7 +882,7 @@ def move_coach_priority_api(req: CoachPriorityMoveRequest):
     mirror_priorities_to_coaches()
     matrix = get_authoritative_priority_matrix(updated)
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change("2026-10", coach_ids=[resolve_coach_canonical_name(req.coach_name)])
+    ScheduleEventBus.emit_change(current_month(), coach_ids=[resolve_coach_canonical_name(req.coach_name)])
     resp = format_priority_matrix_response(matrix)
     resp.update({"level": req.level, "coaches": updated})
     return resp
@@ -905,7 +906,7 @@ def update_coach_priority_api(req: CoachPriorityRequest):
     mirror_priorities_to_coaches()
     matrix = get_authoritative_priority_matrix(updated)
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change("2026-10", coach_ids=[resolve_coach_canonical_name(req.coach_name)])
+    ScheduleEventBus.emit_change(current_month(), coach_ids=[resolve_coach_canonical_name(req.coach_name)])
     resp = format_priority_matrix_response(matrix)
     resp.update({"coaches": updated})
     return resp
@@ -924,7 +925,7 @@ def delete_coach_priority_api(level: str, coach_name: str):
     mirror_priorities_to_coaches()
     matrix = get_authoritative_priority_matrix(updated)
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change("2026-10", coach_ids=[resolve_coach_canonical_name(coach_name)])
+    ScheduleEventBus.emit_change(current_month(), coach_ids=[resolve_coach_canonical_name(coach_name)])
     resp = format_priority_matrix_response(matrix)
     resp.update({"coaches": updated})
     return resp
@@ -948,7 +949,7 @@ def add_coach_priority_api(req: CoachPriorityAddRequest):
     mirror_priorities_to_coaches()
     matrix = get_authoritative_priority_matrix(updated)
     sync_active_schedule_master_data()
-    ScheduleEventBus.emit_change("2026-10", coach_ids=[resolve_coach_canonical_name(req.coach_name)])
+    ScheduleEventBus.emit_change(current_month(), coach_ids=[resolve_coach_canonical_name(req.coach_name)])
     resp = format_priority_matrix_response(matrix)
     resp.update({"coaches": updated})
     return resp
@@ -1027,7 +1028,7 @@ def delete_master_coach(coach_name: str, scope: str = Query(default="remove_from
 
 @router.get("/api/coach-availability")
 def get_coach_availability_api(
-    month: str = Query(default="2026-10"),
+    month: Optional[str] = Query(default=None),
     date: Optional[str] = None,
     coach_name: Optional[str] = None,
     level: Optional[str] = None,
@@ -1040,6 +1041,7 @@ def get_coach_availability_api(
     Returns date-specific coach availability, preferred hours, existing engagements,
     and remaining 1-hour slots calculated accurately against scheduling constraints.
     """
+    month = month or current_month()
     from app.engine.coach_availability_service import calculate_coach_availability_records
     records = calculate_coach_availability_records(
         month=month,
@@ -1111,7 +1113,7 @@ def restore_deleted_record_api(record_id: str):
         _m.ACTIVE_DATA["coaches"] = [c for c in _m.ACTIVE_DATA["coaches"] if resolve_coach_canonical_name(c.get("coach_name", "")).lower() != r_name.lower()]
         _m.ACTIVE_DATA["coaches"].append(coach_dict)
         sync_active_schedule_master_data()
-        ScheduleEventBus.emit_change("2026-10", coach_ids=[r_name])
+        ScheduleEventBus.emit_change(current_month(), coach_ids=[r_name])
         update_deleted_record_scope_db(record_id, "restored_active")
         return {"status": "success", "message": f"Coach {r_name} restored to active coaching roster.", "coach": coach_dict}
     elif r_type == "student":
@@ -1143,7 +1145,7 @@ def restore_deleted_record_api(record_id: str):
                 save_single_batch_db(b)
         update_deleted_record_scope_db(record_id, "restored_active")
         sync_active_schedule_master_data()
-        ScheduleEventBus.emit_change(ABSOLUTE_SCHEDULE_MONTH, student_ids=[s_id])
+        ScheduleEventBus.emit_change(current_month(), student_ids=[s_id])
         return {"status": "success", "message": f"Student {r_name} restored to active students.", "student": student_dict}
     elif r_type == "batch":
         from app.storage.database import save_single_batch_db
@@ -1153,11 +1155,11 @@ def restore_deleted_record_api(record_id: str):
             save_single_batch_db(batch_dict)
             _m.ACTIVE_DATA["batches"] = [b for b in _m.ACTIVE_DATA.get("batches", []) if b.get("batch_id") != batch_dict.get("batch_id")] + [batch_dict]
         update_deleted_record_scope_db(record_id, "restored_active")
-        ScheduleEventBus.emit_change(ABSOLUTE_SCHEDULE_MONTH)
+        ScheduleEventBus.emit_change(current_month())
         return {"status": "success", "message": f"Batch {r_name} restored to active batches."}
     else:
         update_deleted_record_scope_db(record_id, "restored_active")
-        ScheduleEventBus.emit_change("2026-10")
+        ScheduleEventBus.emit_change(current_month())
         return {"status": "success", "message": f"Record {r_name} restored."}
 
 
@@ -1204,7 +1206,7 @@ def clear_all_master_data():
         before={"backup": os.path.basename(backup_path) if backup_path else None}, after={},
         violated_rules=[], source_page="Master Data Hub", month=ABSOLUTE_SCHEDULE_MONTH
     )
-    ScheduleEventBus.emit_change(ABSOLUTE_SCHEDULE_MONTH)
+    ScheduleEventBus.emit_change(current_month())
     return {
         "status": "success",
         "message": "All master students, coaches, batches, and schedules have been wiped cleanly. Ready for scratch setup.",

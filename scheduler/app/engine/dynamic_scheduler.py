@@ -1,3 +1,4 @@
+from app.config import active_config
 import uuid
 from datetime import date, datetime
 from collections import defaultdict, Counter
@@ -476,7 +477,7 @@ def place_new_students(
     students: List[StudentModel],
     coaches: List[CoachModel],
     target_dates: List[date],
-    config: SystemConfig = DEFAULT_CONFIG,
+    config: Optional[SystemConfig] = None,
     existing_classes: Optional[List[EngineClass]] = None,
     derived_availability: Optional[Dict[str, dict]] = None,
     quotas: Optional[Dict[str, int]] = None,
@@ -488,6 +489,7 @@ def place_new_students(
     allowed_dates: student_id -> ISO dates the student may be placed on (default: every target date).
     Returns (state with every class, {student_id: placement result}).
     """
+    config = config if config is not None else active_config()
     state = PlacementState(list(existing_classes or []), config)
     rules = NewPlacementCoachRules(coaches, config, derived_availability)
     placer = NewStudentPlacer(state, rules, config)
@@ -525,7 +527,7 @@ def run_dynamic_scheduler(
     coaches: List[CoachModel],
     start_date: date,
     end_date: date,
-    config: SystemConfig = DEFAULT_CONFIG,
+    config: Optional[SystemConfig] = None,
     schedule_id: Optional[str] = None,
     master_batches: Optional[List[Dict[str, Any]]] = None,
     random_seed: int = 42
@@ -536,6 +538,7 @@ def run_dynamic_scheduler(
     recurring classes. Deterministic; master_batches and random_seed are accepted for compatibility only.
     - Zero-loss invariant: Required = Scheduled + Deficit, with a reason for every deficit.
     """
+    config = config if config is not None else active_config()
     if not schedule_id:
         schedule_id = f"SCH_{uuid.uuid4().hex[:8].upper()}"
 

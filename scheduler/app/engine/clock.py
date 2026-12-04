@@ -17,3 +17,15 @@ def now() -> datetime:
 
 def today() -> date:
     return now().date()
+
+
+def current_month() -> str:
+    """
+    "YYYY-MM" of the academy's current month (India time, UTC+5:30, whatever the server's own time zone is). Every
+    endpoint and helper that is called without a month uses this (before 2026-12-04 they silently used "2026-10").
+    MK_FAKE_NOW pins it like today().
+    """
+    from datetime import timedelta, timezone
+    if os.environ.get("MK_FAKE_NOW", "").strip():
+        return now().strftime("%Y-%m")
+    return datetime.now(timezone.utc).astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m")
