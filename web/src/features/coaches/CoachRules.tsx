@@ -89,7 +89,7 @@ export const CoachRules: React.FC = () => {
                     <div className="text-xs text-fg-muted font-mono">{c.engine_key}{c.is_flex ? ' · flex' : ''}</div>
                   </td>
                   <td className="pr-3">
-                    {c.levels.length ? <div className="flex flex-wrap gap-1">{c.levels.sort((a, b) => a.level - b.level).map((l) => <Badge key={l.level} tone={l.rank === 1 ? 'primary' : 'neutral'} title={`Priority ${l.rank}`}>L{l.level}</Badge>)}</div> : <span className="text-warning-800 text-xs">No level yet</span>}
+                    {c.levels.length ? <div className="flex flex-wrap gap-1">{[...c.levels].sort((a, b) => a.level - b.level).map((l) => <Badge key={l.level} tone={l.rank === 1 ? 'primary' : 'neutral'} title={`Priority ${l.rank}`}>L{l.level}</Badge>)}</div> : <span className="text-warning-800 text-xs">No level yet</span>}
                   </td>
                   <td className="pr-3 text-xs max-w-xs"><AvailabilitySummary value={Object.values(c.general_availability || {}).some((w: [string, string][]) => w.length > 0) ? c.general_availability : null} /></td>
                   <td className="pr-3 text-xs max-w-xs"><AvailabilitySummary value={Object.values(c.preferred_availability || {}).some((w: [string, string][]) => w.length > 0) ? c.preferred_availability : null} /></td>
@@ -148,9 +148,16 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
     setBusy(true);
     setErrors({});
     try {
+      // One request, one database transaction: the rules and both limits are saved together or not at all
+      const inRow = f.in_a_row.trim() === '' ? null : Number(f.in_a_row);
+      const perWeek = f.per_week.trim() === '' ? null : Number(f.per_week);
+      const limits: Record<string, number | null> = {};
+      if (inRow !== (coach.max_in_a_row ?? null)) limits.max_in_a_row = inRow;
+      if (perWeek !== (coach.max_per_week ?? null)) limits.max_per_week = perWeek;
       await apiFetch(`/api/coaches/${coach.profile_id}/scheduling`, {
         method: 'PATCH',
         body: {
+          limits,
           engine_key: f.engine_key,
           monthly_min: num(f.monthly_min),
           monthly_max: num(f.monthly_max),
@@ -171,14 +178,6 @@ const CoachRuleForm: React.FC<{ coach: Coach; onClose: () => void; onSaved: (msg
           fide_blitz: num(f.fide_blitz),
         },
       });
-      const inRow = f.in_a_row.trim() === '' ? null : Number(f.in_a_row);
-      if (inRow !== (coach.max_in_a_row ?? null)) {
-        await apiFetch(`/api/coaches/${coach.profile_id}/max-in-a-row`, { method: 'PUT', body: { max_in_a_row: inRow } });
-      }
-      const perWeek = f.per_week.trim() === '' ? null : Number(f.per_week);
-      if (perWeek !== (coach.max_per_week ?? null)) {
-        await apiFetch(`/api/coaches/${coach.profile_id}/max-per-week`, { method: 'PUT', body: { max_per_week: perWeek } });
-      }
       onSaved(`${coach.full_name}'s scheduling rules were saved.`);
     } catch (err) {
       if (err instanceof ApiError && err.details && typeof err.details === 'object') {

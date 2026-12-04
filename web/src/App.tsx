@@ -124,11 +124,11 @@ const AppRoutes: React.FC = () => (
       <Route path="/security/reset-pin" element={<RequireSuperAdmin><PinResetPage /></RequireSuperAdmin>} />
       <Route path="/security/verify-email" element={<RequireSuperAdmin><VerifyEmailPage /></RequireSuperAdmin>} />
 
-      {/* Coach pages */}
-      <Route path="/my-students" element={<MyStudentsPage />} />
+      {/* Coach pages (an Admin needs the Coach role for them; the API also scopes every answer to the signed-in coach) */}
+      <Route path="/my-students" element={<RequireCoachRole><MyStudentsPage /></RequireCoachRole>} />
       <Route path="/more" element={<MorePage />} />
-      <Route path="/more/requests" element={<MyRequestsPage />} />
-      <Route path="/more/schedule" element={<MySchedulePage />} />
+      <Route path="/more/requests" element={<RequireCoachRole><MyRequestsPage /></RequireCoachRole>} />
+      <Route path="/more/schedule" element={<RequireCoachRole><MySchedulePage /></RequireCoachRole>} />
       <Route path="/more/profile" element={<ProfilePage />} />
 
       <Route path="*" element={<NotFoundPage />} />

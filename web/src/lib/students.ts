@@ -92,19 +92,7 @@ export async function listCoachDirectory(): Promise<CoachDirectoryEntry[]> {
   return (data || []) as CoachDirectoryEntry[];
 }
 
-/** Admin / Super Admin: add a new current student. */
-export async function addStudent(fields: StudentFields): Promise<Student> {
-  const { data, error } = await getSupabase()!.from('students').insert(fields).select(STUDENT_COLUMNS).single();
-  if (error) throw friendlyError(error);
-  return data as Student;
-}
-
-/** Admin / Super Admin: edit a student's details. */
-export async function updateStudent(id: string, fields: Partial<StudentFields>): Promise<Student> {
-  const { data, error } = await getSupabase()!.from('students').update(fields).eq('id', id).select(STUDENT_COLUMNS).single();
-  if (error) throw friendlyError(error);
-  return data as Student;
-}
+// Students are added and edited only through the server (/api/students → student_save); the browser has no write grant.
 
 /** Admin / Super Admin: move to Past Students ('past') or restore ('current'). Never erases. */
 // Status changes (Student left / Reactivate) go through the server's lifecycle services only (features/06 C4):

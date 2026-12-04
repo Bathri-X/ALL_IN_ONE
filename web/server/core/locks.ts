@@ -28,8 +28,18 @@ export const newToken = () => randomBytes(32).toString('base64url');
  */
 export const presenceProof = (tokenHash: string) => createHash('sha256').update(`cm-presence:${tokenHash}`, 'utf8').digest('hex');
 /** IPs are only ever stored hashed (with a server-side pepper), for rate limiting and audit. */
+// IP_HASH_PEPPER should be set; without it a pepper is derived from the service-role key (a server secret) so hashed IPs are
+// never reversible with a publicly known pepper. The fixed fallback is only for local development with no keys at all.
+let pepperCache: string | null = null;
+function ipPepper(): string {
+  if (process.env.IP_HASH_PEPPER) return process.env.IP_HASH_PEPPER;
+  if (pepperCache) return pepperCache;
+  const sr = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  pepperCache = sr ? createHash('sha256').update(`cm-ip-pepper:${sr}`, 'utf8').digest('hex') : 'clevermate-local-dev';
+  return pepperCache;
+}
 export const hashIp = (ip?: string | null) =>
-  ip ? createHash('sha256').update(`${process.env.IP_HASH_PEPPER || 'clevermate'}:${ip}`).digest('hex').slice(0, 32) : null;
+  ip ? createHash('sha256').update(`${ipPepper()}:${ip}`).digest('hex').slice(0, 32) : null;
 
 export type LockCheck = 'open' | 'ok' | 'locked';
 

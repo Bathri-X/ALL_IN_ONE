@@ -13,6 +13,7 @@ import type { RouteContext, RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
 import { applyChangeSet, discardChangeSet, enginePost, engineClock, identity, monthOf, optionOp, previewChangeSet, undoChangeSet } from '../core/changeSets';
 import { queueResync } from '../core/resync';
+import { istToday } from '../core/dates';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -110,7 +111,7 @@ export const absenceRoutes: RouteDef[] = [
           absences: all.filter((c) => c.kind === 'absence' && c.status === 'open').length,
           on_hold: all.filter((c) => c.status === 'on_hold').length,
           holiday: all.filter((c) => c.kind === 'holiday' && c.status === 'open').length,
-          remind_due: all.filter((c) => c.status === 'on_hold' && c.remind_on && c.remind_on <= new Date().toISOString().slice(0, 10)).length,
+          remind_due: all.filter((c) => c.status === 'on_hold' && c.remind_on && c.remind_on <= istToday()).length,
         },
       });
     },
@@ -157,7 +158,7 @@ export const absenceRoutes: RouteDef[] = [
       const [c] = await loadCases([ctx.params.id]);
       if (!['open', 'on_hold'].includes(c.status)) throw new HttpError(409, `This case is already ${c.status.replace('_', ' ')}.`, 'conflict');
       const who = await identity();
-      const today = new Date().toISOString().slice(0, 10);
+      const today = istToday();
       const month = c.class_date >= today ? monthOf(c.class_date) : monthOf(today);
       const res = await enginePost('/api/plans/compensation', {
         student_id: who.code(c.student_id), month, missed: missedOf(c), allow_next_month: Boolean(ctx.body?.allow_next_month),

@@ -11,6 +11,11 @@ export function getTodayString(): string {
 /**
  * Formats a Date object to local YYYY-MM-DD
  */
+/** Today in the academy's time zone (India, UTC+5:30), whatever the device's own clock zone is. */
+export function getAcademyTodayString(now: Date = new Date()): string {
+  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
+
 export function formatDateToISO(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');

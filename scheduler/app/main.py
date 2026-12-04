@@ -714,7 +714,6 @@ def finalized_schedule_guard(s_date: date, e_date: date) -> Optional[Dict[str, A
     )
     return finalized
 
-@app.on_event("startup")
 def _warm_start():
     """
     Group H, H1: after start-up, build this month's and next month's schedules and their Action Center plans in the
@@ -740,18 +739,20 @@ def _warm_start():
     _th.Thread(target=work, name="engine-warm-start", daemon=True).start()
 
 
+@app.on_event("startup")
 def startup_event():
-    ensure_active_data()
-    saved_engine = load_engine_settings_db()
-    if saved_engine:
-        ENGINE_SETTINGS.update(saved_engine)
-    seed_october_baseline_if_missing()
+    """
+    Runs once when the server starts: loads the saved data and configuration, restores the saved engine settings
+    (before 2026-12-04 this function was never registered, so a restart silently fell back to default engine
+    settings), then warms the caches in the background. Nothing here writes to the database.
+    """
     try:
-        fixed = mirror_priorities_to_coaches(repair_config=True)
-        if fixed:
-            print(f"[STARTUP] Priority matrix: {fixed} coach record(s) re-synced from the matrix", flush=True)
-    except Exception as e:  # a repair problem must never stop the app
-        print(f"[STARTUP] Priority repair skipped: {e}", flush=True)
+        ensure_active_data()
+        saved_engine = load_engine_settings_db()
+        if saved_engine:
+            ENGINE_SETTINGS.update(saved_engine)
+    except Exception as e:  # a start-up problem must never stop the app; requests load the data lazily
+        print(f"[STARTUP] Saved settings not restored: {e}", flush=True)
     log_db_status("STARTUP")
     _warm_start()
     # Hosted on Render: ping our own /api/health every 10 minutes so the free plan never puts the site to sleep

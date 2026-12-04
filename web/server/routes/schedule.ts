@@ -346,7 +346,7 @@ export const scheduleRoutes: RouteDef[] = [
     handler: async (ctx) => {
       if (!schedulerConfigured()) return ok({ configured: false, awake: false });
       try {
-        const r = await schedulerFetch('/api/health', { timeoutMs: Number(ctx.query.get('wait') || 8000) });
+        const r = await schedulerFetch('/api/health', { timeoutMs: Math.min(30_000, Math.max(1_000, Number(ctx.query.get('wait')) || 8000)) });
         return ok({ configured: true, awake: r.status === 200 });
       } catch {
         return ok({ configured: true, awake: false });

@@ -359,7 +359,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }>
                   <td className="pr-2">{x.student_id}</td>
                   <td className="pr-2">{x.student_level}</td>
                   <td className="pr-2">{x.batch_type === 'L' ? 'S' : x.batch_type}</td>
-                  <td className="pr-2 tabular-nums">{x.required_classes || 12}</td>
+                  <td className="pr-2 tabular-nums">{x.required_classes ?? '—'}</td>
                   <td className="pr-2 tabular-nums">{scheduled[x.student_id] || 0}</td>
                   <td className="text-fg-muted">{x.note || x.batch_name || '—'}</td>
                 </tr>

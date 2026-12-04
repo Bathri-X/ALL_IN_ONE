@@ -19,6 +19,7 @@ import { audit } from '../core/audit';
 import { syncContactFromAccount } from '../core/contactSync';
 import type { RouteDef } from '../core/router';
 import { queueResync } from '../core/resync';
+import { istMonth } from '../core/dates';
 
 /** Structured security event for the server/function logs. Never pass passwords, PINs or tokens. */
 export function securityLog(event: string, data: Record<string, unknown>) {
@@ -211,6 +212,8 @@ async function createUser(actor: Actor, body: any): Promise<ApiResponse> {
     );
     if (coachErr) {
       console.error('[coach] could not create coach profile:', coachErr.code, coachErr.message);
+      // The login exists; say so plainly instead of reporting full success
+      throw new HttpError(500, `The account "${username}" was created, but the Coach role could not be added. Open the account and switch the Coach role on again.`, 'partial_save');
     } else {
       await audit(actor.id, 'coach.role_assigned', 'profile', created.user.id, {
         username,
@@ -313,7 +316,12 @@ async function updateUser(actor: Actor, id: string, body: any): Promise<ApiRespo
       ...(statusChanged ? { ban_duration: patch.account_status === 'inactive' ? '876000h' : 'none' } : {}),
       ...(patch.role ? { app_metadata: { app_role: patch.role } } : {}),
     });
-    if (authErr) console.error('[accounts] auth update failed:', authErr.message);
+    if (authErr) {
+      console.error('[accounts] auth update failed:', authErr.message);
+      await audit(actor.id, 'account.update', 'profile', id, { username: target.username, changes: Object.keys(patch), sign_in_update_failed: true });
+      // The profile changed but the login did not follow (e.g. still able to sign in after "inactive"): never hide that
+      throw new HttpError(500, 'The account was saved, but its sign-in could not be updated. Save it again to finish.', 'partial_save');
+    }
   }
 
   if (patch.phone !== undefined || patch.contact_email !== undefined) {
@@ -552,7 +560,7 @@ async function purgeCoach(actor: Actor, id: string, body: any): Promise<ApiRespo
   const r = await rpc<{ months: string[]; students: number; classes: number }>('coach_purge', { p_actor: actor.id, p_coach: id });
   const { error } = await getAdmin().auth.admin.deleteUser(id);
   if (error) console.error('[accounts] coach purged but the login could not be removed:', error.message);
-  const thisMonth = new Date().toISOString().slice(0, 7);
+  const thisMonth = istMonth();
   await queueResync((r.months || []).filter((m) => m >= thisMonth), 'coach deleted permanently').catch(() => []);
   return ok({ success: true, students: r.students, classes: r.classes, login_removed: !error });
 }
@@ -596,33 +604,33 @@ async function changeOwnPassword(actor: Actor, body: any): Promise<ApiResponse> 
   return ok({ success: true });
 }
 
+// Public (the setup screen shows it before anyone can sign in): yes/no flags only — no project URL, no raw error text.
+let statusCache: { at: number; body: Record<string, unknown> } | null = null;
 async function supabaseStatus(): Promise<ApiResponse> {
+  if (statusCache && Date.now() - statusCache.at < 30_000) return ok(statusCache.body);
   const url = supabaseUrl();
   const anonKey = env('VITE_SUPABASE_ANON_KEY');
   const hasServiceKey = Boolean(env('SUPABASE_SERVICE_ROLE_KEY'));
+  let body: Record<string, unknown>;
   if (!url || !anonKey) {
-    return ok({ configured: false, connected: false, schemaReady: false, hasServiceKey, url: url || null,
-      message: 'Supabase URL or publishable/anon key is missing.' });
+    body = { configured: false, connected: false, schemaReady: false, hasServiceKey, message: 'Supabase URL or publishable/anon key is missing.' };
+  } else {
+    try {
+      const client = serverClient(url, anonKey);
+      // anon has no grants on app tables; a permission error proves the table exists.
+      const { error } = await client.from('profiles').select('id').limit(1);
+      const missing = error && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message));
+      body = { configured: true, connected: true, schemaReady: !missing, hasServiceKey,
+        message: missing
+          ? 'Connected, but the database schema has not been installed yet (run npm run db:migrate).'
+          : 'Connected. Schema installed and protected by Row Level Security.' };
+    } catch (err: any) {
+      console.error('[supabase/status] connection error:', err?.message || err);
+      body = { configured: true, connected: false, schemaReady: false, hasServiceKey, message: 'The database cannot be reached right now.' };
+    }
   }
-  try {
-    const client = serverClient(url, anonKey);
-    // anon has no grants on app tables; a permission error proves the table exists.
-    const { error } = await client.from('profiles').select('id').limit(1);
-    const missing = error && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message));
-    return ok({
-      configured: true,
-      connected: true,
-      schemaReady: !missing,
-      hasServiceKey,
-      url,
-      message: missing
-        ? 'Connected, but the database schema has not been installed yet (run npm run db:migrate).'
-        : 'Connected. Schema installed and protected by Row Level Security.',
-    });
-  } catch (err: any) {
-    return ok({ configured: true, connected: false, schemaReady: false, hasServiceKey, url,
-      message: `Connection error: ${err?.message || 'unreachable'}` });
-  }
+  statusCache = { at: Date.now(), body };
+  return ok(body);
 }
 
 

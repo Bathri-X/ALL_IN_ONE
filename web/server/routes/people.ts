@@ -149,10 +149,20 @@ export const peopleRoutes: RouteDef[] = [
     method: 'PATCH',
     path: '/api/coaches/:id/scheduling',
     auth: 'staff',
-    summary: 'Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role)',
+    summary: 'Edit a coach’s scheduling rules (general / preferred / morning availability, limits, tournament role); optional limits {max_in_a_row, max_per_week} are saved in the same transaction',
     handler: async (ctx) => {
-      const r = await rpc<{ engine_key: string }>('coach_scheduling_save', {
-        p_actor: ctx.actor.id, p_profile_id: uuidParam(ctx.params.id), p_fields: pick(ctx.body, COACH_FIELDS),
+      const limits: Record<string, number | null> = {};
+      const lim = ctx.body?.limits;
+      if (lim && typeof lim === 'object') {
+        for (const [k, max] of [['max_in_a_row', 12], ['max_per_week', 60]] as const) {
+          if (!(k in lim)) continue;
+          const v = lim[k];
+          if (v !== null && (!Number.isInteger(v) || v < 1 || v > max)) throw new HttpError(400, `Between 1 and ${max}, or empty for no limit.`);
+          limits[k] = v;
+        }
+      }
+      const r = await rpc<{ engine_key: string }>('coach_rules_save', {
+        p_actor: ctx.actor.id, p_profile: uuidParam(ctx.params.id), p_fields: pick(ctx.body, COACH_FIELDS), p_limits: limits,
       });
       return ok({ success: true, engine_key: r.engine_key });
     },

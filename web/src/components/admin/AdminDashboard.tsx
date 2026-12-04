@@ -19,7 +19,7 @@ import { PinEntry } from '../DeletePinModal';
 import { CoachView, coachesInView, coachViewCounts } from './coachFilter';
 import { CoachPurgeDialog } from '../../features/coaches/CoachPurgeDialog';
 
-export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'audit' | 'settings';
+export type AdminTab = 'overview' | 'coaches' | 'classes' | 'admins' | 'archive' | 'settings';
 
 interface AdminDashboardProps {
   profile: UserProfile;
@@ -410,7 +410,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
     { id: 'classes', label: 'Classes', icon: <CalendarDays className="w-3.5 h-3.5" /> },
     { id: 'admins', label: 'Admins', icon: <Shield className="w-3.5 h-3.5" /> },
     { id: 'archive', label: 'Archive', icon: <Archive className="w-3.5 h-3.5" /> },
-    { id: 'audit', label: 'Audit Log', icon: <ScrollText className="w-3.5 h-3.5" /> },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-3.5 h-3.5" />, show: isSuper },
   ];
   const tabs = allTabs.filter((t) => !visibleTabs || visibleTabs.includes(t.id));
@@ -527,7 +526,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
           <AdminArchive people={people} retentionDays={settings?.archive_retention_days ?? 30} flash={flash} onChanged={load} />
         )}
 
-        {tab === 'audit' && <AuditLogView people={people} />}
 
         {tab === 'settings' && isSuper && <SettingsView settings={settings} onSaved={() => { onSettingsChanged(); flash('Settings saved.'); }} />}
       </div>
@@ -665,104 +663,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ profile, setting
   );
 };
 
-export const AuditLogView: React.FC<{ people: UserProfile[] }> = ({ people }) => {
-  const [rows, setRows] = useState<AuditLogEntry[]>([]);
-  const [error, setError] = useState('');
-  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
-
-  useEffect(() => {
-    getSupabase()!
-      .from('audit_logs')
-      .select('*')
-      .order('action_timestamp', { ascending: false })
-      .limit(300)
-      .then(({ data, error }) => {
-        if (error) setError(error.message);
-        setRows((data || []) as AuditLogEntry[]);
-      });
-  }, []);
-
-  const describe = (r: AuditLogEntry) => {
-    const m = r.metadata || {};
-    const target = r.target_id ? byId.get(r.target_id)?.username || m.username : m.username;
-    switch (r.action) {
-      case 'class.delete':
-        return `Deleted class "${m.class_name}" on ${m.work_date}${m.coach_id ? ` (coach ${byId.get(m.coach_id)?.username || '?'})` : ''}`;
-      case 'class.delete_month':
-        return `Deleted ${m.deleted_count} classes for ${m.all_coaches ? 'ALL coaches' : byId.get(m.coach_id)?.username || '?'} in ${m.month}/${m.year}`;
-      case 'class.restore':
-        return `Restored ${m.restored_count} classes`;
-      case 'class.purge':
-        return `Permanently purged ${m.purged_count} archived classes`;
-      case 'coach.role_assigned':
-        return `Coach role added to ${target || '?'}${m.admin_level ? ` (keeps ${ROLE_LABELS[m.admin_level as AppRole] || m.admin_level})` : ''}`;
-      case 'coach.status_changed':
-        return `${target || '?'}: coaching status ${m.from_status} → ${m.to_status}`;
-      case 'coach.profile_updated':
-        return `${target || '?'}: coach profile updated (${(m.changes || []).join(', ')})${m.self ? ' by themselves' : ''}`;
-      case 'settings.reset_delete_pin':
-        return 'Deletion PIN reset from the server (emergency reset)';
-      case 'account.update':
-        if (m.from_role && m.to_role) {
-          return `${target || '?'}: role changed ${ROLE_LABELS[m.from_role as AppRole] || m.from_role} → ${ROLE_LABELS[m.to_role as AppRole] || m.to_role}`;
-        }
-        return [target, Array.isArray(m.changes) && `changed ${m.changes.join(', ')}`].filter(Boolean).join(' · ');
-      case 'curriculum.level_renamed':
-      case 'curriculum.topic_added':
-      case 'curriculum.topic_edited':
-      case 'curriculum.topic_deleted':
-      case 'curriculum.topics_reordered':
-        return `Curriculum v${m.version}: ${m.summary}`;
-      case 'student.added':
-        return `Added student "${m.name}" (Level ${m.level})`;
-      case 'student.updated': {
-        const labels: Record<string, string> = {
-          full_name: 'name', chesscom_username: 'chess.com ID', lichess_username: 'lichess ID',
-          joining_date: 'joining date', level: 'level', assigned_coach_id: 'assigned coach',
-        };
-        const changed = Object.keys(m.changes || {}).map((k) => labels[k] || k);
-        const lv = m.changes?.level;
-        return `Edited student "${m.name}"${changed.length ? ` (${changed.join(', ')})` : ''}${lv ? ` · Level ${lv.from} → ${lv.to}` : ''}`;
-      }
-      case 'student.moved_to_past':
-        return `Moved student "${m.name}" to Past Students`;
-      case 'student.restored':
-        return `Restored student "${m.name}" to Current Students`;
-      default:
-        return [target, m.role && `role ${m.role}`, Array.isArray(m.changes) && `changed ${m.changes.join(', ')}`].filter(Boolean).join(' · ');
-    }
-  };
-
-  return (
-    <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
-      {error && <div className="p-2.5 text-xs text-red-700">{error}</div>}
-      <table id="audit-table" className="w-full text-xs">
-        <thead className="bg-slate-50 text-[0.625rem] uppercase tracking-wider text-slate-500">
-          <tr>
-            <th className="text-left px-3 py-2">When</th>
-            <th className="text-left px-3 py-2">Who</th>
-            <th className="text-left px-3 py-2">Action</th>
-            <th className="text-left px-3 py-2">Details</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr><td colSpan={4} className="px-3 py-6 text-center text-slate-500">No audit entries yet.</td></tr>
-          ) : (
-            rows.map((r) => (
-              <tr key={r.id} className="border-t border-slate-100">
-                <td className="px-3 py-2 whitespace-nowrap font-mono">{new Date(r.action_timestamp).toLocaleString()}</td>
-                <td className="px-3 py-2">{(r.actor_user_id && byId.get(r.actor_user_id)?.username) || 'system'}</td>
-                <td className="px-3 py-2 font-mono text-slate-700">{r.action}</td>
-                <td className="px-3 py-2 text-slate-600">{describe(r)}</td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
-};
 
 export const SettingsView: React.FC<{ settings: AppSettings | null; onSaved: () => void }> = ({ settings, onSaved }) => {
   const [form, setForm] = useState<AppSettings>(

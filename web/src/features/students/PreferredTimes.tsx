@@ -9,6 +9,7 @@ import React, { useMemo } from 'react';
 import { Copy, Plus, X } from 'lucide-react';
 import { Button, Field, Input, Select, Toggle, toast } from '../../components/ui';
 import { AvailabilityEditor } from '../../components/people/AvailabilityEditor';
+import { copyToClipboard } from '../../lib/reportUtils';
 import { AcademyConfig, Availability, clock12, normalizeAvailability, WEEKDAYS, WEEKDAYS_SHORT } from '../../../shared/academyConfig';
 
 export interface TempChange { start: string; end: string; note: string; availability: Availability }
@@ -83,10 +84,10 @@ export const PreferredTimes: React.FC<{
   const toggleDay = (d: number) => set('preferred_days', value.preferred_days.includes(d) ? value.preferred_days.filter((x) => x !== d) : [...value.preferred_days, d].sort());
   const setChange = (i: number, patch: Partial<TempChange>) => set('temporary_overrides', value.temporary_overrides.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(whatsappQuestion(config, childName, academyName));
+    // copyToClipboard has a fallback for browsers / non-HTTPS pages where navigator.clipboard is missing
+    if (await copyToClipboard(whatsappQuestion(config, childName, academyName))) {
       toast.show('The WhatsApp question was copied.', { tone: 'success' });
-    } catch {
+    } else {
       toast.show('Copying is blocked in this browser — select the text and copy it instead.', { tone: 'danger' });
     }
   };

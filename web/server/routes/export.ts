@@ -10,6 +10,7 @@ import { getAdmin } from '../core/supabase';
 import { audit } from '../core/audit';
 import { cookieName, hashToken, LOCK_KEYS, LockKey } from '../core/locks';
 import { dbLockStore } from './locks';
+import { istToday } from '../core/dates';
 
 const GENERAL = [
   'academies', 'level_names', 'profiles', 'coach_profiles', 'students', 'syllabuses', 'syllabus_history', 'batches', 'batch_topics',
@@ -22,6 +23,11 @@ const LOCKED: Record<LockKey, string[]> = {
   records: ['tournament_records', 'student_fide_ids'],
   fees: ['fee_plans', 'fee_payments', 'fee_audit'],
   settings: [],
+};
+
+/** Contact columns that live in general tables: exported only when the Contacts page is unlocked (or its lock is off). */
+const CONTACT_COLUMNS: Record<string, string[]> = {
+  profiles: ['phone', 'contact_email'],
 };
 
 async function dump(table: string): Promise<unknown[]> {
@@ -52,9 +58,15 @@ export const exportRoutes: RouteDef[] = [
         if (r === 'open' || r === 'ok') pages.push(p);
         else skipped.push(p);
       }
+      const tables = [...GENERAL, ...pages.flatMap((p) => LOCKED[p])];
+      // Audited BEFORE any data is read: if the audit row cannot be written, nothing leaves the server
+      await audit(ctx.actor.id, 'export.created', 'export', null, { tables: tables.length + 1, locked_included: pages, locked_skipped: skipped });
       const data: Record<string, unknown[]> = {};
-      for (const t of [...GENERAL, ...pages.flatMap((p) => LOCKED[p])]) {
-        data[t] = await dump(t);
+      const contactsOpen = pages.includes('contacts');
+      for (const t of tables) {
+        const rows = await dump(t);
+        const hide = contactsOpen ? [] : CONTACT_COLUMNS[t] || [];
+        data[t] = hide.length ? rows.map((r: any) => { const c = { ...r }; for (const k of hide) delete c[k]; return c; }) : rows;
         included.push(t);
       }
       const { data: settings } = await getAdmin()
@@ -63,9 +75,8 @@ export const exportRoutes: RouteDef[] = [
         .eq('id', 1)
         .maybeSingle();
       data.app_settings = settings ? [settings] : [];
-      await audit(ctx.actor.id, 'export.created', 'export', null, { tables: included.length, locked_included: pages, locked_skipped: skipped });
       const file = JSON.stringify({ format: 'clevermate-export', version: 1, created_at: new Date().toISOString(), locked_skipped: skipped, data }, null, 1);
-      return { ...ok({}), raw: { contentType: 'application/json; charset=utf-8', data: file, filename: `clevermate-export-${new Date().toISOString().slice(0, 10)}.json` } };
+      return { ...ok({}), raw: { contentType: 'application/json; charset=utf-8', data: file, filename: `clevermate-export-${istToday()}.json` } };
     },
   },
 ];

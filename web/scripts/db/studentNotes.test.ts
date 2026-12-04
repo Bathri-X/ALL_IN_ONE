@@ -50,11 +50,11 @@ test('everything the screens read stays readable, for a coach and an Admin', asy
   }
 });
 
-test('the browser still saves a student (Admin) and the server still reads and keeps the notes', async () => {
-  const made = await t.as<any>(admin, `insert into public.students (full_name, joining_date, level) values ('Browser Student', '2026-11-02', 2) returning id, full_name, student_code`);
-  assert.equal(made.length, 1);
-  const changed = await t.as<any>(admin, `update public.students set level = 4 where id = $1 returning id, level`, [id]);
-  assert.equal(changed[0].level, 4);
+test('the browser can no longer write students (Admin either): only the server saves them, and notes are kept', async () => {
+  // 2026-12-04: direct inserts/updates bypassed student_save (validation, codes, engine sync)
+  await assert.rejects(t.as<any>(admin, `insert into public.students (full_name, joining_date, level) values ('Browser Student', '2026-11-02', 2) returning id`), /permission denied/);
+  await assert.rejects(t.as<any>(admin, `update public.students set level = 4 where id = $1 returning id`, [id]), /permission denied/);
+  await t.service(`update public.students set level = 4 where id = $1`, [id]);
   const kept = await t.service<any>(`select notes from public.students where id = $1`, [id]);
   assert.equal(kept[0].notes, 'private admin remark');
 });

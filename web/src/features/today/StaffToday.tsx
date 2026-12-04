@@ -10,6 +10,7 @@ import { useAuth } from '../../app/AuthContext';
 import { attendanceApi } from '../attendance/api';
 import { clock } from '../sessions/api';
 import { inr } from '../../pages/FeesPage';
+import { getAcademyTodayString } from '../../lib/dateUtils';
 import { ScheduleCard } from './ScheduleCard';
 import { MonthHealthCards } from './MonthHealth';
 import { useLiveVersion } from '../../lib/useLiveVersion';
@@ -56,9 +57,10 @@ export const StaffToday: React.FC = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  // The academy's date (IST), not the device's: a laptop abroad or a wrong time zone must not shift "today"
   const now = new Date();
-  const ym = { y: now.getFullYear(), m: now.getMonth() + 1 };
-  const todayStr = `${ym.y}-${String(ym.m).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const todayStr = getAcademyTodayString(now);
+  const ym = { y: Number(todayStr.slice(0, 4)), m: Number(todayStr.slice(5, 7)) };
 
   const load = useCallback(() => {
     apiFetch<TodayData>('/api/today/staff').then(setD).catch((e) => setError(e.message));
@@ -95,7 +97,7 @@ export const StaffToday: React.FC = () => {
 
   return (
     <>
-      <PageHeader title="Today" description={`${now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · good ${now.getHours() < 12 ? 'morning' : now.getHours() < 17 ? 'afternoon' : 'evening'}, ${profile?.full_name.split(' ')[0]}`} />
+      <PageHeader title="Today" description={`${new Date(`${todayStr}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} · good ${now.getHours() < 12 ? 'morning' : now.getHours() < 17 ? 'afternoon' : 'evening'}, ${profile?.full_name.split(' ')[0]}`} />
       <div className="flex flex-wrap gap-2 mb-4">
         <Link to="/students?new=1"><Button size="sm" icon={<UserPlus className="w-4 h-4" />}>Student</Button></Link>
         {canApprove && <Link to="/approvals?tab=direct"><Button size="sm" icon={<ClipboardCheck className="w-4 h-4" />}>Record attendance</Button></Link>}

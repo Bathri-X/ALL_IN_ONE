@@ -40,6 +40,8 @@ const TIME_PREFS = [
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
 export const StudentForm: React.FC<{ editing: Student | null; onClose: () => void; onSaved: (message: string) => void }> = ({ editing, onClose, onSaved }) => {
+  // Set once the first Save created the student (so a retry after a refused preferred-times save edits that record)
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const { config } = useAcademyConfig();
   const [f, setF] = useState(() => ({
     full_name: editing?.full_name || '',
@@ -157,10 +159,13 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
     };
     setBusy(true);
     try {
-      const r = editing ? await saveStudent(editing.id, fields) : await createStudent(fields);
+      // A student created on an earlier try (preferred times refused) is updated now, never created a second time
+      const savedId = editing?.id || createdId;
+      const r = savedId ? await saveStudent(savedId, fields) : await createStudent(fields);
+      if (!savedId && r.id) setCreatedId(r.id);
       if (prefsDirty) {
         try {
-          await apiFetch(`/api/students/${r.id || editing?.id}/time-preferences`, { method: 'PUT', body: { ...prefs, source: prefs.source || 'confirmed' } });
+          await apiFetch(`/api/students/${r.id || savedId}/time-preferences`, { method: 'PUT', body: { ...prefs, source: prefs.source || 'confirmed' } });
         } catch (perr) {
           // the student is saved; only the preferred times need fixing
           if (perr instanceof ApiError && perr.details && typeof perr.details === 'object') setPrefErrors(perr.details as Record<string, string>);
@@ -169,7 +174,7 @@ export const StudentForm: React.FC<{ editing: Student | null; onClose: () => voi
           return;
         }
       }
-      onSaved(editing ? `${name}’s details were saved.` : `${name} was added (${r.student_code}).`);
+      onSaved(savedId ? `${name}’s details were saved.` : `${name} was added (${r.student_code}).`);
     } catch (err) {
       if (err instanceof ApiError && err.details && typeof err.details === 'object') {
         // The server's field keys: availability.3 → shown under the availability editor

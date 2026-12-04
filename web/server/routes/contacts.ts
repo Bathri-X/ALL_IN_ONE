@@ -7,6 +7,7 @@ import { syncAccountFromContact } from '../core/contactSync';
 import { HttpError, ok } from '../core/http';
 import type { RouteDef } from '../core/router';
 import { getAdmin, rpc } from '../core/supabase';
+import { istToday } from '../core/dates';
 
 const BUCKET = 'people-photos';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -170,7 +171,7 @@ export const contactRoutes: RouteDef[] = [
     page: 'contacts',
     summary: 'Birthdays on a day (Today page)',
     handler: async (ctx) => {
-      const day = ctx.query.get('date') || new Date().toISOString().slice(0, 10);
+      const day = ctx.query.get('date') || istToday();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new HttpError(400, 'Invalid date.');
       return ok({ birthdays: await rpc('contacts_birthdays', { p_actor: ctx.actor.id, p_day: day }) });
     },

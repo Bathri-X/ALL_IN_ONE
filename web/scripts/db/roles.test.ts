@@ -187,7 +187,8 @@ test('coaches write nothing but their own work (class logs, attendance requests,
   const denied = /permission denied|row-level security|Only Admins|Admins only/;
   await assert.rejects(t.as(coach, `insert into public.students (full_name, level) values ('Nope', 3)`), denied);
   await t.service(`insert into public.students (full_name, level) values ('Untouched Student', 3)`);
-  assert.deepEqual(await t.as(coach, `update public.students set level = 4 returning id`), [], 'row-level security: no row changes');
+  // 2026-12-04: no browser writes to students at all (server → student_save only)
+  await assert.rejects(t.as(coach, `update public.students set level = 4 returning id`), denied);
   assert.equal((await t.service(`select count(*)::int n from public.students where level = 4`))[0].n, 0);
   await assert.rejects(t.as(coach, `update public.profiles set role = 'admin' where id = $1`, [coach]), denied);
   await assert.rejects(t.as(coach, `update public.profiles set can_approve_attendance = true where id = $1`, [coach]), denied);

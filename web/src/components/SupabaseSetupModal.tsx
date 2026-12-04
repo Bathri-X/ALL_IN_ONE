@@ -10,7 +10,6 @@ interface Status {
   configured: boolean;
   connected: boolean;
   schemaReady: boolean;
-  url: string | null;
   message: string;
 }
 
@@ -27,7 +26,7 @@ export const SupabaseSetupModal: React.FC<DatabaseStatusModalProps> = ({ isOpen,
     fetch('/api/supabase/status')
       .then((r) => r.json())
       .then(setStatus)
-      .catch(() => setStatus({ configured: false, connected: false, schemaReady: false, url: null, message: 'Server unreachable (offline?).' }))
+      .catch(() => setStatus({ configured: false, connected: false, schemaReady: false, message: 'Server unreachable (offline?).' }))
       .finally(() => setLoading(false));
   };
 
@@ -59,7 +58,6 @@ export const SupabaseSetupModal: React.FC<DatabaseStatusModalProps> = ({ isOpen,
 
         <div className="mt-4 space-y-3 text-xs">
           <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5">
-            <div>Project: <code className="text-blue-700">{status?.url || '—'}</code></div>
             <div>{status?.message || '…'}</div>
           </div>
           <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 flex gap-2">

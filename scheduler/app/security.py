@@ -65,15 +65,34 @@ def allowed_origins() -> set:
     return DEV_ORIGINS | extra
 
 
+def _is_internal_peer(host: str) -> bool:
+    """True when the socket peer is a loopback/private address, i.e. a hosting proxy in front of us, not the internet."""
+    if host in ("localhost", "testclient"):
+        return True
+    try:
+        return not ipaddress.ip_address(host).is_global
+    except ValueError:
+        return False
+
+
 def client_ip(request: Request) -> str:
-    """The caller's address. Behind Render/Cloudflare the real address is the proxy-added header, not the socket."""
-    cf = request.headers.get("cf-connecting-ip")
-    if cf:
-        return cf.strip()
+    """
+    The caller's address, used for the failed-attempt limiter and logs. Proxy headers are believed only when the
+    connection itself comes from an internal address (the hosting platform's proxy); a caller who reaches the engine
+    directly from the internet cannot dodge the limiter by sending a made-up X-Forwarded-For / CF-Connecting-IP.
+    CF-Connecting-IP is read only when TRUST_CLOUDFLARE=1 (the engine sits behind Cloudflare).
+    """
+    peer = request.client.host if request.client else "unknown"
+    if not _is_internal_peer(peer):
+        return peer
+    if os.environ.get("TRUST_CLOUDFLARE") == "1":
+        cf = request.headers.get("cf-connecting-ip")
+        if cf:
+            return cf.strip()[:64]
     fwd = request.headers.get("x-forwarded-for")
     if fwd:
-        return fwd.split(",")[-1].strip()  # the right-most entry is the one our own proxy added
-    return request.client.host if request.client else "unknown"
+        return fwd.split(",")[-1].strip()[:64] or peer  # the right-most entry is the one our own proxy added
+    return peer
 
 
 def _is_loopback(host: str) -> bool:
@@ -261,11 +280,8 @@ async def read_excel_upload(file: UploadFile) -> bytes:
 
 def install_security(app) -> None:
     """Registers the middleware (last added runs first): headers -> cross-site check -> login."""
-    password = os.environ.get("APP_PASSWORD", "")
-    if not password:
-        log.warning("APP_PASSWORD is not set: only requests made directly on this computer will be answered")
-    elif len(password) < MIN_PASSWORD_LENGTH:
-        log.warning("APP_PASSWORD is shorter than %d characters; use a long random password", MIN_PASSWORD_LENGTH)
+    if not os.environ.get("SCHEDULER_TOKEN", ""):
+        log.warning("SCHEDULER_TOKEN is not set: only requests made directly on this computer will be answered")
     app.middleware("http")(auth_middleware)
     app.middleware("http")(same_origin_middleware)
     app.middleware("http")(security_headers_middleware)

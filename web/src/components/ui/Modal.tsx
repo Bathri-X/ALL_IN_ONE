@@ -104,10 +104,12 @@ export const ConfirmDialog: React.FC<{
   confirmLabel?: string;
   danger?: boolean;
   busy?: boolean;
+  /** Keeps the confirm button off until the dialog's own input is valid (e.g. a typed word). */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onClose: () => void;
   children?: React.ReactNode;
-}> = ({ open, title, message, confirmLabel = 'Confirm', danger = true, busy, onConfirm, onClose, children }) => (
+}> = ({ open, title, message, confirmLabel = 'Confirm', danger = true, busy, confirmDisabled, onConfirm, onClose, children }) => (
   <Modal
     open={open}
     onClose={onClose}
@@ -119,7 +121,7 @@ export const ConfirmDialog: React.FC<{
           Cancel
         </button>
         <button
-          disabled={busy}
+          disabled={busy || confirmDisabled}
           onClick={onConfirm}
           className={cx(
             'h-9 px-3.5 text-sm font-semibold rounded-md cursor-pointer disabled:opacity-50',

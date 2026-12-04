@@ -116,12 +116,13 @@ export const ImportSettings: React.FC = () => {
         message="Every student and everything linked to them is removed from the app, including the audit history. Coaches, their logins, Curriculum and Settings stay. This cannot be undone from the app. Type CLEAR to confirm."
         confirmLabel="Clear all data"
         busy={busy}
+        confirmDisabled={typed.trim() !== 'CLEAR'}
         onClose={() => { setClearOpen(false); setTyped(''); }}
         onConfirm={async () => {
-          if (typed !== 'CLEAR') return;
+          if (typed.trim() !== 'CLEAR') return;
           setBusy(true);
           try {
-            const r = await apiFetch<{ students: number; classes: number }>('/api/admin/data/clear-all', { method: 'POST', body: { confirm: typed } });
+            const r = await apiFetch<{ students: number; classes: number }>('/api/admin/data/clear-all', { method: 'POST', body: { confirm: typed.trim() } });
             setMsg({ tone: 'success', text: `All data cleared: ${r.students} students and ${r.classes} classes removed. Coaches, Curriculum and Settings are kept.` });
             // every screen and badge reloads now (other people's screens follow within 30 s)
             invalidateShared();

@@ -23,7 +23,8 @@ import type { LockKey } from './locks';
 import { rateLimit, limitFor } from '../security';
 
 /** Requests that change an account, its role or coaching, or the approver choice: cached identities are dropped. */
-const ACCOUNT_CHANGE = /^\/api\/(admin\/users|account\/|attendance\/approvers)/;
+// …and the Super Admin purges (a deleted coach's cached login must stop working at once, not after 30 s)
+const ACCOUNT_CHANGE = /^\/api\/(admin\/users|admin\/coaches\/[^/]+\/purge$|admin\/data\/clear-all$|account\/|attendance\/approvers)/;
 
 export type AuthLevel = 'public' | 'user' | 'staff' | 'approver' | 'super_admin';
 

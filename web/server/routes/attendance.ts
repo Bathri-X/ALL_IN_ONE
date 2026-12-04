@@ -167,7 +167,7 @@ export const attendanceRoutes: RouteDef[] = [
     summary: 'Super Admin: choose the Admin approvers (Admin / Admin + Coach accounts, at most 3; audited)',
     handler: async (ctx) => {
       const ids = ctx.body?.admin_ids;
-      if (!Array.isArray(ids) || ids.length > 10) throw new HttpError(400, 'Give the list of Admin accounts (at most 3).');
+      if (!Array.isArray(ids) || ids.length > 3) throw new HttpError(400, 'Choose at most 3 Admin accounts.');
       const r = await rpc('attendance_set_approvers', { p_actor: ctx.actor.id, p_admin_ids: [...new Set(ids.map((x: unknown) => uuid(x, 'account id')))] });
       return ok({ success: true, ...r });
     },

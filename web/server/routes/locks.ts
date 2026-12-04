@@ -118,6 +118,7 @@ export const lockRoutes: RouteDef[] = [
       });
       if (r.sent && r.email) {
         const link = `${appUrl()}/security/reset-pin?token=${encodeURIComponent(token)}`;
+        // A mail failure must not change the answer (200 vs 500 would reveal whether recovery is set up); it is logged.
         await sendMail({
           to: r.email,
           subject: `Clevermate: reset the ${LOCK_LABELS[page]} PIN`,
@@ -125,7 +126,7 @@ export const lockRoutes: RouteDef[] = [
             `Hello ${r.owner_name || ''},\n\n${ctx.actor.fullName} asked to reset the ${LOCK_LABELS[page]} page PIN.\n\n` +
             `Open this link while signed in to Clevermate as yourself (valid 30 minutes, single use):\n${link}\n\n` +
             `If you did not expect this, ignore this e-mail — the PIN stays unchanged.`,
-        });
+        }).catch((e: any) => console.error('[locks] PIN recovery e-mail not sent:', e?.code || '', e?.message || e));
       }
       // Same answer whatever happened: never reveal the address or whether one exists.
       return ok({ success: true, message: 'If PIN recovery is set up, a reset link was sent to the Super Admin.' });
