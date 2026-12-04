@@ -63,7 +63,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { data } = await getSupabase()!.from('app_settings').select('*').eq('id', 1).maybeSingle();
     if (data) {
       setSettings(data as AppSettings);
-      rememberBranding((data as any).academy_name, (data as any).accent);
+      rememberBranding((data as any).academy_name, (data as any).accent, 'logo_version' in (data as any) ? (data as any).logo_version ?? null : undefined);
     }
   }, []);
 

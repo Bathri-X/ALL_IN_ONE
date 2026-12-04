@@ -20,3 +20,21 @@ export const BoardMark: React.FC<{ name: string; size?: 'sm' | 'lg'; className?:
     </span>
   );
 };
+
+/**
+ * The academy's logo when one is set (Settings → Academy), otherwise the board mark. A wide logo keeps its shape
+ * (fixed height, width up to a limit); if the picture cannot load, the board mark shows instead.
+ */
+export const AcademyMark: React.FC<{ name: string; logo: string | null; size?: 'sm' | 'lg'; className?: string }> = ({ name, logo, size = 'sm', className }) => {
+  const [failed, setFailed] = React.useState<string | null>(null);
+  if (!logo || failed === logo) return <BoardMark name={name} size={size} className={className} />;
+  return (
+    <img
+      src={logo}
+      alt=""
+      aria-hidden
+      onError={() => setFailed(logo)}
+      className={cx('shrink-0 object-contain rounded-md', size === 'lg' ? 'h-12 max-w-48' : 'h-8 max-w-28', className)}
+    />
+  );
+};

@@ -57,7 +57,7 @@ Page titles and Back parents: `lib/navigation.ts:17-53` (`ROUTES`, `SCHEDULE_TAB
 
 ## 3. App shell — `src/app/AppShell.tsx`
 
-- Brand (fix plan step 4): `useAcademyName()` (`src/lib/branding.ts`) + `BoardMark` (`src/components/BoardMark.tsx`, four board squares with the academy's initials); the product name shows under it only when the academy has its own name. Group labels are sentence case; selected item = raised square + accent mark (`--cm-nav-active-mark`); rows follow `--cm-nav-row-h`.
+- Brand (fix plan step 4): `useAcademyName()` + `useAcademyLogo()` (`src/lib/branding.ts`) + `AcademyMark` (the uploaded logo, else `BoardMark` (`src/components/BoardMark.tsx`, four board squares with the academy's initials); the product name shows under it only when the academy has its own name. Group labels are sentence case; selected item = raised square + accent mark (`--cm-nav-active-mark`); rows follow `--cm-nav-row-h`.
 - State: `mobileOpen`, `searchOpen`, `collapsed` (localStorage `cm_sidebar_collapsed`, l.29-44).
 - Engine wake-up: one `apiFetch('/api/schedule/status?wait=3000')` per tab for staff (l.49-53).
 - `useLockStatus(isStaff)` (features/locks/api) puts a lock icon on locked nav items. `useNavCounts(isStaff)` supplies the badges.

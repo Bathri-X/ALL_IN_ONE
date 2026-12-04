@@ -100,14 +100,18 @@ export async function runOfflineSecurityTests(): Promise<{ failures: number; pas
   console.log('\n── Offline: route registry ──');
   const all = buildRoutes();
   const publicRoutes = all.filter((r) => r.auth === 'public').map((r) => r.path);
-  // /api/branding: the sign-in page shows the academy name and accent before anyone signs in (fix plan step 4)
-  const allowedPublic = new Set(['/api/health', '/api/config-status', '/api/supabase/status', '/api/branding']);
+  // /api/branding (+ /logo): the sign-in page shows the academy name, accent and logo before anyone signs in (fix plan step 4)
+  const allowedPublic = new Set(['/api/health', '/api/config-status', '/api/supabase/status', '/api/branding', '/api/branding/logo']);
   check('Only health/config/branding routes are public', publicRoutes.every((p) => allowedPublic.has(p)), publicRoutes.filter((p) => !allowedPublic.has(p)).join(', '));
   {
     const br = all.find((r) => r.path === '/api/branding');
     const res: any = br ? await br.handler({ body: undefined, query: {}, params: {} } as any) : null;
     const keys = Object.keys(res?.body ?? res ?? {}).filter((k) => k !== 'success').sort();
-    check('GET /api/branding answers the academy name and accent only', br?.method === 'GET' && keys.join(',') === 'academy_name,accent', keys.join(','));
+    check('GET /api/branding answers the academy name, accent and logo address only', br?.method === 'GET' && keys.join(',') === 'academy_name,accent,logo', keys.join(','));
+    const lg = all.find((r) => r.path === '/api/branding/logo');
+    check('GET /api/branding/logo is read-only (GET) and the logo is written only by staff behind the Settings lock',
+      lg?.method === 'GET' && all.filter((r) => r.path === '/api/settings/logo').every((r) => r.auth === 'staff' && r.page === 'settings')
+        && all.filter((r) => r.path === '/api/settings/logo').length === 2, '');
   }
 
   const sensitivePrefixes: Record<LockKey, RegExp> = {

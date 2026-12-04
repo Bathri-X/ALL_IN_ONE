@@ -117,6 +117,8 @@ export interface AppSettings {
   academy_name?: string;
   /** The academy's accent colour (Settings → Academy): ink · board · walnut · clay · plum · slate. */
   accent?: string;
+  /** Version of the academy logo (Settings → Academy), or null when there is none. Picture: /api/branding/logo?v=… */
+  logo_version?: string | null;
   /** The first Super Admin = the academy owner's account (permanent) and the PIN-recovery owner. */
   recovery_owner_id?: string | null;
 }

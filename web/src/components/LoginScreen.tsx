@@ -4,15 +4,15 @@ import { signInWithUsername, apiFetch } from '../lib/api';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '../../shared/accounts';
 import { Turnstile, TURNSTILE_SITE_KEY } from './Turnstile';
 import { PRODUCT_NAME, usePublicBranding } from '../lib/branding';
-import { BoardMark } from './BoardMark';
+import { AcademyMark } from './BoardMark';
 
 /** Sign-in and account screens: the academy's mark and name above one quiet card (fix plan step 4). */
 const Shell: React.FC<{ title: string; subtitle?: string; children: React.ReactNode }> = ({ title, subtitle, children }) => {
-  const { name } = usePublicBranding();
+  const { name, logo } = usePublicBranding();
   return (
     <div className="min-h-screen bg-bg flex flex-col items-center justify-center p-4">
       <div className="flex items-center gap-3 mb-6">
-        <BoardMark name={name} size="lg" />
+        <AcademyMark name={name} logo={logo} size="lg" />
         <span className="text-lg font-semibold text-fg">{name}</span>
       </div>
       <div className="w-full max-w-md rounded-xl bg-surface border border-border p-6 shadow-md text-fg">

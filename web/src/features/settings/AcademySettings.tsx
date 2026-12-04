@@ -3,12 +3,14 @@ import { Check, Save } from 'lucide-react';
 import { Alert, Button, Card, CardHeader, Field, Input, Toggle, cx } from '../../components/ui';
 import { useAuth } from '../../app/AuthContext';
 import { apiFetch } from '../../lib/api';
-import { ACCENTS, AccentId, isAccent, rememberBranding } from '../../lib/branding';
-import { BoardMark } from '../../components/BoardMark';
+import { ACCENTS, AccentId, isAccent, rememberBranding, useAcademyLogo } from '../../lib/branding';
+import { AcademyMark } from '../../components/BoardMark';
+import { LogoSettings } from './LogoSettings';
 
-/** Settings → Academy: name and colour (shown everywhere: menu, sign-in page, page titles, e-mails) and the Fees module. */
+/** Settings → Academy: name, logo and colour (shown everywhere: menu, sign-in page, page titles, e-mails) and the Fees module. */
 export const AcademySettings: React.FC = () => {
   const { settings, reloadSettings, isSuperAdmin } = useAuth();
+  const logo = useAcademyLogo();
   const s: any = settings || {};
   const [name, setName] = useState(s.academy_name || '');
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
@@ -63,10 +65,11 @@ export const AcademySettings: React.FC = () => {
           </Button>
         </form>
         <div className="mt-4 flex items-center gap-3 text-sm text-fg-muted">
-          <BoardMark name={name.trim() || 'Clevermate'} size="lg" />
-          <span>The mark uses the first letters of the name and the academy colour</span>
+          <AcademyMark name={name.trim() || 'Clevermate'} logo={logo} size="lg" />
+          <span>{logo ? 'Your logo shows next to the name' : 'Without a logo, the mark uses the first letters of the name and the academy colour'}</span>
         </div>
       </Card>
+      <LogoSettings />
       <Card>
         <CardHeader title="Colour" subtitle="One colour for buttons, links and the selected menu item. Every choice is checked for readable contrast in light and dark." />
         <div role="radiogroup" aria-label="Academy colour" className="grid grid-cols-2 sm:grid-cols-3 gap-2">

@@ -16,8 +16,8 @@ import { GlobalSearch } from '../features/search/GlobalSearch';
 import { DisplayButton } from '../features/account/DisplayDialog';
 import { useBackNavigation, usePageTitle, useScrollMemory } from '../lib/navigation';
 import { apiFetch } from '../lib/api';
-import { PRODUCT_NAME, useAcademyName } from '../lib/branding';
-import { BoardMark } from '../components/BoardMark';
+import { PRODUCT_NAME, useAcademyLogo, useAcademyName } from '../lib/branding';
+import { AcademyMark } from '../components/BoardMark';
 
 /** Bottom-bar label: "My workspace" → "Workspace". */
 const shortLabel = (label: string) => {
@@ -51,6 +51,7 @@ export const AppShell: React.FC = () => {
   const location = useLocation();
   const counts = useNavCounts(isStaff);
   const academy = useAcademyName();
+  const logo = useAcademyLogo();
   // Wake the scheduling engine as soon as a staff member signs in (a sleeping free server needs its first request to
   // start): by the time they open a schedule page it is awake. Once per tab; the answer is not used.
   useEffect(() => {
@@ -115,7 +116,7 @@ export const AppShell: React.FC = () => {
     <div className={cx('min-h-screen bg-bg text-fg', collapsed ? 'md:pl-16' : 'md:pl-[var(--cm-sidebar-width)]')}>
       {/* Desktop sidebar (full or icons only) */}
       <aside className={cx('hidden md:flex fixed inset-y-0 left-0 flex-col bg-nav border-r border-border', collapsed ? 'w-16' : 'w-[var(--cm-sidebar-width)]')}>
-        <Brand name={academy} iconOnly={collapsed} />
+        <Brand name={academy} logo={logo} iconOnly={collapsed} />
         <div className="flex-1 overflow-y-auto">{sidebarNav(collapsed)}</div>
         <button
           type="button"
@@ -143,7 +144,7 @@ export const AppShell: React.FC = () => {
           <div className="absolute inset-0 bg-overlay" onClick={() => setMobileOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-nav border-r border-border flex flex-col">
             <div className="flex items-center justify-between pr-2">
-              <Brand name={academy} />
+              <Brand name={academy} logo={logo} />
               <button className="p-2 rounded-md hover:bg-surface-muted cursor-pointer" onClick={() => setMobileOpen(false)} aria-label="Close menu">
                 <X className="w-5 h-5" />
               </button>
@@ -162,7 +163,7 @@ export const AppShell: React.FC = () => {
           </button>
         )}
         <span className="md:hidden flex items-center gap-2 min-w-0">
-          <BoardMark name={academy} />
+          <AcademyMark name={academy} logo={logo} />
           <span className="font-semibold text-fg truncate">{academy}</span>
         </span>
         <button
@@ -216,9 +217,9 @@ export const AppShell: React.FC = () => {
 };
 
 /** The academy's mark and name (Settings → Academy); the product name sits under it, quietly. */
-const Brand: React.FC<{ name: string; iconOnly?: boolean }> = ({ name, iconOnly }) => (
+const Brand: React.FC<{ name: string; logo: string | null; iconOnly?: boolean }> = ({ name, logo, iconOnly }) => (
   <div className={cx('h-[var(--cm-topbar-height)] flex items-center gap-3 border-b border-border', iconOnly ? 'justify-center px-2' : 'px-4')} title={iconOnly ? name : undefined}>
-    <BoardMark name={name} />
+    <AcademyMark name={name} logo={logo} className={iconOnly ? 'max-w-10' : undefined} />
     {iconOnly ? (
       <span className="sr-only">{name}</span>
     ) : (

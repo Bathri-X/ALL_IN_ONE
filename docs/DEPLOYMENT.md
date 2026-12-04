@@ -75,6 +75,7 @@ The two old sites keep running untouched until go-live. Never point anything at 
 - **Region (2026-12-03): run both Railway services in Singapore.** They were in US East (`iad`) while Supabase is in Singapore, so every database round trip crossed the Pacific (live POST p50 2.1 s, p95 13.5 s, p99 30 s). Railway → each service (ALL_IN_ONE and scheduler) → Settings → Deploy → Regions → Southeast Asia (Singapore) → Deploy. Reversible the same way.
 - **Text size and font (2026-12-03).** Migration `20261219000000_display_prefs.sql`; apply it before deploying the web app (without it the T button's Save fails; pages still work at normal size). No new variable.
 - **Academy name and colour (2026-12-04, fix plan step 4).** Migration `20261225000000_academy_accent.sql`; apply it before deploying the web app (without it Settings → Academy → Colour answers with an error and everyone sees the default ink colour; the name works either way). New public route `GET /api/branding` (name + colour only). No new variable.
+- **Academy logo (2026-12-04).** Migration `20261226000000_academy_logo.sql`; apply it before deploying the web app (without it Settings → Academy → Logo answers with an error and the board mark shows; nothing else changes). New public route `GET /api/branding/logo`. No new variable, no storage bucket.
 - **One engine replica.** Saves are serialised by an in-process lock (2026-12-03); keep the scheduler at 1 replica.
 
 ## 3. Web (Netlify)

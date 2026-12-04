@@ -8,15 +8,19 @@
 import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { rpc } from '../core/supabase';
-import { ACCENTS, clearBrandingCache } from '../core/branding';
+import { ACCENTS, clearBrandingCache, logoUrl } from '../core/branding';
+import { checkLogoUpload } from '../lib/logoImage';
 
 /**
  * Runs one Settings function as the signed-in person. The database answers { ok: false, message } when it refuses
  * (role, bad value): that is an error here, never "saved" (fix plan step 4: the academy name looked refused because the
  * page could not tell a refusal from a save, and the name was shown nowhere).
  */
+/** The database call, replaceable in tests (server/lib/logoRoutes.test.ts). */
+export const settingsDeps = { rpc };
+
 const call = async (ctx: RouteContext, fn: string, args: Record<string, unknown>) => {
-  const r = await rpc<{ ok: boolean; changed?: boolean; error?: string; message?: string }>('settings_call', { p_actor: ctx.actor.id, p_fn: fn, p_args: args });
+  const r = await settingsDeps.rpc<{ ok: boolean; changed?: boolean; error?: string; message?: string }>('settings_call', { p_actor: ctx.actor.id, p_fn: fn, p_args: args });
   if (r && r.ok === false) {
     throw new HttpError(r.error === 'not_authorized' ? 403 : 400, r.message || 'The setting was not saved.', r.error || 'refused');
   }
@@ -75,6 +79,33 @@ export const settingsRoutes: RouteDef[] = [
       const accent = typeof ctx.body?.accent === 'string' ? ctx.body.accent : '';
       if (!(ACCENTS as readonly string[]).includes(accent)) throw new HttpError(400, 'Pick one of the listed colours.');
       const r = await call(ctx, 'accent', { accent });
+      clearBrandingCache();
+      return ok({ success: true, changed: r?.changed !== false });
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/api/settings/logo',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Settings → Academy: the academy logo (PNG / JPEG / WebP up to 256 KB, type read from the file itself; audited by fingerprint)',
+    handler: async (ctx) => {
+      const pic = checkLogoUpload(ctx.body?.data);
+      if ('message' in pic) throw new HttpError(400, pic.message);
+      const r = await call(ctx, 'logo', { mime: pic.mime, data: pic.base64, sha256: pic.sha256, bytes: pic.bytes });
+      clearBrandingCache();
+      const version = typeof (r as any)?.logo_version === 'string' ? (r as any).logo_version : pic.sha256.slice(0, 16);
+      return ok({ success: true, changed: r?.changed !== false, logo_version: version, logo: logoUrl(version) });
+    },
+  },
+  {
+    method: 'DELETE',
+    path: '/api/settings/logo',
+    auth: 'staff',
+    page: 'settings',
+    summary: 'Settings → Academy: remove the academy logo (the board mark with the initials shows again; audited)',
+    handler: async (ctx) => {
+      const r = await call(ctx, 'logo_remove', {});
       clearBrandingCache();
       return ok({ success: true, changed: r?.changed !== false });
     },

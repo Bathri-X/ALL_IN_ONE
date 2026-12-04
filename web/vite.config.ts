@@ -45,6 +45,8 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          // Opening an /api address (e.g. the academy logo) goes to the server, never to the cached app page
+          navigateFallbackDenylist: [/^\/api\//],
         },
         devOptions: {
           enabled: true,

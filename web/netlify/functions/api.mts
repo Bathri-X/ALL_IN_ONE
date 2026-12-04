@@ -54,7 +54,11 @@ export default async (req: Request, context: { ip?: string }): Promise<Response>
   if (result.raw) {
     const headers = new Headers({ ...securityHeaders(true), 'Content-Type': result.raw.contentType, 'Cache-Control': 'no-store' });
     if (result.raw.filename) headers.set('Content-Disposition', `attachment; filename="${result.raw.filename.replace(/"/g, '')}"`);
-    for (const [k, v] of Object.entries(result.headers || {})) for (const one of Array.isArray(v) ? v : [v]) headers.append(k, one);
+    // A single value replaces the default (e.g. the logo's Cache-Control); lists (Set-Cookie) are added one by one
+    for (const [k, v] of Object.entries(result.headers || {})) {
+      if (Array.isArray(v)) for (const one of v) headers.append(k, one);
+      else headers.set(k, v);
+    }
     return new Response(result.raw.data as any, { status: result.status, headers });
   }
   return json(result.status, result.body, result.headers || {}, req.headers.get('accept-encoding'));
