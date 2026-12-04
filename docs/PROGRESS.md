@@ -2,6 +2,17 @@
 
 Status per phase of `docs/ROADMAP.md`. Newest first inside each phase.
 
+## E-mail sending in Settings · 2026-12-04 · **built, migration applied — waiting for push + deploy**
+
+> Owner 2026-12-04: "Forgot PIN e-mails can't be sent yet … it should be in Settings, we use the PIN to open Settings, so it is safe".
+
+Settings → Page locks & PINs → **E-mail sending**: Resend or Brevo, sender, API key (encrypted, write-only), last saved by whom,
+and **Send test** (the service's own refusal reason is shown). The mailer reads it first, the Railway variables second.
+Files: `web/supabase/migrations/20261221000000_mail_settings.sql` (applied to live: browsers can't read or save),
+`web/server/lib/secretBox.ts` (+ test, 3), `web/server/mailer.ts`, `web/server/routes/security.ts` (3 routes),
+`web/src/features/settings/MailSettings.tsx` (new), `SecuritySettings.tsx`, `web/scripts/db/mailSettings.test.ts` (2).
+Tests: lint ✅, build ✅, security 43/43, unit 71/71, database 261/261.
+
 ## Clear all data + Delete coach permanently · 2026-12-04 · **built, migration applied — waiting for push + deploy**
 
 > Owner 2026-12-04: "a button to delete existing coaches permanently … Clear all data should delete the entire data except the

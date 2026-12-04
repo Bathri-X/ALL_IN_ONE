@@ -8,7 +8,9 @@ import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { hashIp, hashToken, isLockKey, LOCK_LABELS, LockKey, newToken } from '../core/locks';
 import { env, getAdmin, rpc, serverClient, supabaseUrl } from '../core/supabase';
-import { appUrl, sendMail } from '../mailer';
+import { appUrl, forgetMailConfig, getMailConfig, mailSecret, MailError, sendMail } from '../mailer';
+import { sealSecret, secretHint } from '../lib/secretBox';
+import { audit } from '../core/audit';
 import { LEAVE_TIMER_CHOICES, LeaveSeconds, leaveTimerLabel } from '../../shared/lockTimer';
 
 const pageParam = (ctx: RouteContext): LockKey => {
@@ -142,6 +144,73 @@ export const securityRoutes: RouteDef[] = [
         }).catch((e) => console.warn('[security] confirmation mail failed:', e.message));
       }
       return ok({ success: true, page: r.page });
+    },
+  },
+  // ── E-mail sending, set in Settings (owner 2026-12-04). Super Admin + Settings PIN. The API key is never returned. ──
+  {
+    method: 'GET',
+    path: '/api/security/mail',
+    auth: 'super_admin',
+    page: 'settings',
+    summary: 'E-mail sending: service, sender, whether a key is saved (last 4 characters only), where it comes from',
+    handler: async () => {
+      const { data } = await getAdmin().from('mail_settings').select('provider, from_address, key_hint, updated_at, updated_by, profile:profiles!mail_settings_updated_by_fkey(full_name)').eq('id', 1).maybeSingle();
+      forgetMailConfig();
+      const cfg = await getMailConfig();
+      const d: any = data;
+      return ok({
+        provider: d?.provider || (cfg.source === 'server' ? cfg.provider : 'resend'),
+        from: d?.from_address || (cfg.source === 'server' ? cfg.from : ''),
+        key_saved: Boolean(d),
+        key_hint: d?.key_hint || null,
+        key_unreadable: Boolean(cfg.keyUnreadable),
+        source: cfg.source,
+        updated_at: d?.updated_at || null,
+        updated_by: d?.profile?.full_name || null,
+      });
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/api/security/mail',
+    auth: 'super_admin',
+    page: 'settings',
+    summary: 'Save e-mail sending: service, sender, API key (stored encrypted; empty key = keep the saved one); audited without the key',
+    handler: async (ctx) => {
+      const provider = String(ctx.body?.provider || '');
+      const from = String(ctx.body?.from || '').trim().slice(0, 200);
+      const key = typeof ctx.body?.api_key === 'string' ? ctx.body.api_key.trim() : '';
+      if (key && (key.length < 8 || key.length > 300 || /\s/.test(key))) throw new HttpError(400, 'That does not look like an API key.');
+      await rpc('mail_settings_save', {
+        p_actor: ctx.actor.id, p_provider: provider, p_from: from,
+        p_key_enc: key ? sealSecret(key, mailSecret()) : null, p_key_hint: key ? secretHint(key) || null : null,
+      });
+      forgetMailConfig();
+      return ok({ success: true });
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/security/mail/test',
+    auth: 'super_admin',
+    page: 'settings',
+    summary: 'Send a test e-mail with the saved settings; answers with the service’s own reason when it refuses',
+    handler: async (ctx) => {
+      const to = String(ctx.body?.to || '').trim().toLowerCase();
+      if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to) || to.length > 200) throw new HttpError(400, 'Enter the e-mail address to send the test to.');
+      forgetMailConfig();
+      try {
+        await sendMail({
+          to,
+          subject: 'Clevermate: test e-mail',
+          text: `This is a test from Clevermate (Settings → Page locks & PINs → E-mail sending), sent by ${ctx.actor.fullName}.\n\nIf you received it, "Forgot PIN" e-mails will arrive too.`,
+        });
+      } catch (e: any) {
+        const detail = e instanceof MailError && e.detail ? ` (${e.detail})` : '';
+        throw new HttpError(502, `${e?.message || 'The e-mail could not be sent.'}${detail}`);
+      }
+      await audit(ctx.actor.id, 'settings.mail_test_sent', 'settings', 'mail', { module: 'settings', page: 'Page locks & PINs' });
+      return ok({ success: true, message: `Test e-mail sent to ${to}. Check the inbox (and the spam folder).` });
     },
   },
 ];

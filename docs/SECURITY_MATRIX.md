@@ -165,6 +165,9 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `PUT` | `/api/security/locks/:page` | — | — | — | 🔒 settings | Turn a page lock on / off |
 | `POST` | `/api/security/locks/:page/pin` | — | — | — | 🔒 settings | Set / change a page PIN (current PIN or login password) |
 | `PUT` | `/api/security/locks/:page/timer` | — | — | — | 🔒 settings | Group I, I1: lock a page this long after leaving it (15 s / 30 s / 1 min / Off); audited before → after |
+| `GET` | `/api/security/mail` | — | — | — | 🔒 settings | E-mail sending: service, sender, whether a key is saved (last 4 characters only), where it comes from |
+| `PUT` | `/api/security/mail` | — | — | — | 🔒 settings | Save e-mail sending: service, sender, API key (stored encrypted; empty key = keep the saved one); audited without the key |
+| `POST` | `/api/security/mail/test` | — | — | — | 🔒 settings | Send a test e-mail with the saved settings; answers with the service’s own reason when it refuses |
 | `GET` | `/api/security/overview` | — | — | — | 🔒 settings | Locks, PIN status, recent access, recovery set-up |
 | `POST` | `/api/security/recover` | — | — | — | ✓ | Reset a page PIN with the e-mailed token (owner signed in) |
 | `POST` | `/api/security/recovery-email` | — | — | — | 🔒 settings | Set the recovery e-mail (owner only) and send a verification link |

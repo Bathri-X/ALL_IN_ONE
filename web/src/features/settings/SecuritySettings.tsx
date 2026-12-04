@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { MailSettingsCard } from './MailSettings';
 import { KeyRound, Lock, Mail, ShieldCheck, Unlock } from 'lucide-react';
 import { Alert, Badge, Button, Card, CardHeader, Field, Input, Select, Skeleton, Toggle } from '../../components/ui';
 import { apiFetch } from '../../lib/api';
@@ -69,6 +70,7 @@ export const SecuritySettings: React.FC = () => {
           <LockCard key={l.page} info={l} onChanged={load} />
         ))}
       </div>
+      <MailSettingsCard />
       <RecoveryCard info={data.recovery} onChanged={load} />
       <Card>
         <CardHeader title="Backup / export" subtitle="One JSON file of the academy's data. Contacts, Achievements and Fees are included only if you unlocked those pages in this session (or their lock is off). PINs and recovery data are never exported." />

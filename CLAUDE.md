@@ -19,7 +19,7 @@ Read before coding: `docs/ARCHITECTURE.md`, `docs/NAVIGATION.md`, `docs/ROADMAP.
 6. **Every sensitive or money/quota-changing action writes an audit row** in the same transaction. Audit tables are append-only (no UPDATE/DELETE grants, no auto-purge). **Only exception (owner 2026-12-04):** Settings → *Clear all data* and Coaches → *Delete permanently* (`data_clear_all`, `coach_purge`, Super Admin + Settings PIN) also remove audit rows; a copy goes to the hidden `app_private.purge_snapshots` first and the run writes one new audit row.
 7. **Money and quota math happen in the database inside transactions** (row locks / unique constraints), never in the browser.
 8. **No real personal data in seed files, fixtures, tests, screenshots or placeholders.** Placeholders are hints only ("Enter student name").
-9. **Secrets** only in `.env` (gitignored). Never commit `.env`, databases, PINs, keys or the legacy DB.
+9. **Secrets** only in `.env` (gitignored). Never commit `.env`, databases, PINs, keys or the legacy DB. **Exception (owner 2026-12-04):** the e-mail service's API key may be saved in Settings (`public.mail_settings`), encrypted by the server (AES-256-GCM, `server/lib/secretBox.ts`), Super Admin + Settings PIN, never returned or audited.
 10. Ambiguity: choose the safest reversible option, note it in `docs/DECISIONS.md` (date + decision + why), and keep going. Open items live in `docs/OPEN_QUESTIONS.md` — do not block on them.
 
 ## Target layout (create it)
