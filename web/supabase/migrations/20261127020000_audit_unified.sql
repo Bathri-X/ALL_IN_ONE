@@ -101,7 +101,7 @@ begin
     from public.security_audit x
     where v_super and x.at >= v_from and x.at < v_to and (p_before is null or x.at < p_before)
     union all
-    -- The engine's own "recent changes" (MKCA activity log): saved or refused, with the reason
+    -- The engine's own "recent changes" (activity log): saved or refused, with the reason
     select 'eng:' || x.id, public.try_timestamptz(x.created_at), null::uuid, 'schedule', 'Recent changes (engine)',
            'engine.' || lower(x.kind), 'engine', coalesce(x.student_id, x.coach), x.title,
            case when lower(x.outcome) ~ '(refus|block|fail|reject)' then 'refused' else 'success' end,

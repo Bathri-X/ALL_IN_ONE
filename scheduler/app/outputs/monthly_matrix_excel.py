@@ -25,7 +25,7 @@ def generate_monthly_matrix_excel(
     """
     Generates a full monthly Excel schedule following the exact structure of the reference workbook.
     - Matches selected month dynamically (28, 29, 30, or 31 days).
-    - Preserves columns: Student Name, Stud ID, MKCA Rating, Level, Batch, Planned Classes,
+    - Preserves columns: Student Name, Stud ID, Rating, Level, Batch, Planned Classes,
       Actual Classes, Date columns (Time and Coach alternating), Comments.
     - Automatically validates the schedule state before finalizing.
     - If validation fails, marks output as DRAFT / VALIDATION FAILED and lists errors.
@@ -101,7 +101,7 @@ def generate_monthly_matrix_excel(
     fixed_headers = [
         (1, "Student Name"),
         (2, "Stud ID"),
-        (3, "MKCA Rating"),
+        (3, "Rating"),
         (4, "Level"),
         (5, "Batch")
     ]
@@ -181,8 +181,8 @@ def generate_monthly_matrix_excel(
         c2.alignment = align_center
         c2.border = thin_border
 
-        # Col 3: MKCA Rating
-        c3 = ws.cell(row=cur_row, column=3, value=s.mkca_rating if s.mkca_rating is not None else "-")
+        # Col 3: Rating
+        c3 = ws.cell(row=cur_row, column=3, value=s.rating if s.rating is not None else "-")
         c3.font = font_regular
         c3.alignment = align_center
         c3.border = thin_border

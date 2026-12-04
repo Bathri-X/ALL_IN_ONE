@@ -33,8 +33,8 @@ delete from scheduler.student_prefs;
 delete from scheduler.engine_shadow_runs;
 delete from public.class_session_students;
 delete from public.students;
--- This throw-away database runs MKCA's academy (the "mkca_legacy" profile); Clevermate tests set their own config.
-insert into scheduler.active_metadata (key, value) values ('engine_profile', 'mkca_legacy');
+-- This throw-away database runs the reference academy (the "reference" profile); Clevermate tests set their own config.
+insert into scheduler.active_metadata (key, value) values ('engine_profile', 'reference');
 """
 
 
@@ -87,7 +87,7 @@ def isolate_engine_globals():
     """
     A test may leave a background task running (the what-if, hiring and months-ahead endpoints queue one), and that
     task can activate its academy's Clevermate config after the test's own fixtures have put the old one back. A later
-    test whose database has no saved config would keep it. So: wait for the worker, then restore the MKCA default.
+    test whose database has no saved config would keep it. So: wait for the worker, then restore the reference default.
     """
     from app.engine.suggestion_engine import ENGINE_SETTINGS
     settings = copy.deepcopy(ENGINE_SETTINGS)

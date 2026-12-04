@@ -1,7 +1,7 @@
 """
 Regression tests for the QA round of 2026-10-24 (owner's final rules: rule overrides are the admin's call
 except a student on break, one batch may hold a student only with the admin's OK, capacities 8 / 3 / 1 / 20,
-HEMA the only coordinator, weekly share for mid-month joiners). Same fixtures as test_absolute_v3_rules.py.
+HOPE the only coordinator, weekly share for mid-month joiners). Same fixtures as test_absolute_v3_rules.py.
 """
 import datetime
 
@@ -22,16 +22,16 @@ def _class_on(api, month, date_str, coach):
 
 
 def _setup_march():
-    """2030-03: a Basic 1 class on Tuesdays (BATHRI 7 PM) and a free Beginner 1 student."""
+    """2030-03: a Basic 1 class on Tuesdays (BRYN 7 PM) and a free Beginner 1 student."""
     a, b = student("QB1", "Basic 1"), student("QN1", "Beginner 1")
     install_absolute([a, b], [])
-    install_absolute([a, b], [klass(f"2030-03-{d:02d}", "07:00 PM", "BATHRI", [a]) for d in (5, 12, 19, 26)], month="2030-03")
+    install_absolute([a, b], [klass(f"2030-03-{d:02d}", "07:00 PM", "BRYN", [a]) for d in (5, 12, 19, 26)], month="2030-03")
     return a, b
 
 
 def _add_student(api, sid, reason=None, violated=None):
-    body = {"month": "2030-03", "date": "2030-03-05", "time_slot": "07:00 PM", "coach_name": "BATHRI",
-            "class_id": "CLS_2030-03-05_BATHRI_0700PM", "action_type": "add_student", "affected_student_ids": [sid],
+    body = {"month": "2030-03", "date": "2030-03-05", "time_slot": "07:00 PM", "coach_name": "BRYN",
+            "class_id": "CLS_2030-03-05_BRYN_0700PM", "action_type": "add_student", "affected_student_ids": [sid],
             "subtype": "rule_exception" if reason else "normal_assignment", "reason": reason or "",
             "violated_rules": violated or []}
     return api.post("/api/schedule/exception/apply", json=body)
@@ -45,7 +45,7 @@ def test_a_hard_rule_is_refused_without_a_reason_and_saved_with_one(api):
     assert refused.status_code == 400 and "rule exception with a reason" in refused.json()["detail"]
     saved = _add_student(api, "QN1", reason="Parent asked; admin approved", violated=[{"rule_name": "Basic 1 Absolute Exception"}])
     assert saved.status_code == 200, saved.text
-    assert "QN1" in _class_on(api, "2030-03", "2030-03-05", "BATHRI")[0]["student_ids"]
+    assert "QN1" in _class_on(api, "2030-03", "2030-03-05", "BRYN")[0]["student_ids"]
 
 
 def test_a_student_on_break_is_refused_even_with_a_reason(api):
@@ -58,8 +58,8 @@ def test_a_student_on_break_is_refused_even_with_a_reason(api):
 def test_the_rule_preview_marks_which_rules_can_be_overridden(api):
     _setup_march()
     v = api.post("/api/schedule/exception/validate", json={
-        "month": "2030-03", "date": "2030-03-05", "time_slot": "07:00 PM", "coach_name": "BATHRI",
-        "class_id": "CLS_2030-03-05_BATHRI_0700PM", "student_level": "Basic 1", "batch_type": "G",
+        "month": "2030-03", "date": "2030-03-05", "time_slot": "07:00 PM", "coach_name": "BRYN",
+        "class_id": "CLS_2030-03-05_BRYN_0700PM", "student_level": "Basic 1", "batch_type": "G",
         "student_ids": ["QB1", "QN1"], "action_type": "add_student"}).json()
     hard = [x for x in v["violations"] if x["severity"] == "hard"]
     assert hard and all(x["overridable"] for x in hard)
@@ -108,18 +108,18 @@ def test_a_limited_batch_refuses_a_fourth_student(api):
 def test_a_class_moves_into_the_next_month_exactly_once(api):
     a = student("RM1", "Beginner 1")
     install_absolute([a], [])
-    install_absolute([a], [klass("2030-03-28", "07:00 PM", "BATHRI", [a])], month="2030-03")
+    install_absolute([a], [klass("2030-03-28", "07:00 PM", "BRYN", [a])], month="2030-03")
     install_absolute([a], [], month="2030-04")
-    before = {"date": "2030-03-28", "time_slot": "07:00 PM", "coach_name": "BATHRI", "student_level": "Beginner 1",
+    before = {"date": "2030-03-28", "time_slot": "07:00 PM", "coach_name": "BRYN", "student_level": "Beginner 1",
               "batch_type": "G", "student_ids": ["RM1"]}
     res = api.post("/api/schedule/exception/apply", json={
-        "month": "2030-04", "date": "2030-04-02", "time_slot": "07:00 PM", "coach_name": "BATHRI",
-        "class_id": "CLS_2030-03-28_BATHRI_0700PM", "class_key": "2030-03-28||07:00 PM||BATHRI", "action_type": "reschedule",
+        "month": "2030-04", "date": "2030-04-02", "time_slot": "07:00 PM", "coach_name": "BRYN",
+        "class_id": "CLS_2030-03-28_BRYN_0700PM", "class_key": "2030-03-28||07:00 PM||BRYN", "action_type": "reschedule",
         "affected_student_ids": ["RM1"], "before": before, "after": dict(before, date="2030-04-02"),
         "subtype": "manual", "reason": "move to April"})
     assert res.status_code == 200, res.text
-    assert _class_on(api, "2030-03", "2030-03-28", "BATHRI") == []
-    april = _class_on(api, "2030-04", "2030-04-02", "BATHRI")
+    assert _class_on(api, "2030-03", "2030-03-28", "BRYN") == []
+    april = _class_on(api, "2030-04", "2030-04-02", "BRYN")
     assert len(april) == 1 and april[0]["student_ids"] == ["RM1"]
 
 
@@ -154,32 +154,32 @@ def test_editing_a_trainer_adds_and_removes_matrix_levels_and_records_mirror_the
     assert rec["levels_handled"] == ["Basic 2"] and rec["qualified_levels_priority"] == {"Basic 2": len(_order(api, "Basic 2"))}
 
 
-def test_hema_is_the_only_coordinator_and_never_in_a_regular_level(api):
+def test_hope_is_the_only_coordinator_and_never_in_a_regular_level(api):
     from app.config import is_non_teaching_staff
-    assert is_non_teaching_staff("HEMA") and not is_non_teaching_staff("AMI")
+    assert is_non_teaching_staff("HOPE") and not is_non_teaching_staff("AMI")
     m = api.get("/api/master/coaches/priority-matrix").json()
-    assert all(c["coach_name"] != "HEMA" for lvl in m["levels"] for c in lvl["coaches"])
+    assert all(c["coach_name"] != "HOPE" for lvl in m["levels"] for c in lvl["coaches"])
 
 
 # ── Generated months stay within capacity ───────────────────────────────────────────────────────
 
 def test_a_generated_month_never_exceeds_group_capacity(fresh_db, cfg):
     kids = [student(f"GC{i}", "Beginner 1") for i in range(10)]
-    install_absolute(kids, weekly("Saturday", "08:00 PM", "BATHRI", kids))  # the absolute month had 10
+    install_absolute(kids, weekly("Saturday", "08:00 PM", "BRYN", kids))  # the absolute month had 10
     res = run_month(kids, coaches(), 2026, 11, cfg)
     sizes = {}
     for c in res.scheduled_classes:
         if c.date == "2026-11-07":
             sizes[c.coach_name] = len(c.student_ids)
-    assert max(sizes.values()) <= 8 and sum(sizes.values()) == 10 and sizes.get("BATHRI") == 8
+    assert max(sizes.values()) <= 8 and sum(sizes.values()) == 10 and sizes.get("BRYN") == 8
 
 
 # ── Monthly coach numbers are targets ───────────────────────────────────────────────────────────
 
 def test_a_coach_above_the_monthly_number_is_no_validator_violation(cfg):
     from app.engine.validator import validate_schedule_state
-    limits = cfg.coach_schedule_limits["PRAKASH"]
-    classes = [klass(f"2026-11-{(i % 28) + 1:02d}", f"{6 + (i % 3)}:00 PM", "PRAKASH", [])
+    limits = cfg.coach_schedule_limits["PAXTON"]
+    classes = [klass(f"2026-11-{(i % 28) + 1:02d}", f"{6 + (i % 3)}:00 PM", "PAXTON", [])
                for i in range((limits.monthly_max or 40) + 5)]
     _, findings = validate_schedule_state({"scheduled_classes": classes}, [], [], cfg)
     assert not any("Monthly Cap" in f for f in findings)
@@ -198,7 +198,7 @@ def test_a_mid_month_joiner_gets_the_weekly_share():
 def test_a_student_on_break_all_month_needs_nothing_and_counts_as_met(api):
     a = student("BK1", "Beginner 1")
     install_absolute([a], [])
-    install_absolute([a], [klass("2030-03-05", "07:00 PM", "BATHRI", [a])], month="2030-03")
+    install_absolute([a], [klass("2030-03-05", "07:00 PM", "BRYN", [a])], month="2030-03")
     assert api.post("/api/master/students/BK1/break", json={"start_date": "2030-03-01", "end_date": "2030-03-31"}).status_code == 200
     eff = api.get("/api/effective-schedule?month=2030-03").json()
     row = next(s for s in eff["student_schedules"] if s["student_id"] == "BK1")
@@ -212,11 +212,11 @@ def test_every_class_shows_its_start_time_only(api):
     install_absolute([a], [])
     install_absolute([a], [], month="2030-03")
     res = api.post("/api/schedule/exception/apply", json={
-        "month": "2030-03", "date": "2030-03-04", "time_slot": "06:00 PM - 07:00 PM", "coach_name": "BATHRI",
+        "month": "2030-03", "date": "2030-03-04", "time_slot": "06:00 PM - 07:00 PM", "coach_name": "BRYN",
         "action_type": "add", "affected_student_ids": [], "after": {"student_level": "Beginner 1", "batch_type": "G", "student_ids": []},
         "subtype": "manual", "reason": "test"})
     assert res.status_code == 200, res.text
-    assert [c["time_slot"] for c in _class_on(api, "2030-03", "2030-03-04", "BATHRI")] == ["06:00 PM"]
+    assert [c["time_slot"] for c in _class_on(api, "2030-03", "2030-03-04", "BRYN")] == ["06:00 PM"]
 
 
 def test_settings_save_is_logged_once_and_a_batch_under_its_saved_name(api):

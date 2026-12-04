@@ -1,5 +1,5 @@
 /**
- * MKCA month banner (M0.02–M0.04): one month that every scheduling page follows — ‹ previous · This month · Next month ·
+ * The earlier scheduler's month banner (M0.02–M0.04): one month that every scheduling page follows — ‹ previous · This month · Next month ·
  * next › · pick a month — with "<Month> Schedule · cycle dates · N days", the month's figures (classes, quotas met x / y,
  * student seats, unresolved records / all resolved), Build schedule, and a compact one-line mode (remembered per browser).
  * Figures come from the engine's effective schedule and refresh live when anyone changes the schedule.

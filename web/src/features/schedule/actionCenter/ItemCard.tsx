@@ -1,4 +1,4 @@
-/** One Action Center card (MKCA M5.04–M5.05, M5.10): title, why, the big best-fix button, other options, levers. */
+/** One Action Center card (M5.04–M5.05, M5.10): title, why, the big best-fix button, other options, levers. */
 import React from 'react';
 import { ArrowRight, BellOff, Check, CheckCircle2, ChevronDown, Eye, Lightbulb, UserRound } from 'lucide-react';
 import { Badge, Button, Card, Skeleton, cx } from '../../../components/ui';
@@ -34,7 +34,7 @@ export const ItemCard: React.FC<{
   onLever: (lever: any) => void;
   onPreviewPlan: (o: PlanOption) => void;
   onAcceptPlan: (o: PlanOption) => void;
-  /** MKCA M5.22: book one class at a time (a seat or a new class), or create one by hand. */
+  /** M5.22: book one class at a time (a seat or a new class), or create one by hand. */
   onOneClass?: () => void;
 }> = ({ item, month, focused, expanded, busy, onToggleOptions, onFix, onPreview, onSnooze, onResolve, onWeek, onLever, onPreviewPlan, onAcceptPlan, onOneClass }) => {
   const g = GROUP_TONE[item.group] || GROUP_TONE.fyi;

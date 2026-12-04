@@ -1,5 +1,5 @@
 """
-Shadow mode (Group H, H3 — ported from MKCA's Engine v2, adapted to Clevermate): v1 and v2 build the same month from
+Shadow mode (Group H, H3 — ported from the earlier Engine v2, adapted to Clevermate): v1 and v2 build the same month from
 the same inputs; nothing is saved to the schedule. Both are measured the same way, v2's proposal (a change set in plain
 words, proposal.py) is built against v1's build, and the comparison is stored apart (scheduler.engine_shadow_runs:
 no data-version trigger, commits inside quiet_writes(), a side file in SQLite mode) — so a comparison never throws away

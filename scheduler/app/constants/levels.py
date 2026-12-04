@@ -35,6 +35,10 @@ def _match_level_text(core_clean: str) -> Optional[str]:
         return "Intermediate 2"
     return None
 
+# Levels an admin confirmed by hand where the batch name alone is ambiguous (reference academy data: "I Intermediate"
+# without a number). Clevermate students carry a numeric level, so nothing here applies to them.
+CONFIRMED_LEVELS = {"MKS00050": "Intermediate 1"}
+
 def normalize_batch_to_level(batch_str: str, student_id: Optional[str] = None) -> Tuple[str, bool, Optional[str]]:
     """
     Derives the official level strictly from the student's actual batch.
@@ -42,9 +46,8 @@ def normalize_batch_to_level(batch_str: str, student_id: Optional[str] = None) -
     Returns (official_level, is_unresolved, reason).
     """
     if not batch_str or not str(batch_str).strip():
-        if student_id == "MKS00050":
-            # Confirmed by the admin: this student is Intermediate 1
-            return ("Intermediate 1", False, None)
+        if student_id in CONFIRMED_LEVELS:
+            return (CONFIRMED_LEVELS[student_id], False, None)
         return ("Beginner 1", True, "Batch name is empty or missing")
 
     b = str(batch_str).strip()
@@ -61,9 +64,8 @@ def normalize_batch_to_level(batch_str: str, student_id: Optional[str] = None) -
         if code_upper in code_to_lvl:
             return (code_to_lvl[code_upper], False, None)
 
-    if student_id == "MKS00050":
-        # Confirmed by the admin: batch 'I Intermediate' is Intermediate 1
-        return ("Intermediate 1", False, None)
+    if student_id in CONFIRMED_LEVELS:
+        return (CONFIRMED_LEVELS[student_id], False, None)
 
     # Try the batch with a leading G / I / L prefix removed first ("G Beginner 1", "L-Basic 2").
     # If that finds nothing, try the raw text, so "Intermediate 1" keeps its leading I.

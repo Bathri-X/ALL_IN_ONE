@@ -1,5 +1,5 @@
 """
-Preference records for Engine v2 (Group H, H2 — ported from MKCA v2, adapted to Clevermate).
+Preference records for Engine v2 (Group H, H2 — ported from the earlier Engine v2, adapted to Clevermate).
 
 Clevermate already stores the hard part (weekly time windows, time preference, preferred coach, linked student, start
 date, standing exceptions) on the student. These records add what the solver needs on top: ranked start times,

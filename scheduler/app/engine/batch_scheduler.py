@@ -24,7 +24,7 @@ def load_dataset_daily_schedule(csv_path: str) -> Dict[str, List[Dict[str, Any]]
     [
       {
         "time_slot": "8:00 PM",
-        "coach_name": "Dhaanush",
+        "coach_name": "Dean",
         "batch_name": "G Intermediate2",
         "level": "Intermediate",
         "batch_type": "G",

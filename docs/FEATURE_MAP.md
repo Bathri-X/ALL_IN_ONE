@@ -14,8 +14,8 @@ rows = 7b) · 8 Integrity & live checks · F = closed in Group F). Q# = question
 
 | Section | Rows | ✅ | ⚠️ | ❌ |
 |---|---:|---:|---:|---:|
-| A. MKCA pages M0–M11 | 154 | 154 | 0 | 0 |
-| B. Chess Manager pages C0–C6 | 60 | 60 | 0 | 0 |
+| A. Legacy Scheduler pages M0–M11 | 154 | 154 | 0 | 0 |
+| B. Legacy Manager pages C0–C6 | 60 | 60 | 0 | 0 |
 | C. Overlaps (LEGACY_PAGES §C) | 7 | 7 | 0 | 0 |
 | D. prompt.md requirements, hours, tournaments, gender, data rules, demo data, unfinished work | 55 | 55 | 0 | 0 |
 | E. Integration links (Step 0.5) | 23 | 23 | 0 | 0 |
@@ -32,22 +32,22 @@ and the browser mobile / accessibility pass. With the deletion PIN set, the live
 here, the owner answer applies — e.g. the quota is 12 for every student (not 8 / 12), Sunday tournaments are per level
 every Sunday, and weekday tournaments are mixed-level compensation tournaments (section F).
 
-Reading the numbers: Chess Manager is almost complete (its screens were copied unchanged). The MKCA side is where the
-work is: the engine and its API are fully ported (M11 is 13 ✅ of 14), but most MKCA **screens** were rebuilt thinly in
+Reading the numbers: Legacy Manager is almost complete (its screens were copied unchanged). The Legacy Scheduler side is where the
+work is: the engine and its API are fully ported (M11 is 13 ✅ of 14), but most Legacy Scheduler **screens** were rebuilt thinly in
 Phase 2 — Clevermate has no "Build schedule" action, no master-data editor for scheduling fields, no batch editor,
 no full schedule matrix, and an Action Center whose plan options never show (bug, M5.06).
 
 ## Facts found while reading (they change the plan)
 
-1. **MKCA's drag and drop is not in the Day Planner.** It is the *Full schedule → Drag & Drop Board* (drop a class on a class
+1. **Legacy Scheduler's drag and drop is not in the Day Planner.** It is the *Full schedule → Drag & Drop Board* (drop a class on a class
    opens Edit; drop an unplaced student on a class assigns it). The only source of draggable unplaced students
    (`AttentionSidebarDrawer.jsx`) is never mounted. → Step 4 builds real DnD in the Day Planner (as asked) **and** keeps
    the board view (M2.21, M4.05).
-2. **MKCA's ⓒ means "any class an exception changed"**, not "compensation" (Q16).
-3. **MKCA never creates tournaments by itself** — Sunday classes at tournament slots *are* tournaments; new eligible
+2. **Legacy Scheduler's ⓒ means "any class an exception changed"**, not "compensation" (Q16).
+3. **Legacy Scheduler never creates tournaments by itself** — Sunday classes at tournament slots *are* tournaments; new eligible
    students only get "add them to a tournament" (Q17).
 4. **The engine only treats students of the October 2026 schedule as "existing"** (`ABSOLUTE_SCHEDULE_MONTH = "2026-10"`
-   in `reference_scheduler.py`, `rule_engine.py`, `outputs/attention_issues.py`). With no MKCA data, every student is
+   in `reference_scheduler.py`, `rule_engine.py`, `outputs/attention_issues.py`). With no Legacy Scheduler data, every student is
    re-planned every month (Q20, Step 3).
 5. **Coach-allocation priority (requirement 10) already exists** in `NewStudentPlacer.place_student`: every qualified
    coach is tried and the plan with the most classes placed wins. Missing: explicit tests and the same rule on the
@@ -56,14 +56,14 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
    found" always; Day Planner shows every rule problem as "Rule problem" (engine sends `rule_name` / `reason` /
    `exact_values`); Day Planner saves exceptions with subtype `exception` (not an engine subtype); student removal is
    saved without a rule check; publish marks tournaments by a regex on the batch name.
-7. **Clevermate runs Chess Manager's nightly hard-delete** of archived classes (`purge-deleted-batches`, 30 days) (Q21).
-8. **The importer still imports people** (accounts, students, MKCA coaches/schedules) — data rules say no (D1).
+7. **Clevermate runs Legacy Manager's nightly hard-delete** of archived classes (`purge-deleted-batches`, 30 days) (Q21).
+8. **The importer still imports people** (accounts, students, Legacy Scheduler coaches/schedules) — data rules say no (D1).
 9. New migrations must be named **after `20261122000000_fk_indexes.sql`** (files run in name order; earlier phases used
    dates up to 2026-11-22).
 
 ---
 
-## A. MKCA (`legacy/mkca/frontend/src`, API `legacy/mkca/backend/app`)
+## A. Legacy Scheduler (`legacy/mkca/frontend/src`, API `legacy/mkca/backend/app`)
 
 ### M0 — App shell (`App.jsx`, `Sidebar.jsx`, `CalendarPicker.jsx`, `BuildScheduleDialog.jsx`, `RecentChanges.jsx`, `ExcelUploader.jsx`, `Header.jsx` (not rendered), `docs/feature_inventory/foundation.md`)
 
@@ -84,7 +84,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M0.13 | Action Center count badge (also when collapsed, pulsing) | Sidebar badge on Schedule (`/api/nav-counts`) | ✅ | — |
 | M0.14 | Phone drawer menu with backdrop "Close menu" | `AppShell` drawer (staff), bottom bar (coach) | ✅ | — |
 | M0.15 | Collapsible desktop sidebar (icon-only) | Desktop sidebar shrinks to icons (counts as dots, titles on hover), remembered per browser | ✅ | F |
-| M0.16 | Global "edit class" dialog opened from every page | Edit class drawer from Day Planner, Full schedule (table + board), Coach workload → Coach schedule, Student schedule (MKCA opened it from these pages) | ✅ | F |
+| M0.16 | Global "edit class" dialog opened from every page | Edit class drawer from Day Planner, Full schedule (table + board), Coach workload → Coach schedule, Student schedule (Legacy Scheduler opened it from these pages) | ✅ | F |
 | M0.17 | Optimistic class delete | Day Planner reloads after cancel | ✅ | — |
 
 ### M1 — Home (`Home/HomePage.jsx`) → merged into Clevermate **Today**
@@ -122,7 +122,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M2.18 | **Rule-violation dialog**: hard / soft counts, "saving marks this class ⓒ, applies to this date only", rule name + reason + exact values, never-overridable rules block saving, kind (Rule exception / Compensation / Manual change) + mandatory reason → "Acknowledge & Accept" | RuleProblems: hard / soft counts, rule + reason + exact values, never-overridable blocks, kind + reason becomes Changed | ✅ | 4 |
 | M2.19 | A change refused by a never-overridable rule is logged to Recent changes (`/activity/refused`) | A change stopped by a never-overridable rule writes a "Not saved" engine activity line (pop-up + Audit), from the one rule-check path | ✅ | F |
 | M2.20 | Never save an unchecked change (rule check failure aborts) | Move / Add / New check first (see M2.12 for removal) | ✅ | — |
-| M2.21 | **Drag and drop** (MKCA: Full schedule board — see fact 1); keep the Move dialog | Drag and drop in the Day Planner (class to day / time, student to class, missing student to class), all rule-checked; board in Full schedule | ✅ | 4 |
+| M2.21 | **Drag and drop** (Legacy Scheduler: Full schedule board — see fact 1); keep the Move dialog | Drag and drop in the Day Planner (class to day / time, student to class, missing student to class), all rule-checked; board in Full schedule | ✅ | 4 |
 | M2.22 | **New trainer assignment** box: pick a trainer → plan each unplaced student of their levels with that trainer → Assign; give a removed coach's upcoming classes to the trainer | Action Center → More → New trainer assignment (the engine's plan using only that trainer per missing student of their levels; assign the ticked ones, one Undo); a removed coach's upcoming classes keep their own "Give the class to …" cards | ✅ | D |
 | M2.23 | Empty day: "No classes … Add first class" | Empty state + New class | ✅ | — |
 | M2.24 | Coordinator never offered for regular classes | Engine rule (unchanged); list becomes empty config (D2) | ✅ | — |
@@ -138,7 +138,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M3.05 | Cards: total classes, quotas completed %, seats filled, need attention | Stat cards: classes, quotas met, seats, need attention | ✅ | 4 |
 | M3.06 | "Run monthly engine" button | Messages → By day: Run monthly engine (+ Build schedule in the month bar) | ✅ | F |
 | M3.07 | **Dispatch** dialog: Excel (.xlsx timetable + roster) + Calendar (.ics) + WhatsApp (opens wa.me with note) in one go; editable text preview; Copy text; **Print PDF** | Send… dialog (Messages → Coach schedule, Coach workload): Excel + .ics + WhatsApp in one go, editable text, Copy, Print / PDF | ✅ | F |
-| M3.08 | Chess Manager daily class report on the same page | Messages → Daily class report | ✅ | — |
+| M3.08 | Legacy Manager daily class report on the same page | Messages → Daily class report | ✅ | — |
 | M3.09 | Share to WhatsApp | Messages (all tabs) | ✅ | — |
 
 ### M4 — Full schedule · Output 2 (`AdminScheduleView.jsx`)
@@ -148,7 +148,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M4.01 | Month matrix: date / day / time (+ tournament, ⓒ), coach, level & batch, count, student names, warnings or "✓ Compatible", Edit class | Schedule, Full schedule: month matrix with markers, count, names, Compatible / notes, Edit | ✅ | 4 |
 | M4.02 | Search, date range + Clear, coach, level filters; sort by date / coach / level / batch size; "Showing X of Y"; date span | Search, date range, coach, level, sort, 'Showing X of Y', span | ✅ | 4 |
 | M4.03 | **Export** the monthly matrix (Excel) | Export (Excel) button | ✅ | 4 |
-| M4.04 | **Validate** the whole schedule ("Valid (0 violations)" / "N violations · K historical") | Validate: "Valid (0 violations)" / "N violations" + "· K historical", with the list and the historical ones folded (MKCA format) | ✅ | F |
+| M4.04 | **Validate** the whole schedule ("Valid (0 violations)" / "N violations · K historical") | Validate: "Valid (0 violations)" / "N violations" + "· K historical", with the list and the historical ones folded (Legacy Scheduler format) | ✅ | F |
 | M4.05 | **Drag & drop board** view (cards per date; drop class / student on a class) | Board view: a card per date; a class dropped on another date moves there (checked first) | ✅ | 4 |
 | M4.06 | Week view (Clevermate addition) | Schedule → Week | ✅ | — |
 
@@ -177,8 +177,8 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M5.19 | More → **Deleted & restored** (types, scopes, classes preserved / routed, Restore, scope change) | More, Deleted and restored (Restore only, no permanent delete, Q21) | ✅ | 4 |
 | M5.20 | More → **Approved exceptions** (id, date & slot, coach, action, students, reason / by, Revert) | More, Approved exceptions with Revert | ✅ | 4 |
 | M5.21 | Live issue list (General): search, category filter, Action / Info groups, Resolve, recent changes inside | More → Issue list & recent changes: search, category filter, Action required / For information, Resolve, live, recent changes on top | ✅ | F |
-| M5.22 | Unplaced records view: Mark reviewed (review flag), single-class suggestions (T1–T7, fill, purity, coach rank), create a class for the student, emergency-overtime confirm | One class… (engine single-class options or by hand, preview → book → Undo); Mark reviewed = Done / Remind me. MKCA's "emergency overtime" was +1 seat beyond a class's capacity — blocked by the owner's batch-size rule (requirement 5: over-size blocked) | ✅ | D/F |
-| M5.23 | **Smart batch opportunities** and **Consolidation advisor** screens | More → Smart batch opportunities (now with the students and "Resolves N") and Merge small batches — display-only exactly as in MKCA (its consolidation advisor was read-only); batches are created from the Action Center's batch-idea cards (M5.17) | ✅ | F |
+| M5.22 | Unplaced records view: Mark reviewed (review flag), single-class suggestions (T1–T7, fill, purity, coach rank), create a class for the student, emergency-overtime confirm | One class… (engine single-class options or by hand, preview → book → Undo); Mark reviewed = Done / Remind me. Legacy Scheduler's "emergency overtime" was +1 seat beyond a class's capacity — blocked by the owner's batch-size rule (requirement 5: over-size blocked) | ✅ | D/F |
+| M5.23 | **Smart batch opportunities** and **Consolidation advisor** screens | More → Smart batch opportunities (now with the students and "Resolves N") and Merge small batches — display-only exactly as in Legacy Scheduler (its consolidation advisor was read-only); batches are created from the Action Center's batch-idea cards (M5.17) | ✅ | F |
 | M5.24 | "Finding the best fix…" while plans compute; re-check while pending; Recompute | Spinner + "Recompute plans" | ✅ | — |
 | M5.25 | Light / dark theme | Global theme switch | ✅ | — |
 | M5.26 | New sections **Absences**, **On hold**, **Holiday changes** (features/05) | Action Center → Absences · On hold · Holiday compensation (grouped per holiday, Reschedule all suggested, Undo holiday); bulk Hold / Cancel; Undo on every decision (Group D) | ✅ | 5 |
@@ -217,7 +217,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M8.02 | More than 12 classes / month needs a written reason | Owner decision: the quota is 12 for every student and is not edited per student (DECISIONS 2026-11-16), so no per-student number can be raised; classes beyond 12 are flagged "over quota" (N2) | ✅ | F |
 | M8.03 | "Explicit morning availability" | Time preference Morning on the Students form | ✅ | 4 |
 | M8.04 | Per-weekday availability: ON / OFF + from–to | Per-weekday availability on the Students form | ✅ | 4 |
-| M8.05 | Availability presets with Mon–Fri / Mon–Sat buttons, copy a day to Mon–Fri, several windows per day, remove a window (MKCA's coach form) | AvailabilityEditor with presets from the hours, on the Students and Coaches forms | ✅ | 4 |
+| M8.05 | Availability presets with Mon–Fri / Mon–Sat buttons, copy a day to Mon–Fri, several windows per day, remove a window (Legacy Scheduler's coach form) | AvailabilityEditor with presets from the hours, on the Students and Coaches forms | ✅ | 4 |
 | M8.06 | Tournament eligibility shown (derived from level + batch type) | Students form: "🏆 Tournaments: plays the Sunday tournament (group N) …" / "plays no tournaments", from the level rule and the batch types that play | ✅ | F |
 | M8.07 | Level change with reason and **level history** | Student profile, Breaks and level: level change with reason + level history | ✅ | 4 |
 | M8.08 | **Batch-type conversion** (G / L / I) with confirm | Batch-type conversion with confirm | ✅ | 4 |
@@ -264,7 +264,7 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 
 | # | Feature | Clevermate location | Status | Step |
 |---|---|---|:-:|:-:|
-| M11.01 | Every MKCA API endpoint (104, listed in Appendix 1) | `scheduler/app` (same code) behind the staff proxy `/api/schedule/engine/*` | ✅ | — |
+| M11.01 | Every Legacy Scheduler API endpoint (104, listed in Appendix 1) | `scheduler/app` (same code) behind the staff proxy `/api/schedule/engine/*` | ✅ | — |
 | M11.02 | Excel ingestion + validator (fuzzy headers, aliases, level normalisation, row errors) | `scheduler/app/ingestion` | ✅ | — |
 | M11.03 | Accountability invariant Required = Scheduled + Deficit | Engine | ✅ | — |
 | M11.04 | SHA-256 fingerprint: drafts invalidated, finalized marked stale | Engine (+ `scheduler.data_version`) | ✅ | — |
@@ -277,11 +277,11 @@ no full schedule matrix, and an Action Center whose plan options never show (bug
 | M11.11 | Backups | Supabase backups + Super Admin export | ✅ | — |
 | M11.12 | Engine security (no browser access) | `SCHEDULER_TOKEN`, staff proxy | ✅ | — |
 | M11.13 | Real Sep–Dec baselines seeded from data files stay inert (no real data) | `SCHEDULER_DATA_DIR` unset (re-verify in Step 8) | ✅ | 8 |
-| M11.14 | People, named levels and hours hard-coded in `config.py`; October anchor month | Clevermate profile (`scheduler/app/clevermate_config.py`): levels, isolated levels, hours / morning slot table, batch sizes, coach priority / windows / caps, tournament rules, coordinator / aliases from the database; MKCA's constants kept only as the `mkca_legacy` test profile | ✅ | 3 |
+| M11.14 | People, named levels and hours hard-coded in `config.py`; October anchor month | Clevermate profile (`scheduler/app/clevermate_config.py`): levels, isolated levels, hours / morning slot table, batch sizes, coach priority / windows / caps, tournament rules, coordinator / aliases from the database; Legacy Scheduler's constants kept only as the `reference` test profile | ✅ | 3 |
 
 ---
 
-## B. Chess Manager (`legacy/manager/src`, `server/apiCore.ts`, `supabase/migrations`)
+## B. Legacy Manager (`legacy/manager/src`, `server/apiCore.ts`, `supabase/migrations`)
 
 Its components were copied unchanged into `web/src/components` (diffs of 0–7 lines, except `App.tsx` rewritten,
 `AdminDashboard.tsx` tab options, `themes.ts` neutralised).
@@ -389,7 +389,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 |---|---|:-:|:-:|---|
 | O.01 | One Students page + Student Profile with all fields of both | ✅ | 4 |  |
 | O.02 | One coach record = account + scheduling rules | ✅ | 4 |  |
-| O.03 | Today (admin and coach) with every card | ✅ | F | MKCA Home cards on Today (M1) |
+| O.03 | Today (admin and coach) with every card | ✅ | F | Legacy Scheduler Home cards on Today (M1) |
 | O.04 | One Messages page with both message types | ✅ | F | Coach messages and daily report both carry C / 🏆 (I11) |
 | O.05 | One Audit page, all sources | ✅ | F | Audit page over every history, by module (7b) |
 | O.06 | Delete / restore: both kept, nothing hard-deleted | ✅ | 4 |  |
@@ -418,12 +418,12 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | R6e | Old records missing required fields are not changed; "missing details" filter; validated when next edited | Missing details filter + badge; completed on the next edit | ✅ | 4 |
 | R6f | A new student is instantly available everywhere (scheduling, tournaments, attendance, fees, records) | A new student gets a Clevermate ID and is in the engine's student view at once (no engine row needed) | ✅ | 1 |
 | R7 | Coaches: every field of both systems; name, general availability, preferred timing, eligible levels, FIDE; engine tries preferred timing first | Coach rules editor with FIDE; engine uses preferred timing first | ✅ | 4 |
-| R8 | Complete MKCA Action Center on central data + Absences / On hold / Holiday changes | Complete: every MKCA part (M5.01–M5.27) + Absences / On hold / Holiday compensation + Student changes | ✅ | F |
+| R8 | Complete Legacy Scheduler Action Center on central data + Absences / On hold / Holiday changes | Complete: every Legacy Scheduler part (M5.01–M5.27) + Absences / On hold / Holiday compensation + Student changes | ✅ | F |
 | R9 | Student Schedule and Coach Schedule views via the picker: quota, remaining, dates, times, coach / batch, status, C badges; changes show at once everywhere | Student schedule and Coach schedule views with the picker; live refresh | ✅ | 4 |
-| R10a | Reuse the MKCA engine: hard constraints, exceptions, mid-month recalculation (unchanged classes never overwritten) | Engine ported unchanged | ✅ | — |
+| R10a | Reuse the Legacy Scheduler engine: hard constraints, exceptions, mid-month recalculation (unchanged classes never overwritten) | Engine ported unchanged | ✅ | — |
 | R10b | Coach-allocation priority for new placements and reschedules; existing students keep pattern and coach; engine tests | `place_student` keeps the most-classes coach; tests `test_allocation_priority_most_classes_wins`, preferred timing, existing student keeps pattern / coach (`tests/test_clevermate_profile.py`) | ✅ | 3 |
 | R11a | Tournament mode toggle in Academy Configuration | Academy Configuration → Tournaments: Automatic / Manual | ✅ | 1 |
-| R11b | Automatic = MKCA's Sunday rules and eligibility, run by the level's coach | Engine builds each level's Sunday tournament from Jan 2027 (owner): every Sunday, 9 / 10 / 11 AM, level coach, eligible batch types, 2–20 players, inside the 12 | ✅ | 6 |
+| R11b | Automatic = Legacy Scheduler's Sunday rules and eligibility, run by the level's coach | Engine builds each level's Sunday tournament from Jan 2027 (owner): every Sunday, 9 / 10 / 11 AM, level coach, eligible batch types, 2–20 players, inside the 12 | ✅ | 6 |
 | R11c | Manual mode: any date, eligible levels, eligible batch types | Schedule → Tournaments → Tournament: any date, levels (may mix), batch types, time, coach → plan → preview → typed confirm → Undo | ✅ | 6 |
 | R11d | Weekday conversion: affected students' class becomes the tournament; no duplicates, no quota overrun; preview → confirm → undo; never in a protected month | Same flow: that day's class becomes the tournament (a class everyone leaves is cancelled), added students give up their last class of the month; never in the past, only in a built month (published months change through exceptions) | ✅ | 6 |
 | R12a | Audit page by module: Today/Dashboard, Schedule, People, Attendance, Fees, Records, Contacts, Action Center, Academy Config, Security | `/audit?module=` — the ten modules (+ All) with counts, over `audit_events()` | ✅ | 7b |
@@ -435,16 +435,16 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | R14 | UI consistency: tokens, shared components, strict confirms for destructive and mass changes | Tokens + UI kit; typed confirms for holidays, tournaments, configuration, unlock, clear-all, Student left; confirm dialogs for publish, activate, upload over active, Engine rules save; previews for every bulk change | ✅ | F |
 | H1 | Hours (editable): Mon–Sat 5–9 PM (last start 8 PM), Sun 9 AM–3 PM (last start 2 PM) | Engine slot table generated from `academy_hours` (Mon–Sat 5–8 PM starts, Sun 9 AM–2 PM starts, classes end by closing) | ✅ | 3 |
 | H2 | Morning 6–8 AM off by default; admin picks the days; only Morning-preference students with a morning-available coach | Morning starts are permission-only, granted to Morning-preference students, only with a coach's morning availability (tests) | ✅ | 3 |
-| H3 | Hours replace MKCA's hard-coded time rules; per-student `standing_exceptions` kept | MKCA's fixed time rules (6 AM–10 PM table, discontinued slots, the approved Saturday 9 PM record) are not used by the Clevermate profile; `standing_exceptions` still grant extra starts | ✅ | 3 |
+| H3 | Hours replace Legacy Scheduler's hard-coded time rules; per-student `standing_exceptions` kept | Legacy Scheduler's fixed time rules (6 AM–10 PM table, discontinued slots, the approved Saturday 9 PM record) are not used by the Clevermate profile; `standing_exceptions` still grant extra starts | ✅ | 3 |
 | H4 | Changing the hours lists affected classes, needs confirmation, is audited | Impact preview lists upcoming classes outside the new hours; typed confirmation; audited | ✅ | 1 |
 | H5 | Student time preference: Evening / Morning / Sunday / no preference | Time preference Evening / Morning / Sunday / No preference on the Students form | ✅ | F |
-| H6 | Availability presets generated from the hours (Evening, Morning when on, Sunday, Full, No preference); old presets removed; change with the hours | `availabilityPresets()` generated from the hours (Evening, Morning when on, Sunday, Full, No preference); old MKCA presets gone | ✅ | 1 |
+| H6 | Availability presets generated from the hours (Evening, Morning when on, Sunday, Full, No preference); old presets removed; change with the hours | `availabilityPresets()` generated from the hours (Evening, Morning when on, Sunday, Full, No preference); old Legacy Scheduler presets gone | ✅ | 1 |
 | T1 | Every tournament attended uses one quota class, deducted on approval (or direct entry), never twice | One deduction per student per session (unique index); tournament sessions published as kind = tournament | ✅ | 6 |
 | T2 | Engine plans tournaments inside the quota | Sunday tournaments placed first, regular classes trimmed evenly to 12 − tournaments; new students get 12 − tournaments (engine tests) | ✅ | 6 |
 | T3 | A missed tournament is an absence (Reschedule / Hold / Cancel) | Absence detection is per class, tournaments included | ✅ | 5 + 6 |
 | T4 | Quota dashboard, timetable, profile show tournament classes with a marker, counted in Completed | 🏆 on timetables, profile, coach Today, attendance history; Attendance & Quota has a 🏆 column (tournament classes counted in Completed) | ✅ | F |
 | X1 | Gender (Male / Female, optional) in Contact Details for students and coaches, follows the toggle, behind the lock | `gender` (male / female, optional) on `student_contacts` / `staff_contacts`, validated, listed, in the Contacts forms | ✅ | 1 |
-| D1 | Importer: no MKCA students / coaches / schedules; Chess Manager only curriculum + settings; no old logins | Importer: curriculum + settings (+ MKCA engine tuning) only; people paths removed, `--people` refused | ✅ | 1 |
+| D1 | Importer: no Legacy Scheduler students / coaches / schedules; Legacy Manager only curriculum + settings; no old logins | Importer: curriculum + settings (+ Legacy Scheduler engine tuning) only; people paths removed, `--people` refused | ✅ | 1 |
 | D2 | Person-tied rules → empty configuration (mechanism kept) | Coordinator / exclusions / aliases are empty settings unless the academy sets them; no person is named in the Clevermate profile | ✅ | 3 |
 | D3 | Super Admin via `npm run bootstrap`; 10 coaches created fresh | Bootstrap ✅; the demo coaches come from `npm run seed:demo`; real coaches are created on the Coaches page | ✅ | 2 |
 | D4 | Scheduler tests keep anonymised fixtures; nothing real in the app database | Fixtures anonymised ✅ (re-verify in Step 8) | ✅ | 8 |
@@ -453,9 +453,9 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | S3 | 200 students A1…J20 (20 per level), **12 classes each**, batch types split randomly with a fixed seed into I / S / G (Squad = 4, Group = 7–8 per class), seeded random availability 2–4 days, 2 Morning per level, a Clevermate ID each, contacts empty | 200 students A1–J20, quota 12 (academy), random I / S / G split per level (fixed seed; Squad 4, Group 7–8 per batch), 2–4 days availability inside the hours, 2 Morning per level, master batches, Clevermate IDs, no contacts | ✅ | 2 |
 | S4 | Generate + publish this month and next; report placed students and Action Center issues | `npm run seed:demo -- --schedule`; live run 2026-11-16: Nov 517 / Dec 960 sessions published & locked, 152 / 153 of 200 students with all classes, Action Center ~208 need you each (160 tournament prompts until Step 6) — PROGRESS hand-over | ✅ | 3 |
 | U1 | features/05 Absences / On hold / Holiday changes / C badges | Built (Group D): detection, decisions, C per student everywhere schedules show, holidays with make-ups | ✅ | 5 |
-| U2 | MKCA screens not ported 1:1 (DnD, breaks / leave editor, batch editor, smart-batch / consolidation advisor) | Drag and drop, breaks / leave editor, batch editor, smart-batch advisor rebuilt | ✅ | 4 |
+| U2 | Legacy Scheduler screens not ported 1:1 (DnD, breaks / leave editor, batch editor, smart-batch / consolidation advisor) | Drag and drop, breaks / leave editor, batch editor, smart-batch advisor rebuilt | ✅ | 4 |
 | U3 | Live checks: security suite, two-connection approval race, browser mobile + accessibility pass | Integrity check ✅ (npm run check:integrity, live: every rule holds, engine valid) · live security suite ✅ (267 passed; 4 need the deletion PIN set) · **two-connection race test 22 / 22** on a real PostgreSQL 17 (`npm run test:race`: concurrent reviews, review vs direct entry, double direct entry, withdraw vs review, double reversal, 8-way burst — one deduction each time, quota always equals the official records) · **browser pass**: 34 pages × phone (390 px) and desktop, staff and coach — no sideways scroll, no application errors, WCAG 2.1 AA (axe-core) clean after fixes (text contrast tokens, labels); the one remaining finding is a disabled switch (inactive controls are exempt) | ✅ | 8 + after G |
-| U4 | Switch off the MKCA people import (keep curriculum / settings) | = D1 | ✅ | 1 |
+| U4 | Switch off the Legacy Scheduler people import (keep curriculum / settings) | = D1 | ✅ | 1 |
 
 ---
 
@@ -481,8 +481,8 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | I12 | **(new)** Month lifecycle: Build → review → Lock → Publish sessions + quotas; a re-run never changes a published class | ✅ | 3 | Build (queued) → review → **Publish & lock** (engine Finalized + `class_sessions` + quotas, `schedule_months`) → a locked month is never rebuilt; Unlock with typed confirmation; all audited |
 | I13 | **(new)** A student created in Students reaches the engine at once (code + scheduling row) | ✅ | 1 | Every current student with a Clevermate ID is in `scheduler.students` (typed columns win) |
 | I14 | **(new)** Coach account ↔ engine coach rules by account id, not name | ✅ | 1 | Engine coaches = coach accounts (`coach_scheduling.engine_key`, linked by profile id); name-only Excel trainers kept |
-| I15 | **(new)** Break / leave / restore → future sessions, quota (MKCA `adjusted_quota`), fee months | ✅ | 7a (G18, Q51) | One service each; the engine sees past students as LEFT (earlier classes kept); leaving month owes classes before the date; fee months follow the leaving date; browser status writes revoked |
-| I16 | **(new)** Coach set inactive → their classes flagged for reassignment (MKCA COACH_INACTIVE) | ✅ | F | Coach set inactive → leaves the engine coach list at once (version bump) → COACH_INACTIVE "Give the class to …" (DB test) |
+| I15 | **(new)** Break / leave / restore → future sessions, quota (Legacy Scheduler `adjusted_quota`), fee months | ✅ | 7a (G18, Q51) | One service each; the engine sees past students as LEFT (earlier classes kept); leaving month owes classes before the date; fee months follow the leaving date; browser status writes revoked |
+| I16 | **(new)** Coach set inactive → their classes flagged for reassignment (Legacy Scheduler COACH_INACTIVE) | ✅ | F | Coach set inactive → leaves the engine coach list at once (version bump) → COACH_INACTIVE "Give the class to …" (DB test) |
 | I17 | **(new)** A Day Planner / Action Center change after publishing updates `class_sessions` (Today, Finish class, coach schedule) | ✅ | 3 | After every successful engine change through the proxy, the touched published months are re-published into `class_sessions` (Changed marker + exception id) |
 | I18 | **(new)** Holidays, tournament conversion and absence reschedules share one preview → confirm → apply → undo service | ✅ | 5 + 6 | server/core/changeSets.ts |
 | I19 | **(new)** Level change in Students ↔ engine level ↔ curriculum progress / readiness | ✅ | 4 | Level change in the profile goes to the engine + history |
@@ -496,7 +496,7 @@ Its components were copied unchanged into `web/src/components` (diffs of 0–7 l
 | N1 | **Clevermate ID** for every student (format changed 2026-11-17 to `CM` + batch letter + level + 001, e.g. `CMI1001` — G2; was `CM00001`…, in creation order; not for coaches): given automatically when the student is created, never reused or changed, shown next to the name everywhere (lists, pickers, schedules, reports, messages, exports, audit), searchable in the picker | ✅ | F — ID next to the name in lists, pickers, schedules (Day Planner, Full schedule, Week, timetables), reports, Attendance, audit |
 | N2 | **Monthly quota = 12 for every student** (academy setting, not edited per student); extra classes go into an existing class or a new slot; approving beyond 12 is accepted and flagged "over quota" | ✅ | F — Approvals flags "over quota" before you approve (accepted, owner rule) |
 | N3 | **Morning on request**: a student who asks for a 6 AM (6–8 AM) class gets one when a coach is free that morning | ✅ | 3 |
-| N4 | **Engine mode buttons** in Build schedule: **Straight** (own level only, default) and **Mixed** (exactly MKCA: one level apart only when nothing else fits, with the admin's OK); levels 1–2 never mix in either | ✅ | 3 |
+| N4 | **Engine mode buttons** in Build schedule: **Straight** (own level only, default) and **Mixed** (exactly Legacy Scheduler: one level apart only when nothing else fits, with the admin's OK); levels 1–2 never mix in either | ✅ | 3 |
 | N5 | **Every month keeps the same pattern**: manual changes in one month never change the next month's pattern | ✅ | 3 |
 | N6 | **Absent shown everywhere**: whenever a student missed a class, every page that shows that class or the student's history (class reports, profile, attendance history, timetables, Day Planner, Today, coach pages, messages) shows "Absent — <batch>, <date> <time>" ("Absent (waiting for approval)" until the admin approves; "→ C on <date> <time>" once made up; "Not submitted" is never "Absent"; coaches see only their own classes and students) | ✅ | F — also on Weekly Class Reports, Attendance history, Day Planner past days and the daily report |
 | N7 | **Sunday tournament every Sunday** for every eligible student (levels 3–10, any batch type), own level only, run by the level's coach, inside the 12 classes; levels 1–2 none | ✅ | 6 |
@@ -520,12 +520,12 @@ Built in Group E (2026-11-17). Covered by DB tests (`lifecycle.test.ts`), engine
 | G7 | **Rating history** per format (rating and ID changes), append-only; registration values = baseline, no invented tournament records | `fide_rating_history` (append-only, students + coaches, rating and ID changes); baseline rows `registration` | ✅ | 7a |
 | G8 | A newer FIDE tournament record updates the current rating, keeps the ID, appends the old rating; older records only add history | `records_save` → `fide_record()`: current = latest by date; older records only add history; the record's ID becomes that format's ID | ✅ | 7a |
 | G9 | One current rating read by profile, Students list, Records pre-fill, Today / dashboards, exports | One current value on students / profiles read by profile, list, Records pre-fill | ✅ | 7a |
-| G10 | **Four actions in one horizontal row** on each Current Students row (Convert · Change preference time · Break · Student left), **exactly as MKCA** (layout and behaviour) + profile header | `StudentActions`: Convert… · Edit · Change preference time · Break · Student left (MKCA order, icons on phones) on every row and on the profile header | ✅ | 7a |
+| G10 | **Four actions in one horizontal row** on each Current Students row (Convert · Change preference time · Break · Student left), **exactly as Legacy Scheduler** (layout and behaviour) + profile header | `StudentActions`: Convert… · Edit · Change preference time · Break · Student left (Legacy Scheduler order, icons on phones) on every row and on the profile header | ✅ | 7a |
 | G11 | **Convert** I ↔ S ↔ G: choose the new batch, preview → confirm, old seat released at once | Convert dialog: effective date, classes released (engine dry run), new batch with a free seat, plan tabs → confirm (change set) | ✅ | 7a |
 | G12 | Convert: never two active batches; no fit → **Conversion pending** ticket | Seat released at once (`/api/master/batches/{id}/members`), one batch per student (engine test); no plan → Conversion pending ticket | ✅ | 7a |
 | G13 | **Change preference time**: shows saved preferences; Save = pending request + Action Center ticket; live schedule untouched until resolved | `student_preference_requests` + one ticket; availability / engine / sessions untouched (DB test); Apply and re-plan · next month (placed afresh) · Reject | ✅ | 7a |
 | G14 | **Break**: start, expected end (required), reason → On break, seat freed, paused schedule kept | Break dialog: start, expected end (required), reason; seat freed; paused schedule in `student_break_details` | ✅ | 7a |
-| G15 | Break: **no auto-resume**; not planned (next month's build too) until a resume is confirmed | The engine never resumes by itself (MKCA) — proven: left out of next month's build also after the expected end (pytest) | ✅ | 7a |
+| G15 | Break: **no auto-resume**; not planned (next month's build too) until a resume is confirmed | The engine never resumes by itself (Legacy Scheduler) — proven: left out of next month's build also after the expected end (pytest) | ✅ | 7a |
 | G16 | Break reminders: **72 h before** the expected end + **end date reached** → Action Center | `student_ticket_sync(today)`: "ends soon" 3 days (72 h) before, "end reached" on the date (DB test with a fixed today); Today count | ✅ | 7a |
 | G17 | **Resume early** → Active at once + Resume — reassign ticket (paused pattern first) | Resume (early / on a date) → Active + Resume — reassign ticket; plans with the paused schedule first (`/api/plans/student-replan`) | ✅ | 7a |
 | G18 | **Student left**: date + reason; one service for list and profile; out of every future class, batch, build; seats freed; nothing deleted | One service for list and profile: engine leave → status past + `left_on`; tickets / requests closed; leaving-month quota; nothing deleted (DB test) | ✅ | 7a |
@@ -642,7 +642,7 @@ only loads when opened). Test: every card of the old list appears exactly once o
 | K11 | Manual override (any student, also quota-complete), distinguished from suggestions | J3: `POST /api/vacant-batches/assign` mode `override` (reason required; only the quota filter lifted) vs `suggested`; ONE change set (kind `vacant_batch`), apply-many, audit `vacant_batch.override_added` / `vacant_batch.filled`, ops `manual` / `normal_assignment`; Undo refused once attended; a suggested fill is the student's time from now on (Q95), an override is this month only and may go outside the student's times when acknowledged (Q96) (migration `20261215000000`) | ✅ | J3 · J4 |
 | K12 | Vacant Batches screen: list (batch, level, open seats), auto-suggested vs manual-override students distinguished, empty state | J4: Action Center → **Vacant batches** (badge = batches with a seat): batch cards with the seats on each date; "Suggested — students who still need classes" (green, Add with dates) apart from "Manual override" (reason, acknowledgement switches, amber "Manual" badge on the roster and an "Added by hand" list); empty state "No vacant batches" and "No student … fits"; Undo on every fill | ✅ | J4 |
 
-## Appendix 1 — MKCA API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
+## Appendix 1 — Legacy Scheduler API endpoints (all reachable through `/api/schedule/engine/*`; "UI" = called by a Clevermate screen today)
 
 | Area | Endpoints (UI ✓ / not yet —) |
 |---|---|
@@ -654,7 +654,7 @@ only loads when opened). Test: every card of the old list appears exactly once o
 | Engine | GET engine/suggestions ✓ (response misread) · POST suggestions/accept — · GET smart-batches — · GET consolidation-advisor — · POST tasks/enqueue — · GET tasks/status — · GET tasks/{id} — |
 | Action Center | GET action-center ✓ · POST accept ✓ · POST accept-bulk — · POST preview — · POST undo — · POST resolve ✓ · POST snooze ✓ · POST batch-idea/accept — · GET student/{id}/week — · GET coach/{c}/week — |
 
-## Appendix 2 — Chess Manager API and database (all present in Clevermate)
+## Appendix 2 — Legacy Manager API and database (all present in Clevermate)
 
 - Routes: GET health · GET config-status · GET supabase/status · POST admin/users · PATCH admin/users/:id · POST admin/users/:id/reset-password · PUT admin/users/:id/coach · PATCH account/profile · POST account/password.
 - SQL functions: admin_dashboard_stats, can_edit_class, capture_syllabus_history, change_delete_pin, check_delete_pin, class_report_rows, class_reports, copy_class_topics, count_month_classes, current_app_role, curriculum_add_topic / clean_name / delete_topic / edit_topic / publish / rename_level / reorder_topics / require_staff, delete_batch_with_pin, delete_month_with_pin, ensure_coach_profile_for_coach_role, guard_class_instructor, guard_last_super_admin, is_active_coach, is_active_user, is_staff, pin_error_json, purge_deleted_batches, restore_batches, search_class_reports, set_class_topics, set_delete_pin, student_coach_directory, students_audit, students_before_write, touch_updated_at, update_app_settings, update_my_profile, write_audit.

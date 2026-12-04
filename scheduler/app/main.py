@@ -65,6 +65,7 @@ from app.engine.master_data_service import (
     get_authoritative_priority_matrix, move_coach_level_priority, add_coach_to_level_priority,
     onboard_new_coaches
 )
+from app.models.student import student_rating
 from app.engine.suggestion_engine import (
     find_single_class_suggestions, solve_multi_class_options,
     generate_smart_batch_opportunities, generate_consolidation_advisory,
@@ -441,7 +442,7 @@ def mirror_priorities_to_coaches(repair_config: bool = False) -> int:
     """
     The trainer priority matrix (config.coach_priority, what the UI shows and the engine uses) is the only source
     of level priority. Every master coach record mirrors it: qualified_levels_priority = rank 1..N in each level
-    they are in, levels_handled = those levels. The coordinator (HEMA) is in no regular level and exists as a
+    they are in, levels_handled = those levels. The coordinator (HOPE) is in no regular level and exists as a
     coordinator record. With repair_config, duplicates and coordinators are also removed from the config lists
     and the config is saved. Returns the number of coach records rewritten.
     """
@@ -480,13 +481,13 @@ def mirror_priorities_to_coaches(repair_config: bool = False) -> int:
             c["levels_handled"] = list(want_l)
             save_single_coach_db(c)
             changed += 1
-    # HEMA must exist (tournaments assigned to her keep working), as a coordinator
+    # HOPE must exist (tournaments assigned to her keep working), as a coordinator
     if not any(is_non_teaching_staff(c.get("coach_name")) for c in ACTIVE_DATA.get("coaches", [])) and ACTIVE_DATA.get("coaches"):
-        hema = {"coach_name": "HEMA", "role": "Coordinator", "is_coordinator": True, "levels_handled": [],
+        hope = {"coach_name": "HOPE", "role": "Coordinator", "is_coordinator": True, "levels_handled": [],
                 "qualified_levels_priority": {}, "tournament_role": "Tournament only", "is_active": True,
                 "monthly_capacity_min": 0, "monthly_capacity_max": 0}
-        save_single_coach_db(hema)
-        ACTIVE_DATA["coaches"].append(hema)
+        save_single_coach_db(hope)
+        ACTIVE_DATA["coaches"].append(hope)
         changed += 1
     return changed
 
@@ -524,7 +525,7 @@ def _ensure_active_data_load():
         try:
             cfg = SystemConfig(**saved_cfg)
             cfg.sync_from_rules_registry()
-            # Only the very first load shows the saved MKCA config before the Clevermate profile is built. Later
+            # Only the very first load shows the saved reference config before the Clevermate profile is built. Later
             # reloads keep the active config until the final one is ready: other threads (the plan warmer, other
             # requests) must never see a half-loaded config (wrong rules, and plan-cache keys that never match).
             if not _ACTIVE_DATA_LOADED_AT:
@@ -558,10 +559,10 @@ def _ensure_active_data_load():
     _apply_clevermate_profile(base_cfg)
 
 def _apply_clevermate_profile(base_cfg: Optional[SystemConfig]):
-    """Clevermate's academy (when the database provides its configuration) replaces MKCA's constants."""
+    """Clevermate's academy (when the database provides its configuration) replaces the reference academy's constants."""
     from app.clevermate_config import apply_clevermate_profile
     if apply_clevermate_profile(ACTIVE_DATA.get("coaches", []), base_cfg, set_current_config) is None and base_cfg is not None:
-        set_current_config(base_cfg)  # no Clevermate configuration: MKCA's saved config stays active
+        set_current_config(base_cfg)  # no Clevermate configuration: the saved reference config stays active
 
 def sync_active_schedule_master_data():
     """
@@ -764,7 +765,7 @@ def startup_event():
 # Student fields a Students sheet carries; everything else on a stored student (recurring slots, slot
 # permissions, history, status) is kept when the student is uploaded again
 UPLOAD_STUDENT_FIELDS = {
-    "student_id", "student_name", "student_level", "batch_type", "batch", "mkca_rating", "region_timezone",
+    "student_id", "student_name", "student_level", "batch_type", "batch", "rating", "region_timezone",
     "required_classes", "mon_pref", "tue_pref", "wed_pref", "thu_pref", "fri_pref", "sat_pref", "sun_pref",
     "tournament_pref", "additional_comments", "level_unresolved", "batch_type_unresolved"
 }
@@ -776,7 +777,7 @@ def coaches_with_qualified_levels(coaches: List[Dict[str, Any]]) -> List[Dict[st
     """
     Coach rows as the pages show them: levels_handled is what the engine actually uses (the Trainer Priority
     Matrix built from config.coach_priority), not the levels stored on the row, which can be out of date.
-    The coordinator (HEMA) teaches no regular class, so they are marked and list no levels.
+    The coordinator (HOPE) teaches no regular class, so they are marked and list no levels.
     """
     rules = CURRENT_CONFIG.tournament_rules
     excluded = {resolve_coach_canonical_name(n).upper() for n in rules.excluded_coaches}
@@ -867,7 +868,7 @@ class MasterStudentRequest(BaseModel):
     batch: Optional[str] = None
     required_classes: Optional[int] = 8
     region_timezone: Optional[str] = "IST"
-    mkca_rating: Optional[float] = None
+    rating: Optional[float] = None
     mon_pref: Optional[str] = "No Preference"
     tue_pref: Optional[str] = "No Preference"
     wed_pref: Optional[str] = "No Preference"
@@ -1506,7 +1507,7 @@ def create_class_via_exception(date_str: str, time_slot: str, coach_name: str, s
             "exception_id": (res or {}).get("exception_id") or ((res or {}).get("record") or {}).get("id")}
 
 def is_legacy_absolute_month(month: str) -> bool:
-    """MKCA only: October 2026 was its protected absolute month. Clevermate has no such month (its locked months are
+    """Reference academy only: October 2026 was its protected absolute month. Clevermate has no such month (its locked months are
     protected through get_protected_month_source), so October 2026 is an ordinary month there."""
     return month == ABSOLUTE_SCHEDULE_MONTH and getattr(CURRENT_CONFIG, "profile", "") != "clevermate"
 
@@ -1616,7 +1617,7 @@ def register_baseline_people(baseline: Dict[str, Any]) -> Dict[str, List[str]]:
         level, btype = s.get("student_level") or "", normalize_batch_type(s.get("batch_type"))
         save_single_student_db({
             "student_id": sid, "student_name": s.get("student_name") or sid, "student_level": level,
-            "batch_type": btype or "G", "batch": s.get("batch_name") or "", "mkca_rating": s.get("mkca_rating"),
+            "batch_type": btype or "G", "batch": s.get("batch_name") or "", "rating": student_rating(s),
             "required_classes": s.get("required_classes") or s.get("classes_scheduled_count") or 0,
             "additional_comments": s.get("note") or "", "start_date": f"{month}-01" if month else None,
             "level_unresolved": level not in official_levels(), "batch_type_unresolved": btype not in ("G", "L", "I")
@@ -1628,7 +1629,7 @@ def register_baseline_people(baseline: Dict[str, Any]) -> Dict[str, List[str]]:
         if not name or name.upper() in known_coaches or name == "Unassigned":
             continue
         if is_non_teaching_staff(name):
-            # HEMA runs the tournaments in the file: she is stored as the coordinator, never as a teaching coach
+            # HOPE runs the tournaments in the file: she is stored as the coordinator, never as a teaching coach
             save_single_coach_db({"coach_name": name, "role": "Coordinator", "is_coordinator": True, "levels_handled": [],
                                   "qualified_levels_priority": {}, "tournament_role": "Tournament only", "is_active": True,
                                   "monthly_capacity_min": 0, "monthly_capacity_max": 0})

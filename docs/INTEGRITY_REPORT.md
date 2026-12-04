@@ -4,7 +4,7 @@ Live academy: 199 current students · 29 active coaches · 1741 published classe
 
 **Result:** ❌ 3 rules broken, engine reports problems · FEATURE_MAP ✅ 343 · ⚠️ 0 · ❌ 0
 
-## Schedule rules (MKCA)
+## Schedule rules
 
 | Check | Kind | Found | Examples (IDs only) |
 |---|---|---:|---|

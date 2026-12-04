@@ -31,8 +31,8 @@ test('names: students Title Case, coaches UPPERCASE, keep-exact shown as stored'
   assert.equal(titleCase("o'neil-ray"), "O'Neil-Ray");
   assert.equal(displayStudentName('McDonald', true), 'McDonald');
   assert.equal(displayStudentName('mcdonald'), 'Mcdonald');
-  assert.equal(displayCoachName('Prakash'), 'PRAKASH');
-  assert.equal(displayCoachName('jothi  prakash'), 'JOTHI PRAKASH');
+  assert.equal(displayCoachName('Paxton'), 'PAXTON');
+  assert.equal(displayCoachName('jothi  paxton'), 'JOTHI PAXTON');
   assert.equal(displayCoachName('deVries', true), 'deVries');
   assert.equal(studentLabel('a1', 'CM00001'), 'A1 · CM00001');
   assert.equal(displayStudentName(null), '');

@@ -28,7 +28,7 @@ def _stored_student(sid):
 
 def test_activate_and_upload_cannot_replace_the_protected_october_baseline(api):
     a = student("PB1", "Beginner 1")
-    install_absolute([a], weekly("Tuesday", "07:00 PM", "BATHRI", [a]))
+    install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
     save_baseline_db({"month": "2026-10", "version": 2, "status": "Draft", "file_name": "other.xlsx",
                       "uploaded_by": "Someone", "students_data": [], "classes_data": [], "created_at": "2026-10-22"})
     before = get_active_baseline_db("2026-10")
@@ -69,15 +69,15 @@ def test_stored_batch_type_beats_an_old_batch_name():
 
 def test_student_save_keeps_slot_permissions_and_the_absolute_schedule_fields(api):
     rec = student("SV1", "Beginner 1", name="Save Test", required=12,
-                  recurring_slots={"Tuesday": ["07:00 PM", "BATHRI"]}, planned_classes=12, actual_classes=12)
-    install_absolute([rec], weekly("Tuesday", "07:00 PM", "BATHRI", [rec]))
+                  recurring_slots={"Tuesday": ["07:00 PM", "BRYN"]}, planned_classes=12, actual_classes=12)
+    install_absolute([rec], weekly("Tuesday", "07:00 PM", "BRYN", [rec]))
     body = {"student_id": "SV1", "student_name": "Save Test", "student_level": "Beginner 1", "batch_type": "G",
             "required_classes": 12, "standing_exceptions": ["Saturday 06:00 AM"]}
     res = api.post("/api/master/students", json=body)
     assert res.status_code == 200, res.text
     stored = _stored_student("SV1")
     assert stored["standing_exceptions"] == ["Saturday 06:00 AM"]
-    assert stored["recurring_slots"] == {"Tuesday": ["07:00 PM", "BATHRI"]}
+    assert stored["recurring_slots"] == {"Tuesday": ["07:00 PM", "BRYN"]}
     assert stored["planned_classes"] == 12 and stored["actual_classes"] == 12
 
 
@@ -98,7 +98,7 @@ def test_fixing_the_level_of_an_unresolved_student_takes_effect(api, cfg):
 
 def test_clear_all_is_not_undone_by_the_next_read(api):
     a = student("CA1", "Beginner 1")
-    install_absolute([a], weekly("Tuesday", "07:00 PM", "BATHRI", [a]))
+    install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
     clear_all_master_data_db()
     api.get("/api/effective-schedule?month=2026-10")
     api.get("/api/baseline/status?month=2026-10")
@@ -110,17 +110,17 @@ def test_clear_all_is_not_undone_by_the_next_read(api):
 
 def _reassign_setup():
     a = student("RA1", "Beginner 1")
-    classes = weekly("Tuesday", "07:00 PM", "PRAKASH", [a])
+    classes = weekly("Tuesday", "07:00 PM", "PAXTON", [a])
     install_absolute([a], classes)
     return classes
 
 
-@pytest.mark.parametrize("coach", ["HEMA", "ARSHATH", "NOBODY"])
+@pytest.mark.parametrize("coach", ["HOPE", "ARLO", "NOBODY"])
 def test_reassign_refuses_coordinators_unqualified_and_unknown_coaches(api, coach):
     classes = _reassign_setup()
-    save_single_coach_db({"coach_name": "HEMA", "levels_handled": [], "is_active": True})
+    save_single_coach_db({"coach_name": "HOPE", "levels_handled": [], "is_active": True})
     res = api.post("/api/schedule/reassign-batch-coach", json={
-        "old_coach_name": "PRAKASH", "new_coach_name": coach, "month": "2026-10"})
+        "old_coach_name": "PAXTON", "new_coach_name": coach, "month": "2026-10"})
     assert res.status_code == 400, res.text
     assert api.get("/api/schedule/exceptions?month=2026-10").json()["exceptions"] == []
 
@@ -128,18 +128,18 @@ def test_reassign_refuses_coordinators_unqualified_and_unknown_coaches(api, coac
 def test_reassign_to_a_qualified_coach_works(api):
     _reassign_setup()
     res = api.post("/api/schedule/reassign-batch-coach", json={
-        "old_coach_name": "PRAKASH", "new_coach_name": "BATHRI", "month": "2026-10"})
+        "old_coach_name": "PAXTON", "new_coach_name": "BRYN", "month": "2026-10"})
     assert res.status_code == 200, res.text
 
 
 def test_validate_exception_treats_a_regular_sunday_class_as_regular(api):
     a = student("VS1", "Basic 1", "I")
-    install_absolute([a], weekly("Sunday", "10:00 AM", "BATHRI", [a]))
-    base = {"month": "2026-10", "date": "2026-10-25", "time_slot": "10:00 AM - 11:00 AM", "coach_name": "ARSHATH",
+    install_absolute([a], weekly("Sunday", "10:00 AM", "BRYN", [a]))
+    base = {"month": "2026-10", "date": "2026-10-25", "time_slot": "10:00 AM - 11:00 AM", "coach_name": "ARLO",
             "student_level": "Basic 1", "batch_type": "I", "student_ids": ["VS1"], "action_type": "edit"}
     regular = api.post("/api/schedule/exception/validate", json=base).json()
     names = {v["rule_name"]: v["severity"] for v in regular["violations"]}
-    # A regular Sunday class is checked as a regular class: ARSHATH (Intermediate only) cannot teach Basic 1
+    # A regular Sunday class is checked as a regular class: ARLO (Intermediate only) cannot teach Basic 1
     assert names.get("Coach Qualification Mismatch") == "hard", regular
     assert not any("Tournament" in n for n in names), regular
     # Only an explicit tournament is judged by the tournament rules
@@ -153,25 +153,25 @@ def test_validate_exception_treats_a_regular_sunday_class_as_regular(api):
 def test_validator_rejects_a_class_outside_the_coach_window_and_over_the_daily_cap(cfg):
     from app.engine.validator import validate_schedule_state
     s = [student(f"V{i}", "Intermediate 1") for i in range(3)]
-    bad_day = {"class_id": "C1", "date": "2026-11-03", "day": "Tuesday", "time_slot": "07:00 PM", "coach_name": "ARSHATH",
+    bad_day = {"class_id": "C1", "date": "2026-11-03", "day": "Tuesday", "time_slot": "07:00 PM", "coach_name": "ARLO",
                "student_level": "Intermediate 1", "batch_type": "G", "student_ids": ["V0"], "student_names": ["Student V0"]}
     ok, errors = validate_schedule_state({"scheduled_classes": [bad_day], "start_date": "2026-11-01", "end_date": "2026-11-30"},
-                                         s, [{"coach_name": "ARSHATH"}], cfg)
+                                         s, [{"coach_name": "ARLO"}], cfg)
     assert not ok and any("Coach Availability" in e for e in errors), errors
 
     mondays = [{"class_id": f"M{i}", "date": "2026-11-02", "day": "Monday", "time_slot": f"0{4 + i}:00 PM",
-                "coach_name": "PRAKASH", "student_level": "Intermediate 1", "batch_type": "G",
+                "coach_name": "PAXTON", "student_level": "Intermediate 1", "batch_type": "G",
                 "student_ids": [f"V{i}"], "student_names": [f"Student V{i}"]} for i in range(3)]
     ok, errors = validate_schedule_state({"scheduled_classes": mondays, "start_date": "2026-11-01", "end_date": "2026-11-30"},
-                                         s, [{"coach_name": "PRAKASH"}], cfg)
-    assert not ok and any("Daily Cap" in e for e in errors), errors  # PRAKASH takes at most 2 on a Monday
+                                         s, [{"coach_name": "PAXTON"}], cfg)
+    assert not ok and any("Daily Cap" in e for e in errors), errors  # PAXTON takes at most 2 on a Monday
 
 
 # ── Placement: monthly quota per month, availability windows ────────────────────────────────────
 
 def test_new_student_quota_is_per_month_over_a_two_month_run(fresh_db, cfg):
     existing = student("QM0", "Beginner 1")
-    install_absolute([existing], weekly("Tuesday", "07:00 PM", "BATHRI", [existing]))
+    install_absolute([existing], weekly("Tuesday", "07:00 PM", "BRYN", [existing]))
     new = student("QM1", "Beginner 1", required=4)
     res = run_scheduler(models([existing, new]), coaches(), datetime.date(2026, 11, 1), datetime.date(2026, 12, 31), cfg)
     got = classes_of(res, "QM1")
@@ -196,7 +196,7 @@ def test_new_student_availability_window_is_a_hard_limit(fresh_db, cfg):
 def _assign_setup():
     a = student("AS1", "Beginner 1")
     b = student("AS2", "Beginner 1")
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", [a]) + weekly("Thursday", "07:00 PM", "BATHRI", [b])
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", [a]) + weekly("Thursday", "07:00 PM", "BRYN", [b])
     install_absolute([a, b], classes)
     return classes
 
@@ -216,10 +216,10 @@ def test_assign_student_to_a_protected_class_is_saved_as_an_exception(api):
 def test_assign_student_to_a_protected_class_refuses_a_hard_rule_break(api):
     a = student("AS1", "Beginner 1")
     b = student("AS2", "Beginner 1")
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", [a]) + weekly("Thursday", "07:00 PM", "BATHRI", [b])
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", [a]) + weekly("Thursday", "07:00 PM", "BRYN", [b])
     # AS2 already has the Thursday 2026-10-01 class: a second class that day breaks the one-class-a-day rule
     thursday = next(c for c in classes if c["date"] == "2026-10-01")
-    other = dict(thursday, class_id="CLS_2026-10-01_BATHRI_0800PM", time_slot="08:00 PM", student_ids=[], student_names=[])
+    other = dict(thursday, class_id="CLS_2026-10-01_BRYN_0800PM", time_slot="08:00 PM", student_ids=[], student_names=[])
     install_absolute([a, b], classes + [other])
     res = api.post("/api/schedule/SCHED_202610/assign-student", json={"student_id": "AS2", "class_id": other["class_id"]})
     assert res.status_code == 400 and "One Class Per Student Per Day" in res.json()["detail"], res.text
@@ -237,7 +237,7 @@ def _stale_document_setup(api):
     a = student("SD1", "Beginner 1")
     b = student("SD2", "Beginner 1")
     install_absolute([a, b], [])
-    nov = [klass("2026-11-03", "07:00 PM", "BATHRI", [a]), klass("2026-11-03", "06:00 PM", "BATHRI", [b])]
+    nov = [klass("2026-11-03", "07:00 PM", "BRYN", [a]), klass("2026-11-03", "06:00 PM", "BRYN", [b])]
     install_absolute([a, b], nov, month="2026-11")
     save_schedule_db({"schedule_id": "SCHED_202611", "status": "Draft", "start_date": "2026-11-01",
                       "end_date": "2026-11-30", "scheduled_classes": [dict(nov[0])],
@@ -259,7 +259,7 @@ def test_create_class_allows_a_student_whose_conflicting_class_was_removed(api):
     nov = _stale_document_setup(api)
     _overlay(api, nov[0], "remove_student", "SD1")  # SD1 no longer has a class on 2026-11-03
     res = api.post("/api/schedule/SCHED_202611/create-class-for-student", json={
-        "student_id": "SD1", "coach_name": "BATHRI", "date": "2026-11-03", "time_slot": "08:00 PM",
+        "student_id": "SD1", "coach_name": "BRYN", "date": "2026-11-03", "time_slot": "08:00 PM",
         "student_level": "Beginner 1", "batch_type": "G"})
     assert res.status_code == 200, res.text
 
@@ -267,7 +267,7 @@ def test_create_class_allows_a_student_whose_conflicting_class_was_removed(api):
 def test_create_class_refuses_a_student_who_has_a_class_that_day_in_the_effective_schedule(api):
     _stale_document_setup(api)  # SD2's 6 PM class is in the effective schedule, not in the stored document
     res = api.post("/api/schedule/SCHED_202611/classes", json={
-        "coach_name": "BATHRI", "date": "2026-11-03", "time_slot": "08:00 PM", "student_level": "Beginner 1",
+        "coach_name": "BRYN", "date": "2026-11-03", "time_slot": "08:00 PM", "student_level": "Beginner 1",
         "batch_type": "G", "student_ids": ["SD2"]})
     assert res.status_code == 400 and "SD2" in res.json()["detail"], res.text
 
@@ -284,7 +284,7 @@ def _run_month_api(api, month):
 
 def test_running_november_makes_the_engine_result_the_effective_schedule(api):
     existing = student("ER1", "Beginner 1")
-    install_absolute([existing], weekly("Tuesday", "07:00 PM", "BATHRI", [existing]))
+    install_absolute([existing], weekly("Tuesday", "07:00 PM", "BRYN", [existing]))
     save_single_student_db(student("ER2", "Beginner 1", required=4))   # new student, placed by the rules
 
     run = _run_month_api(api, "2026-11")
@@ -300,7 +300,7 @@ def test_running_november_makes_the_engine_result_the_effective_schedule(api):
 def test_a_student_with_no_october_classes_stays_in_attention_after_a_november_run(api):
     taught = student("NC1", "Beginner 1")
     idle = student("NC2", "Beginner 1", required=8)   # in the absolute schedule, but with no classes
-    install_absolute([taught, idle], weekly("Tuesday", "07:00 PM", "BATHRI", [taught]))
+    install_absolute([taught, idle], weekly("Tuesday", "07:00 PM", "BRYN", [taught]))
     _run_month_api(api, "2026-11")
     eff = api.get("/api/effective-schedule?month=2026-11").json()
     rec = next((r for r in eff["attention_records"] if r["student_id"] == "NC2"), None)
@@ -310,7 +310,7 @@ def test_a_student_with_no_october_classes_stays_in_attention_after_a_november_r
 
 def test_running_october_leaves_the_protected_baseline_alone(api):
     a = student("EO1", "Beginner 1")
-    install_absolute([a], weekly("Tuesday", "07:00 PM", "BATHRI", [a]))
+    install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
     before = get_active_baseline_db("2026-10")
     run = _run_month_api(api, "2026-10")
     assert "baseline_version" not in run
@@ -320,7 +320,7 @@ def test_running_october_leaves_the_protected_baseline_alone(api):
 
 def test_a_second_november_run_regenerates_instead_of_replaying_the_first(api):
     existing = student("RR1", "Beginner 1")
-    install_absolute([existing], weekly("Tuesday", "07:00 PM", "BATHRI", [existing]))
+    install_absolute([existing], weekly("Tuesday", "07:00 PM", "BRYN", [existing]))
     first = _run_month_api(api, "2026-11")
     save_single_student_db(student("RR2", "Beginner 1", required=4))
     second = _run_month_api(api, "2026-11")
@@ -333,10 +333,10 @@ def test_a_second_november_run_regenerates_instead_of_replaying_the_first(api):
 
 def test_coach_exports_follow_the_effective_schedule_not_the_stored_copy(api):
     _stale_document_setup(api)  # SD2's 6 PM class is effective but missing from the stored document
-    ics = api.get("/api/schedule/SCHED_202611/coach/BATHRI/export-ics")
+    ics = api.get("/api/schedule/SCHED_202611/coach/BRYN/export-ics")
     assert ics.status_code == 200, ics.text
     assert "20261103T180000" in ics.text   # the 6 PM class the stored document does not have
-    xlsx = api.get("/api/schedule/SCHED_202611/coach/BATHRI/export-excel")
+    xlsx = api.get("/api/schedule/SCHED_202611/coach/BRYN/export-excel")
     assert xlsx.status_code == 200 and xlsx.content[:2] == b"PK"
     # A month that was never run is found from its SCHED_YYYYMM id
     matrix = api.get("/api/schedule/SCHED_202611/export-monthly-excel")
@@ -348,7 +348,7 @@ def test_coach_exports_follow_the_effective_schedule_not_the_stored_copy(api):
 def test_archived_student_is_not_added_back_by_the_effective_schedule(api):
     keep = student("AR1", "Beginner 1", name="Stays")
     gone = student("AR2", "Beginner 1", name="Archived Student")
-    install_absolute([keep, gone], weekly("Tuesday", "07:00 PM", "BATHRI", [keep, gone]))
+    install_absolute([keep, gone], weekly("Tuesday", "07:00 PM", "BRYN", [keep, gone]))
     before = api.get("/api/effective-schedule?month=2026-10").json()
     assert before["total_students"] == 2
 
@@ -380,7 +380,7 @@ def test_apply_refuses_a_student_who_is_already_in_the_class(api):
 def test_apply_refuses_a_hard_rule_break_unless_acknowledged_with_a_reason(api):
     a = student("IN1", "Beginner 1", batch_type="I")
     b = student("IN2", "Beginner 1", batch_type="I")
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", [a]) + weekly("Thursday", "07:00 PM", "BATHRI", [b])
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", [a]) + weekly("Thursday", "07:00 PM", "BRYN", [b])
     install_absolute([a, b], classes)
     res = _apply_add_student(api, classes[0], "IN2")
     assert res.status_code == 400 and "Individual Batch Single Student Rule" in res.json()["detail"], res.text
@@ -394,9 +394,9 @@ def test_apply_refuses_a_hard_rule_break_unless_acknowledged_with_a_reason(api):
 def test_apply_never_allows_a_coach_in_two_classes_at_once(api):
     a = student("OV1", "Beginner 1")
     b = student("OV2", "Beginner 1")
-    install_absolute([a, b], weekly("Tuesday", "07:00 PM", "BATHRI", [a]))
+    install_absolute([a, b], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
     res = api.post("/api/schedule/exception/apply", json={
-        "month": "2026-10", "date": "2026-10-06", "time_slot": "07:00 PM", "coach_name": "BATHRI", "action_type": "add",
+        "month": "2026-10", "date": "2026-10-06", "time_slot": "07:00 PM", "coach_name": "BRYN", "action_type": "add",
         "affected_student_ids": ["OV2"], "after": {"student_level": "Beginner 1", "batch_type": "G", "student_ids": ["OV2"]},
         "subtype": "rule_exception", "reason": "try", "violated_rules": [{"rule_name": "Coach Schedule Overlap"}]})
     assert res.status_code == 400 and "Coach Schedule Overlap" in res.json()["detail"], res.text
@@ -408,11 +408,11 @@ def test_generated_month_rule_breaks_are_reported_once_per_weekly_slot(cfg):
     from app.outputs.attention_issues import schedule_rule_issues
     group = [student(f"G{i}", "Beginner 1") for i in range(9)]
     smap = {s["student_id"]: s for s in group}
-    nov = [klass(d, "07:00 PM", "BATHRI", group) for d in ("2026-11-03", "2026-11-10")]
+    nov = [klass(d, "07:00 PM", "BRYN", group) for d in ("2026-11-03", "2026-11-10")]
     issues = schedule_rule_issues("2026-11", nov, smap, cfg)
     assert [i["category"] for i in issues] == ["OVER_CAPACITY"]
     assert "9 students in a G class (max 8)" in issues[0]["message"] and "3, 10 Nov" in issues[0]["message"]
-    assert issues[0]["coach"] == "BATHRI" and issues[0]["date"] == "2026-11-03"
+    assert issues[0]["coach"] == "BRYN" and issues[0]["date"] == "2026-11-03"
 
 
 def test_an_existing_student_without_a_monthly_count_is_asked_for_one(api):
@@ -425,15 +425,15 @@ def test_an_existing_student_without_a_monthly_count_is_asked_for_one(api):
 # ── Coach rows show the levels the engine uses ─────────────────────────────────────────────────
 
 def test_coach_rows_show_matrix_levels_and_mark_coordinators(api):
-    save_single_coach_db({"coach_name": "ARSHATH", "levels_handled": ["Basic 1", "Beginner 1"]})
-    save_single_coach_db({"coach_name": "HEMA", "levels_handled": ["Basic 1"]})
-    save_single_coach_db({"coach_name": "BATHRI", "levels_handled": ["Intermediate 2"]})
+    save_single_coach_db({"coach_name": "ARLO", "levels_handled": ["Basic 1", "Beginner 1"]})
+    save_single_coach_db({"coach_name": "HOPE", "levels_handled": ["Basic 1"]})
+    save_single_coach_db({"coach_name": "BRYN", "levels_handled": ["Intermediate 2"]})
     rows = {c["coach_name"]: c for c in api.get("/api/master/coaches").json()["coaches"]}
-    assert rows["ARSHATH"]["levels_handled"] == ["Intermediate 1", "Intermediate 2"]
-    assert rows["ARSHATH"]["tournament_role"] == "Last-resort tier"
-    assert rows["HEMA"]["levels_handled"] == [] and rows["HEMA"]["is_coordinator"] is True
-    assert rows["BATHRI"]["levels_handled"] == ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2"]
-    assert rows["BATHRI"]["aliases"] == ["BATHRINATH"]
+    assert rows["ARLO"]["levels_handled"] == ["Intermediate 1", "Intermediate 2"]
+    assert rows["ARLO"]["tournament_role"] == "Last-resort tier"
+    assert rows["HOPE"]["levels_handled"] == [] and rows["HOPE"]["is_coordinator"] is True
+    assert rows["BRYN"]["levels_handled"] == ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2"]
+    assert rows["BRYN"]["aliases"] == ["BRYNMOR"]
 
 
 # ── Master Excel upload merges and never guesses ───────────────────────────────────────────────
@@ -449,7 +449,7 @@ def _master_workbook(student_rows):
         ws.append(row)
     wc = wb.create_sheet("Coaches")
     wc.append(["Coach Name", "Levels Handled", "Monthly Class Capacity"])
-    wc.append(["BATHRI", "Basic 1, Basic 2", "40 - 80"])
+    wc.append(["BRYN", "Basic 1, Basic 2", "40 - 80"])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -460,7 +460,7 @@ def _upload(api, content, name="master.xlsx"):
 
 
 def test_upload_adds_and_updates_without_removing_or_wiping_other_fields(api):
-    keep = student("UP1", "Beginner 1", recurring_slots={"Tuesday": ["07:00 PM", "BATHRI"]},
+    keep = student("UP1", "Beginner 1", recurring_slots={"Tuesday": ["07:00 PM", "BRYN"]},
                    standing_exceptions=["Saturday 06:00 AM"])
     other = student("UP2", "Basic 2")
     install_absolute([keep, other], [])
@@ -470,7 +470,7 @@ def test_upload_adds_and_updates_without_removing_or_wiping_other_fields(api):
     assert (res.json()["students_added"], res.json()["students_updated"]) == (1, 1)
     up1, up2, up3 = _stored_student("UP1"), _stored_student("UP2"), _stored_student("UP3")
     assert up1["student_name"] == "Renamed One" and up1["student_level"] == "Intermediate 1"
-    assert up1["recurring_slots"] == {"Tuesday": ["07:00 PM", "BATHRI"]}
+    assert up1["recurring_slots"] == {"Tuesday": ["07:00 PM", "BRYN"]}
     assert up1["standing_exceptions"] == ["Saturday 06:00 AM"]
     assert up2 is not None
     assert up3["student_level"] == "Early Intermediate 2" and up3["batch_type"] == "L"
@@ -570,8 +570,8 @@ def _future_month_setup():
     """2030-03 baseline: BR1 and BR2 share a Tuesday class, BR1 alone on Thursdays."""
     a, b = student("BR1", "Beginner 1"), student("BR2", "Beginner 1")
     install_absolute([a, b], [])
-    tue = [klass(f"2030-03-{d:02d}", "07:00 PM", "BATHRI", [a, b]) for d in (5, 12, 19, 26)]
-    thu = [klass(f"2030-03-{d:02d}", "07:00 PM", "BATHRI", [a]) for d in (7, 14, 21, 28)]
+    tue = [klass(f"2030-03-{d:02d}", "07:00 PM", "BRYN", [a, b]) for d in (5, 12, 19, 26)]
+    thu = [klass(f"2030-03-{d:02d}", "07:00 PM", "BRYN", [a]) for d in (7, 14, 21, 28)]
     install_absolute([a, b], tue + thu, month="2030-03")
     return tue, thu
 
@@ -666,14 +666,14 @@ def test_rescheduling_into_the_next_month_moves_the_class_once(api):
     cls = next(c for c in api.get("/api/effective-schedule/2030-03").json()["scheduled_classes"] if c["date"] == "2030-03-28")
     before = {k: cls[k] for k in ("coach_name", "student_level", "batch_type", "time_slot", "date", "student_ids")}
     res = api.post("/api/schedule/exception/apply", json={
-        "month": "2030-04", "date": "2030-04-02", "time_slot": "07:00 PM", "coach_name": "BATHRI",
+        "month": "2030-04", "date": "2030-04-02", "time_slot": "07:00 PM", "coach_name": "BRYN",
         "class_id": cls["class_id"], "action_type": "reschedule", "affected_student_ids": cls["student_ids"],
         "before": before, "after": dict(before, date="2030-04-02"), "subtype": "manual", "reason": "moved"})
     assert res.status_code == 200, res.text
     march = [c["date"] for c in api.get("/api/effective-schedule/2030-03").json()["scheduled_classes"] if "BR1" in c["student_ids"]]
     april = [c for c in api.get("/api/effective-schedule/2030-04").json()["scheduled_classes"] if "BR1" in c["student_ids"]]
     assert "2030-03-28" not in march
-    assert [(c["date"], c["time_slot"], c["coach_name"]) for c in april] == [("2030-04-02", "07:00 PM", "BATHRI")]
+    assert [(c["date"], c["time_slot"], c["coach_name"]) for c in april] == [("2030-04-02", "07:00 PM", "BRYN")]
     assert april[0]["has_compensation"] is True
 
 
@@ -718,11 +718,11 @@ def _apply(api, month, cls_date, time_slot, coach, action, sids, before=None, af
 def test_an_added_class_that_is_rescheduled_exists_once_at_its_new_time(api):
     _future_month_setup()
     base = {"student_level": "Beginner 1", "batch_type": "G", "student_ids": ["BR2"]}
-    _apply(api, "2030-03", "2030-03-08", "06:00 PM", "BATHRI", "add", ["BR2"],
-           after=dict(base, date="2030-03-08", time_slot="06:00 PM", coach_name="BATHRI"))
-    _apply(api, "2030-03", "2030-03-11", "06:00 PM", "BATHRI", "reschedule", ["BR2"],
-           before=dict(base, date="2030-03-08", time_slot="06:00 PM", coach_name="BATHRI"),
-           after=dict(base, date="2030-03-11", time_slot="06:00 PM", coach_name="BATHRI"))
+    _apply(api, "2030-03", "2030-03-08", "06:00 PM", "BRYN", "add", ["BR2"],
+           after=dict(base, date="2030-03-08", time_slot="06:00 PM", coach_name="BRYN"))
+    _apply(api, "2030-03", "2030-03-11", "06:00 PM", "BRYN", "reschedule", ["BR2"],
+           before=dict(base, date="2030-03-08", time_slot="06:00 PM", coach_name="BRYN"),
+           after=dict(base, date="2030-03-11", time_slot="06:00 PM", coach_name="BRYN"))
     dates, _ = _classes_of(api, "BR2")
     assert "2030-03-08" not in dates and dates.count("2030-03-11") == 1
 
@@ -731,7 +731,7 @@ def test_a_student_who_left_or_was_deleted_leaves_classes_added_by_exceptions(ap
     _future_month_setup()
     save_single_student_db(student("NX1", "Beginner 1"))
     for d in ("2030-03-08", "2030-03-15"):
-        _apply(api, "2030-03", d, "06:00 PM", "BATHRI", "add", ["NX1"],
+        _apply(api, "2030-03", d, "06:00 PM", "BRYN", "add", ["NX1"],
                after={"student_level": "Beginner 1", "batch_type": "G", "student_ids": ["NX1"]})
     assert api.post("/api/master/students/NX1/leave", json={"left_date": "2030-03-10"}).status_code == 200
     dates, eff = _classes_of(api, "NX1")
@@ -745,14 +745,14 @@ def test_a_student_who_left_or_was_deleted_leaves_classes_added_by_exceptions(ap
 def test_add_class_in_the_protected_month_is_saved_as_an_exception(api):
     _assign_setup()
     res = api.post("/api/schedule/SCHED_202610/classes", json={
-        "coach_name": "BATHRI", "date": "2026-10-08", "time_slot": "06:00 PM", "student_level": "Beginner 1",
+        "coach_name": "BRYN", "date": "2026-10-08", "time_slot": "06:00 PM", "student_level": "Beginner 1",
         "batch_type": "G", "student_ids": ["AS1"]})
     assert res.status_code == 200, res.text
     eff = api.get("/api/effective-schedule?month=2026-10").json()
     assert any(c["date"] == "2026-10-08" and c["time_slot"].startswith("06:00 PM") and c["student_ids"] == ["AS1"] for c in eff["scheduled_classes"])
     # Same coach, same hour: refused by the rule check
     again = api.post("/api/schedule/SCHED_202610/classes", json={
-        "coach_name": "BATHRI", "date": "2026-10-08", "time_slot": "06:00 PM", "student_level": "Beginner 1", "batch_type": "G"})
+        "coach_name": "BRYN", "date": "2026-10-08", "time_slot": "06:00 PM", "student_level": "Beginner 1", "batch_type": "G"})
     assert again.status_code == 400
 
 
@@ -822,7 +822,7 @@ def test_activating_an_absolute_schedule_registers_new_students_and_coaches(api)
     from app.engine.baseline_service import generate_monthly_excel_template
     _future_month_setup()
     rows = [{"name": "Brand New", "id": "MKS09811", "level": "Beginner 1", "batch": "IBN1-09", "planned": 2,
-             "classes": {"2030-03-04": ("06:00 PM", "ABINAYA"), "2030-03-11": ("06:00 PM", "ABINAYA")}}]
+             "classes": {"2030-03-04": ("06:00 PM", "ABBY"), "2030-03-11": ("06:00 PM", "ABBY")}}]
     up = api.post("/api/baseline/upload", data={"month": "2030-04"},
                   files={"file": ("apr.xlsx", generate_monthly_excel_template(2030, 3, rows=rows), "application/octet-stream")})
     # the file is for March: April has no classes in it, so it is refused
@@ -839,9 +839,9 @@ def test_activating_an_absolute_schedule_registers_new_students_and_coaches(api)
 def test_the_protected_month_can_be_loaded_again_after_clear_all(api):
     from app.engine.baseline_service import generate_monthly_excel_template
     a = student("PM1", "Beginner 1")
-    install_absolute([a], weekly("Tuesday", "07:00 PM", "BATHRI", [a]))
+    install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
     rows = [{"name": "Student PM1", "id": "PM1", "level": "Beginner 1", "batch": "GBN1-01", "planned": 1,
-             "classes": {"2026-10-06": ("07:00 PM", "BATHRI")}}]
+             "classes": {"2026-10-06": ("07:00 PM", "BRYN")}}]
     file = ("oct.xlsx", generate_monthly_excel_template(2026, 10, rows=rows), "application/octet-stream")
     assert api.post("/api/baseline/upload", data={"month": "2026-10"}, files={"file": file}).status_code == 409
     assert api.post("/api/master/clear-all").status_code == 200
@@ -863,10 +863,10 @@ def test_two_batches_never_share_a_name(api):
 
 def test_a_coach_over_the_monthly_number_is_information_only(cfg):
     from app.engine.rule_engine import validate_all_rules_for_occurrence, COACH_REFERENCE
-    limits = cfg.coach_schedule_limits["PRAKASH"]
+    limits = cfg.coach_schedule_limits["PAXTON"]
     a = student("ML1", "Beginner 1")
-    others = [klass(f"2026-10-{(i % 28) + 1:02d}", f"{6 + (i % 3)}:00 AM", "PRAKASH", []) for i in range((limits.monthly_max or 40) + 2)]
-    target = klass("2026-10-30", "07:00 PM", "PRAKASH", [a])
+    others = [klass(f"2026-10-{(i % 28) + 1:02d}", f"{6 + (i % 3)}:00 AM", "PAXTON", []) for i in range((limits.monthly_max or 40) + 2)]
+    target = klass("2026-10-30", "07:00 PM", "PAXTON", [a])
     found = validate_all_rules_for_occurrence(target, others, {"ML1": a}, COACH_REFERENCE, is_tournament=False)
     monthly = [v for v in found if v["rule_name"] == "Coach Monthly Class Limit"]
     assert monthly and all(v["severity"] == "info" for v in monthly)

@@ -68,7 +68,7 @@ export const StaffToday: React.FC = () => {
   useEffect(() => {
     load();
   }, [load]);
-  // MKCA M1.06: refresh when anyone changes the schedule, the configuration or attendance (no timer of its own)
+  // M1.06: refresh when anyone changes the schedule, the configuration or attendance (no timer of its own)
   useLiveVersion(load, ['schedule', 'config', 'attendance']);
 
   const fees = useLocked<{ summary: { paid_students: number; pending_students: number; collected: number; pending_amount: number } }>(settings?.fees_module_enabled === false ? null : `/api/fees/summary?year=${ym.y}&month=${ym.m}`);

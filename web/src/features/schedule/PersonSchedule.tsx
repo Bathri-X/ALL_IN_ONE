@@ -1,5 +1,5 @@
 /**
- * Student schedule and Coach schedule (prompt requirement 9, MKCA M7): pick a student or coach in the shared picker and
+ * Student schedule and Coach schedule (prompt requirement 9, M7): pick a student or coach in the shared picker and
  * see their month — quota, remaining, dates, times, coach / batch, status, and the C / Changed / tournament markers.
  * Any change anywhere shows here at once (live refresh). The student's calendar (.ics) is locked until 100 % of their
  * monthly classes are scheduled (with the explanation); staff can still "Download anyway" for a partial calendar.
@@ -104,7 +104,7 @@ export const StudentSchedule: React.FC<{ month: string; onMonth: (m: string) => 
       <EngineView state={state} reload={reload}>
         {([sched, active]: [EffectiveSchedule, any]) => {
           const code = person?.code || studentId;
-          // MKCA M7.01: every student's timetable at a glance until one is picked
+          // M7.01: every student's timetable at a glance until one is picked
           if (!code) return <AllTimetables sched={sched} month={month} onOpen={(c) => setStudentId(c, { push: true })} />;
           const rec = (sched.student_schedules || []).find((s: any) => String(s.student_id).toUpperCase() === code.toUpperCase());
           const scheduleId: string | undefined = active?.schedule_id || active?.schedule?.schedule_id;
@@ -249,7 +249,7 @@ const SessionTable: React.FC<{ sessions: EngineClass[]; coachCol?: boolean; onRe
   );
 
 /**
- * MKCA M7.01 — every student's timetable for the month: search by name or Clevermate ID, level filter, how many are fully
+ * M7.01 — every student's timetable for the month: search by name or Clevermate ID, level filter, how many are fully
  * scheduled and the average completion; each row shows x / y classes with a bar, copies the ID, and opens the student.
  */
 const AllTimetables: React.FC<{ sched: EffectiveSchedule; month: string; onOpen: (code: string) => void }> = ({ sched, month, onOpen }) => {

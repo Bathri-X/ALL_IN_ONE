@@ -158,8 +158,8 @@ def test_5_new_coach_added(reference_data):
 # -----------------------------------------------------------------------------
 def test_6_coach_removed(reference_data):
     students, coaches = reference_data
-    # Remove Dhaanush
-    reduced_coaches = [c for c in coaches if "dhaanush" not in c.coach_name.lower()]
+    # Remove Dean
+    reduced_coaches = [c for c in coaches if "dean" not in c.coach_name.lower()]
     assert len(reduced_coaches) == len(coaches) - 1
 
     res = run_scheduler(students[:25], reduced_coaches, date(2026, 10, 1), date(2026, 10, 31), DEFAULT_CONFIG)
@@ -171,10 +171,10 @@ def test_6_coach_removed(reference_data):
 # -----------------------------------------------------------------------------
 def test_7_changed_coach_capability(reference_data):
     students, coaches = reference_data
-    # Restrict Prakash to only Basic 1
+    # Restrict Paxton to only Basic 1
     modified_coaches = []
     for c in coaches:
-        if c.coach_name.strip().lower() == "prakash":
+        if c.coach_name.strip().lower() == "paxton":
             modified_coaches.append(CoachModel(
                 coach_name=c.coach_name,
                 levels_handled=["Basic 1"],

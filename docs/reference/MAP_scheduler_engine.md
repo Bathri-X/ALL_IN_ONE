@@ -32,7 +32,7 @@ Rule checks on edits: rule_engine.validate_all_rules_for_occurrence (per class, 
   validator.execute_transactional_mutation (whole-state, before/after findings)
 ```
 
-Two "profiles" coexist everywhere: **MKCA** (legacy; absolute October-2026 schedule, `pattern_source="absolute_month"`)
+Two "profiles" coexist everywhere: **Legacy Scheduler** (legacy; absolute October-2026 schedule, `pattern_source="absolute_month"`)
 and **Clevermate** (`config.profile == "clevermate"`, `pattern_source="latest_locked"`, fixed quota, engine-built
 tournaments, closures). Many branches test `getattr(cfg, "profile", "") == "clevermate"`.
 
@@ -58,7 +58,7 @@ when `config=None` — callers must pass config.
   (`:138` → `GBN1-01`), `parse_batch_subdivision_name` (`:158`), `normalize_batch_name_to_subdivision` (`:190`).
 - `allocate_students_to_subdivisions` (`:233`) "Rule 1" chunking by (type, level) into max-cap subdivisions; flags
   duplicate ids. `existing_subdivisions` is indexed (`:282`) but **never used** (docstring says it preserves them);
-  CAPACITY_OVERFLOW check (`:332`) can never fire (chunks are ≤ max_cap). Output carries `mkca_rating` key.
+  CAPACITY_OVERFLOW check (`:332`) can never fire (chunks are ≤ max_cap). Output carries `rating` key.
 - Used by `effective_schedule_service` (`format_batch_subdivision_name` for added classes, `:395`, `:446`).
 
 ### engine/clock.py (19)
@@ -74,10 +74,10 @@ lets callers test unsaved closures (holiday_plan).
   `blocked_range` (`:34`): active breaks never end by themselves (last=None until resumed).
 - `is_blocked_on(student, day, respect_history=True)` (`:47`): with history, days before `applied_on` not blocked.
 - `adjusted_quota(student, month, required)` (`:88`): break-day share; Clevermate → `mid_month_fit_quota` for joiners
-  (`:121`, count of available non-break dates from start, capped), 0 if start after month; MKCA → `mid_month_quota`
+  (`:121`, count of available non-break dates from start, capped), 0 if start after month; Legacy Scheduler → `mid_month_quota`
   (`:106`, ~required/4 per week left).
 - `open_dates_in_month` (`:145`), `current_break`/`upcoming_break`, `timetable_lifecycle` (`:184`, on_break flags for
-  Output 5), `break_notice_days` (`:215`: MKCA 2, Clevermate 3), `resume_due` (`:224`), `validate_new_break` (`:235`
+  Output 5), `break_notice_days` (`:215`: Legacy Scheduler 2, Clevermate 3), `resume_due` (`:224`), `validate_new_break` (`:235`
   overlap check), `is_left`/`left_before` (`LEFT` + `left_date`, `:253–260`).
 
 ### engine/time_utils.py (547) — time parsing, slot gate, coach windows (pure)
@@ -106,10 +106,10 @@ lets callers test unsaved closures (holiday_plan).
   monthly min/max, daily_limits, availability windows, tournament_role/tier (Coordinator 1, Eligible 2, Lowest 3,
   Excluded). `COACH_REFERENCE` (`:177`) is built once from DEFAULT_CONFIG and used by `_resolve_coach_canonical_name`.
 - `resolve_coach_canonical_name` (`:183`, cached per alias table) + `_LEGACY_COACH_ALIASES` (`:77`, real coach names;
-  substring hacks `"bathri"`, `"guru"` `:209–212`).
+  substring hacks `"bryn"`, `"grier"` `:209–212`).
 - `get_operating_window`/`check_operating_hours` (`:279/:291`): earliest slot-table start … `latest_class_end`.
-- Tournaments (MKCA semantics): `check_tournament_eligibility` (`:321`), `check_tournament_grouping` (`:343`),
-  `classify_tournament` (`:408`: Clevermate → only classes carrying `tournament`; MKCA → Sunday eligible / Friday slot).
+- Tournaments (Legacy Scheduler semantics): `check_tournament_eligibility` (`:321`), `check_tournament_grouping` (`:343`),
+  `classify_tournament` (`:408`: Clevermate → only classes carrying `tournament`; Legacy Scheduler → Sunday eligible / Friday slot).
 - `check_regular_level_compatibility(levels)` (`:363`) → (ok, reason, hard|soft|ok): isolated level (Basic 1) hard,
   ≥2 apart hard, **`level_mixing == "straight"` (Clevermate default) → any mix hard** (`:392`), 1 apart soft.
 - `NON_OVERRIDABLE_RULE_PREFIXES` (`:469`) + `is_overridable` (`:472`): break day, 1 class/day, coach overlap, batch
@@ -139,7 +139,7 @@ An override of 0 counts as complete (`:54`).
 - `to_scheduled_class` (`:187`): protected & untouched keeps stored labels; adds "short by" soft notice for new G/L.
 
 ### engine/reference_scheduler.py (754) — source of patterns, protected months, replay/projection
-- `ReferenceScheduleEngine` (`:20`) loads legacy `reference_oct_schedule.json` / `Oct26_Schedule_Final.xlsx` (MKCA
+- `ReferenceScheduleEngine` (`:20`) loads legacy `reference_oct_schedule.json` / `Oct26_Schedule_Final.xlsx` (Legacy Scheduler
   fallback only). Fabricates ids `MKS{row}` when missing (`:173`).
 - `MIN_RECURRING_OCCURRENCES = 2` (`:313`) — **the recurrence rule**.
 - Generators `RECURRENCE_GENERATOR="recurring_pattern_v2"`, `ENGINE_RUN_GENERATOR="monthly_engine_run_v1"` (`:324`);
@@ -148,8 +148,8 @@ An override of 0 counts as complete (`:54`).
 - `routine_overrides(from, before)` (`:394`): owner Q87 — active exception records with `after.permanent`
   (`add_student`, `move`) become the student's weekly slot; move drops the old weekday.
 - `load_absolute_source(before_month)` (`:444`): Clevermate → latest locked month < before_month + overrides;
-  MKCA → active 2026-10 baseline, else JSON. `get_protected_month_source(month)` (`:483`): Clevermate → locked months;
-  MKCA → 2026-10 always, other months only admin-uploaded active baselines.
+  Legacy Scheduler → active 2026-10 baseline, else JSON. `get_protected_month_source(month)` (`:483`): Clevermate → locked months;
+  Legacy Scheduler → 2026-10 always, other months only admin-uploaded active baselines.
 - `derive_recurring_patterns(classes, overrides)` (`:517`) → `(patterns, one_offs)`; pattern = most common
   (start, coach) per weekday with ≥2 dates (ties: earliest time, coach name); overrides win (`permanent: True`).
 - `recurring_dates`, `recurring_monthly_quota` (dynamic quota = matching dates).
@@ -208,7 +208,7 @@ An override of 0 counts as complete (`:54`).
 
 ### engine/batch_scheduler.py (293) — legacy
 `load_dataset_daily_schedule` (September CSV), `run_batch_based_scheduler` (master batches → classes on weekly slots,
-warnings only). MKCA-era; not used by `run_scheduler`.
+warnings only). Legacy Scheduler-era; not used by `run_scheduler`.
 
 ### engine/tournaments.py (205) — Clevermate automatic Sunday tournaments
 - `tournaments_auto_for(month, cfg)` (`:27`): profile clevermate, `tournament_mode=="automatic"`, month ≥
@@ -239,7 +239,7 @@ used once in a 2+ plan), `breakdown`, `score`, `score_items`, `finish_first_key`
 - `MonthIndex` + `month_index()` (`:206/:273`, LRU 8, keyed by list identity + `cache_token`): per-coach/day starts,
   vacancy index, digests for plan_cache.
 - `_PlanContext` (`:296`): one student × month: usable dates (≥ start_date, ≥ today, not on break), coach registry,
-  `sunday_tournament_student` (MKCA only), `existing_coach` (`:350`: most regular classes → batch-mates' → recurring
+  `sunday_tournament_student` (Legacy Scheduler only), `existing_coach` (`:350`: most regular classes → batch-mates' → recurring
   slot → preferred), `coach_ok` (role, qualified, active, registered), `eligible_coaches` (preferred first then
   priority), `over_monthly_max` (soft rank only; `monthly_room` always None `:421`), `week_targets`.
 - `build_vacancy_index` (`:458`), `evaluate_hard_feasibility` (`:518`, join; codes in `reason_text.REJECTION_TEXT`),
@@ -269,7 +269,7 @@ rejection counts (`_still_exact` `:96`). `peek`, `warm_month` (`:178`, daemon th
 broadcasts `PlansReady`). Max 1500 entries.
 
 ### engine/reason_text.py (155)
-`REJECTION_TEXT` (`:8`) and `CATEGORY_TEXT` (`:35`) plain-word maps (mention "HEMA"); `explain_rejections`,
+`REJECTION_TEXT` (`:8`) and `CATEGORY_TEXT` (`:35`) plain-word maps (mention "HOPE"); `explain_rejections`,
 `weekly_pattern_text`, `friendly_time/date/when`, `ordinal`, `coach_label` (COACH/COORDINATOR prefix).
 
 ### engine/compensation.py (397) — make-ups, holidays, academy tournaments (read-only)
@@ -314,7 +314,7 @@ daily 4, monthly 100), `calculate_coach_availability_records` (per date/coach fr
 ### engine/master_data_service.py (602) — writes to DB
 `validate_student_data` (`:40`), priority matrix editing (`get_authoritative_priority_matrix` `:229`,
 `move_coach_level_priority` `:272`, `add_coach_to_level_priority` `:326`, `remove_coach_from_level_priority` `:385`;
-**mutate `cfg.coach_priority` in memory**), `onboard_new_coaches` (MKCA only), `_check_matrix_allows` (MKCA
+**mutate `cfg.coach_priority` in memory**), `onboard_new_coaches` (Legacy Scheduler only), `_check_matrix_allows` (Legacy Scheduler
 `COACH_QUALIFICATION_MATRIX`), `handle_batch_type_conversion` (`:421`, releases incompatible seats from
 `effective_date`, writes `remove_student` exception records, `dry_run`), `handle_student_level_change` (`:532`).
 
@@ -349,7 +349,7 @@ Singleton `engine_queue` worker thread; `enqueue_task` merges a queued task of s
 | Protected / locked months | `reference_scheduler.get_protected_month_source` `:483`, `is_engine_or_seeded_baseline` `:332` |
 | Monthly quota (dynamic vs fixed) | `config.quota_mode`; `scheduler._fit_recurring_to_quota` `:276`, `_run_engine` `:490–504,:573–577`; dynamic `recurring_dates`; breaks/joiners `student_status.adjusted_quota` `:88`; live recount `effective_schedule_service.py:542–551` |
 | Weekly spread | `dynamic_scheduler.balanced_weekly_targets` `:53`; plans `_PlanContext.week_targets` `:442` |
-| Tournaments (Clevermate auto Sunday) | `tournaments.py` all; classification `rule_engine.classify_tournament` `:408`; academy/weekday tournaments `compensation.tournament_plan`; MKCA Sunday/Friday logic `rule_engine.py:321–361`, `scheduler._split_oversized_tournaments` |
+| Tournaments (Clevermate auto Sunday) | `tournaments.py` all; classification `rule_engine.classify_tournament` `:408`; academy/weekday tournaments `compensation.tournament_plan`; Legacy Scheduler Sunday/Friday logic `rule_engine.py:321–361`, `scheduler._split_oversized_tournaments` |
 | Holidays / coach leave | `closures.py`; applied `scheduler.py:428–441`, `dynamic_scheduler.py:197`, `option_builder.py:132`, `tournaments.py:85,102`, `compensation.holiday_plan` |
 | Breaks / left | `student_status.py`; `effective_schedule_service.py:225–239,521–551`; `rule_engine.py:566` |
 | Compensation ("C") classes | marker `compensation_for` merged `effective_schedule_service.py:299`, not counted `:590`; search `compensation.py`, `compensation_request.py` |
@@ -425,9 +425,9 @@ Singleton `engine_queue` worker thread; `enqueue_task` merges a queued task of s
 14. `handle_batch_type_conversion` tests `is_tournament` only; removes names by name equality (`:491`).
 15. `parse_baseline_excel_file`: two early returns lack `is_valid` (`:232`, `:335`); message says "first 15 rows"
     but whole sheet is scanned; fabricated ids `MKS{row}` (`:404`, also `reference_scheduler.py:173`).
-16. **Branding / data leaks (CLAUDE.md rules 1, 2, 8):** "MKCA Rating" header (`baseline_service.py:67`), `mkca_rating`
+16. **Branding / data leaks (CLAUDE.md rules 1, 2, 8):** old academy-named rating header (`baseline_service.py:67`), `rating`
     keys, real coach names in `_LEGACY_COACH_ALIASES` (`rule_engine.py:77`), `validator.py:105`, reason text
-    ("HEMA" `reason_text.py:22,46`), real student id `MKS00050` (`levels.py:45`), hard-coded colours
+    ("HOPE" `reason_text.py:22,46`), real student id `MKS00050` (`levels.py:45`), hard-coded colours
     `#10b981/#38bdf8/#f59e0b` in coach summaries (`effective_schedule_service.py:991–998`), emoji in WhatsApp text
     (`:937,943`).
 17. `batch_naming.allocate_students_to_subdivisions` ignores `existing_subdivisions` and its overflow check is dead.

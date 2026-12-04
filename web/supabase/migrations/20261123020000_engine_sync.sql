@@ -6,8 +6,8 @@
 --     coach rules (Excel-imported trainers without an account).
 --   * scheduler.clevermate_config = VIEW with the Academy Configuration + coach keys (engine_config_json()). The engine
 --     builds its rules from it (scheduler/app/clevermate_config.py); configuration changes bump the engine's cache version.
---   * The scheduler's own test-suite runs MKCA's academy on a throw-away copy of this database: a database marked
---     active_metadata['engine_profile'] = 'mkca_legacy' gets the Phase 1 views (MKCA level names, per-student quota).
+--   * The scheduler's own test-suite runs a fictional reference academy on a throw-away copy of this database: a database marked
+--     active_metadata['engine_profile'] = 'reference' (renamed from the old marker in 20261224000000) gets the Phase 1 views (the reference academy's level names, per-student quota).
 --     Production never has that mark.
 -- Writes from the engine (Excel upload, break / leave) go back into the typed columns; the views are computed, so
 -- nothing can loop. Safe to run more than once.
@@ -77,10 +77,10 @@ returns text language sql immutable set search_path = '' as $$
   select ltrim(to_char(p::time, 'HH12:MI AM'), '0')
 $$;
 
--- The scheduler test-suite's MKCA profile (see header). Never set in production.
+-- The scheduler test-suite's reference profile (see header). Never set in production.
 create or replace function scheduler.legacy_profile()
 returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from scheduler.active_metadata where key = 'engine_profile' and value = 'mkca_legacy')
+  select exists (select 1 from scheduler.active_metadata where key = 'engine_profile' and value = 'reference')
 $$;
 
 -- ───────────────────────────── Level names: the engine's stable keys ─────────────────────────────
@@ -143,7 +143,7 @@ create or replace view scheduler.students as
                                            then scheduler.try_jsonb(p.data_json) end, '{}'::jsonb) j) base
   where s.status = 'current' and s.student_code is not null and not scheduler.legacy_profile()
   union all
-  -- MKCA profile (scheduler test-suite only): the Phase 1 composition
+  -- Reference profile (scheduler test-suite only): the Phase 1 composition
   select s.student_code, s.full_name, coalesce(p.level_name, public.level_to_name(s.level)),
          case when s.batch_type = 'S' then 'L' else coalesce(s.batch_type, 'G') end, s.region_timezone, p.required_classes, p.data_json
   from public.students s join scheduler.student_prefs p on p.student_id = s.id
@@ -190,7 +190,7 @@ begin
   v_code := upper(btrim(new.student_id));
   v_name := left(coalesce(nullif(regexp_replace(btrim(coalesce(new.student_name, '')), '\s+', ' ', 'g'), ''), v_code), 120);
   if scheduler.legacy_profile() then
-    -- MKCA profile (scheduler test-suite only): Phase 1 behaviour, the engine's record kept as it is.
+    -- Reference profile (scheduler test-suite only): Phase 1 behaviour, the engine's record kept as it is.
     select l.level, l.unresolved into v_level, v_unres from public.level_names l where lower(l.name) = lower(btrim(coalesce(new.student_level, '')));
     select s.id into v_id from public.students s where upper(s.student_code) = (case when tg_op = 'UPDATE' then upper(old.student_id) else v_code end);
     if v_id is null then

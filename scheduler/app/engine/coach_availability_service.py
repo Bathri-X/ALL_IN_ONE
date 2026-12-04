@@ -6,7 +6,7 @@ Calculates date-specific remaining available 1-hour slots:
 Available slots = Valid preferred time slots - Occupied time slots - Unavailable periods - Ineligible slots.
 Fully synchronized with SQLite database, Master Data coaches, effective schedule, and academy operating hours.
 Windows, daily caps and monthly caps come from config.coach_schedule_limits (§5). Coaches without an entry
-(GURU, MANIKANDAN, SARAVANAN) use the weekday start times and daily maximums they taught in the Absolute schedule.
+(GRIER, MABEL, SAGE) use the weekday start times and daily maximums they taught in the Absolute schedule.
 """
 
 from app.engine.clock import current_month
@@ -155,7 +155,7 @@ def _build_unified_coaches_dict() -> Dict[str, Dict[str, Any]]:
     configured preferences, availability, qualified levels, and workload limits.
     Qualified levels come from config.coach_priority (strict); only a coach the config does not list at all
     falls back to the levels on their master record. Windows and caps come from config.coach_schedule_limits,
-    or from the Absolute schedule for GURU, MANIKANDAN and SARAVANAN.
+    or from the Absolute schedule for GRIER, MABEL and SAGE.
     """
     cfg = get_active_config()
     reference = get_coach_reference(cfg)
@@ -281,7 +281,7 @@ def calculate_coach_availability_records(
     """
     Computes precise, date-specific coach availability and remaining slots
     by comparing recorded preferences against existing class engagements.
-    The coordinator (HEMA) are not teaching coaches and are not listed.
+    The coordinator (HOPE) are not teaching coaches and are not listed.
     """
     month = month or current_month()
     from app.engine.effective_schedule_service import get_effective_schedule

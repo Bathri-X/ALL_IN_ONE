@@ -1,5 +1,5 @@
 /**
- * A student's or coach's week (MKCA M5.16, also used by timetables and profiles): booked classes, the suggested ones,
+ * A student's or coach's week (M5.16, also used by timetables and profiles): booked classes, the suggested ones,
  * free seats, free times; previous / next week.
  */
 import React, { useEffect, useState } from 'react';

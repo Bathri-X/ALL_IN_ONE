@@ -1,5 +1,5 @@
 """
-Events and fast repair (Group H, H5 — ported from MKCA's Engine v2 events.py, adapted to Clevermate).
+Events and fast repair (Group H, H5 — ported from the earlier Engine v2 events.py, adapted to Clevermate).
 
 Every change Clevermate makes is an event. The web keeps the append-only log (public.engine_events, written in the
 same database transaction as the change's own audit row); the engine answers one question per event: what, if
@@ -7,7 +7,7 @@ anything, should change in the month because of it? It re-plans only the event's
 and dates it touches), everything else locked, and returns a proposal — apply-many ops for a change set (preview →
 apply → undo, audited by the web) — in under 1.5 s. Nothing is ever applied here.
 
-Clevermate's rules win over MKCA's (07 §5 H5, Q68):
+Clevermate's rules win over the reference academy's (07 §5 H5, Q68):
   * a break frees the seat at once and never resumes by itself; there is no 14-day hold, no lent seat
   * a returning student (break resumed / cancelled, reactivated) gets their old weekly time first where it is free;
     a class that filled up meanwhile is not over-filled: the returning student is placed elsewhere

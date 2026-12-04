@@ -6,7 +6,7 @@
 --   * students: old IDs (previous_codes), leaving date, time zone default IST, "re-plan from" month (preference change)
 --   * student_credits (staff only), fide_rating_history (append-only), student_break_details (paused schedule),
 --     student_preference_requests, student_action_tickets (Action Center → Student changes, never duplicated)
---   * the engine sees past students as LEFT (MKCA's own way), so Reactivate works and a leaver keeps their earlier classes
+--   * the engine sees past students as LEFT (the engine's own way), so Reactivate works and a leaver keeps their earlier classes
 --   * one lifecycle status (Active / On break / Left) and the bookkeeping of the four student actions
 
 -- ───────────────────────────── Helpers ─────────────────────────────
@@ -861,7 +861,7 @@ end $$;
 revoke execute on function public.records_save(uuid, uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.records_save(uuid, uuid, jsonb) to service_role;
 
--- ───────────────────────────── Engine view: past students are LEFT (MKCA's own way) ─────────────────────────────
+-- ───────────────────────────── Engine view: past students are LEFT (the engine's own way) ─────────────────────────────
 -- Clevermate profile: every student with an ID is listed. A past student carries status LEFT + left_date, so the
 -- engine's is_student_active() keeps them out of planning and left_before() keeps their classes before the leaving date
 -- (a re-publish no longer drops them from earlier rosters), and Reactivate finds the record again.
@@ -925,7 +925,7 @@ create or replace view scheduler.students as
                                            then scheduler.try_jsonb(p.data_json) end, '{}'::jsonb) j) base
   where s.student_code is not null and not scheduler.legacy_profile()
   union all
-  -- MKCA profile (scheduler test-suite only): the Phase 1 composition
+  -- Reference profile (scheduler test-suite only): the Phase 1 composition
   select s.student_code, s.full_name, coalesce(p.level_name, public.level_to_name(s.level)),
          case when s.batch_type = 'S' then 'L' else coalesce(s.batch_type, 'G') end, s.region_timezone, p.required_classes, p.data_json
   from public.students s join scheduler.student_prefs p on p.student_id = s.id
@@ -976,7 +976,7 @@ begin
   v_code := upper(btrim(new.student_id));
   v_name := left(coalesce(nullif(regexp_replace(btrim(coalesce(new.student_name, '')), '\s+', ' ', 'g'), ''), v_code), 120);
   if scheduler.legacy_profile() then
-    -- MKCA profile (scheduler test-suite only): Phase 1 behaviour, the engine's record kept as it is.
+    -- Reference profile (scheduler test-suite only): Phase 1 behaviour, the engine's record kept as it is.
     select l.level, l.unresolved into v_level, v_unres from public.level_names l where lower(l.name) = lower(btrim(coalesce(new.student_level, '')));
     select s.id into v_id from public.students s where upper(s.student_code) = (case when tg_op = 'UPDATE' then upper(old.student_id) else v_code end);
     if v_id is null then
@@ -1074,7 +1074,7 @@ begin
       standing_exceptions = case when jsonb_typeof(v_d -> 'standing_exceptions') = 'array'
                                  then coalesce((select array_agg(x) from jsonb_array_elements_text(v_d -> 'standing_exceptions') x), '{}')
                                  else s.standing_exceptions end,
-      -- MKCA's Mark as left / Reactivate are the Clevermate status (one lifecycle, features/06 D)
+      -- The engine's Mark as left / Reactivate are the Clevermate status (one lifecycle, features/06 D)
       status           = case when v_est = 'LEFT' then 'past' when s.status = 'past' and v_est = 'ACTIVE' then 'current' else s.status end,
       left_on          = case when v_est = 'LEFT' then coalesce(v_left, s.left_on, public.ist_today()) else s.left_on end
     where s.id = v_id;

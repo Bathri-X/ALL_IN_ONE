@@ -190,7 +190,7 @@ def _check_matrix_allows(coach: str, level: str):
         raise ValueError(f"'{coach}' is a coordinator and never teaches regular classes.")
     num = LEVEL_NUMBERS.get(level)
     if get_active_config().profile == "clevermate":
-        return  # Clevermate: who may teach a level is the academy's own list (Coaches), not MKCA's matrix
+        return  # Clevermate: who may teach a level is the academy's own list (Coaches), not the reference academy's matrix
     if canon in COACH_QUALIFICATION_MATRIX and num is not None:
         lo, hi = COACH_QUALIFICATION_MATRIX[canon]
         if not (lo <= num <= hi):
@@ -200,7 +200,7 @@ def onboard_new_coaches(coaches: Optional[List[Dict[str, Any]]] = None) -> List[
     """
     A newly created coach whom config.coach_priority does not list for any level is added to the levels on
     their master record (official levels only), last in each level; the existing order is left as it is.
-    Coaches governed by the qualification matrix, Absolute-schedule coaches (GURU, MANIKANDAN, SARAVANAN) and
+    Coaches governed by the qualification matrix, Absolute-schedule coaches (GRIER, MABEL, SAGE) and
     coordinators are never added this way. Returns the coaches added.
     """
     from app.storage.database import load_master_data_db
@@ -234,7 +234,7 @@ def get_authoritative_priority_matrix(coaches: Optional[List[Dict[str, Any]]] = 
     - Displays exactly the qualified coaches for each level in rank order.
     - Rank 1 is Primary; Ranks 2+ are Priority 2, Priority 3, etc.
     - Independent 1-indexed priorities per level with no gaps or duplicates.
-    - The coordinator (HEMA) never appears; neither do coaches missing from / inactive on the master list.
+    - The coordinator (HOPE) never appears; neither do coaches missing from / inactive on the master list.
     Master coach levels only add a brand-new coach (see onboard_new_coaches); matrix coaches never change here.
     """
     from app.storage.database import load_master_data_db

@@ -3,7 +3,7 @@
  *
  *   Convert · Change preference time · Break (+ extend / resume / cancel) · Student left (+ reactivate)
  *   One service per action, used by the Students row AND the Student profile. The engine's own action runs first
- *   (MKCA's break / convert / leave / reactivate, exactly as in MKCA), then Clevermate's bookkeeping in one database
+ *   (the engine's break / convert / leave / reactivate), then Clevermate's bookkeeping in one database
  *   transaction (audit row included); if that fails the engine step is undone. Classes are added or moved only through
  *   the change sets (preview → confirm → Undo).
  *
@@ -363,7 +363,7 @@ export const studentLifecycleRoutes: RouteDef[] = [
       const engineTo = to === 'S' ? 'L' : to;
       const code = s.student_code!;
       const oldBatch: string | null = a.request?.old_batch ?? s.batches[0]?.batch_id ?? null;
-      // 1. The engine's conversion (MKCA's, classes released from the effective date only)
+      // 1. The engine's conversion (classes released from the effective date only)
       const conv = await engineOnce<any>(a,
         () => deps.enginePost('/api/master/student/convert-batch', { student_id: code, new_batch_type: engineTo, month, effective_date: eff }, ctx.actor, 'convert the student'),
         () => (s.batch_type === to ? { removed_classes: [], resumed: true } : null));

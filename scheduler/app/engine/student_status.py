@@ -213,7 +213,7 @@ def timetable_lifecycle(student: Dict[str, Any], month: str) -> Dict[str, Any]:
 
 
 def break_notice_days() -> int:
-    """MKCA: 2 days. Clevermate (owner, features/06 C3): 72 hours, i.e. 3 days before the expected end."""
+    """Reference academy: 2 days. Clevermate (owner, features/06 C3): 72 hours, i.e. 3 days before the expected end."""
     try:
         from app.config import active_config
         return 3 if getattr(active_config(), "profile", "") == "clevermate" else BREAK_NOTICE_DAYS

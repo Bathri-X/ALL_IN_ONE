@@ -62,7 +62,7 @@ server API — not just by hiding buttons.
 
 ### Creating accounts
 Sign in as the Super Admin → **Admin Dashboard → Coaches → Create Coach** (or **Admins → Create Admin**).
-Enter a name, a unique Coach ID (e.g. `PRAKASH01`) and an initial password (or leave it empty to generate one),
+Enter a name, a unique Coach ID (e.g. `PAXTON01`) and an initial password (or leave it empty to generate one),
 then share the login details with the coach. They must set their own password at first sign-in.
 
 Usernames are mapped internally to `<id>@accounts.clevermate.invalid` for Supabase Auth; this address

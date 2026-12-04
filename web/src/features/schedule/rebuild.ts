@@ -1,5 +1,5 @@
 /**
- * MKCA M0.06 — runs started from other pages (Settings save, Excel upload, Students & coaches, Coach messages) build the
+ * M0.06 — runs started from other pages (Settings save, Excel upload, Students & coaches, Coach messages) build the
  * month on screen and show the outcome as a message. A published (locked) month is never rebuilt: the message says so
  * and changes reach it through the Action Center / Day Planner instead.
  */

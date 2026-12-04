@@ -1,20 +1,20 @@
 # Legacy data import — curriculum and settings only
 
 Owner decision (2026-11-16, `prompt.md` → Data rules): **no people are imported** — no staff logins, students, coaches,
-class logs, syllabuses, audit history, schedules, month plans, exception records or activity history. From Chess Manager
+class logs, syllabuses, audit history, schedules, month plans, exception records or activity history. From Legacy Manager
 only the **curriculum** (levels 1–10 + topics, with versions) and the **settings** (deletion permissions, archive
-retention) are imported; from MKCA only the engine's **tuning** (`engine_settings`: objective weights and limits), which
-is not tied to anyone. MKCA's `system_config` (named coaches, coordinator, the approved per-student exception) is
+retention) are imported; from the old scheduler only the engine's **tuning** (`engine_settings`: objective weights and limits), which
+is not tied to anyone. The old scheduler's `system_config` (named coaches, coordinator, the approved per-student exception) is
 replaced by Academy Configuration and is not imported.
 
 ```bash
 cd web
 # 1. Copy the scheduler database first — never point at the live file under legacy/
-cp ../legacy/mkca/backend/data/chess_scheduler.db /some/private/folder/mkca_copy.db
+cp ../legacy/mkca/backend/data/chess_scheduler.db /some/private/folder/scheduler_copy.db
 # 2. Dry run (runs everything inside a transaction, then rolls back) → report in scripts/migrate-legacy/reports/
-npm run migrate:legacy -- --manager-dir /path/to/export [--mkca /some/private/folder/mkca_copy.db]
+npm run migrate:legacy -- --manager-dir /path/to/export [--scheduler-db /some/private/folder/scheduler_copy.db]
 # 3. Apply when the report looks right (safe to re-run: nothing is duplicated)
-npm run migrate:legacy -- --manager-dir /path/to/export [--mkca …] --apply
+npm run migrate:legacy -- --manager-dir /path/to/export [--scheduler-db …] --apply
 ```
 
 Needs `SUPABASE_DB_URL` in `web/.env` (or `--db`). The manager export is one JSON (or CSV) file per table:

@@ -31,7 +31,7 @@ class CoachModel(BaseModel):
     aliases: List[str] = Field(default_factory=list, description="Coach aliases for matching")
     qualified_levels_priority: Dict[str, int] = Field(default_factory=dict, description="Per-level 1-indexed priority")
     availability: Dict[str, Any] = Field(default_factory=dict, description="Multi-window availability per weekday")
-    is_flex: bool = Field(False, description="Flex flag (Bathrinath, Prakash, Dhaanush)")
+    is_flex: bool = Field(False, description="Flex flag (Brynmor, Paxton, Dean)")
     tournament_role: str = Field("Regular + Tournament", description="Tournament role: Regular + Tournament | Tournament only | Last-resort tier | Excluded")
     # H9 upgrade 9 (burnout limits, set in Coaches → Scheduling rules; None = no limit). max_in_a_row came with H2 but was not
     # read by the engine until now (the field was dropped here: extra="ignore").
@@ -51,15 +51,15 @@ class CoachModel(BaseModel):
         return day_map.get(day_name, 4)
 
     def canonical_name(self) -> str:
-        """Upper-case name with aliases resolved (BATHRINATH -> BATHRI)."""
+        """Upper-case name with aliases resolved (BRYNMOR -> BRYN)."""
         return canonical_coach_name(self.coach_name)
 
     def is_non_teaching(self) -> bool:
-        """The coordinator (HEMA) is staff, not a teacher."""
+        """The coordinator (HOPE) is staff, not a teacher."""
         return is_non_teaching_staff(self.coach_name)
 
     def can_handle_level(self, level: str, config: Optional[Any] = None) -> bool:
-        # The coordinator (HEMA) is staff, not a teacher
+        # The coordinator (HOPE) is staff, not a teacher
         if self.is_non_teaching():
             return False
         # Strict rule: with a config, only coaches listed for this level in config.py may teach it

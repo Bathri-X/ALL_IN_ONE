@@ -1,8 +1,8 @@
 """
-Clevermate configuration profile for the MKCA engine.
+Clevermate configuration profile for the scheduling engine.
 
-The engine keeps every MKCA rule; only the academy it runs for changes. MKCA's academy (named levels, coaches,
-coordinator, the approved Saturday exception, the 6 AM – 10 PM slot table) stays as the "mkca_legacy" profile, used
+The engine keeps every engine rule; only the academy it runs for changes. the reference academy (named levels, coaches,
+coordinator, the approved Saturday exception, the 6 AM – 10 PM slot table) stays as the "reference" profile, used
 by the existing test-suite. In production the database provides Clevermate's Academy Configuration
 (`scheduler.clevermate_config`, built by public.engine_config_json()) and the coach accounts (`scheduler.coaches`);
 this module turns them into the engine's SystemConfig:
@@ -240,7 +240,7 @@ def _registry(base: Optional[SystemConfig]):
 
 
 def _describe_rules(cfg: SystemConfig, cm: Dict[str, Any]):
-    """Rule texts that describe THIS academy (MKCA's texts name its people and levels)."""
+    """Rule texts that describe THIS academy (the reference academy's texts name its people and levels)."""
     bt = cfg.batch_types
     sun = next((h for h in cm.get("hours", []) if int(h["weekday"]) == 6), {}) or {}
     mon = next((h for h in cm.get("hours", []) if int(h["weekday"]) == 0), {}) or {}
@@ -285,7 +285,7 @@ def clevermate_profile_active() -> bool:
 def apply_clevermate_profile(coaches: List[Dict[str, Any]], base: Optional[SystemConfig], set_config) -> Optional[SystemConfig]:
     """
     Builds (or reuses) the Clevermate configuration when the database provides one and makes it the active config.
-    Returns it, or None when there is no Clevermate configuration (MKCA's profile stays).
+    Returns it, or None when there is no Clevermate configuration (the reference profile stays).
     """
     from app.storage.database import load_clevermate_config_db
     raw = load_clevermate_config_db()

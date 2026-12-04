@@ -1,5 +1,5 @@
 /**
- * The ONE refresh check of the whole app (MKCA's "ScheduleChanged" events, M0.10; optimisation pass 2026-11-22).
+ * The ONE refresh check of the whole app (the earlier scheduler's "ScheduleChanged" events, M0.10; optimisation pass 2026-11-22).
  * Netlify functions can't hold an event stream open, so the app asks for one row of change counters every 30 s while
  * the tab is visible and in use (less often when idle, H1b), on focus, and right after its own writes — straight from
  * Supabase (public.live_version(), active

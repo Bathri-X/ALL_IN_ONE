@@ -7,6 +7,7 @@ because main replaces those objects.
 from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
+from app.models.student import student_rating
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
 globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__") and k not in ("ACTIVE_DATA", "CURRENT_CONFIG")})
@@ -200,7 +201,7 @@ def save_master_batch(req: MasterBatchRequest):
                 "student_id": s["student_id"],
                 "student_name": s["student_name"],
                 "student_level": s.get("student_level", b_dict["level"]),
-                "mkca_rating": s.get("mkca_rating", "-"),
+                "rating": student_rating(s, "-"),
                 "fixed_trainer": b_dict["fixed_trainer"]
             }
             for s in _m.ACTIVE_DATA["students"] if s["student_id"] in id_set
@@ -813,7 +814,7 @@ def save_master_coach(req: MasterCoachRequest):
     stored = next((c for c in _m.ACTIVE_DATA["coaches"] if resolve_coach_canonical_name(c.get("coach_name", "")) == canon_name), None)
     for key, value in (stored or {}).items():
         c_dict.setdefault(key, value)
-    # The coordinator (HEMA) is stored as a coordinator: no teaching levels, tournaments only
+    # The coordinator (HOPE) is stored as a coordinator: no teaching levels, tournaments only
     if is_non_teaching_staff(canon_name):
         c_dict.update({"role": "Coordinator", "is_coordinator": True, "levels_handled": [], "tournament_role": "Tournament only"})
     else:
@@ -1138,7 +1139,7 @@ def restore_deleted_record_api(record_id: str):
                         "student_id": s_id,
                         "student_name": student_dict.get("student_name", s_id),
                         "student_level": student_dict.get("student_level", b.get("level")),
-                        "mkca_rating": student_dict.get("mkca_rating", "-"),
+                        "rating": student_rating(student_dict, "-"),
                         "fixed_trainer": b.get("fixed_trainer", "Unassigned")
                     })
                     b["student_count"] = len(b["students"])

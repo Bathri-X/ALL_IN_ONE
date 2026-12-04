@@ -104,7 +104,7 @@ begin
     end if;
   end loop;
 
-  -- Master batches in the engine's batch list (MKCA batch editor data), by Clevermate ID.
+  -- Master batches in the engine's batch list (batch editor data), by Clevermate ID.
   for v_b in select * from jsonb_array_elements(p -> 'batches') loop
     select coalesce(jsonb_agg(s.student_code order by s.student_code), '[]'::jsonb) into v_codes
     from public.students s where s.is_demo and s.full_name in (select jsonb_array_elements_text(v_b -> 'student_names'));

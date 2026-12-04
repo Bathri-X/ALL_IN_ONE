@@ -24,11 +24,11 @@ import sqlite3
 import sys
 
 FILES = ["reference_oct_schedule.json", "Oct26_Master_Absolute_Schedule.tsv", "Oct26_Schedule_Final.xlsx", "september_raw.txt"]
-# Words that also appear as name tokens but are ordinary vocabulary / coach names (staff, not students).
+# Words that also appear as name tokens but are ordinary vocabulary. Coach names are added at run time (from the coach
+# map's fictional names) so a student who shares a coach's first name never turns a coach column into a pseudonym.
 KEEP_TOKENS = {
     "student", "students", "class", "group", "batch", "level", "basic", "beginner", "intermediate", "early",
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "and", "the", "new",
-    "abinaya", "arshath", "bathri", "dhaanush", "guru", "hema", "manikandan", "prakash", "saravanan", "vignesh",
 }
 NL = chr(10)
 FREE_TEXT_SHEETS = {"change log", "attention required"}
@@ -73,6 +73,33 @@ def collect_names(db_path: str, data_dir: str) -> dict:
         mapping[str(name).strip()] = " & ".join(pseudonym(c) for c in codes)
     # A student who shares a coach's first name must not turn the coach columns into pseudonyms.
     return {n: v for n, v in mapping.items() if n.lower() not in KEEP_TOKENS}
+
+
+def load_coach_map(db_path: str, map_path: str) -> dict:
+    """{name in the source (lower case): fictional name}; refuses when a coach of the source copy has no entry."""
+    with open(map_path, encoding="utf-8") as f:
+        raw = json.load(f)
+    coach_map = {str(k).strip().lower(): str(v).strip() for k, v in raw.items() if str(k).strip() and str(v).strip()}
+    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    source = {str(r[0]).strip().lower() for r in con.execute("select coach_name from coaches") if r[0]}
+    con.close()
+    missing = sorted(source - set(coach_map))
+    if missing:
+        sys.exit(f"The coach map has no fictional name for {len(missing)} coach(es) of the source copy; nothing written.")
+    return coach_map
+
+
+def build_coach_renamer(coach_map: dict):
+    names = sorted(coach_map, key=len, reverse=True)
+    rx = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(n) for n in names) + r")(?![A-Za-z])", re.I)
+
+    def rename(text: str) -> str:
+        def one(m):
+            word, new = m.group(1), coach_map[m.group(1).lower()]
+            return new.upper() if word.isupper() else new.lower() if word.islower() else new.title()
+        return rx.sub(one, text) if text else text
+
+    return rename, rx
 
 
 def build_scrubber(mapping: dict):
@@ -126,6 +153,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", required=True)
     ap.add_argument("--data-dir", required=True)
+    ap.add_argument("--coach-map", required=True, help="JSON {source coach name: fictional name}, kept outside the repo")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     out = os.path.abspath(a.out)
@@ -133,8 +161,18 @@ def main():
         sys.exit("Refusing to write inside legacy/.")
     os.makedirs(out, exist_ok=True)
 
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if os.path.abspath(a.coach_map).lower().startswith(repo_root.lower() + os.sep):
+        sys.exit("Keep the coach map outside the repository (it holds real names).")
+    coach_map = load_coach_map(a.db, a.coach_map)
+    rename_coaches, coach_re = build_coach_renamer(coach_map)
+    KEEP_TOKENS.update(coach_map)
+    KEEP_TOKENS.update(v.lower() for v in coach_map.values())
     mapping = collect_names(a.db, a.data_dir)
-    scrub, tok_re = build_scrubber(mapping)
+    scrub_students, tok_re = build_scrubber(mapping)
+
+    def scrub(text):
+        return rename_coaches(scrub_students(text))
 
     ref = json.load(open(os.path.join(a.data_dir, FILES[0]), encoding="utf-8"))
     json.dump(scrub_json(ref, scrub), open(os.path.join(out, FILES[0]), "w", encoding="utf-8"), ensure_ascii=False)
@@ -144,7 +182,7 @@ def main():
     buf = io.StringIO()
     w = csv.writer(buf, delimiter="\t", lineterminator="\n")
     for i, r in enumerate(rows):
-        w.writerow(r if i == 0 else [scrub(c) for c in r])
+        w.writerow([re.sub(r"(?i)^\w+ rating$", "Rating", c) for c in r] if i == 0 else [scrub(c) for c in r])
     open(os.path.join(out, FILES[1]), "w", encoding="utf-8", newline="").write(buf.getvalue())
 
     import openpyxl
@@ -190,7 +228,7 @@ def main():
             text = " ".join(str(c.value) for ws in wb2 for row in ws.iter_rows() for c in row if isinstance(c.value, str))
         else:
             text = open(p, encoding="utf-8").read()
-        found = {m.group(1).lower() for m in tok_re.finditer(text)}
+        found = {m.group(1).lower() for m in tok_re.finditer(text)} | {m.group(1).lower() for m in coach_re.finditer(text)}
         if found:
             leaks.append((name, len(found)))
     print(f"names mapped: {len(mapping)}; files written to {out}")

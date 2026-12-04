@@ -73,11 +73,11 @@ class CaseInsensitiveDict(dict):
                 return True
         return False
 
-# Spellings seen in uploaded schedules, in addition to config.COACH_NAME_ALIASES
+# Spellings seen in the reference academy's uploaded schedules, in addition to config.COACH_NAME_ALIASES
 _LEGACY_COACH_ALIASES = {
-    "GURU": ["guruvanthana"],
-    "DHAANUSH": ["dhanush"],
-    "BATHRI": ["bathrinath", "bathrinath k", "bathrinath k trainer", "bathri trainer", "bathri k trainer"]
+    "GRIER": ["grierson"],
+    "DEAN": ["demi"],
+    "BRYN": ["brynmor", "brynmor k", "brynmor k trainer", "bryn trainer", "bryn k trainer"]
 }
 
 def _minutes_to_hhmm(minutes: int) -> str:
@@ -105,7 +105,7 @@ def build_coach_reference(config=None) -> CaseInsensitiveDict:
     """
     Coach reference built from config: qualified levels (coach_priority membership), weekday windows,
     daily caps and monthly caps (coach_schedule_limits), coordinator role and tournament role.
-    Coaches without a limits entry (GURU, MANIKANDAN, SARAVANAN, new coaches) have empty availability
+    Coaches without a limits entry (GRIER, MABEL, SAGE, new coaches) have empty availability
     and daily limits here; their availability is derived from the Absolute schedule
     (coach_availability_service.get_derived_coach_availability).
     """
@@ -206,10 +206,13 @@ def _resolve_coach_canonical_name(coach_name: str) -> str:
     for canon, data in COACH_REFERENCE.items():
         if clean == canon.lower() or clean in [a.lower() for a in data["aliases"]]:
             return canon.upper()
-    if "bathri" in clean:
-        return "BATHRI"
-    if "guru" in clean:
-        return "GURU"
+    # The reference academy's uploads spell two coaches several ways; Clevermate's aliases come from Coaches → Scheduling
+    # rules, so a Clevermate coach whose name merely contains these letters is never renamed.
+    if getattr(get_active_config(), "profile", "") != "clevermate":
+        if "bryn" in clean:
+            return "BRYN"
+        if "grier" in clean:
+            return "GRIER"
     return canonical_coach_name(coach_name)
 
 _PARSE_CACHE: Dict[Any, Optional[int]] = {}
@@ -374,7 +377,7 @@ def check_regular_level_compatibility(levels: List[str], config=None) -> Tuple[b
     if len(distinct) <= 1:
         return True, "", "ok"
 
-    # Check NEVER: an isolated level (MKCA: Basic 1) mixed with ANY other level (Rule 1 Absolute Exception)
+    # Check NEVER: an isolated level (reference academy: Basic 1) mixed with ANY other level (Rule 1 Absolute Exception)
     isolated = [l for l in distinct if is_isolated_level(l, cfg)]
     if isolated:
         if "Basic 1" in isolated:
@@ -778,7 +781,7 @@ def validate_all_rules_for_occurrence(
                         "severity": "soft"
                     })
         else:
-            # The coordinator (HEMA) is never assigned regular classes
+            # The coordinator (HOPE) is never assigned regular classes
             if is_non_teaching_staff(coach_name):
                 violations.append({
                     "rule_name": "Coach Role Restriction",

@@ -129,7 +129,7 @@ def test_a_manual_add_that_puts_a_student_in_two_classes_a_day_is_refused_even_w
     _future_month_setup()
     ack = [{"rule_name": "One Class Per Student Per Day", "severity": "hard", "reason": "ack", "overridable": True}]
     # BR2 already has the Tuesday 7 PM class on 5 March: a second class that day at 8 PM
-    body = {"month": "2030-03", "date": "2030-03-05", "time_slot": "08:00 PM", "coach_name": "BATHRI", "action_type": "add",
+    body = {"month": "2030-03", "date": "2030-03-05", "time_slot": "08:00 PM", "coach_name": "BRYN", "action_type": "add",
             "affected_student_ids": ["BR2"], "before": {},
             "after": {"student_level": "Beginner 1", "batch_type": "G", "student_ids": ["BR2"], "day": "Tuesday"},
             "subtype": "manual", "reason": "compensation", "violated_rules": ack}

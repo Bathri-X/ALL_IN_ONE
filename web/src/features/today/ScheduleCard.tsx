@@ -1,5 +1,5 @@
 /**
- * Today → Schedule card (MKCA Home, M1): this month and next at a glance from the build records — built / published,
+ * Today → Schedule card (the earlier scheduler's Home, M1): this month and next at a glance from the build records — built / published,
  * classes, students with all their classes, classes still missing — with Build next month, the Action Center and the
  * coach messages. (Health score and the full list stay in the Action Center, which asks the engine.)
  */

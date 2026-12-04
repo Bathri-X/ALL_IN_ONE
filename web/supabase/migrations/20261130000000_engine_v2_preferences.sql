@@ -126,7 +126,7 @@ create or replace view scheduler.students as
                                            then scheduler.try_jsonb(p.data_json) end, '{}'::jsonb) j) base
   where s.student_code is not null and not scheduler.legacy_profile()
   union all
-  -- MKCA profile (scheduler test-suite only): the Phase 1 composition
+  -- Reference profile (scheduler test-suite only): the Phase 1 composition
   select s.student_code, s.full_name, coalesce(p.level_name, public.level_to_name(s.level)),
          case when s.batch_type = 'S' then 'L' else coalesce(s.batch_type, 'G') end, s.region_timezone, p.required_classes, p.data_json
   from public.students s join scheduler.student_prefs p on p.student_id = s.id

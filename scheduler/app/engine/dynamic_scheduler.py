@@ -20,7 +20,7 @@ from app.engine.accountability import AccountabilityTracker
 from app.utils.time_utils import parse_time_slot_sort_key
 
 def resolve_coach_name(name: str) -> str:
-    """Canonical coach name (upper case, aliases resolved: BATHRINATH -> BATHRI)."""
+    """Canonical coach name (upper case, aliases resolved: BRYNMOR -> BRYN)."""
     if not name:
         return "Unassigned"
     return canonical_coach_name(name)
@@ -292,7 +292,7 @@ class NewStudentPlacer:
                 p_rank = self._pattern_rank(opt, pattern or set(), weekly_slots)
                 repeats = -self._weeks_free(student, opt) if p_rank[0] == 1 or not pattern else 0
                 # The coach's preferred timing ranks right after "join an existing class" (filling classes stays
-                # first, as in MKCA); among new classes, inside the preferred timing wins. MKCA configs have none: 0
+                # first, as before); among new classes, inside the preferred timing wins. Reference-academy configs have none: 0
                 key = (opt.level_rank, p_rank, repeats, opt.pref_miss, 0 if opt.kind == "join" else 1,
                        self.rules.preferred_miss(opt.coach_key, opt.day, opt.start_min), adjacent,
                        d_str, opt.start_min, self._coach_rank(opt.coach_key, student))
@@ -503,7 +503,7 @@ def place_new_students(
     return state, results
 
 def derive_all_coach_availability(classes: List[Dict[str, Any]], config: SystemConfig) -> Dict[str, dict]:
-    """Absolute-schedule availability for every coach without a table entry (GURU, MANIKANDAN, SARAVANAN)."""
+    """Absolute-schedule availability for every coach without a table entry (GRIER, MABEL, SAGE)."""
     return {
         canonical_coach_name(c): derive_coach_availability_from_classes(classes, c)
         for c in config.absolute_schedule_derived_coaches

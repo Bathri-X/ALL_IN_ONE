@@ -59,13 +59,13 @@ def test_straight_mode_refuses_joining_another_level():
     assert cls.join_compatibility("Level 4", "G", mixed)[0] == "adjacent", "mixed: one level apart is a fallback"
 
 
-def test_a_forgotten_config_uses_the_active_one_not_mkca_defaults(monkeypatch):
+def test_a_forgotten_config_uses_the_active_one_not_reference_defaults(monkeypatch):
     import app.config as config_mod
     straight, _ = _academy("straight")
     monkeypatch.setattr(config_mod, "CURRENT_CONFIG", straight)
     assert config_mod.active_config() is straight
     assert _class(["Level 3"]).join_compatibility("Level 4", "G")[0] is None
-    assert config_mod.batch_max_capacity("L") == 4, "Squad size from the academy, not MKCA's 3"
+    assert config_mod.batch_max_capacity("L") == 4, "Squad size from the academy, not the reference academy's 3"
 
 
 def _coach(availability, preferred=None):

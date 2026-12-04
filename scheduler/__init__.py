@@ -1,1 +1,1 @@
-# Mighty Knight Backend Root Package
+# Clevermate scheduling engine (root package)

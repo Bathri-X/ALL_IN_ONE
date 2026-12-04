@@ -1,5 +1,5 @@
 /**
- * MKCA "Re-run engine" (Students & coaches, M8.17) and "Run monthly engine" (Coach messages, M3.06): builds the month on
+ * The earlier scheduler's "Re-run engine" (Students & coaches, M8.17) and "Run monthly engine" (Coach messages, M3.06): builds the month on
  * screen with the latest data and shows the outcome as a message. A published month is locked and is never rebuilt.
  */
 import React, { useEffect, useState } from 'react';

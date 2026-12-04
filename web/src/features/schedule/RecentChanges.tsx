@@ -1,5 +1,5 @@
 /**
- * MKCA "Recent changes" (M0.11 pop-ups on every page, M0.12 feed with NEW marks): every schedule, student / coach /
+ * The earlier scheduler's "Recent changes" (M0.11 pop-ups on every page, M0.12 feed with NEW marks): every schedule, student / coach /
  * batch, Action Center or configuration change — saved or refused, by anyone — read from the one audit history
  * (GET /api/recent-changes over audit_events(), engine lines included). One store for the whole app, fetched once and
  * then only when the shared refresh check (useLiveVersion) sees a new audit line or a schedule change — no timer of
@@ -86,7 +86,7 @@ export function useRecentChanges(onNew?: (fresh: RecentChange[]) => void) {
   return { items: list, refresh: () => void poll() };
 }
 
-/** Pops up every change the moment it is saved (or refused), on any page (MKCA RecentChangesToaster). */
+/** Pops up every change the moment it is saved (or refused), on any page (the earlier scheduler's RecentChangesToaster). */
 export const RecentChangesToaster: React.FC = () => {
   useRecentChanges((fresh) => {
     for (const c of fresh.slice(0, 3).reverse()) {
@@ -99,7 +99,7 @@ export const RecentChangesToaster: React.FC = () => {
   return null;
 };
 
-// "NEW" = newer than the last change this browser has seen in the list (MKCA: per browser)
+// "NEW" = newer than the last change this browser has seen in the list (per browser)
 const SEEN_KEY = 'cm_recent_changes_seen_at';
 const readSeen = () => {
   try {
@@ -123,7 +123,7 @@ const timeText = (iso: string) => {
 };
 
 /**
- * The feed (MKCA Attention > General): every change since this browser last looked is marked NEW (also changes made on
+ * The feed (the earlier scheduler's Attention > General): every change since this browser last looked is marked NEW (also changes made on
  * other pages or by other people); the marks clear once the list has been on screen for 4 seconds, or with "Mark all seen".
  */
 export const RecentChangesFeed: React.FC = () => {

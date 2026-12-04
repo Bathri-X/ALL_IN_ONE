@@ -1,5 +1,5 @@
 """
-Layer 1 inputs (Group H, H3 — ported from MKCA's Engine v2, adapted to Clevermate): who is placed, which weekly
+Layer 1 inputs (Group H, H3 — ported from the earlier Engine v2, adapted to Clevermate): who is placed, which weekly
 sessions they may use, and what each choice costs.
 
 A session is one weekly class time: (weekday, start, coach) of an existing class, or a possible new class
@@ -7,7 +7,7 @@ A session is one weekly class time: (weekday, start, coach) of an existing class
 inside the solver, so no candidate routine is ever cut off. Every option here already passed the hard rules for that
 student (the same checks today's placer uses); the solver only decides who sits where.
 
-Clevermate's rules (they win over MKCA's): batch sizes and types, levels, isolated levels and Straight / Mixed mode from
+Clevermate's rules (they win over the reference academy's): batch sizes and types, levels, isolated levels and Straight / Mixed mode from
 Academy Configuration (through join_compatibility and the config). Mixed is the admin's choice for the build ("one level
 apart only when nothing else fits", the Build dialog): one level apart is then open to every student, after every
 exact-level answer (a pass of its own in cpsat.py); Straight never mixes. Coach hours, caps and priority from the accounts;

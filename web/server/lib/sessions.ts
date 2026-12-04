@@ -12,7 +12,7 @@ export interface EngineClass {
   student_level?: string;
   batch_type?: string;
   student_ids?: string[];
-  /** Set by the engine when an exception (MKCA ⓒ) changed this class. */
+  /** Set by the engine when an exception (the ⓒ marker) changed this class. */
   exception_metadata?: { exception_id?: string; subtype?: string } | null;
   /** Clevermate: a class built or created AS a tournament (Sunday tournaments, academy tournaments). */
   is_tournament?: boolean;

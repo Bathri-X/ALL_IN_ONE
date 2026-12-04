@@ -1,5 +1,5 @@
 /**
- * "See other options" (MKCA M5.06–M5.07): the three kinds of plan as tabs — Same routine · Best fit · Finish soonest —
+ * "See other options" (M5.06–M5.07): the three kinds of plan as tabs — Same routine · Best fit · Finish soonest —
  * with the recommended tab preselected. (Fixes the old screen, which read the engine's answer in the wrong place and
  * never showed a plan.)
  */

@@ -298,7 +298,7 @@ export const MonthPlans: React.FC<{ month: string; onMonth: (m: string) => void 
 const asText = (v: any): string => (typeof v === 'string' ? v : v?.message || v?.reason || v?.detail || JSON.stringify(v));
 
 /**
- * MKCA M9.06 + M9.07 — what the month's plan (the draft waiting for activation, else the active one) contains: the
+ * M9.06 + M9.07 — what the month's plan (the draft waiting for activation, else the active one) contains: the
  * student roster (planned vs scheduled classes) and the class timetable, with search and a level filter; and its
  * validation report (blocking errors, baseline exceptions, information notes).
  */
@@ -414,7 +414,7 @@ const PlanContents: React.FC<{ month: string; baseline: any; isDraft: boolean }>
 };
 
 /**
- * MKCA M9.09 — the schedule actually completed so far: every class up to yesterday (today and later never count), per day,
+ * M9.09 — the schedule actually completed so far: every class up to yesterday (today and later never count), per day,
  * with the official attendance next to it (attended / absent / waiting for approval / not submitted) from Clevermate.
  */
 const SoFarThisMonth: React.FC<{ month: string }> = ({ month }) => {

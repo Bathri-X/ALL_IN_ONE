@@ -25,7 +25,7 @@ export const AppShell: React.FC = () => {
   const { profile, coachProfile, isStaff, isCoach, canApprove, signOut, settings } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  // MKCA M0.15: the desktop sidebar can shrink to icons only (remembered per browser)
+  // M0.15: the desktop sidebar can shrink to icons only (remembered per browser)
   const [collapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem('cm_sidebar_collapsed') === '1';
@@ -198,7 +198,7 @@ export const AppShell: React.FC = () => {
       )}
 
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
-      {/* Every saved or refused change pops up on any page (MKCA M0.11); page messages use the same host */}
+      {/* Every saved or refused change pops up on any page (M0.11); page messages use the same host */}
       {isStaff && <RecentChangesToaster />}
       <ToastHost aboveBottomBar={!isStaff} />
     </div>

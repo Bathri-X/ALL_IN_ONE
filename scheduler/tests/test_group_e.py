@@ -5,7 +5,7 @@ Group E (Step 7a, docs/features/06): the engine side of the four student actions
     (acceptance 5; the engine never resumes by itself)
   * Extend a running break; Convert releases classes only from the effective date (dry run = the Convert preview)
   * one seat at a time in a master batch (Convert / Break), never over the maximum, one batch per student
-  * the student re-plan: their upcoming classes counted as free, MKCA's three tabs with new preferences / batch type /
+  * the student re-plan: their upcoming classes counted as free, the three plan tabs with new preferences / batch type /
     paused routine, nothing saved
   * Clevermate's "break ends" notice opens 3 days (72 h) before the end; a preference change "from next month" is placed
     afresh in that month's build
@@ -33,7 +33,7 @@ def _in(body, sid):
 
 def test_a_student_on_break_is_left_out_of_next_months_build_even_after_the_expected_end(api, monkeypatch):
     a, b = student("EB1", "Beginner 1"), student("EB2", "Beginner 1")
-    install_absolute([a, b], weekly("Tuesday", "07:00 PM", "BATHRI", [a, b]))
+    install_absolute([a, b], weekly("Tuesday", "07:00 PM", "BRYN", [a, b]))
     brk = api.post("/api/master/students/EB1/break", json={"start_date": "2026-10-05", "end_date": "2026-10-20", "note": "Exams"})
     assert brk.status_code == 200, brk.text
     nov = _build(api, 2026, 11)
@@ -120,7 +120,7 @@ def test_student_replan_frees_their_upcoming_classes_and_saves_nothing(api):
     assert api.get("/api/effective-schedule/2030-03").json()["scheduled_classes"] == before, "read-only"
     # Resume: nothing is given up; the month still owes what is missing; the paused routine is tried first
     resume = api.post("/api/plans/student-replan", json={"student_id": "BR2", "month": "2030-03", "release_own": False, "needed": 2,
-                                                         "routine": [{"day": "Wednesday", "start": "07:00 PM", "coach": "BATHRI"}]})
+                                                         "routine": [{"day": "Wednesday", "start": "07:00 PM", "coach": "BRYN"}]})
     assert resume.status_code == 200, resume.text
     assert resume.json()["removals"] == [] and resume.json()["needed"] == 2
     assert api.post("/api/plans/student-replan", json={"student_id": "NOPE", "month": "2030-03"}).status_code == 404
@@ -128,7 +128,7 @@ def test_student_replan_frees_their_upcoming_classes_and_saves_nothing(api):
 
 def test_clevermate_break_notice_opens_three_days_before_the_end(cm):
     from app.outputs.attention_issues import build_attention_issues
-    cm(build_clevermate_config(academy(), [coach("MOULIKA", {"Level 3": 1})]))
+    cm(build_clevermate_config(academy(), [coach("MORA", {"Level 3": 1})]))
     s = {"student_id": "RN3", "student_name": "RN3", "student_level": "Level 3", "batch_type": "G", "required_classes": 12,
          "breaks": [{"break_id": "B1", "start_date": "2030-03-01", "end_date": "2030-03-31", "status": "active", "applied_on": "2030-02-20"}]}
 
@@ -139,7 +139,7 @@ def test_clevermate_break_notice_opens_three_days_before_the_end(cm):
 
 
 def test_a_preference_change_from_next_month_is_placed_afresh_in_that_months_build(cm):
-    coaches = [coach("MOULIKA", {"Level 3": 1})]
+    coaches = [coach("MORA", {"Level 3": 1})]
     cfg = cm(build_clevermate_config(academy(), coaches))
     cms = [CoachModel(**c) for c in coaches]
     kid = cm_student("A1", "Level 3", "I", ["Monday", "Wednesday", "Friday"])

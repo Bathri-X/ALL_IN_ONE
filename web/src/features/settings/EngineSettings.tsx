@@ -52,7 +52,7 @@ const SettingsEditor: React.FC = () => {
       await engine.updateSettings(draft);
       setMsg({ tone: 'success', text: `Engine settings saved. New plans use them right away; ${monthLabel(screenMonth())} is being rebuilt with them (a published month is never rebuilt).` });
       reload();
-      // MKCA M10.06: saving re-runs the engine for the month on screen (outcome shown as a message)
+      // M10.06: saving re-runs the engine for the month on screen (outcome shown as a message)
       void rebuildMonth();
     } catch (e: any) {
       setMsg({ tone: 'danger', text: e.message });
@@ -72,7 +72,7 @@ const SettingsEditor: React.FC = () => {
           </Button>
         }
       />
-      {/* Requirement 14: a configuration change is confirmed first (MKCA then rebuilds the month on screen) */}
+      {/* Requirement 14: a configuration change is confirmed first (then the month on screen is rebuilt) */}
       <ConfirmDialog
         open={confirmSave}
         danger={false}
@@ -150,7 +150,7 @@ interface CoachRule {
 }
 
 /**
- * Trainer qualification & priority matrix (MKCA M6.09) on Clevermate's coach accounts: for each level, the coaches who
+ * Trainer qualification & priority matrix (M6.09) on Clevermate's coach accounts: for each level, the coaches who
  * may teach it, in the order the engine tries them. Saved in Clevermate (coach_level_priority, audited); the engine
  * reads it with the academy configuration.
  */

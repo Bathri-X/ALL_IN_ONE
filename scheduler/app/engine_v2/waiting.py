@@ -1,5 +1,5 @@
 """
-Waiting lists, auto-offers and golden-hour swaps (Group H, H4 — ported from MKCA's Engine v2, adapted to Clevermate).
+Waiting lists, auto-offers and golden-hour swaps (Group H, H4 — ported from the earlier Engine v2, adapted to Clevermate).
 
 Waiting list: per weekday, start time and level, in the order students asked (Clevermate keeps it in
 public.engine_waiting_list; the web server writes and audits it, the engine only reads it through

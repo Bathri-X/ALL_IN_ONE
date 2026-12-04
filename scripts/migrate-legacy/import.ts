@@ -3,13 +3,13 @@
  * Idempotent, dry-run by default, with a reconciliation report.
  *
  *   cd web
- *   npx tsx ../scripts/migrate-legacy/import.ts [--manager-dir <export dir>] [--mkca <COPY of chess_scheduler.db>] [--apply]
+ *   npx tsx ../scripts/migrate-legacy/import.ts [--manager-dir <export dir>] [--scheduler-db <COPY of chess_scheduler.db>] [--apply]
  *
  * What is imported
  *   --manager-dir  (read-only export of the old coach-workspace project, one JSON array per table)
  *                  curriculum_levels.json, curriculum_topics.json, curriculum_versions.json, curriculum_state.json
  *                  (levels 1–10 + topics) and app_settings.json (deletion permissions, archive retention).
- *   --mkca         (a COPY of the scheduler's SQLite file) only the engine's tuning (active_metadata "engine_settings":
+ *   --scheduler-db (a COPY of the scheduler's SQLite file) only the engine's tuning (active_metadata "engine_settings":
  *                  objective weights, search limits) — nothing tied to a person.
  * What is NOT imported (by design): staff logins, students, coaches, class logs, syllabuses, audit history, schedules,
  * month plans / protected months, exception records, activity history — they all belong to real people. Create the
@@ -38,7 +38,7 @@ const arg = (name: string) => {
 };
 const flag = (name: string) => args.includes(`--${name}`);
 const APPLY = flag('apply');
-const mkcaPath = arg('mkca');
+const schedulerDbPath = arg('scheduler-db');
 const managerDir = arg('manager-dir');
 const dbUrl = (arg('db') || process.env.SUPABASE_DB_URL || '').trim();
 const reportDir = arg('report-dir') || path.resolve(here, 'reports');
@@ -47,7 +47,7 @@ function fail(msg: string): never {
   console.error(`\n${msg}`);
   process.exit(1);
 }
-if (!mkcaPath && !managerDir) fail('Give --manager-dir <export> and/or --mkca <copy.db>.');
+if (!schedulerDbPath && !managerDir) fail('Give --manager-dir <export> and/or --scheduler-db <copy.db>.');
 if (!dbUrl) fail('SUPABASE_DB_URL is missing (web/.env) — or pass --db.');
 for (const removed of ['people', 'include-people', 'coordinators', 'auth']) {
   if (args.some((a) => a === `--${removed}` || a.startsWith(`--${removed}=`))) {
@@ -57,7 +57,7 @@ for (const removed of ['people', 'include-people', 'coordinators', 'auth']) {
 const isLocalDb = /@(127\.0\.0\.1|localhost)[:/]/.test(dbUrl);
 const oldRef = (process.env.ORIGINAL_SUPABASE_PROJECT_REF || '').trim();
 if (oldRef && dbUrl.includes(oldRef)) fail('SUPABASE_DB_URL points at the ORIGINAL project. Refusing.');
-for (const p of [mkcaPath, managerDir].filter(Boolean) as string[]) {
+for (const p of [schedulerDbPath, managerDir].filter(Boolean) as string[]) {
   const norm = path.resolve(p).replace(/\\/g, '/').toLowerCase();
   if (norm.includes('/legacy/')) fail(`${p} is inside legacy/. Copy it somewhere else first; the legacy folders are read-only.`);
 }
@@ -181,7 +181,7 @@ async function importManager(c: any, dir: string) {
 }
 
 // ───────────────────────────── Scheduler SQLite copy ─────────────────────────────
-async function importMkca(c: any, file: string) {
+async function importSchedulerDb(c: any, file: string) {
   const { DatabaseSync } = await import('node:sqlite');
   const src = new DatabaseSync(file, { readOnly: true });
   const has = (t: string) => Boolean(src.prepare(`select 1 from sqlite_master where type='table' and name=?`).get(t));
@@ -189,9 +189,9 @@ async function importMkca(c: any, file: string) {
   for (const t of ['students', 'coaches', 'schedules', 'batches', 'absolute_baselines', 'exception_records', 'assignments_layer',
                    'deleted_records', 'activity_log', 'historical_coaches', 'audit_logs']) {
     const n = count(t);
-    if (n) report.skipped_by_design[`mkca.${t}`] = n;
+    if (n) report.skipped_by_design[`scheduler.${t}`] = n;
   }
-  // The engine's tuning (objective weights, limits) — not tied to anyone. MKCA's "system_config" holds the named
+  // The engine's tuning (objective weights, limits) — not tied to anyone. The old scheduler's "system_config" holds the named
   // coaches, coordinator and approved per-student exception, so it is NOT imported (Academy Configuration replaces it).
   if (has('active_metadata')) {
     const row = src.prepare(`select value from active_metadata where key = 'engine_settings'`).get() as any;
@@ -202,7 +202,7 @@ async function importMkca(c: any, file: string) {
       );
       report.imported['engine_settings'] = 1;
     }
-    if (src.prepare(`select 1 from active_metadata where key = 'system_config'`).get()) report.skipped_by_design['mkca.system_config'] = 1;
+    if (src.prepare(`select 1 from active_metadata where key = 'system_config'`).get()) report.skipped_by_design['scheduler.system_config'] = 1;
   }
   src.close();
 }
@@ -217,7 +217,7 @@ async function main() {
     await client.query('begin');
     await client.query(`select set_config('clevermate.source', 'migration', true)`);
     if (managerDir) await importManager(client, managerDir);
-    if (mkcaPath) await importMkca(client, mkcaPath);
+    if (schedulerDbPath) await importSchedulerDb(client, schedulerDbPath);
     report.counts_after = await counts(client);
     if (APPLY) await client.query('commit');
     else await client.query('rollback');

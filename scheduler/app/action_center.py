@@ -134,7 +134,7 @@ def _warm_hook(month: str) -> None:
 
 
 def _fix_label(o: Dict[str, Any], needed: int, batch_type: str) -> str:
-    """'Join BATHRI's batch, Tue & Thu 6 PM (5/8 → 6/8)' and similar."""
+    """'Join BRYN's batch, Tue & Thu 6 PM (5/8 → 6/8)' and similar."""
     items = o.get("items") or []
     coaches = o.get("coaches") or []
     weekly = o.get("weekly_slots") or []

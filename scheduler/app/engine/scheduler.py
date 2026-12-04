@@ -58,6 +58,7 @@ from app.engine.reference_scheduler import (
     MIN_RECURRING_OCCURRENCES
 )
 from app.engine.accountability import AccountabilityTracker
+from app.models.student import student_rating
 
 class ScheduleIntegrityError(Exception):
     """Raised when hard final validation detects a constraint violation in a NEW placement."""
@@ -242,7 +243,7 @@ def _split_oversized_tournaments(classes: list, coaches: List[CoachModel], confi
     Recurring tournament classes (Sunday and Friday) are projected from each student's most common (time, coach)
     pair, so students who rotated between coaches in the absolute month can pile onto one coach. A projected
     tournament over the maximum size (20) keeps its first members; the overflow moves to another tournament coach
-    free at the same date and time (tournament coach order: HEMA first on Sunday, DHAANUSH never).
+    free at the same date and time (tournament coach order: HOPE first on Sunday, DEAN never).
     """
     from app.engine.batch_builder import EngineClass
     from app.config import tournament_coach_order
@@ -849,7 +850,7 @@ def generate_assignments(students, target_year, target_month):
         results.append({
             "name": stud.get("student_name", sid),
             "stud_id": sid,
-            "rating": stud.get("mkca_rating"),
+            "rating": student_rating(stud),
             "level": stud.get("student_level", ""),
             "batch": stud.get("batch_raw") or stud.get("batch_name", ""),
             "planned": len(assignments),

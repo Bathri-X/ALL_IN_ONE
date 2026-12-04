@@ -472,7 +472,7 @@ def coach_monthly_limits(coach_name: str, config: Any = None) -> Tuple[Optional[
 
 def derive_coach_availability_from_classes(classes: List[dict], coach_name: str) -> dict:
     """
-    Availability of a coach with no table entry (GURU, MANIKANDAN, SARAVANAN), from the absolute schedule's
+    Availability of a coach with no table entry (GRIER, MABEL, SAGE), from the absolute schedule's
     classes (dicts with 'date' ISO or 'day', 'time_slot' or 'time', 'coach_name' or 'coach').
     Returns {weekday: {"starts": ['08:00 PM', ...], "daily_cap": most classes taught on one date of that weekday}}.
     No monthly limit applies to these coaches.

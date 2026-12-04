@@ -47,7 +47,7 @@ def test_1_16_class_monthly_student_quota_and_spread():
     ]
     coaches = [
         CoachModel(
-            coach_name="BATHRI",
+            coach_name="BRYN",
             levels_handled=["Basic 1"],
             mon_max=3, tue_max=3, wed_max=3, thu_max=3, fri_max=3, sat_max=3,
             monthly_capacity_max=50,
@@ -104,7 +104,7 @@ def test_2_4_class_monthly_student_spaced_roughly_weekly():
     ]
     coaches = [
         CoachModel(
-            coach_name="BATHRI",
+            coach_name="BRYN",
             levels_handled=["Basic 1"],
             mon_max=3, tue_max=3, wed_max=3, thu_max=3, fri_max=3, sat_max=3,
             monthly_capacity_max=50,
@@ -142,7 +142,7 @@ def test_3_student_never_two_classes_on_same_date():
         for i in range(5)
     ]
     coaches = [
-        CoachModel(coach_name="BATHRI", levels_handled=["Basic 1"], mon_max=5, tue_max=5, wed_max=5, thu_max=5, fri_max=5, sat_max=5, monthly_capacity_max=100)
+        CoachModel(coach_name="BRYN", levels_handled=["Basic 1"], mon_max=5, tue_max=5, wed_max=5, thu_max=5, fri_max=5, sat_max=5, monthly_capacity_max=100)
     ]
 
     result = run_scheduler(students, coaches, date(2026, 9, 1), date(2026, 9, 15), DEFAULT_CONFIG)
@@ -164,7 +164,7 @@ def test_4_trainer_never_overlapping_classes():
         for i in range(4)
     ]
     coaches = [
-        CoachModel(coach_name="BATHRI", levels_handled=["Basic 1"], mon_max=5, tue_max=5, wed_max=5, thu_max=5, fri_max=5, sat_max=5, monthly_capacity_max=50)
+        CoachModel(coach_name="BRYN", levels_handled=["Basic 1"], mon_max=5, tue_max=5, wed_max=5, thu_max=5, fri_max=5, sat_max=5, monthly_capacity_max=50)
     ]
 
     result = run_scheduler(students, coaches, date(2026, 9, 1), date(2026, 9, 15), DEFAULT_CONFIG)
@@ -230,7 +230,7 @@ def test_6_student_and_trainer_availability_enforced():
     ]
     coaches = [
         CoachModel(
-            coach_name="BATHRI",
+            coach_name="BRYN",
             levels_handled=["Basic 1"],
             mon_max=3, wed_max=3,
             monthly_capacity_max=50,
@@ -257,7 +257,7 @@ def test_7_student_quota_accounting_exact_invariant():
         StudentModel(student_id="S_16", student_name="Student 16", student_level="Basic 1", batch_type="G", required_classes=16)
     ]
     coaches = [
-        CoachModel(coach_name="BATHRI", levels_handled=["Basic 1"], mon_max=4, tue_max=4, wed_max=4, thu_max=4, fri_max=4, sat_max=4, monthly_capacity_max=100)
+        CoachModel(coach_name="BRYN", levels_handled=["Basic 1"], mon_max=4, tue_max=4, wed_max=4, thu_max=4, fri_max=4, sat_max=4, monthly_capacity_max=100)
     ]
 
     result = run_scheduler(students, coaches, date(2026, 9, 1), date(2026, 9, 30), DEFAULT_CONFIG)
@@ -296,7 +296,7 @@ def test_8_unfulfillable_students_appear_in_output_3_with_clear_reason():
     ]
     # Coach only handles Basic 1, not Intermediate
     coaches = [
-        CoachModel(coach_name="MANIKANDAN", levels_handled=["Basic 1"], mon_max=4, monthly_capacity_max=50)
+        CoachModel(coach_name="MABEL", levels_handled=["Basic 1"], mon_max=4, monthly_capacity_max=50)
     ]
 
     result = run_scheduler(students, coaches, date(2026, 9, 1), date(2026, 9, 30), DEFAULT_CONFIG)
@@ -321,7 +321,7 @@ def test_9_manual_operations_reject_hard_constraint_violations():
         StudentModel(student_id="STU_B", student_name="Student B", student_level="Basic 1", batch_type="G", required_classes=1)
     ]
     coaches = [
-        CoachModel(coach_name="ABINAYA", levels_handled=["Basic 1"], mon_max=1, monthly_capacity_max=10)
+        CoachModel(coach_name="ABBY", levels_handled=["Basic 1"], mon_max=1, monthly_capacity_max=10)
     ]
     ACTIVE_DATA["students"] = [s.model_dump() for s in students]
     ACTIVE_DATA["coaches"] = [c.model_dump() for c in coaches]
@@ -337,7 +337,7 @@ def test_9_manual_operations_reject_hard_constraint_violations():
         cls_id = sched_dict["scheduled_classes"][0]["class_id"]
         # Try to create a second class on the SAME date for STU_A -> Must fail with 400
         resp = client.post(f"/api/schedule/{sched_id}/classes", json={
-            "coach_name": "ABINAYA",
+            "coach_name": "ABBY",
             "date": "2026-09-07",
             "time_slot": "07:00 PM – 08:00 PM",
             "student_level": "Basic 1",
@@ -375,7 +375,7 @@ def test_10_master_data_fingerprint_invalidation_and_finalized_guard(tmp_path, m
         {"student_id": "STU_X", "student_name": "Student X", "student_level": "Basic 1", "batch_type": "G", "required_classes": 4}
     )
     save_single_coach_db(
-        {"coach_name": "GURU", "levels_handled": ["Basic 1"], "monthly_capacity_min": 0, "monthly_capacity_max": 20}
+        {"coach_name": "GRIER", "levels_handled": ["Basic 1"], "monthly_capacity_min": 0, "monthly_capacity_max": 20}
     )
 
     # Get active schedule (Draft)
@@ -413,7 +413,7 @@ def test_11_api_workflows_and_exports_work():
         StudentModel(student_id="STU_EXP", student_name="Export Student", student_level="Basic 1", batch_type="G", required_classes=2)
     ]
     coaches = [
-        CoachModel(coach_name="PRAKASH", levels_handled=["Basic 1"], mon_max=2, monthly_capacity_max=10)
+        CoachModel(coach_name="PAXTON", levels_handled=["Basic 1"], mon_max=2, monthly_capacity_max=10)
     ]
     res = run_scheduler(students, coaches, date(2026, 9, 1), date(2026, 9, 7), DEFAULT_CONFIG)
     save_schedule_db(res.model_dump())

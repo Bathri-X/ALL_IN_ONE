@@ -1,5 +1,5 @@
 /**
- * The four student actions (docs/features/06 C), in MKCA's row layout — Convert… · Edit · Break · Left — with the new
+ * The four student actions (docs/features/06 C), in the earlier scheduler's row layout — Convert… · Edit · Break · Left — with the new
  * Change preference time after Edit. One component for the Students row AND the Student profile header; every action
  * calls the same server service. On break: Convert and Change preference time wait ("Resume first"); Break opens the
  * break dialog (Resume early, Extend, Cancel break, history). A past student has Reactivate.
@@ -130,7 +130,7 @@ export const StudentActions: React.FC<{
 
 const name = (s: ActionStudent) => displayStudentName(s.full_name, s.name_keep_exact);
 
-/** MKCA's three plan tabs as a compact chooser (the engine's option sets). */
+/** The earlier scheduler's three plan tabs as a compact chooser (the engine's option sets). */
 export const PlanChooser: React.FC<{ plans: PlanOption[]; recommended: string | null; value: string | null; onChange: (id: string | null) => void; needed: number; allowNone?: string }> = ({ plans, recommended, value, onChange, needed, allowNone }) => {
   const [tab, setTab] = useState<'A' | 'B' | 'C'>(() => (plans.find((p) => p.set_id === recommended)?.set_kind || 'B') as 'A' | 'B' | 'C');
   const inTab = plans.filter((p) => p.set_kind === tab);

@@ -133,7 +133,7 @@ Checked offline by `scripts/security-offline.ts` and live by `scripts/test-secur
 | `POST` | `/api/planning/smallest-change` | — | — | ✓ | ✓ | H9 upgrade 8: the one changes that would place a student who is short of classes, smallest first, each tried by the engine (read-only) |
 | `GET` | `/api/planning/tasks/:id` | — | — | ✓ | ✓ | A what-if / hiring / months-ahead / forecast task: queued, running, completed (with the answer) or failed |
 | `POST` | `/api/planning/whatif` | — | — | ✓ | ✓ | What-if: one lever → a queued engine task with the KPI change (Admins / Super Admins; nothing applied) |
-| `GET` | `/api/recent-changes` | — | — | ✓ | ✓ | Recent changes (MKCA feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused |
+| `GET` | `/api/recent-changes` | — | — | ✓ | ✓ | Recent changes (Legacy Scheduler feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused |
 | `GET` | `/api/records` | — | — | 🔒 records | 🔒 records | Tournament & achievement records (optionally one student) |
 | `POST` | `/api/records` | — | — | 🔒 records | 🔒 records | Create a record |
 | `DELETE` | `/api/records/:id` | — | — | 🔒 records | 🔒 records | Delete a record (soft) |

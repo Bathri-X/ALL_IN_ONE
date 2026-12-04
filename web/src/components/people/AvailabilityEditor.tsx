@@ -1,5 +1,5 @@
 /**
- * Weekly availability editor (MKCA's preset mechanism on Clevermate's hours): a row per weekday, several windows per
+ * Weekly availability editor (the earlier scheduler's preset mechanism on Clevermate's hours): a row per weekday, several windows per
  * day, presets generated from Academy Configuration (Evening / Morning when on / Sunday / Full / No preference),
  * "copy to Mon–Sat". A day with no window = unavailable. Used by the Students and Coaches forms and the demo preview.
  */

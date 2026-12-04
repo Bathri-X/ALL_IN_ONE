@@ -41,7 +41,7 @@ def _weekly_key(o):
 def test_every_option_passes_every_hard_rule(api):
     a = student("AC1", "Beginner 1", required=8)
     mate = student("AC2", "Beginner 1")
-    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [mate]) for d in TUESDAYS]
+    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [mate]) for d in TUESDAYS]
     _setup([a, mate], tue)
     body = _plans(api, "AC1", 6)
     assert body["option_sets"]
@@ -50,7 +50,7 @@ def test_every_option_passes_every_hard_rule(api):
         assert len(dates) == len(set(dates)), f"{o['set_id']}: two classes on one day"
         for it in o["items"]:
             assert it["batch_type"] == "G"
-            assert it["coach_id"] != "HEMA"
+            assert it["coach_id"] != "HOPE"
         if o["needs_ok"]:
             continue
         # The same server-side check as Accept (dry run: nothing saved)
@@ -63,7 +63,7 @@ def test_every_option_passes_every_hard_rule(api):
 def test_a_group_student_joins_the_free_seat_instead_of_opening_a_solo_class(api):
     a = student("SOLO1", "Beginner 1", only_days=["Tuesday"])
     mate = student("SOLO2", "Beginner 1")
-    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [mate]) for d in TUESDAYS]
+    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [mate]) for d in TUESDAYS]
     _setup([a, mate], tue)
     body = _plans(api, "SOLO1", 4)
     seat_dates = {f"2030-03-{d:02d}" for d in TUESDAYS}
@@ -90,14 +90,14 @@ def test_same_routine_offers_at_least_three_choices_when_they_exist(api):
         assert len(o["weekly_slots"]) <= body["weekly_share"] + 1
         assert o["friendly_name"] == "Same routine"
     # The lowest-priority coach is never the first choice while a higher one covers as much
-    assert set_a[0]["primary_coach"] != "VIGNESH"
+    assert set_a[0]["primary_coach"] != "VINCE"
 
 
 def test_best_fit_options_never_repeat_the_same_weekly_slots(api):
     a = student("BF1", "Beginner 1", required=8)
     mate = student("BF2", "Beginner 1")
-    classes = [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [mate]) for d in TUESDAYS] + \
-              [klass(f"2030-03-{d:02d}", "07:00 PM", "PRAKASH", [mate]) for d in THURSDAYS]
+    classes = [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [mate]) for d in TUESDAYS] + \
+              [klass(f"2030-03-{d:02d}", "07:00 PM", "PAXTON", [mate]) for d in THURSDAYS]
     _setup([a, mate], classes)
     body = _plans(api, "BF1", 8)
     set_b = _sets(body, "B")
@@ -187,14 +187,14 @@ def _center(api):
 def test_action_center_lists_missing_students_with_a_recommended_fix(api):
     a = student("PG1", "Beginner 1", required=4, name="Arun Kumar")
     mate = student("PG2", "Beginner 1")
-    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [mate]) for d in TUESDAYS]
+    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [mate]) for d in TUESDAYS]
     _setup([a, mate], tue)
     body = _center(api)
     card = next(it for it in body["items"] if it["id"] == "MISSING-PG1")
     assert card["group"] == "fix_now" and card["status"] == "ready"
     assert card["title"].startswith("Arun Kumar · Beginner 1 · Group — missing 4 of 4 classes in March")
     assert card["best_fix"]["is_complete"]
-    assert "BATHRI" in card["best_fix"]["label"]
+    assert "BRYN" in card["best_fix"]["label"]
     assert body["counts"]["missing_students"] >= 1
     assert 0 <= body["health"]["score"] <= 100
     assert "Output" not in str(body) and "SCOPE" not in str(body)
@@ -203,7 +203,7 @@ def test_action_center_lists_missing_students_with_a_recommended_fix(api):
 def test_preview_accept_undo_round_trip(api):
     a = student("RT1", "Beginner 1", required=4)
     mate = student("RT2", "Beginner 1")
-    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [mate]) for d in TUESDAYS]
+    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [mate]) for d in TUESDAYS]
     _setup([a, mate], tue)
     card = next(it for it in _center(api)["items"] if it["id"] == "MISSING-RT1")
     items = card["best_fix"]["items"]
@@ -229,7 +229,7 @@ def test_preview_accept_undo_round_trip(api):
 def test_bulk_accept_uses_every_recommended_plan_with_one_undo(api):
     mate = student("BK0", "Beginner 1")
     s1, s2 = student("BK1", "Beginner 1", required=4), student("BK2", "Beginner 1", required=4)
-    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [mate]) for d in TUESDAYS]
+    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [mate]) for d in TUESDAYS]
     _setup([mate, s1, s2], tue)
     cards = [it for it in _center(api)["items"] if it["kind"] == "missing" and it["student_id"] in ("BK1", "BK2")]
     accepts = [{"month": MONTH, "student_id": c["student_id"], "items": c["best_fix"]["items"], "item_id": c["id"],
@@ -255,13 +255,13 @@ def test_snooze_hides_until_undone(api):
 def test_week_views_for_the_details_drawer(api):
     a = student("WK1", "Beginner 1", required=4)
     mate = student("WK2", "Beginner 1")
-    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [mate]) for d in TUESDAYS]
+    tue = [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [mate]) for d in TUESDAYS]
     _setup([a, mate], tue)
     _center(api)
     sw = api.get(f"/api/action-center/student/WK1/week?month={MONTH}&week_start=2030-03-11").json()
     tue_row = next(d for d in sw["days"] if d["date"] == "2030-03-12")
-    assert tue_row["free_seats"] and tue_row["free_seats"][0]["coach"] == "BATHRI"
-    cw = api.get(f"/api/action-center/coach/BATHRI/week?month={MONTH}&week_start=2030-03-11").json()
+    assert tue_row["free_seats"] and tue_row["free_seats"][0]["coach"] == "BRYN"
+    cw = api.get(f"/api/action-center/coach/BRYN/week?month={MONTH}&week_start=2030-03-11").json()
     assert any(c["size"] == 1 for d in cw["days"] for c in d["classes"])
     assert cw["free_hours"] >= 0
 

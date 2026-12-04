@@ -76,7 +76,7 @@ def test_sizes_and_types_come_from_academy_configuration():
     cfg, coaches = _academy()
     squad = [_student(f"S{i}", bt="L") for i in range(5)]
     v = _check(cfg, coaches, squad, _cls(ids=[s["student_id"] for s in squad[:4]], bt="L"), ["S4"])
-    assert v["CLASS_SIZE"].facts["cap"] == 4, "Squad holds 4 here (Academy Configuration), not MKCA's 3"
+    assert v["CLASS_SIZE"].facts["cap"] == 4, "Squad holds 4 here (Academy Configuration), not the reference academy's 3"
     mixed = [_student("G1"), _student("I1", bt="I")]
     v = _check(cfg, coaches, mixed, _cls(ids=["G1"]), ["I1"])
     assert v["BATCH_TYPE_MATCH"].kind == "hard" and v["BATCH_TYPE_MATCH"].override == "never"

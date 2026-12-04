@@ -9,7 +9,7 @@ from app.engine.time_utils import (
 )
 
 def tournament_excluded_coaches(config: SystemConfig) -> set:
-    """Coaches never assigned to a Sunday tournament (DHAANUSH), from tournament_rules and sunday_rules."""
+    """Coaches never assigned to a Sunday tournament (DEAN), from tournament_rules and sunday_rules."""
     names = list(config.tournament_rules.excluded_coaches) + list(config.sunday_rules.excluded_tournament_coaches)
     return {canonical_coach_name(n) for n in names}
 

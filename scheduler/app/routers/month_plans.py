@@ -8,6 +8,7 @@ from typing import Optional
 from app.engine.clock import current_month
 from fastapi import APIRouter
 from app import main as _m
+from app.models.student import student_rating
 
 # Every helper, model and import of app.main, as these handlers used them when they lived there
 globals().update({k: v for k, v in vars(_m).items() if not k.startswith("__") and k not in ("ACTIVE_DATA", "CURRENT_CONFIG")})
@@ -186,7 +187,7 @@ def export_active_baseline_api(month: Optional[str] = Query(default=None)):
     rows = []
     for sid in sorted(by_student, key=lambda x: (roster.get(x, {}).get("student_name") or x).lower()):
         s = roster.get(sid, {"student_id": sid})
-        rows.append({"name": s.get("student_name", sid), "id": sid, "rating": s.get("mkca_rating"),
+        rows.append({"name": s.get("student_name", sid), "id": sid, "rating": student_rating(s),
                      "level": s.get("student_level"), "batch": s.get("batch") or s.get("batch_type"),
                      "note": s.get("additional_comments") or "", "planned": len(by_student[sid]), "classes": by_student[sid]})
     excel_bytes = generate_monthly_excel_template(yr, mo, rows=rows)

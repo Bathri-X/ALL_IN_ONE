@@ -215,7 +215,7 @@ def test_batch_deletion_routing():
         "batch_name": "Integration Test Batch",
         "level": "Beginner 1",
         "batch_type": "G",
-        "fixed_trainer": "ABINAYA",
+        "fixed_trainer": "ABBY",
         "student_ids": [],
         "students": []
     })

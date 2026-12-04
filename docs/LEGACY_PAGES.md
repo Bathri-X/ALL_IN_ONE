@@ -1,20 +1,20 @@
 # Legacy pages & features — every one must exist in Clevermate
 
 Source repositories (private, owner's GitHub; local copies in `legacy/`, which is the copy to read):
-- **MKCA**: https://github.com/Bathri-X/MKCA → `legacy/mkca` (live site was mkca.onrender.com)
-- **Chess Manager**: https://github.com/Bathri-X/Manager → `legacy/manager` (live site was chessmanagerr.netlify.app)
+- **Legacy Scheduler**: https://github.com/Bathri-X/MKCA → `legacy/mkca` (live site was mkca.onrender.com)
+- **Legacy Manager**: https://github.com/Bathri-X/Manager → `legacy/manager` (live site was chessmanagerr.netlify.app)
 
 How to use this file:
-1. Open **every page and component file** named below and read it completely: the buttons, dialogs, tabs, filters, tooltips, empty states, error messages, keyboard and mobile behaviour, and the API endpoints each one calls. Also read `legacy/mkca/docs/feature_inventory/foundation.md` (MKCA's own feature-by-feature list of the shell, sidebar, header and Home) and both projects' README / USER_GUIDE / BRD files.
+1. Open **every page and component file** named below and read it completely: the buttons, dialogs, tabs, filters, tooltips, empty states, error messages, keyboard and mobile behaviour, and the API endpoints each one calls. Also read `legacy/mkca/docs/feature_inventory/foundation.md` (Legacy Scheduler's own feature-by-feature list of the shell, sidebar, header and Home) and both projects' README / USER_GUIDE / BRD files.
 2. For each row, fill the **Clevermate location** and **Status** columns into `docs/FEATURE_MAP.md` (✅ same or better · ⚠️ partial · ❌ missing). A row is ✅ only when every button and behaviour inside that page exists in Clevermate.
 3. Names and themes may change (Clevermate branding). Features may not disappear. "Merged into …" is fine only if nothing is lost.
 4. If a legacy behaviour is unclear, or two legacy behaviours conflict, add it to `docs/OPEN_QUESTIONS.md` and ask the owner. Don't guess on business rules.
 
 ---
 
-## A. MKCA (`legacy/mkca/frontend/src`, API in `legacy/mkca/backend/app/routers`)
+## A. Legacy Scheduler (`legacy/mkca/frontend/src`, API in `legacy/mkca/backend/app/routers`)
 
-| # | MKCA page (sidebar name · old name) | File(s) | Must keep — at least |
+| # | Legacy Scheduler page (sidebar name · old name) | File(s) | Must keep — at least |
 |---|---|---|---|
 | M0 | **App shell** | `App.jsx`, `Sidebar.jsx`, `CalendarPicker.jsx`, `Header.jsx`, `RecentChanges.jsx`, `BuildSchedule/BuildScheduleDialog.jsx`, `ExcelUploader.jsx` | Month picker that every page follows (prev / this / next / pick); month banner with stats (total classes, quotas completed, seats, unresolved records) + compact mode; **Build schedule** dialog (pick month → progress → summary, protected-month message, retry on error); **Draft ⇄ Locked** month status with confirm + undo; Excel **upload** + **template download**; "Data in use" counts; live refresh via server events; **Recent changes** toasts; Action Center count badge; mobile drawer menu; collapsible sidebar; one URL per page. All rows of `docs/feature_inventory/foundation.md`. |
 | M1 | **Home** | `Home/HomePage.jsx` | "Needs you" list, "Month health", "Classes per coach", today's classes / "No classes today", open-Today shortcut. → merge into Clevermate **Today** without losing any card. |
@@ -29,9 +29,9 @@ How to use this file:
 | M10 | **Settings** · Engine Settings | `SettingsView.jsx` (1,226 lines) | Every engine rule card and switch: Actionable Admin Guidance, Daily Uniqueness Guarantee, Dynamic Trainer Assignment, Early Restriction Guards, Flexible Capacity Pools, Level Qualification Matrix, Mathematical Invariant, Open Seat Prioritization, Operating Window Fallbacks, Root-Cause Categorization, Pacing Target Relaxation, Strict Quota Cap, Supplemental Qualified Sessions, Target Weekly Pacing, Workload & Overlap Caps; the 5-stage engine explanation; saving re-runs the engine. → Clevermate **Settings → Engine rules** + **Academy Configuration**. |
 | M11 | **Backend-only features** | `backend/app/routers/*`, `engine/*`, `outputs/*`, `ingestion/*`, `storage/*` | Every API endpoint (list them all in FEATURE_MAP), Excel ingestion + validator, accountability invariant (Required = Scheduled + Deficit), SHA-256 fingerprint invalidation of drafts, plan cache, engine queue, activity log, deleted-records ledger, audit, keep-awake, backups (→ Supabase backups + Super Admin export). |
 
-## B. Chess Manager (`legacy/manager/src`, API in `legacy/manager/server/apiCore.ts`, DB in `legacy/manager/supabase/migrations`)
+## B. Legacy Manager (`legacy/manager/src`, API in `legacy/manager/server/apiCore.ts`, DB in `legacy/manager/supabase/migrations`)
 
-| # | Chess Manager page | File(s) | Must keep — at least |
+| # | Legacy Manager page | File(s) | Must keep — at least |
 |---|---|---|---|
 | C0 | **Shell & login** | `App.tsx`, `Navbar.tsx`, `LoginScreen.tsx`, `Turnstile.tsx`, `OfflineIndicator.tsx`, `PWAInstallButton.tsx`, `SupabaseSetupModal.tsx` | Username login (hidden internal e-mail), forced password change on first login, Turnstile human check, multi-role accounts (Admin + Coach with one login, "Super Admin + Coach" label), landing page per role, offline indicator, **PWA install**, missing-configuration screen. |
 | C1 | **My Workspace** (coach) | `Workspace.tsx`, `BatchCard.tsx`, `BatchModal.tsx`, `classForm/StudentNameField.tsx`, `classForm/TopicPicker.tsx`, `DateNavigation.tsx`, `StatsTracker.tsx`, `DailyReportSection.tsx`, `HistorySearchModal.tsx`, `SyllabusPanel.tsx`, `MyCoachCard.tsx`, `DeletePinModal.tsx`, `MonthDeleteModal.tsx` | Daily class log (class name/students, time, topic, homework, notes, type general/demo, status scheduled/completed/cancelled); **Syllabus Covered** = curriculum search or manual entry, topic name + level copied into the class; date navigation; stats tracker; **WhatsApp daily report**; history search; **syllabus panel with documents** (upload / view); my-coach card / profile (contact, availability); delete class with **PIN**; delete entire month with PIN (if permitted). → Clevermate **Finish class** + **My Workspace** (nothing removed). |
@@ -43,7 +43,7 @@ How to use this file:
 
 ## C. Overlaps — merge, keep the richer version, lose nothing
 
-| Topic | MKCA | Chess Manager | Clevermate |
+| Topic | Legacy Scheduler | Legacy Manager | Clevermate |
 |---|---|---|---|
 | Students | Master Data (scheduling fields, breaks, left students) | Students page (IDs, level, coach, past students) | **One** Students page + Student Profile with all fields of both |
 | Coaches | Trainers (levels, caps, windows, priority matrix) | Coach / Admin accounts, availability text | **One** coach record = account + scheduling rules |

@@ -94,7 +94,7 @@ def engine_students(s_date: date, e_date: date) -> List[StudentModel]:
         start = str(s.get("start_date") or "")[:10]
         if start and s_date.isoformat() < start <= e_date.isoformat():
             from app.engine.student_status import mid_month_fit_quota, mid_month_quota
-            # Clevermate (Q5): as many classes as fit from the start date; MKCA: the weekly share for the weeks left
+            # Clevermate (Q5): as many classes as fit from the start date; Reference academy: the weekly share for the weeks left
             fit = mid_month_fit_quota if getattr(_m.CURRENT_CONFIG, "profile", "") == "clevermate" else mid_month_quota
             s = dict(s, required_classes=fit(s, s_date.strftime("%Y-%m"), s.get("required_classes") or 0))
         students.append(StudentModel(**s))
@@ -152,7 +152,7 @@ def get_active_or_latest_schedule(month: Optional[str] = Query(default=None)):
     # This month's own run (its status and staleness are what the header shows), not the last run of any month
     latest = get_latest_schedule_for_month_db(month)
 
-    # MKCA legacy only: an October 2026 run built on first view. Clevermate never builds (or writes) from a read.
+    # Reference academy only: an October 2026 run built on first view. Clevermate never builds (or writes) from a read.
     if not latest and month == ABSOLUTE_SCHEDULE_MONTH and _m.ACTIVE_DATA.get("students") and not load_clevermate_config_db():
         s_date = date(2026, 10, 1)
         e_date = date(2026, 10, 31)

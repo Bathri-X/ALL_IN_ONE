@@ -1,5 +1,5 @@
 /**
- * Coach scheduling rules (prompt requirement 7, MKCA M8.13–M8.14): per coach account — the scheduling name and aliases,
+ * Coach scheduling rules (prompt requirement 7, M8.13–M8.14): per coach account — the scheduling name and aliases,
  * levels with priority, general / preferred / morning availability (preferred timing is tried first, general availability
  * is the fallback), monthly minimum / maximum, daily class limits Monday–Sunday, tournament role, flex, special comments,
  * and FIDE (one ID + Classical / Rapid / Blitz). Saved in Clevermate and audited; the engine reads it at once.

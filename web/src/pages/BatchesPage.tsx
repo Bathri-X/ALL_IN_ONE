@@ -1,5 +1,5 @@
 /**
- * Batches (MKCA M8.15, the batch editor): the master batches the engine joins students to. Create / edit — name (the
+ * Batches (M8.15, the batch editor): the master batches the engine joins students to. Create / edit — name (the
  * standard pattern is applied), batch type with its capacity, level, fixed trainer, weekly slots from the academy's start
  * times, and the enrolled students (picked by ID) — with search, filters, status (Empty · Overfilled · Below min · Full ·
  * Optimal), enrol / remove (a student already in another batch is confirmed) and archive (never erased; Restore in the

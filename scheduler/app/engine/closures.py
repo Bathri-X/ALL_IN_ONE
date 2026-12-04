@@ -3,7 +3,7 @@ Declared holidays and coach leave (Clevermate, Group D): dates the engine never 
 
 The academy's applied holidays reach the engine through its configuration (`SystemConfig.closures`, built from
 public.engine_config_json()). A closure is either the whole academy on a date, or some coaches on a date (coach
-leave). MKCA's own profile has none, so nothing here changes MKCA's behaviour.
+leave). The reference profile has none, so nothing here changes the reference profile's behaviour.
 """
 from typing import Any, Dict, Iterable, List, Optional
 

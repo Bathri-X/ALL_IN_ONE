@@ -1,5 +1,5 @@
 """
-Golden-hour policy (Group H, H4 — ported from MKCA's Engine v2, blueprint A6, adapted to Clevermate's policy).
+Golden-hour policy (Group H, H4 — ported from the earlier Engine v2, blueprint A6, adapted to Clevermate's policy).
 
 The golden time (Q65: 7 PM Monday–Saturday by default; Settings → Engine rules; the policy can be switched off) is
 protected by price and a small reserve, never by a wall:
@@ -70,7 +70,7 @@ def pressure_factors(policy: Any, strict_requests: Iterable[Dict[str, Any]], wai
     weekday -> premium factor: x quiet factor (0.5) when the weekday had no golden-only request in the last N days,
     x waiting factor (1.5) while someone is on that weekday's waiting list.
     strict_requests: {"weekdays": [...], "updated_at": "YYYY-MM-DD..." or ""} per strict student whose 1st choice is a
-    golden time; a request without a date counts as recent (as MKCA).
+    golden time; a request without a date counts as recent (as before).
     """
     golden = golden_starts(policy)
     cutoff = (today - timedelta(days=int(getattr(policy, "pressure_quiet_days", 60)))).isoformat()

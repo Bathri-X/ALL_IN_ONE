@@ -63,7 +63,7 @@ Flexible = any start 6–9 PM, strict = 7 PM only, Mon–Sat, 12 classes each; l
 | Level 4 (30 + 15) | flexible first | 360 / 360 | **120 / 180** | 7 / 15 | 1.59 |
 | Level 4 | strict first | 360 / 360 | **180 / 180** | 15 / 15 | 1.55 |
 
-The same students get **62 % or 100 %** of their 7 PM classes depending on who registered first (MKCA v1: 54 or 147 of
+The same students get **62 % or 100 %** of their 7 PM classes depending on who registered first (Engine v1: 54 or 147 of
 180). The bar for v2 (H3 / H4): the same answer in both orders and at least the better row.
 
 ### 5. Slow calls (engine side only; the web server adds its own database work)
@@ -351,7 +351,7 @@ fails there for reasons a Linux container does not have (`bench/_common.py` note
 | Fixed solver threads (`SOLVER_WORKERS` = 1) instead of the machine's cores | the same answer on every machine; 8 threads: ~490 MB and no better answer |
 | Rescue: a short student tries another main coach on free seats | 200 made-up students: 2,367 → 2,400 classes, 186 → 200 students full |
 | Coach checks worked out once per build | 1,000 students 68.6 s → 22–23 s, identical answers |
-| Search budget 0.5 → 0.2 deterministic s per s (MKCA's value) | with 0.5 a medium month took ~26 s for a 10 s limit |
+| Search budget 0.5 → 0.2 deterministic s per s (the earlier engine's value) | with 0.5 a medium month took ~26 s for a 10 s limit |
 | Second, date-by-date answer for small and medium months, the better one kept | never worse than today's method in a fair order; skipped for big months |
 | Mixed = one level apart only when nothing else fits (own pass); the academy's class length | Clevermate's rules, tests |
 | Comparisons stored quietly; the compare task announces nothing | a comparison empties no cache and reloads no page (tests) |
@@ -404,7 +404,7 @@ in the short-of-coaches months, more classes placed. 200 students renumbered: ev
 | 60 + 30 | **v2, H4** (windows only, and `--confirmed`) | **720 / 720 · 360 / 360** | **720 / 720 · 360 / 360** |
 | 48 + 24 | v1 | 576 / 576 · **215 / 288** | 576 / 576 · 288 / 288 |
 | 48 + 24 | **v2, H4** (both) | **576 / 576 · 288 / 288** | **576 / 576 · 288 / 288** |
-**Found and fixed during H4:** with MKCA's rule (a held seat only for a parent-*confirmed* strict student), the 7 PM-only
+**Found and fixed during H4:** with the reference academy's rule (a held seat only for a parent-*confirmed* strict student), the 7 PM-only
 students entered by their windows alone could not use the held seats — v2 placed **340 / 360** of their classes and took
 13–15 s (vs ~3 s). Now a student whose own times allow no other start that day may take the held seat too (DECISIONS);
 360 / 360 again, in both orders.
@@ -526,7 +526,7 @@ afterwards, the board read on 10 Mar.
 | What-if, one lever (queued task) | 3.7 s | 9.9 s |
 | Hiring advice, up to 3 virtual coaches (queued task) | 12.7 s — 3 coaches advised | 21.4 s — 3 coaches, +62 / +54 / +55 classes |
 
-The made-up months are deliberately short of coaches: most class hours have no free qualified backup, as MKCA found
+The made-up months are deliberately short of coaches: most class hours have no free qualified backup, as the earlier engine found
 (277 of 416 December classes) — H9 upgrade 1 (backup-coach robustness) is about exactly that.
 
 ### Final speed: the add-only check

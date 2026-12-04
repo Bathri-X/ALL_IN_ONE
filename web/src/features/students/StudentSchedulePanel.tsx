@@ -1,5 +1,5 @@
 /**
- * Student profile → "Breaks & level" (MKCA M8.07–M8.10, docs/features/06 C): the same four actions as the Students row
+ * Student profile → "Breaks & level" (M8.07–M8.10, docs/features/06 C): the same four actions as the Students row
  * (Convert · Change preference time · Break · Student left, or Reactivate) through the same server services, the break
  * history with each paused schedule, and the level change with its history (the engine re-checks upcoming classes).
  * Nothing here deletes: a break is cancelled or resumed, a leaver is reactivated.

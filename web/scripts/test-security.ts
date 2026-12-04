@@ -1053,7 +1053,7 @@ async function main() {
     // Weekly reports markers: a coach only ever gets markers for their own class logs
     r27 = await api('GET', `/api/class-reports/markers?from=${thisMonth}-01&to=${thisMonth}-28`, coachC.token);
     check('Report markers: a coach gets only their own class logs', r27.status === 200 && !Object.keys(r27.json?.markers || {}).includes(mine.id), `${r27.status}`);
-    // Recent changes (MKCA feed): staff only
+    // Recent changes feed: staff only
     r27 = await api('GET', '/api/recent-changes', admin1.token);
     check('Recent changes load for staff', r27.status === 200 && Array.isArray(r27.json?.rows), `${r27.status}`);
     r27 = await api('GET', '/api/recent-changes', coachA.token);

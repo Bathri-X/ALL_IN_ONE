@@ -1329,9 +1329,9 @@ def save_system_config_db(config_dict: Dict[str, Any], db_path: Optional[str] = 
 
 def load_clevermate_config_db(db_path: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
-    Clevermate's Academy Configuration for the engine (app/clevermate_config.py), or None for MKCA's own academy.
+    Clevermate's Academy Configuration for the engine (app/clevermate_config.py), or None for the reference academy.
     An explicit active_metadata['clevermate_config'] wins (tests); on the Clevermate Postgres the view
-    scheduler.clevermate_config provides it (NULL on a database marked as the MKCA test profile).
+    scheduler.clevermate_config provides it (NULL on a database marked as the reference test profile).
     """
     target_path = db_path or get_db_path()
     init_db(target_path)
@@ -1873,7 +1873,7 @@ def seed_october_baseline_if_missing(db_path: Optional[str] = None):
     target_path = db_path or get_db_path()
     init_db(target_path)
     if load_clevermate_config_db(target_path):
-        return  # Clevermate's academy has no MKCA October schedule (data rules: no MKCA people or schedules)
+        return  # Clevermate's academy has no reference October schedule (data rules: no reference-academy people or schedules)
     conn = get_connection(target_path)
     cursor = conn.cursor()
     cursor.execute("SELECT COUNT(*) FROM absolute_baselines WHERE month = '2026-10'")
@@ -1949,7 +1949,7 @@ def seed_october_baseline_if_missing(db_path: Optional[str] = None):
         from app.engine.rule_engine import COACH_REFERENCE
         from app.config import is_non_teaching_staff
         for c_name, c_info in COACH_REFERENCE.items():
-            # The coordinator (HEMA) is staff, not a teaching coach
+            # The coordinator (HOPE) is staff, not a teaching coach
             if is_non_teaching_staff(c_name):
                 continue
             save_single_coach_db({

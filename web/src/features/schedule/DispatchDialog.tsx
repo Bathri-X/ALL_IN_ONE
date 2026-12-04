@@ -1,5 +1,5 @@
 /**
- * MKCA Coach dispatch (M3.07 / M6.08): send a coach their month in one go — the Excel timetable (+ roster), the calendar
+ * The earlier scheduler's Coach dispatch (M3.07 / M6.08): send a coach their month in one go — the Excel timetable (+ roster), the calendar
  * file (.ics) and the WhatsApp text (opens WhatsApp with a note about the two files) — with the text editable first,
  * Copy text, and Print / save as PDF.
  */

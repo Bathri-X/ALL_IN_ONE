@@ -1,6 +1,6 @@
 /**
- * Build schedule (MKCA M0.05 + the owner's two engine modes): pick a month (2 back … 3 ahead) and press
- * "Straight" (own level only) or "Mixed" (MKCA: one level apart only when nothing else fits). Shows progress (a build
+ * Build schedule (M0.05 + the owner's two engine modes): pick a month (2 back … 3 ahead) and press
+ * "Straight" (own level only) or "Mixed" (one level apart only when nothing else fits). Shows progress (a build
  * can take up to a minute), then the summary: classes, students with all their classes, what still needs you.
  * A published month is locked: nothing is changed and the reason is shown with how to unlock it.
  */
@@ -87,7 +87,7 @@ export const BuildScheduleDialog: React.FC<{ open: boolean; month: string; onClo
         {(phase.kind === 'idle' || phase.kind === 'error') && (
           <div className="grid gap-2 sm:grid-cols-2">
             {([['straight', 'Straight', 'Own level only — a class never mixes levels.'],
-               ['mixed', 'Mixed', 'Exactly MKCA: one level apart only when nothing else fits. Levels marked “never mixes” stay alone.']] as const).map(([m, label, hint]) => (
+               ['mixed', 'Mixed', 'one level apart only when nothing else fits. Levels marked “never mixes” stay alone.']] as const).map(([m, label, hint]) => (
               <button
                 key={m}
                 type="button"

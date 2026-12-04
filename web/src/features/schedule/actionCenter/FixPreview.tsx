@@ -1,5 +1,5 @@
 /**
- * Preview before apply (MKCA M5.08–M5.09): exactly what a plan changes, checked by the engine, nothing saved.
+ * Preview before apply (M5.08–M5.09): exactly what a plan changes, checked by the engine, nothing saved.
  * A rule problem the admin may override offers "Accept anyway…": a kind and a reason are required, and the change is
  * saved as an approved exception (the Changed marker). Enter saves.
  */

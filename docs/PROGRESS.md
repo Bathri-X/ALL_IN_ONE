@@ -65,7 +65,7 @@ The database side (approvals, direct entries, reversals, quota) runs as a real-P
 **Engine v2 for everyone** — the live policy is `engine_version: v2` (audited as FENRIC's change); the engine view reads v2.
 **zz Super Admin** — none exists on live (only FENRIC and Harish_B are Super Admins; no orphaned sign-ins): nothing to remove.
 **Questions** — Q3, 5, 7, 8, 9, 10, 11, 29, 31 answered by the owner (OPEN_QUESTIONS, DECISIONS). Placeholders that looked like real
-names (sign-in "e.g. Prakash01", new account "e.g. Prakash") are now hints ("Enter your ID", "Enter full name"), CLAUDE.md rule 8.
+names (sign-in "e.g. Paxton01", new account "e.g. Paxton") are now hints ("Enter your ID", "Enter full name"), CLAUDE.md rule 8.
 
 **Slow saves — cause found** — Railway runs both services in **US East (iad)**; Supabase is in **Singapore**. Each database round
 trip crosses the Pacific, and Break / Student left / Convert make 35–41 of them. Railway's own numbers for POST requests (last 7
@@ -593,7 +593,7 @@ Waiting lists → Better places.
 > Model: Opus 5.5 · high. Made-up academies only.
 
 **Result** — the new KPI **classes no coach could cover** is built and now appears in every "Compare v1 and v2" and in the Switch-over check
-(made-up months: 496 of 1,270 classes at 200 students, 1,614 of 1,993 at 500 — far too few cover coaches, as MKCA found). The solver cost was
+(made-up months: 496 of 1,270 classes at 200 students, 1,614 of 1,993 at 500 — far too few cover coaches, as Legacy Scheduler found). The solver cost was
 tried two ways and changed nothing (same classes, same KPI): in these months the coaches' daily limits decide whether anyone can cover, and
 the solver's cover check does not model a cover coach's day. So, by 07 §6, it is **switched off** (`no_backup` = 0) and nothing in any
 build changes. Details: `scheduler/bench/RESULTS.md` → "H9 upgrade 1".
@@ -640,7 +640,7 @@ RESULTS.md H8, 07 §5 H8, FEATURE_MAP I1 / I9, DECISIONS (2), DEPLOYMENT, SECURI
 2. **The switch to Engine v2 on the real academy**: build two months on the hosted app, Compare v1 and v2, read the Switch-over check,
    then switch (yours).
 3. **Small optional job**: batch the Break / Left / Convert writes into one transaction (only if Render shows > 3 s).
-4. **H9 "Beyond MKCA"** (07 §6), one upgrade at a time, each only with your OK: backup-coach robustness · re-optimise existing students
+4. **H9 "Beyond Legacy Scheduler"** (07 §6), one upgrade at a time, each only with your OK: backup-coach robustness · re-optimise existing students
    within the churn budget · a 2–3 month horizon · demand forecast · learning from history · parent self-service links (Q70: only after
    your yes and a security review) · a persistent incremental solver · "smallest change" explanations · coach fairness limits · a
    simulation sandbox · a KPI regression gate.
@@ -649,7 +649,7 @@ RESULTS.md H8, 07 §5 H8, FEATURE_MAP I1 / I9, DECISIONS (2), DEPLOYMENT, SECURI
    Q10 fees, Q29–Q34) — confirm or change any of them.
 
 **Next:** when hosting is back, "run the migration" and deploy; otherwise `Group H: do phase H9 upgrade 1` (Opus 5.5 · high) when you want
-the first beyond-MKCA upgrade.
+the first beyond-Legacy Scheduler upgrade.
 
 ## Group H — phase H7 (capacity, "No coach available", hiring, what-if, final speed) · 2026-11-25 · **waiting for the owner** (deploy only: no migration)
 
@@ -929,7 +929,7 @@ safe ones" on Opus 5.5 · high, with the Reschedule clash card).
    database under a lock** when the swap is applied. Undo frees the budget.
 4. Settings → Engine rules: release mode (weekdays, months), protection strength, auto order, pressure factors.
 
-**Found and fixed during H4** — with MKCA's held-seat rule (confirmed strict students only), 7 PM-only students entered by
+**Found and fixed during H4** — with Legacy Scheduler's held-seat rule (confirmed strict students only), 7 PM-only students entered by
 their windows left the held seats empty: 340 / 360 of their classes and 13–15 s. A student whose own times allow no other
 start that day may now take it (DECISIONS); 360 / 360 again. A check after every answer removes anyone in a held seat
 without a release — needed because the date-by-date second answer (H3) knows nothing of held seats (test).
@@ -1017,7 +1017,7 @@ apply-many dry run of every offer / swap); the web through the type-check, the b
 | Mixed builds never mixed (it waited for a per-student OK nobody can give) | a Mixed build placed fewer students than today's engine | Mixed = one level apart only when nothing else fits, for the whole build |
 | 60-minute classes assumed | wrong coach overlaps for other class lengths | the academy's class length |
 | Students short after the weekly routines stayed short | 14 of 200 made-up students | a rescue step (another main coach, free seats only) and, for small and medium months, a second date-by-date answer — the better one is kept |
-| The search budget could take ~26 s for a 10 s limit | slow builds | MKCA's measured budget |
+| The search budget could take ~26 s for a 10 s limit | slow builds | Legacy Scheduler's measured budget |
 | Coach checks re-worked millions of times | 1,000 students took 68.6 s | worked out once per build: 22 s, same answers |
 
 **Files** — engine: `app/engine_v2/solver/{model,cpsat,place}.py`, `app/engine_v2/{proposal.py (new), explain/explain.py
@@ -1741,7 +1741,7 @@ back-dated breaks; break quota by routine; who wins the last seat; what to do wi
   other locks. New tab **Settings → Users** (the same account lists as People → Coaches).
 - One database migration `20261128000000_roles_approvers_settings_lock.sql`; the engine is unchanged.
 - FEATURE_MAP: ✅ **343 of 343** (U3 closed after the group, see below).
-- **Owner, after the group:** Q64 answered (coaches keep editing their own space, as in Chess Manager); the migration was
+- **Owner, after the group:** Q64 answered (coaches keep editing their own space, as in Legacy Manager); the migration was
   **applied to the live project** and the branch **pushed** (2026-11-18).
 
 **Checks (all run 2026-11-18):** lint ✅ · build ✅ · offline security **40 / 40** ✅ (21 new checks) · unit **19 / 19** ✅ ·
@@ -1793,7 +1793,7 @@ alone; the suite ran against a fresh server on port 3011. **U3 finished afterwar
 > `docs/FEATURE_MAP.md` (counts) → `docs/INTEGRITY_REPORT.md`.
 
 **Finished**
-- **Integrity check** `npm run check:integrity` (read-only transaction, rolled back): every MKCA rule on the 1,746 published
+- **Integrity check** `npm run check:integrity` (read-only transaction, rolled back): every Legacy Scheduler rule on the 1,746 published
   classes (capacity, batch types and isolated levels never mixed, coach qualification, coach overlap, one class a day,
   academy hours, daily caps, leavers and breaks), quota / attendance invariants, one-ID rules and the security invariants
   (RLS on every table, append-only audit, no browser grants on locked data, fixed search_path). **Live result: every rule
@@ -1808,7 +1808,7 @@ alone; the suite ran against a fresh server on port 3011. **U3 finished afterwar
   collapsible sidebar, Today's Month health + Needs you, rebuild of the month on screen (Engine rules save, Excel upload,
   Re-run engine buttons, Run monthly engine), the Send… dialog (Excel + calendar + WhatsApp, editable, print), all students'
   timetables, Action Center group-by / week chips / phone Accept bar / Issue list, ranked student suggestions in the class
-  editor, "Not saved" logging, Validate in MKCA's format, Month plans (confirm upload over active, activation blocked by
+  editor, "Not saved" logging, Validate in Legacy Scheduler's format, Month plans (confirm upload over active, activation blocked by
   errors — also on the server —, plan roster / timetable, validation report, So far this month, Undo after Unlock),
   tournament eligibility on the form, free-day letters + batch in the Students list, 🏆 / C / Absent on Weekly Class
   Reports, the daily report, Attendance history and past Day Planner days, the 🏆 column and "over quota" on Approvals,
@@ -1856,10 +1856,10 @@ accessibility pass. You asked to finish quickly, so I stopped here.
   rating shows **"Unrated"** (form, Students list, profile, Records, Past Students, picker). **Rating history** per
   format, append-only: registration values are the baseline; a newer FIDE tournament record updates the current rating
   and keeps the old one; an older record only adds history. Profile → Overview → **FIDE** card.
-- **The four actions** in MKCA's row — **Convert… · Edit · Change preference time · Break · Student left** — on every
+- **The four actions** in Legacy Scheduler's row — **Convert… · Edit · Change preference time · Break · Student left** — on every
   Current Students row and on the Student profile (same services; icons on phones):
   - **Convert**: effective date, the classes it releases, the old batch seat freed at once, a new batch with a free seat,
-    MKCA's plan tabs → confirm (Undo); without a plan → **Conversion pending**.
+    Legacy Scheduler's plan tabs → confirm (Undo); without a plan → **Conversion pending**.
   - **Change preference time**: shows the saved preferences; Save only opens a ticket — the schedule is not touched.
     Ticket: Apply and re-plan (preview, one Undo) · Apply from next month (placed afresh in that month's build) · Reject.
   - **Break**: start, expected end, reason → On break, seat freed, weekly schedule kept as the **paused schedule**;
@@ -1939,7 +1939,7 @@ The owner added the **student lifecycle + FIDE history** request. It is prompt.m
 > `docs/features/06_student_lifecycle_and_fide.md` → `docs/FEATURE_MAP.md` section G → `docs/ARCHITECTURE_PLAN.md` §9 Step 7a.
 > Owner answers (2026-11-17): Clevermate ID format `CMI1001` (CM + batch letter + level + 001, kept for life even after Convert / level change — Q55);
 > each FIDE format (Classical / Rapid / Blitz) has its own ID and rating, for students and
-> coaches; the other defaults are accepted; whatever exists in MKCA is copied exactly. Inspect the code features/06 names,
+> coaches; the other defaults are accepted; whatever exists in Legacy Scheduler is copied exactly. Inspect the code features/06 names,
 > write the database plan first, show it to the owner, and start only after the owner's OK.
 
 **Next:** ~~Group E~~ → built 2026-11-17, see the Group E hand-over at the top.
@@ -2005,7 +2005,7 @@ with the web's database login was not allowed here. Your browser check below is 
 2. **Absences:** run `npm run seed:demo -- --attendance` (or tell me to, Q42) → Action Center → **Absences** → Reschedule a
    student (options → Preview → Confirm) → see the **C** in the Day Planner, Student schedule and the coach's Today → Undo;
    try Hold (with a reminder date) and Cancel (with a reason) on two others.
-3. Schedule → **Tournaments** → Tournament on a December weekday (Level 3, coach MOULIKA) → Find players → Preview → Save
+3. Schedule → **Tournaments** → Tournament on a December weekday (Level 3, coach MORA) → Find players → Preview → Save
    (type CONFIRM) → 🏆 in the Day Planner → Undo. Then a **Grand tournament** the same way.
 4. Month plans → **January 2027** → Build schedule (Straight) → Day Planner on a Sunday: one tournament per level at 9, 10 or
    11 AM; Student schedule: 12 classes with about 5 🏆.
@@ -2014,7 +2014,7 @@ with the web's database login was not allowed here. Your browser check below is 
 
 **Not built in Group D (honest list, all in FEATURE_MAP):** "Absent" on the Weekly Class Reports page, the Attendance history,
 the Day Planner's past days and the daily report (N6, C4.06); a tournament column in Attendance & Quota (T4); the "over
-quota" flag on Approvals (N2); a holiday limited to some time slots (Q43); MKCA's emergency-overtime confirmation (M5.22);
+quota" flag on Approvals (N2); a holiday limited to some time slots (Q43); Legacy Scheduler's emergency-overtime confirmation (M5.22);
 tournament eligibility on the student form (M8.06).
 
 **Questions** (`docs/OPEN_QUESTIONS.md`, defaults in brackets = what is built): Q42 run the demo attendance now? [when you
@@ -2058,7 +2058,7 @@ A temporary demo admin (`qa_temp`, removed afterwards) let the session test the 
 desktop and phone width). Owner approved: test changes on demo data only, each one undone.
 
 **Bugs found and fixed**
-- Action Center never showed plans on the deployed engine: during every data reload other threads briefly saw MKCA's
+- Action Center never showed plans on the deployed engine: during every data reload other threads briefly saw Legacy Scheduler's
   config, so the background plans were computed with the wrong rules and cached under a key that never matched
   (every card stayed "computing"). Fixed in the engine (`b5efb03`).
 - Action Center took 70–90 s, past the proxy's 55 s limit, and the page showed "Scheduler is waking up" forever. The
@@ -2085,7 +2085,7 @@ Day Planner drag and drop (rule check shows coach overlap and daily limit; cance
 width (390 px) for Action Center, Day Planner and Coaches. No failed requests; the only console messages are the
 expected 423s from the PIN-locked Fees and Contacts.
 
-**Still open (small):** engine texts write coach names in capitals ("COACH MOULIKA", MKCA's style, kept because its
+**Still open (small):** engine texts write coach names in capitals ("COACH MORA", Legacy Scheduler's style, kept because its
 tests expect it); the Coaches table's Availability column shows "—" (coach availability lives in Scheduling rules);
 plans are worked out again after every real change (~100 s on Starter; "Find a fix" covers the wait).
 
@@ -2184,7 +2184,7 @@ Today build card, engine explainer. See the hand-over above and the Group C entr
 - **Step 2 — Demo data:** `npm run seed:demo` (idempotent, every row `is_demo`) and `-- --remove` (only demo rows,
   refuses while real data depends on them, puts the morning setting back, deletes the demo logins); `-- --schedule`
   builds and publishes this month and next.
-- **Step 3 — Engine:** Clevermate profile of the MKCA engine (hours → start times, morning only on request, Squad 4 /
+- **Step 3 — Engine:** Clevermate profile of the Legacy Scheduler engine (hours → start times, morning only on request, Squad 4 /
   Group 7–8 with "short by N" flags, levels 1–2 isolated, **Straight / Mixed** modes, coach preferred timing first,
   most-classes coach wins, fixed quota 12, next month repeats the latest locked month, mid-month joiners get what fits);
   month lifecycle: **Build schedule** dialog (queued build, summary), **Publish & lock** (sessions + quotas), Unlock with
@@ -2200,10 +2200,10 @@ Today build card, engine explainer. See the hand-over above and the Group C entr
 
   Nearly every short student is an **Individual** (December: 42 of 54 Individuals short, vs 3 of 94 Group and 2 of 52
   Squad): each needs 12 one-to-one classes from the one coach of their level, and most coaches reach the engine's default
-  limit of 100 classes a month. The 160 "need your OK" items are MKCA's "add this new student to a Sunday tournament";
+  limit of 100 classes a month. The 160 "need your OK" items are Legacy Scheduler's "add this new student to a Sunday tournament";
   Step 6 makes the engine create the Sunday tournaments itself.
 - Checks: lint ✅ · offline security 19 / 19 ✅ · unit 9 / 9 ✅ · DB 86 / 86 ✅ · build ✅ · scheduler pytest SQLite
-  **318 / 318** ✅ (305 MKCA + 13 Clevermate) · Postgres mode 316 / 317 before the last quota test was added (the one
+  **318 / 318** ✅ (305 Legacy Scheduler + 13 Clevermate) · Postgres mode 316 / 317 before the last quota test was added (the one
   failure is the known September-replay artefact of Phase 1) · live: migrations, seed, two builds and publishes ✅. Not run: the live security suite (Step 8).
 - Skipped / not finished, and why: the Students and Coaches **forms** with the new fields, rolling the picker and the
   name formatter out to every page, and live refresh on every page are Step 4 (Group C) by the build order; the
@@ -2228,7 +2228,7 @@ for the Schedule pages)
 3. Any page: the **Back** arrow and the browser tab title; Settings → Engine rules → **Trainer priority matrix** (one coach
    per level).
 4. **Contacts** → a student or coach → the new **Gender** field.
-5. Sign in as a demo coach (login IDs `kirthi`, `harish`, … `bathri`; passwords on this computer, see below, or reset them
+5. Sign in as a demo coach (login IDs `kirthi`, `harish`, … `bryn`; passwords on this computer, see below, or reset them
    on Coaches) → Today shows their classes from today.
 
 **Questions** (`docs/OPEN_QUESTIONS.md`, defaults in brackets)
@@ -2242,7 +2242,7 @@ for the Schedule pages)
 **Next:** Group C — switch to **Sonnet 5.5 · high**, then send: `Continue with Group C from prompt.md`
 
 ### Step 3 — Engine ✅ (2026-11-16)
-- Engine: `scheduler/app/clevermate_config.py` (profile from `scheduler.clevermate_config` + coach accounts), MKCA's
+- Engine: `scheduler/app/clevermate_config.py` (profile from `scheduler.clevermate_config` + coach accounts), Legacy Scheduler's
   constants read from the active config (levels, isolated levels, aliases, coordinator, closing times), morning permission,
   under-size wording, preferred-timing rank, pattern source = latest locked month, fixed-quota trim / top-up, "what fits"
   for joiners, queued `month_build` + `POST /api/schedule/month-status`; `tests/test_clevermate_profile.py` (13).
@@ -2284,10 +2284,10 @@ for the Schedule pages)
 > owner's OK.
 
 **Finished**
-- Read both legacy projects completely (MKCA: every page, component, the 104 API endpoints and the engine; Chess Manager:
+- Read both legacy projects completely (Legacy Scheduler: every page, component, the 104 API endpoints and the engine; Legacy Manager:
   every page, the server API and all migrations) and the current Clevermate code.
 - `docs/FEATURE_MAP.md` — 299 rows (every legacy page and feature, every prompt.md requirement, every integration link):
-  **✅ 112 · ⚠️ 69 · ❌ 118**. Chess Manager is nearly complete (53 / 60 ✅); the MKCA screens are where the work is
+  **✅ 112 · ⚠️ 69 · ❌ 118**. Legacy Manager is nearly complete (53 / 60 ✅); the Legacy Scheduler screens are where the work is
   (49 / 154 ✅) — the engine itself is fully ported.
 - `docs/ARCHITECTURE_PLAN.md` — database (9 migrations in order), backend services and routes, engine changes, pages and
   shared components, 13 workflows, risks and tests, build order per group.
@@ -2308,16 +2308,16 @@ for the Schedule pages)
    month; a Day Planner change after publishing doesn't reach the coaches' sessions. → Step 3 (month lifecycle).
 2. **Action Center plan options never appear** (the screen reads the engine's answer wrongly) and every rule problem in
    the Day Planner shows as "Rule problem". → fixed early in Step 4.
-3. The engine treats only students of the **October 2026** schedule as "existing"; with no MKCA data every student would be
+3. The engine treats only students of the **October 2026** schedule as "existing"; with no Legacy Scheduler data every student would be
    re-planned every month. → Step 3 (Q20).
 4. Requirement 10 (most classes wins the coach) **already exists** in the engine; Step 3 adds the tests and the reschedule
    paths.
-5. MKCA's drag and drop is on its **Full schedule board**, not the Day Planner — Step 4 builds both.
-6. MKCA's **ⓒ** marks every changed class; features/05's **C** marks compensation only (Q16). MKCA never creates
+5. Legacy Scheduler's drag and drop is on its **Full schedule board**, not the Day Planner — Step 4 builds both.
+6. Legacy Scheduler's **ⓒ** marks every changed class; features/05's **C** marks compensation only (Q16). Legacy Scheduler never creates
    tournaments by itself (Q17).
-7. The importer still imports people, and Chess Manager's **nightly purge of archived classes is still running** in the
+7. The importer still imports people, and Legacy Manager's **nightly purge of archived classes is still running** in the
    live project (Q21).
-8. `web/.env` still contains `DELETE_PIN`; Chess Manager's setup says to remove it after bootstrap.
+8. `web/.env` still contains `DELETE_PIN`; Legacy Manager's setup says to remove it after bootstrap.
 
 **Please check in the browser**
 1. Coaches → Admins: the two Super Admins (`SUPERADMIN`, `zz_test_super`) — tell me if `zz_test_super` may be deleted.
@@ -2327,14 +2327,14 @@ for the Schedule pages)
 5. Read `docs/FEATURE_MAP.md` ("Facts found" + counts) and `docs/ARCHITECTURE_PLAN.md` §2 and §9.
 
 **Questions** (`docs/OPEN_QUESTIONS.md`, defaults in brackets — "OK" to all is fine)
-- Q16 Two markers: **C** for compensation, **Changed** (MKCA ⓒ with Revert) for other edits? [yes]
+- Q16 Two markers: **C** for compensation, **Changed** (Legacy Scheduler ⓒ with Revert) for other edits? [yes]
 - Q17 Automatic tournaments generated by the engine, how many per student per month? [yes, 1]
 - Q18 Level rules on levels 1–10 (1 isolated · 2–4 / 5–6 / 7 / 9–10 Sunday groups · 8 Friday 5:30 PM)? [as listed]
-- Q19 Quota = the student's number every month (MKCA's weekday count as an option)? [yes]
+- Q19 Quota = the student's number every month (Legacy Scheduler's weekday count as an option)? [yes]
 - Q20 "Existing" student = in a published month; next month repeats that pattern? [yes]
-- Q21 Turn off the nightly purge and MKCA's "permanently delete"? [yes]
-- Q22 Give coaches back Chess Manager's view-only Students list? [yes]
-- Q23 Keep MKCA's student calendar lock (+ staff "download anyway")? [yes]
+- Q21 Turn off the nightly purge and Legacy Scheduler's "permanently delete"? [yes]
+- Q22 Give coaches back Legacy Manager's view-only Students list? [yes]
+- Q23 Keep Legacy Scheduler's student calendar lock (+ staff "download anyway")? [yes]
 - Q24 Profile FIDE ID / ratings visible like chess.com IDs (not locked)? [yes]
 - Q25 Demo seed switches morning slots on (Mon–Sat), `--remove` restores? [yes]
 - Q26 Batch type required, specific batch optional? [yes]
@@ -2468,7 +2468,7 @@ Checks
 - `npm run lint` ✅ · `npm run test:db` 9/9 ✅ · `npm run test:unit` ✅ · scheduler pytest SQLite **305/305** ✅ · scheduler pytest on Postgres (PGlite, as `scheduler_engine`) — see below.
 - Known test-mode artefact: in Postgres mode all tests share one database while SQLite mode gives some tests a fresh file; the September-replay test depends on data seeded at app start and is wiped by the per-test reset there. Not an engine difference.
 
-Needs the database (owner): run `npm run db:migrate`, then `npm run migrate:legacy -- --mkca <copy> --manager-dir <export>` (dry run, then `--apply`), set the `scheduler_engine` password + LOGIN, deploy the scheduler.
+Needs the database (owner): run `npm run db:migrate`, then `npm run migrate:legacy -- --scheduler-db <copy> --manager-dir <export>` (dry run, then `--apply`), set the `scheduler_engine` password + LOGIN, deploy the scheduler.
 
 ## Phase 0 — Foundation ✅ (2026-11-15)
 

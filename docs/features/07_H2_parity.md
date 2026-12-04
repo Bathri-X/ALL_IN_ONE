@@ -22,7 +22,7 @@ Example: CMG3001 (Level 3, Group), Sunday 27 Dec 2026, 12 PM, joining the existi
 
 * **Today:** refused when **joining** a regular Sunday class ("Sunday is their tournament day"), but **allowed** when a new
   Sunday class is opened for the same student — the two checks disagree (`suggestion_engine.evaluate_hard_feasibility`
-  is not limited to MKCA's profile; `_PlanContext.sunday_tournament_student` is).
+  is not limited to Legacy Scheduler's profile; `_PlanContext.sunday_tournament_student` is).
 * **Rule book:** allowed — Clevermate's own rule: the Sunday tournament is a class of its own, so a regular Sunday class
   is fine on any other Sunday (and "one class a day" still keeps them out of a second class on the tournament Sunday).
 * **Default (used until you decide):** the rule book's answer — allowed. → Q78

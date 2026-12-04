@@ -1,5 +1,5 @@
 /**
- * Chess Manager C1.08 + features/01: a coach's phone and e-mail are ONE value. The account form, the coach's own My coach
+ * Feature C1.08 + features/01: a coach's phone and e-mail are ONE value. The account form, the coach's own My coach
  * card and the Contacts page (behind its lock) all edit it; whichever saves, the other copy follows (written by the server
  * with the service role, audited by field NAME only). Values the Contacts format does not accept are not copied over.
  */

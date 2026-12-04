@@ -15,97 +15,97 @@ from app.config import DEFAULT_CONFIG, SystemConfig
 from app.storage.database import load_master_data_db, save_all_master_batches_db
 
 COACH_ALIAS_MAP = {
-    "bathri": "BATHRI",
-    "bathrinath": "BATHRI",
-    "bathrinath k": "BATHRI",
-    "bathrinath k trainer": "BATHRI",
-    "bathri trainer": "BATHRI",
-    "bathri k trainer": "BATHRI",
-    "guru": "GURU",
-    "guruvanthana": "GURU",
-    "dhaanush": "DHAANUSH",
-    "dhanush": "DHAANUSH",
-    "arshath": "ARSHATH",
-    "saravanan": "SARAVANAN",
-    "abinaya": "ABINAYA",
-    "prakash": "PRAKASH",
-    "manikandan": "MANIKANDAN",
-    "hema": "HEMA"
+    "bryn": "BRYN",
+    "brynmor": "BRYN",
+    "brynmor k": "BRYN",
+    "brynmor k trainer": "BRYN",
+    "bryn trainer": "BRYN",
+    "bryn k trainer": "BRYN",
+    "grier": "GRIER",
+    "grierson": "GRIER",
+    "dean": "DEAN",
+    "demi": "DEAN",
+    "arlo": "ARLO",
+    "sage": "SAGE",
+    "abby": "ABBY",
+    "paxton": "PAXTON",
+    "mabel": "MABEL",
+    "hope": "HOPE"
 }
 
 STANDARD_COACH_DEFAULTS = {
-    "guru": {
-        "coach_name": "GURU",
+    "grier": {
+        "coach_name": "GRIER",
         "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1"],
         "monthly_capacity_min": 35, "monthly_capacity_max": 40,
         "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
         "sunday_pref": "Available", "preferred_timings": "Evening (4 PM - 9 PM)"
     },
-    "guruvanthana": {
-        "coach_name": "GURU",
+    "grierson": {
+        "coach_name": "GRIER",
         "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1"],
         "monthly_capacity_min": 35, "monthly_capacity_max": 40,
         "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
         "sunday_pref": "Available", "preferred_timings": "Evening (4 PM - 9 PM)"
     },
-    "dhaanush": {
-        "coach_name": "DHAANUSH",
+    "dean": {
+        "coach_name": "DEAN",
         "levels_handled": ["Beginner 1", "Beginner 2", "Early Intermediate 1", "Early Intermediate 2", "Intermediate 1", "Intermediate 2"],
         "monthly_capacity_min": 70, "monthly_capacity_max": 78,
         "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 0,
         "sunday_pref": "No Sunday Tournaments", "preferred_timings": "Midday & Evening"
     },
-    "arshath": {
-        "coach_name": "ARSHATH",
+    "arlo": {
+        "coach_name": "ARLO",
         "levels_handled": ["Early Intermediate 2", "Intermediate 1", "Intermediate 2"],
         "monthly_capacity_min": 16, "monthly_capacity_max": 20,
         "mon_max": 3, "tue_max": 3, "wed_max": 3, "thu_max": 3, "fri_max": 3, "sat_max": 4, "sun_max": 2,
         "sunday_pref": "Available", "preferred_timings": "Evening (6 PM - 9 PM)"
     },
-    "saravanan": {
-        "coach_name": "SARAVANAN",
+    "sage": {
+        "coach_name": "SAGE",
         "levels_handled": ["Beginner 2", "Early Intermediate 1", "Early Intermediate 2", "Intermediate 1", "Intermediate 2"],
         "monthly_capacity_min": 0, "monthly_capacity_max": 8,
         "mon_max": 3, "tue_max": 3, "wed_max": 3, "thu_max": 3, "fri_max": 3, "sat_max": 4, "sun_max": 0,
         "sunday_pref": "No Sunday Tournaments", "preferred_timings": "Evening"
     },
-    "bathri": {
-        "coach_name": "BATHRI",
+    "bryn": {
+        "coach_name": "BRYN",
         "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2"],
         "monthly_capacity_min": 30, "monthly_capacity_max": 60,
         "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
         "sunday_pref": "Available", "preferred_timings": "Morning & Evening"
     },
-    "bathrinath": {
-        "coach_name": "BATHRI",
+    "brynmor": {
+        "coach_name": "BRYN",
         "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2"],
         "monthly_capacity_min": 30, "monthly_capacity_max": 60,
         "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
         "sunday_pref": "Available", "preferred_timings": "Morning & Evening"
     },
-    "abinaya": {
-        "coach_name": "ABINAYA",
+    "abby": {
+        "coach_name": "ABBY",
         "levels_handled": ["Basic 1", "Basic 2", "Beginner 1"],
         "monthly_capacity_min": 30, "monthly_capacity_max": 60,
         "mon_max": 3, "tue_max": 3, "wed_max": 3, "thu_max": 3, "fri_max": 3, "sat_max": 4, "sun_max": 2,
         "sunday_pref": "Available", "preferred_timings": "Morning (6 AM - 8 AM) & Evening"
     },
-    "prakash": {
-        "coach_name": "PRAKASH",
+    "paxton": {
+        "coach_name": "PAXTON",
         "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1", "Early Intermediate 2", "Intermediate 1", "Intermediate 2"],
         "monthly_capacity_min": 40, "monthly_capacity_max": 90,
         "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
         "sunday_pref": "Available", "preferred_timings": "All Operating Hours"
     },
-    "manikandan": {
-        "coach_name": "MANIKANDAN",
+    "mabel": {
+        "coach_name": "MABEL",
         "levels_handled": ["Basic 1", "Basic 2", "Beginner 1", "Beginner 2", "Early Intermediate 1"],
         "monthly_capacity_min": 20, "monthly_capacity_max": 60,
         "mon_max": 4, "tue_max": 4, "wed_max": 4, "thu_max": 4, "fri_max": 4, "sat_max": 5, "sun_max": 2,
         "sunday_pref": "Available", "preferred_timings": "Evening & Weekend"
     },
-    "hema": {
-        "coach_name": "HEMA",
+    "hope": {
+        "coach_name": "HOPE",
         "levels_handled": [],
         "monthly_capacity_min": 0, "monthly_capacity_max": 20,
         "mon_max": 0, "tue_max": 0, "wed_max": 0, "thu_max": 0, "fri_max": 0, "sat_max": 0, "sun_max": 5,
@@ -271,7 +271,7 @@ def parse_monthly_schedule_workbook(
             col_map["name"] = c
         elif "stud id" in v_h or "student id" in v_h:
             col_map["id"] = c
-        elif "rating" in v_h or "mkca" in v_h:
+        elif "rating" in v_h:
             col_map["rating"] = c
         elif "level" in v_h:
             col_map["level"] = c
@@ -357,10 +357,10 @@ def parse_monthly_schedule_workbook(
             req_classes = 8
 
         s_rating_raw = ws.cell(r, col_map.get("rating", 3)).value if "rating" in col_map else None
-        mkca_rating = None
+        rating = None
         try:
             if s_rating_raw is not None:
-                mkca_rating = float(s_rating_raw)
+                rating = float(s_rating_raw)
         except (ValueError, TypeError):
             pass
 
@@ -400,7 +400,7 @@ def parse_monthly_schedule_workbook(
             student_level=s_level,
             batch_type=b_type,
             batch=s_batch_raw or f"{b_type} {s_level}",
-            mkca_rating=mkca_rating,
+            rating=rating,
             required_classes=req_classes,
             level_unresolved=s_level == UNKNOWN_LEVEL,
             batch_type_unresolved=not type_known,
@@ -583,8 +583,8 @@ def parse_excel_file(
                     col_map["student_level"] = col
                 elif c in ["batch_type", "batch", "batch type", "symbol"]:
                     col_map["batch_type"] = col
-                elif "rating" in c or "mkca" in c:
-                    col_map["mkca_rating"] = col
+                elif "rating" in c:
+                    col_map["rating"] = col
                 elif c in ["region_timezone", "region", "timezone", "zone"]:
                     col_map["region_timezone"] = col
                 elif c in ["required_classes", "classes_required", "required number of classes", "classes", "planned_classes", "planned"]:
@@ -643,11 +643,11 @@ def parse_excel_file(
                 except (ValueError, TypeError):
                     req_classes = 8
 
-                rating_raw = row.get(col_map.get("mkca_rating", ""), None) if "mkca_rating" in col_map else None
-                mkca_rating = None
+                rating_raw = row.get(col_map.get("rating", ""), None) if "rating" in col_map else None
+                rating = None
                 try:
                     if rating_raw is not None and not pd.isna(rating_raw):
-                        mkca_rating = float(rating_raw)
+                        rating = float(rating_raw)
                 except Exception:
                     pass
 
@@ -659,7 +659,7 @@ def parse_excel_file(
                     batch=s_batch_raw if type_known else f"{b_type} {matched_level}",
                     level_unresolved=matched_level == UNKNOWN_LEVEL,
                     batch_type_unresolved=not type_known,
-                    mkca_rating=mkca_rating,
+                    rating=rating,
                     region_timezone=str(row.get(col_map.get("region_timezone", ""), "IST")),
                     required_classes=req_classes,
                     mon_pref=str(row.get(col_map.get("mon_pref", ""), "No Preference")),

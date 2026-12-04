@@ -1,6 +1,6 @@
 """
 Engine v2 placement of the students a month build places (new students, students whose level / batch type / times
-changed, explicit reschedules) — Group H, H3, ported from MKCA's Engine v2 and adapted to Clevermate.
+changed, explicit reschedules) — Group H, H3, ported from the earlier Engine v2 and adapted to Clevermate.
 
 solve_new_students() is a drop-in for engine.dynamic_scheduler.place_new_students(): same inputs, same (state, results)
 outputs — so the month build writes exactly the records today's pages read (the adapter) — plus an info dict.
@@ -144,7 +144,7 @@ class _BuildChecks:
 
     def tournament(self, cls: EngineClass) -> bool:
         if getattr(self.config, "profile", "") != "clevermate":
-            return bool(self._t_fn(cls, self.config))  # the old MKCA rule looks at the members, which change
+            return bool(self._t_fn(cls, self.config))  # the old rule looks at the members, which change
         k = id(cls)  # Clevermate: a class is a tournament only when it was built as one (never changes in a build)
         v = self._t.get(k)
         if v is None:

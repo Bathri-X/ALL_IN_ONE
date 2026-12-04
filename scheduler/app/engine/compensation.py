@@ -3,9 +3,9 @@ Compensation ("C") classes, holiday plans and academy tournaments for Clevermate
 
 Nothing here writes: it answers "where could this student make up one class?", "what does this holiday cancel and
 where could each class go?" and "who does this tournament convert?". Saving goes through the exception records
-(app/routers/clevermate.py → apply-many), so every MKCA view, rule check and Undo works on the result.
+(app/routers/clevermate.py → apply-many), so every engine view, rule check and Undo works on the result.
 
-Make-up slots come from MKCA's option builder (`gather_units`: free seats in existing classes + new classes a coach
+Make-up slots come from the engine's option builder (`gather_units`: free seats in existing classes + new classes a coach
 can open, every hard rule checked) with one class needed, ranked: the missed class's coach first, then the soonest
 date, a seat in an existing class before a new class (Group / Squad), the same weekday and time.
 """
@@ -75,7 +75,7 @@ def _rank(o: Dict[str, Any], missed: Dict[str, Any], btype: str) -> Tuple:
 def candidate_units(ctx: Any, rejections: Dict[str, int], *, exclude_dates: Iterable[str] = (),
                     extra_closures: Iterable[Dict[str, Any]] = ()) -> List[Dict[str, Any]]:
     """
-    Every single class the student of `ctx` (suggestion_engine._PlanContext) could take in its month: MKCA's option builder
+    Every single class the student of `ctx` (suggestion_engine._PlanContext) could take in its month: the engine's option builder
     (`gather_units`: free seats in existing classes + new classes a coach can open, every hard rule checked), minus the
     dates a holiday / coach leave closes and `exclude_dates`. Shared by the absence Reschedule (one class) and Compensation
     Management (Group J: 1–10 classes) so both see exactly the same classes.

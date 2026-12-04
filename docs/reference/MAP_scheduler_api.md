@@ -79,7 +79,7 @@ So in every table below, "auth" means service token (or loopback in dev). **R/O*
 | Method | Path | Line | What |
 |---|---|---|---|
 | POST | /api/schedule/run, /api/schedule/generate | 17-18 | Month build (`run_scheduler`). Refused for a Finalized month (`finalized_schedule_guard`, `main.py:702`). Saves an engine-run baseline (`main.py:1336`) |
-| GET | /api/schedule/latest/active | 139 | Effective schedule for a month. Writes only on the MKCA-legacy October path (:152-163) |
+| GET | /api/schedule/latest/active | 139 | Effective schedule for a month. Writes only on the Legacy Scheduler-legacy October path (:152-163) |
 | GET | /api/schedule/exceptions | 215 | Exception records |
 | GET | /api/schedule/{id} | 223 | Schedule |
 | GET | /api/schedule/{id}/output2 | 229 | Admin matrix (`outputs/admin_schedule.py`) |
@@ -152,7 +152,7 @@ GET `rules` 34 · POST `rules/check` 54 R/O · POST `prefs/infer` 89 R/O · GET 
 ## 6. Models / config / ingestion / utils
 - `models/student.py` `StudentModel` (extra ignored; `required_classes`, level, batch type, slots, breaks, status). `models/coach.py` `CoachModel`. `models/batch.py` `WeeklySlot`, `BatchModel`. `models/schedule.py` `ScheduledClass`, `UnscheduledRecord`, `CoachCommunicationSlot`, `ScheduleResult`.
 - `config.py` (925 lines): `SystemConfig` and sub-models (`BatchConfig`, `SundayConfig`, `SlotRule`, `CoachScheduleLimits`, `TournamentConfig` …, :100-160). It also holds the default slot table (:172), level helpers (`level_number`, `level_compatibility`, :242-291) and `canonical_coach_name`/aliases (:53).
-- `clevermate_config.py`: `build_clevermate_config` (:55) turns the Clevermate Academy Configuration (DB, `load_clevermate_config_db`, `database.py:1330`) into a `SystemConfig`. `clevermate_profile_active` :280. When nothing is configured, the "mkca_legacy" profile is used (tests).
+- `clevermate_config.py`: `build_clevermate_config` (:55) turns the Clevermate Academy Configuration (DB, `load_clevermate_config_db`, `database.py:1330`) into a `SystemConfig`. `clevermate_profile_active` :280. When nothing is configured, the "reference" profile is used (tests).
 - `ingestion/excel_parser.py`: `parse_excel_file` :491 (master workbook), `parse_monthly_schedule_workbook` :228 (baseline upload), helpers for headers, capacity ranges, levels and times (:133-226). `ingestion/batch_dataset_parser.py:9` parses the monthly batch CSV.
 - `utils/time_utils.py:4` provides the chronological sort key. `lazy.py` loads pandas lazily. `keep_awake.py` pings `/api/health` on Render.
 
@@ -209,9 +209,9 @@ Setup: `conftest.py` pops `SCHEDULER_DB_URL` and sets `MK_BACKGROUND_PLANS=0`. P
 4. **Audit is not in the same transaction as the change.** `log_audit_event_db` opens its own connection and commits (`database.py:1704-1741`), separately from `save_schedule_db`. This breaks CLAUDE rule 6.
 5. Many mutating routes write no audit row: the master student/coach/batch upserts and deletes, breaks, leave, the priority matrix, `/api/config`, `/api/engine/settings`, deleted-records restore/permanent, `month-status`, `manual-edit`, class create/delete, and AC accept/snooze/resolve. They are only in `activity_log` (the feed), which is not append-only by design.
 6. `permanently_delete_record_db` (`database.py:2262`) hard-deletes `deleted_records` rows, and `clear_all_master_data_db` (:1406) deletes them too. That is fine for the recycle bin, but these are delete paths with no PIN in the engine; the web layer must gate them.
-7. Branding leak: the "MKCA Rating" column in the monthly Excel export (`outputs/monthly_matrix_excel.py:27,102`). Several comments and aliases in `config.py:54-61` still name MKCA people (BATHRINATH, HEMA), which is a rule 1/8 concern.
-8. A GET still writes in the MKCA-legacy profile (`routers/schedule.py:152-163`, October build on first view). This is harmless under Clevermate config but is dead weight.
-9. The SPA catch-all and `/assets` mount point at `../../frontend/dist`, a legacy MKCA frontend path. This is dead code in Clevermate.
+7. Branding leak: the old academy-named rating column in the monthly Excel export (`outputs/monthly_matrix_excel.py:27,102`). Several comments and aliases in `config.py:54-61` still name the legacy academy's people (BRYNMOR, HOPE), which is a rule 1/8 concern.
+8. A GET still writes in the Legacy Scheduler-legacy profile (`routers/schedule.py:152-163`, October build on first view). This is harmless under Clevermate config but is dead weight.
+9. The SPA catch-all and `/assets` mount point at `../../frontend/dist`, a legacy Legacy Scheduler frontend path. This is dead code in Clevermate.
 10. `install_security` still warns about `APP_PASSWORD` (`security.py:264-268`) even though the password login was removed (docstring :6-7). The warning is misleading.
 11. `client_ip` trusts `cf-connecting-ip` and the right-most `x-forwarded-for` unconditionally (`security.py:68-76`). A spoofed header can dodge the per-IP limiter if the engine is reachable directly.
 12. The handler copy-back (`main.py:1875-1880`) means routers depend on `main` globals that are injected at import time. Static analysis and IDE "go to definition" mislead, and circular-import order matters.

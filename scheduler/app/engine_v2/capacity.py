@@ -1,5 +1,5 @@
 """
-Capacity, "No coach available", what-if and hiring advice (Group H, H7 — ported from MKCA's Engine v2 whatif.py and
+Capacity, "No coach available", what-if and hiring advice (Group H, H7 — ported from the earlier Engine v2 whatif.py and
 adapted to Clevermate: levels, batch types, hours and coaches come from Academy Configuration; nothing names a coach).
 
   capacity(month)   for every level × weekday × start the students missing classes could come to: demand (students,

@@ -1,5 +1,5 @@
 /**
- * The ONE name formatter (prompt.md requirement 4): coach names in UPPERCASE (PRAKASH), student names in Title Case
+ * The ONE name formatter (prompt.md requirement 4): coach names in UPPERCASE (PAXTON), student names in Title Case
  * (Rajagopalan, Sharwin). Display only — stored names never change. A person with "keep exact spelling" is shown
  * exactly as stored (R. K. Arjun, McDonald). Used by the UI, WhatsApp texts, .ics, exports and the audit view.
  */

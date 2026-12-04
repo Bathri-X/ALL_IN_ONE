@@ -1,5 +1,5 @@
 /**
- * MKCA M5.22 — one class at a time for a student missing classes: the engine's single-class options (a free seat in an
+ * M5.22 — one class at a time for a student missing classes: the engine's single-class options (a free seat in an
  * existing class first, then a new class a coach can open; every hard rule checked), or a class entered by hand
  * ("create a class for the student"). Preview → confirm → Undo. An ordinary class (no C — nothing was missed).
  */

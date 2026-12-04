@@ -17,20 +17,20 @@ def _tournament(date, day, time_slot, coach, n, level):
 
 
 def test_friday_tournament_is_a_tournament():
-    cls = _tournament("2026-11-06", "Friday", "05:30 PM", "ARSHATH", 12, "Intermediate 2")
+    cls = _tournament("2026-11-06", "Friday", "05:30 PM", "ARLO", 12, "Intermediate 2")
     assert _is_tournament_class(cls, DEFAULT_CONFIG)
 
 
 def test_regular_split_keeps_friday_tournament_up_to_20():
-    cls = _tournament("2026-11-06", "Friday", "05:30 PM", "ARSHATH", 12, "Intermediate 2")
-    _split_oversized_regular([cls], [CoachModel(coach_name="ARSHATH")], DEFAULT_CONFIG, {})
+    cls = _tournament("2026-11-06", "Friday", "05:30 PM", "ARLO", 12, "Intermediate 2")
+    _split_oversized_regular([cls], [CoachModel(coach_name="ARLO")], DEFAULT_CONFIG, {})
     assert len(cls.members) == 12
 
 
 def test_friday_tournament_over_20_is_split():
-    cls = _tournament("2026-11-06", "Friday", "05:30 PM", "ARSHATH", 25, "Intermediate 2")
+    cls = _tournament("2026-11-06", "Friday", "05:30 PM", "ARLO", 25, "Intermediate 2")
     classes = [cls]
-    _split_oversized_tournaments(classes, [CoachModel(coach_name=n) for n in ("ARSHATH", "PRAKASH", "SARAVANAN")],
+    _split_oversized_tournaments(classes, [CoachModel(coach_name=n) for n in ("ARLO", "PAXTON", "SAGE")],
                                  DEFAULT_CONFIG)
     assert len(cls.members) <= DEFAULT_CONFIG.tournament_rules.max_size == 20
     assert sum(len(c.members) for c in classes) == 25

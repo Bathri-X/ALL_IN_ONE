@@ -64,7 +64,7 @@ def generate_monthly_excel_template(year: int, month: int, coach_names: Optional
 
     # Static Metadata Columns (Columns 1-7)
     meta_headers = [
-        "Student Name", "Student ID", "MKCA Rating", "Level", "Batch", "Note", "Planned Classes"
+        "Student Name", "Student ID", "Rating", "Level", "Batch", "Note", "Planned Classes"
     ]
     
     # Row 1: Academy & Month Title / Day of Week
@@ -446,7 +446,7 @@ def parse_baseline_excel_file(
             "student_level": lvl_val,
             "batch_type": b_type,
             "batch_name": batch_val,
-            "mkca_rating": rating_float,
+            "rating": rating_float,
             "required_classes": planned_classes,
             "note": note_val,
             "classes_scheduled_count": 0

@@ -2,7 +2,7 @@
 Group D (features/05 + Step 6): compensation ("C") classes, holidays, coach leave, the Sunday tournaments the engine
 builds from the month Academy Configuration names, academy tournaments, and the atomic apply-many / revert-many.
 
-The make-up and holiday tests run on MKCA's own profile (the exception overlay is the same for every academy); the
+The make-up and holiday tests run on The reference profile (the exception overlay is the same for every academy); the
 tournament / closure tests run on the Clevermate profile (tests/test_clevermate_profile.py helpers).
 """
 import datetime
@@ -41,14 +41,14 @@ def _apply(api, ops, dry_run=False, tag=None):
 
 def test_a_compensation_class_replaces_the_missed_class_and_is_counted_once(api):
     a = student("C1", "Beginner 1", required=4)
-    _setup([a], [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [a]) for d in TUESDAYS])
+    _setup([a], [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [a]) for d in TUESDAYS])
     plan = api.post("/api/plans/compensation", json={"student_id": "C1", "month": MONTH,
-                                                       "missed": {"date": "2030-03-05", "time_slot": "06:00 PM", "coach": "BATHRI"}})
+                                                       "missed": {"date": "2030-03-05", "time_slot": "06:00 PM", "coach": "BRYN"}})
     assert plan.status_code == 200, plan.text
     opts = plan.json()["options"]
     assert opts, plan.json()
     assert all(o["date"] not in {f"2030-03-{d:02d}" for d in TUESDAYS} for o in opts), "never on a day with a class"
-    assert opts[0]["coach"] == "BATHRI", "the missed class's coach first"
+    assert opts[0]["coach"] == "BRYN", "the missed class's coach first"
     best = opts[0]
     comp = {"C1": {"case_id": "case-1", "kind": "absence", "missed_date": "2030-03-05", "missed_time": "06:00 PM"}}
     r = _apply(api, [{"op": "add_class", "date": best["date"], "start_time": best["start_time"], "coach": best["coach"],
@@ -68,10 +68,10 @@ def test_a_compensation_class_replaces_the_missed_class_and_is_counted_once(api)
 
 def test_apply_many_is_all_or_nothing(api):
     a = student("C2", "Beginner 1", required=4)
-    _setup([a], [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [a]) for d in TUESDAYS])
-    ok_op = {"op": "add_class", "date": "2030-03-06", "start_time": "06:00 PM", "coach": "BATHRI", "student_ids": ["C2"],
+    _setup([a], [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [a]) for d in TUESDAYS])
+    ok_op = {"op": "add_class", "date": "2030-03-06", "start_time": "06:00 PM", "coach": "BRYN", "student_ids": ["C2"],
              "subtype": "compensation", "reason": "make-up"}
-    clash = {"op": "add_class", "date": "2030-03-12", "start_time": "07:00 PM", "coach": "BATHRI", "student_ids": ["C2"],
+    clash = {"op": "add_class", "date": "2030-03-12", "start_time": "07:00 PM", "coach": "BRYN", "student_ids": ["C2"],
              "subtype": "compensation", "reason": "make-up"}  # C2 already has the Tuesday 12th class
     r = _apply(api, [ok_op, clash])
     assert r.status_code == 409 and "Nothing was saved" in r.json()["detail"], r.text
@@ -84,7 +84,7 @@ def test_apply_many_is_all_or_nothing(api):
 
 def test_a_holiday_cancels_the_classes_and_owes_them_without_a_missing_card(api):
     a, b = student("H1", "Beginner 1", required=4), student("H2", "Beginner 1", required=4)
-    _setup([a, b], [klass(f"2030-03-{d:02d}", "06:00 PM", "BATHRI", [a, b]) for d in TUESDAYS])
+    _setup([a, b], [klass(f"2030-03-{d:02d}", "06:00 PM", "BRYN", [a, b]) for d in TUESDAYS])
     plan = api.post("/api/plans/holiday", json={"dates": ["2030-03-12"], "scope": "academy", "name": "Festival"})
     assert plan.status_code == 200, plan.text
     body = plan.json()
@@ -128,7 +128,7 @@ def _sunday_kid(sid, level, btype, sunday=("09:00", "15:00"), days=("Monday", "W
 
 
 def test_the_engine_builds_a_sunday_tournament_per_level_every_sunday_from_the_start_month(cm):
-    coaches = [coach("MOULIKA", {"Level 3": 1}), coach("ARAVIND", {"Level 4": 1}), coach("KIRTHI", {"Level 1": 1})]
+    coaches = [coach("MORA", {"Level 3": 1}), coach("ARAVIND", {"Level 4": 1}), coach("KIRTHI", {"Level 1": 1})]
     cfg = cm(build_clevermate_config(academy(**SUNDAY_ACADEMY), coaches))
     cms = [CoachModel(**c) for c in coaches]
     l3 = [_sunday_kid(f"G{i}", "Level 3", "G") for i in range(3)] + [_sunday_kid("I1", "Level 3", "I")]
@@ -142,7 +142,7 @@ def test_the_engine_builds_a_sunday_tournament_per_level_every_sunday_from_the_s
     sundays = ["2027-01-03", "2027-01-10", "2027-01-17", "2027-01-24", "2027-01-31"]
     l3_t = [c for c in tours if c.tournament["levels"] == ["Level 3"]]
     assert sorted(c.date for c in l3_t) == sundays
-    assert all(c.coach_name == "MOULIKA" and c.time_slot == "09:00 AM" for c in l3_t)
+    assert all(c.coach_name == "MORA" and c.time_slot == "09:00 AM" for c in l3_t)
     assert all(set(c.student_ids) == {"G0", "G1", "G2", "I1"} for c in l3_t), "Group and Individual of the level, not LATE / NOSUN"
     assert sorted(c.date for c in tours if c.tournament["levels"] == ["Level 4"]) == sundays
     assert not any("B0" in c.student_ids for c in tours), "levels 1-2 never play"
@@ -160,22 +160,22 @@ def test_the_engine_builds_a_sunday_tournament_per_level_every_sunday_from_the_s
 
 def test_a_declared_holiday_and_a_coach_leave_day_get_no_class_in_a_build(cm):
     a = academy(closures=[{"date": "2026-12-25", "scope": "academy"},
-                          {"date": "2026-12-14", "scope": "coaches", "coaches": ["MOULIKA"]}])
-    coaches = [coach("MOULIKA", {"Level 3": 1}), coach("ARAVIND", {"Level 3": 2})]
+                          {"date": "2026-12-14", "scope": "coaches", "coaches": ["MORA"]}])
+    coaches = [coach("MORA", {"Level 3": 1}), coach("ARAVIND", {"Level 3": 2})]
     cfg = cm(build_clevermate_config(a, coaches))
     assert [x["date"] for x in cfg.closures] == ["2026-12-25", "2026-12-14"]
     kid = cm_student("X1", "Level 3", "I", ["Monday", "Wednesday", "Friday"])
     res = run_scheduler([kid], [CoachModel(**c) for c in coaches], datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), cfg)
     assert not any(c.date == "2026-12-25" for c in res.scheduled_classes)
-    assert not any(c.date == "2026-12-14" and c.coach_name == "MOULIKA" for c in res.scheduled_classes)
+    assert not any(c.date == "2026-12-14" and c.coach_name == "MORA" for c in res.scheduled_classes)
     assert len(res.scheduled_classes) == 12
 
 
 def test_an_academy_tournament_may_mix_levels_on_a_weekday_but_keeps_the_safety_rules(cm):
-    cfg = cm(build_clevermate_config(academy(), [coach("MOULIKA", {"Level 3": 1, "Level 4": 2})]))
+    cfg = cm(build_clevermate_config(academy(), [coach("MORA", {"Level 3": 1, "Level 4": 2})]))
     students = {"A": {"student_id": "A", "student_name": "A", "student_level": "Level 3", "batch_type": "G"},
                 "B": {"student_id": "B", "student_name": "B", "student_level": "Level 4", "batch_type": "I"}}
-    t = {"class_id": "T1", "date": "2027-01-05", "day": "Tuesday", "time_slot": "06:00 PM", "coach_name": "MOULIKA",
+    t = {"class_id": "T1", "date": "2027-01-05", "day": "Tuesday", "time_slot": "06:00 PM", "coach_name": "MORA",
          "student_level": "MIXED", "batch_type": "G", "student_ids": ["A", "B"],
          "tournament": {"kind": "manual", "label": "Weekday tournament", "levels": ["Level 3", "Level 4"], "duration_minutes": 60}}
     hard = [v for v in validate_all_rules_for_occurrence(t, [], students, {}, is_tournament=True, config=cfg) if v["severity"] == "hard"]
@@ -185,5 +185,5 @@ def test_an_academy_tournament_may_mix_levels_on_a_weekday_but_keeps_the_safety_
     assert [v for v in validate_all_rules_for_occurrence(sunday_kind, [], students, {}, is_tournament=True, config=cfg) if v["severity"] == "hard"]
     # A 90-minute tournament blocks the coach's 7 PM class
     grand = dict(t, tournament=dict(t["tournament"], duration_minutes=90))
-    other = {"class_id": "R1", "date": "2027-01-05", "time_slot": "07:00 PM", "coach_name": "MOULIKA", "student_ids": ["Z"]}
+    other = {"class_id": "R1", "date": "2027-01-05", "time_slot": "07:00 PM", "coach_name": "MORA", "student_ids": ["Z"]}
     assert any(v["rule_name"] == "Coach Schedule Overlap" for v in validate_all_rules_for_occurrence(grand, [other], students, {}, is_tournament=True, config=cfg))

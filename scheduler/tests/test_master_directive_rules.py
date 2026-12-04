@@ -35,7 +35,7 @@ def test_rule_1_batch_type_isolation():
         "class_id": "TEST_C1",
         "date": "2026-10-10",
         "time_slot": "05:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "student_level": "Beginner 1",
         "batch_type": "L",
         "student_ids": ["S_G"]
@@ -49,7 +49,7 @@ def test_rule_1_batch_type_isolation():
         "class_id": "TEST_C2",
         "date": "2026-10-10",
         "time_slot": "05:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "student_level": "Beginner 1",
         "batch_type": "G",
         "student_ids": ["S_I"]
@@ -63,7 +63,7 @@ def test_rule_1_batch_type_isolation():
         "class_id": "TEST_C3",
         "date": "2026-10-10",
         "time_slot": "05:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "student_level": "Beginner 1",
         "batch_type": "I",
         "student_ids": ["S_I", "S_L"]
@@ -84,7 +84,7 @@ def test_rule_1_basic_1_absolute_isolation():
         "class_id": "TEST_B1_B2",
         "date": "2026-10-10",
         "time_slot": "05:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "student_level": "Basic 2",
         "batch_type": "G",
         "student_ids": ["S_B1"]
@@ -98,7 +98,7 @@ def test_rule_1_basic_1_absolute_isolation():
         "class_id": "TEST_B2_B1",
         "date": "2026-10-10",
         "time_slot": "05:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "student_level": "Basic 1",
         "batch_type": "G",
         "student_ids": ["S_B2"]
@@ -118,7 +118,7 @@ def test_rule_1_adjacent_level_requires_confirmation():
         "class_id": "TEST_ADJ",
         "date": "2026-10-10",
         "time_slot": "05:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "student_level": "Beginner 2",
         "batch_type": "G",
         "student_ids": ["S_BEG1"]
@@ -171,10 +171,10 @@ def test_rule_3_priority_switching_speed_and_persistence():
     Rule 3: Switching coach priorities completes in under 5–8 seconds (target < 5s)
     and updates SQLite master coaches immediately.
     """
-    # Spec §5 matrix: BATHRI teaches levels 1-4 only, so Intermediate 1 must be refused; PRAKASH (levels 1-8)
-    # is used for the timing / persistence check instead of the old BATHRI -> Intermediate 1 move.
+    # Spec §5 matrix: BRYN teaches levels 1-4 only, so Intermediate 1 must be refused; PAXTON (levels 1-8)
+    # is used for the timing / persistence check instead of the old BRYN -> Intermediate 1 move.
     save_single_coach_db({
-        "coach_name": "BATHRI",
+        "coach_name": "BRYN",
         "levels_handled": ["Beginner 1", "Intermediate 1"],
         "qualified_levels_priority": {"Intermediate 1": 2},
         "monthly_capacity_max": 100,
@@ -182,13 +182,13 @@ def test_rule_3_priority_switching_speed_and_persistence():
     })
     refused = client.post("/api/master/coaches/priority", json={
         "level": "Intermediate 1",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "new_priority": 1
     })
     assert refused.status_code == 400
 
     save_single_coach_db({
-        "coach_name": "PRAKASH",
+        "coach_name": "PAXTON",
         "levels_handled": ["Beginner 1", "Intermediate 1"],
         "qualified_levels_priority": {"Intermediate 1": 3},
         "monthly_capacity_max": 100,
@@ -198,7 +198,7 @@ def test_rule_3_priority_switching_speed_and_persistence():
     t0 = time.time()
     res = client.post("/api/master/coaches/priority", json={
         "level": "Intermediate 1",
-        "coach_name": "PRAKASH",
+        "coach_name": "PAXTON",
         "new_priority": 1
     })
     t1 = time.time()
@@ -210,7 +210,7 @@ def test_rule_3_priority_switching_speed_and_persistence():
     # Verify persistence in master data
     coaches_res = client.get("/api/master/coaches").json()
     coaches = coaches_res.get("coaches", [])
-    p_coach = next((c for c in coaches if c.get("coach_name", "").upper() == "PRAKASH"), None)
+    p_coach = next((c for c in coaches if c.get("coach_name", "").upper() == "PAXTON"), None)
     assert p_coach is not None
     assert p_coach.get("qualified_levels_priority", {}).get("Intermediate 1") == 1
 

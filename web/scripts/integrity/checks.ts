@@ -1,5 +1,5 @@
 /**
- * Step 8 (Group F) — the integrity check: every MKCA scheduling rule on the PUBLISHED schedule (class_sessions), the quota and
+ * Step 8 (Group F) — the integrity check: every scheduling rule on the PUBLISHED schedule (class_sessions), the quota and
  * attendance invariants, one-ID data rules, and the security invariants (RLS, append-only audit, no browser grants on the
  * locked data). Read-only SQL; used by `npm run check:integrity` (live database, inside a READ ONLY transaction) and by the
  * database tests (PGlite) so the checks themselves are tested.
@@ -10,7 +10,7 @@
 
 import { ENGINE_SYNC_CHECKS } from './engineSync';
 
-export type Area = 'Schedule rules (MKCA)' | 'Quota & attendance' | 'People & IDs' | 'Engine ↔ Clevermate' | 'Security';
+export type Area = 'Schedule rules' | 'Quota & attendance' | 'People & IDs' | 'Engine ↔ Clevermate' | 'Security';
 export interface Check {
   id: string;
   area: Area;
@@ -34,9 +34,9 @@ const END = (a: string) => `coalesce(${a}.end_time, ${a}.start_time + make_inter
 const EXC = (a: string) => `(coalesce(${a}.change_marker, '') = 'changed')`;
 
 export const CHECKS: Check[] = [
-  // ───────────────────────────── MKCA hard rules on the published schedule ─────────────────────────────
+  // ───────────────────────────── Hard scheduling rules on the published schedule ─────────────────────────────
   {
-    id: 'capacity', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'capacity', area: 'Schedule rules', severity: 'violation',
     title: 'A class holds more students than its batch type allows (Group 8, Squad 4, Individual 1 — Academy Configuration)',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || s.batch_type || ' · ' || count(x.student_id) || ' of max ' || bt.max_size as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
@@ -45,7 +45,7 @@ export const CHECKS: Check[] = [
           group by s.id, s.session_key, s.class_date, s.batch_type, bt.max_size having count(x.student_id) > bt.max_size`,
   },
   {
-    id: 'tournament_size', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'tournament_size', area: 'Schedule rules', severity: 'violation',
     title: 'A tournament has more players than the configured maximum (2–20)',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || count(x.student_id) || ' players' as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
@@ -53,7 +53,7 @@ export const CHECKS: Check[] = [
           group by s.id, s.session_key, s.class_date having count(x.student_id) > (select tournament_max_size from public.academy_settings where id = 1)`,
   },
   {
-    id: 'batch_type_mix', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'batch_type_mix', area: 'Schedule rules', severity: 'violation',
     title: 'Batch types mixed: a student sits in a class of another batch type (G with G, S with S, I with I)',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || coalesce(st.student_code, st.id::text) || ' is ' || st.batch_type || ', class is ' || s.batch_type as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
@@ -63,7 +63,7 @@ export const CHECKS: Check[] = [
             and s.batch_type not in (bt.code, bt.engine_code) and x.compensation is null and not ${EXC('s')}`,
   },
   {
-    id: 'level_mix', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'level_mix', area: 'Schedule rules', severity: 'violation',
     title: 'Levels mixed beyond the rules: an isolated level (1–2) shares a class, or levels more than one apart',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || coalesce(st.student_code, st.id::text) || ' Level ' || st.level || ' in a Level ' || s.level || ' class' as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
@@ -75,7 +75,7 @@ export const CHECKS: Check[] = [
             and not ${EXC('s')}`,
   },
   {
-    id: 'level_one_apart', area: 'Schedule rules (MKCA)', severity: 'notice',
+    id: 'level_one_apart', area: 'Schedule rules', severity: 'notice',
     title: 'A student one level apart from the class (allowed only in Mixed mode, with the admin\'s OK)',
     sql: `select s.session_key || ' · ' || s.class_date || ' · ' || coalesce(st.student_code, st.id::text) || ' Level ' || st.level || ' in Level ' || s.level as row
           from ${LIVE} join public.class_session_students x on x.session_id = s.id
@@ -86,7 +86,7 @@ export const CHECKS: Check[] = [
             and abs(st.level - s.level) = 1 and not coalesce(a.isolated, false) and not coalesce(b.isolated, false)`,
   },
   {
-    id: 'coach_unqualified', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'coach_unqualified', area: 'Schedule rules', severity: 'violation',
     title: 'A class is taught by a coach who does not teach its level (Level Qualification Matrix)',
     sql: `select s.session_key || ' · ' || s.class_date || ' · Level ' || s.level || ' · ' || coalesce(s.coach_name, '?') as row
           from ${LIVE}
@@ -95,7 +95,7 @@ export const CHECKS: Check[] = [
             and not ${EXC('s')}`,
   },
   {
-    id: 'coach_overlap', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'coach_overlap', area: 'Schedule rules', severity: 'violation',
     title: 'A coach has two classes at the same time (Workload & Overlap Caps)',
     sql: `select a.session_key || ' / ' || b.session_key || ' · ' || a.class_date || ' · ' || coalesce(a.coach_name, '?') as row
           from public.class_sessions a join public.class_sessions b
@@ -104,7 +104,7 @@ export const CHECKS: Check[] = [
             and a.start_time < ${END('b')} and b.start_time < ${END('a')}`,
   },
   {
-    id: 'student_twice_a_day', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'student_twice_a_day', area: 'Schedule rules', severity: 'violation',
     title: 'A student has two classes on one day (Daily Uniqueness Guarantee)',
     sql: `select coalesce(st.student_code, st.id::text) || ' · ' || s.class_date || ' · ' || count(*) || ' classes' as row
           from public.class_session_students x join ${LIVE} on s.id = x.session_id and s.status = 'scheduled'
@@ -112,7 +112,7 @@ export const CHECKS: Check[] = [
           group by st.id, st.student_code, s.class_date having count(*) > 1`,
   },
   {
-    id: 'outside_hours', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'outside_hours', area: 'Schedule rules', severity: 'violation',
     title: 'A class starts or ends outside the academy hours (Mon–Sat 5–9 PM, Sun 9 AM–3 PM, morning window when on)',
     sql: `with cfg as (select * from public.academy_settings where id = 1)
           select s.session_key || ' · ' || s.class_date || ' ' || s.start_time || '–' || ${END('s')} as row
@@ -124,7 +124,7 @@ export const CHECKS: Check[] = [
                      and s.start_time >= cfg.morning_opens and ${END('s')} <= cfg.morning_closes)`,
   },
   {
-    id: 'coach_daily_cap', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'coach_daily_cap', area: 'Schedule rules', severity: 'violation',
     title: "A coach teaches more classes in a day than their daily cap (Coaches → Scheduling rules)",
     sql: `select coalesce(max(s.coach_name), '?') || ' · ' || s.class_date || ' · ' || count(*) || ' of ' || max(cs.daily_caps[extract(isodow from s.class_date)::int]) as row
           from ${LIVE} join public.coach_scheduling cs on cs.profile_id = s.coach_id
@@ -133,7 +133,7 @@ export const CHECKS: Check[] = [
           having count(*) > max(cs.daily_caps[extract(isodow from s.class_date)::int]) and bool_and(not ${EXC('s')})`,
   },
   {
-    id: 'left_student_future', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'left_student_future', area: 'Schedule rules', severity: 'violation',
     title: 'A student who left is still in a class after the leaving date',
     sql: `select coalesce(st.student_code, st.id::text) || ' left ' || coalesce(st.left_on::text, '?') || ' · class ' || s.session_key || ' ' || s.class_date as row
           from public.class_session_students x join ${LIVE} on s.id = x.session_id and s.status = 'scheduled'
@@ -141,7 +141,7 @@ export const CHECKS: Check[] = [
           where st.status = 'past' and s.class_date >= coalesce(st.left_on, (st.left_at at time zone 'Asia/Kolkata')::date) and s.class_date >= ${TODAY}`,
   },
   {
-    id: 'break_future', area: 'Schedule rules (MKCA)', severity: 'violation',
+    id: 'break_future', area: 'Schedule rules', severity: 'violation',
     title: 'A student on a break still has a class during the break (breaks never resume by themselves)',
     sql: `select coalesce(st.student_code, st.id::text) || ' break from ' || b.start_date || ' · class ' || s.session_key || ' ' || s.class_date as row
           from public.student_breaks_all() b
@@ -152,7 +152,7 @@ export const CHECKS: Check[] = [
             and (b.resumed_on is null or s.class_date < b.resumed_on) and s.class_date >= ${TODAY}`,
   },
   {
-    id: 'inactive_coach_future', area: 'Schedule rules (MKCA)', severity: 'notice',
+    id: 'inactive_coach_future', area: 'Schedule rules', severity: 'notice',
     title: "Upcoming classes of a coach who is no longer active (the Action Center offers \"Give the class to …\")",
     sql: `select coalesce(s.coach_name, '?') || ' · ' || count(*) || ' upcoming classes' as row
           from ${LIVE} join public.profiles p on p.id = s.coach_id
@@ -161,7 +161,7 @@ export const CHECKS: Check[] = [
           group by s.coach_name`,
   },
   {
-    id: 'approved_exceptions', area: 'Schedule rules (MKCA)', severity: 'notice',
+    id: 'approved_exceptions', area: 'Schedule rules', severity: 'notice',
     title: 'Classes changed by an approved exception (Changed marker — accepted with a kind and a reason)',
     sql: `select s.month || ' · ' || count(*) || ' changed classes' as row from ${LIVE} where s.status = 'scheduled' and ${EXC('s')} group by s.month`,
   },

@@ -1,6 +1,6 @@
 /**
  * Class markers (owner Q16): **C** = compensation class (features/05: per student — the class they make up);
- * **Changed** = any other class an exception changed (MKCA's ⓒ); 🏆 tournament. The Changed / C badge opens MKCA's popover — kind, single occurrence, author, time, reason, broken
+ * **Changed** = any other class an exception changed (the ⓒ marker); 🏆 tournament. The Changed / C badge opens the earlier scheduler's popover — kind, single occurrence, author, time, reason, broken
  * rules — with Revert (restore the baseline).
  */
 import React, { useState } from 'react';

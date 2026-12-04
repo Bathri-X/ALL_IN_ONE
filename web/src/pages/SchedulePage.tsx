@@ -23,7 +23,7 @@ type Tab = 'day' | 'week' | 'full' | 'students' | 'coaches' | 'months' | 'attent
 /**
  * Schedule (NAVIGATION.md #3): Day Planner · Week · Full schedule · Student / Coach schedule · Month Plans · Action Center ·
  * Waiting lists · Changes (the event log with repairs, H5) ·
- * Coach Workload · Tournaments · Holidays. One month for every tab (MKCA M0.02): the month bar on top, kept in the URL and
+ * Coach Workload · Tournaments · Holidays. One month for every tab (M0.02): the month bar on top, kept in the URL and
  * when switching tabs; the Day Planner and Week follow it with their date.
  */
 export const SchedulePage: React.FC = () => {

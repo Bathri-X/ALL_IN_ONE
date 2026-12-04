@@ -731,7 +731,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             })
 
     # Check for classes assigned to a deleted/unavailable coach (Part G - Scenario 10 & Rule 4 & Historical Preservation)
-    # The coordinator (HEMA) counts as present: their committed Absolute-schedule classes are preserved as-is.
+    # The coordinator (HOPE) counts as present: their committed Absolute-schedule classes are preserved as-is.
     master_coaches = master_data.get("coaches", [])
     coach_reference = get_coach_reference(cfg)
     if master_coaches:
@@ -967,7 +967,7 @@ def _build_effective_schedule(month: Optional[str] = None, pending_exceptions: O
             coach_dates_map[c_canon][c.get("date")] += 1
 
     # Workload rows come from Master Data: active teaching coaches only (no config-only names, no removed
-    # trainers, not the coordinator HEMA). Without a master coach list, whoever teaches this month is shown.
+    # trainers, not the coordinator HOPE). Without a master coach list, whoever teaches this month is shown.
     master_active = [resolve_coach_canonical_name(n) for n, c in active_coaches_map.items()
                      if c.get("is_active") is not False and str(c.get("status") or "").upper() not in ("INACTIVE", "ARCHIVED", "DELETED")]
     source_names = master_active if master_active else sorted(coach_classes_count)

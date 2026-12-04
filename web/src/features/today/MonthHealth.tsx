@@ -1,5 +1,5 @@
 /**
- * MKCA Home on Today (M1.01–M1.06): the month's status line and three next steps (Build next month · Send this week's
+ * The earlier scheduler's Home on Today (M1.01–M1.06): the month's status line and three next steps (Build next month · Send this week's
  * coach messages · Open Today), the health score 0–100 with its band, the month's counts (each opens the right page),
  * and "Needs you" — the top 5 Action Center items. Two small engine reads (shared with the schedule screens), again
  * whenever the schedule changes.

@@ -46,7 +46,7 @@ export interface EngineClass {
   compensation_for?: Record<string, { case_id?: string; kind?: string; missed_date?: string; missed_time?: string; missed_label?: string }> | null;
   /** Group D: a class built or created as a tournament. */
   tournament?: { kind?: string; label?: string; levels?: string[]; duration_minutes?: number } | null;
-  /** Set when an exception (MKCA ⓒ) changed this class: who, when, why, what broke, and how to revert. */
+  /** Set when an exception (the ⓒ marker) changed this class: who, when, why, what broke, and how to revert. */
   exception_metadata?: {
     exception_id: string;
     subtype?: string;
@@ -176,7 +176,7 @@ export const engine = {
   attentionIssues: (month: string) => get(`/attention/issues${q({ month })}`),
   resolveIssue: (id: string, month: string, resolved_by = 'Admin') => post(`/attention/issues/${encodeURIComponent(id)}/resolve`, { month, resolved_by }),
   activity: (month?: string | null, after_id = 0, limit = 50) => get(`/activity${q({ month, after_id, limit })}`),
-  /** MKCA M2.19: a change stopped by a never-overridable rule is one "Not saved" line in Recent changes. */
+  /** M2.19: a change stopped by a never-overridable rule is one "Not saved" line in Recent changes. */
   logRefused: (month: string | null, title: string, detail: string) => post('/activity/refused', { month, title, detail }),
   flagReview: (id: string, note: string) => post(`/master/students/${encodeURIComponent(id)}/review`, { note }),
   resolveReview: (id: string) => post(`/master/students/${encodeURIComponent(id)}/review/resolve`, {}),

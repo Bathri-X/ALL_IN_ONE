@@ -19,7 +19,7 @@ REJECTION_TEXT: Dict[str, str] = {
     "student_unavailable": "Student is not free then",
     "slot_not_permitted": "Permission-only time (needs your OK)",
     "outside_hours": "Outside academy hours",
-    "coordinator_never_teaches": "HEMA runs tournaments only",
+    "coordinator_never_teaches": "HOPE runs tournaments only",
     "coach_not_qualified": "Coach doesn't teach this level",
     "coach_inactive": "Coach is inactive",
     "coach_not_registered": "Coach is not on the coach list",
@@ -43,7 +43,7 @@ CATEGORY_TEXT: Dict[str, str] = {
     "TOURNAMENT_REQUIRED": "Needs a tournament place",
     "COACH_INACTIVE": "Coach removed — classes need a new coach",
     "COACH_UNAVAILABLE": "Coach is off that day but has classes",
-    "COORDINATOR_TEACHING": "HEMA listed on a regular class",
+    "COORDINATOR_TEACHING": "HOPE listed on a regular class",
     "OVER_CAPACITY": "Class is over capacity",
     "COACH_OVERLAP": "Coach booked twice at once",
     "STUDENT_DOUBLE_BOOKED": "Two classes on one day",
@@ -147,7 +147,7 @@ def friendly_when(d_str: str, start: str) -> str:
 
 
 def coach_label(name: str) -> str:
-    """Coach name with the designation: 'VIGNESH' -> 'COACH VIGNESH'; the coordinator is 'COORDINATOR HEMA'."""
+    """Coach name with the designation: 'VINCE' -> 'COACH VINCE'; the coordinator is 'COORDINATOR HOPE'."""
     from app.config import canonical_coach_name, is_non_teaching_staff
     canon = canonical_coach_name(name)
     if not canon:

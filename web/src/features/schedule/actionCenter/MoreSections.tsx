@@ -1,5 +1,5 @@
 /**
- * Action Center → More (MKCA M5.18–M5.23, M2.22): Coach free time · Deleted & restored · Approved exceptions · Smart batch
+ * Action Center → More (M5.18–M5.23, M2.22): Coach free time · Deleted & restored · Approved exceptions · Smart batch
  * opportunities · Merge small batches · New trainer assignment. Read-mostly screens over the engine's own data; Restore,
  * Revert and the trainer assignment (the engine's own plans, one Undo) are the only writes.
  */
@@ -235,7 +235,7 @@ const Merge: React.FC<{ month: string }> = ({ month }) => {
 };
 
 /**
- * MKCA M2.22 — New trainer assignment: pick a trainer → the engine's plan with ONLY that trainer for each student of
+ * M2.22 — New trainer assignment: pick a trainer → the engine's plan with ONLY that trainer for each student of
  * their levels who is missing classes ("Every week with <trainer>") → assign the ones you tick in one go (one Undo).
  * A removed coach's upcoming classes are offered to another coach on their own card in Fix now ("Give the class to …").
  */
@@ -336,7 +336,7 @@ const TrainerAssignment: React.FC<{ month: string; onChanged: () => void }> = ({
 };
 
 /**
- * MKCA "Attention > General" (M5.21): the latest changes (NEW since you last looked), then the live list of rule and data
+ * The earlier scheduler's "Attention > General" (M5.21): the latest changes (NEW since you last looked), then the live list of rule and data
  * issues — search, category filter, "Action required" before "For information", Resolve. Reloads when the schedule changes.
  */
 const IssueList: React.FC<{ month: string; onChanged: () => void }> = ({ month, onChanged }) => {

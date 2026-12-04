@@ -104,7 +104,7 @@ test('scheduler views write into the one student list; delete = move to Past', a
     await t.db.exec(`reset role; reset search_path;`);
   }
   const one = await t.service(`select full_name, level, batch_type from public.students where id = $1`, [s1]);
-  // MKCA's Limited (L) is stored as Squad (S) since Step 1; the engine still sees "L".
+  // The earlier Limited (L) is stored as Squad (S) since Step 1; the engine still sees "L".
   assert.deepEqual(one[0], { full_name: 'Student One Renamed', level: 4, batch_type: 'S' });
   const nw = await t.service(`select status, level_unresolved from public.students where student_code = 'CM050'`);
   assert.deepEqual(nw[0], { status: 'past', level_unresolved: true });

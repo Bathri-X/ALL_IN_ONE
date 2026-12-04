@@ -1,5 +1,5 @@
 /**
- * Settings → Engine rules → "How the engine plans" (MKCA M10.01–M10.02): the five stages in plain words and the hard
+ * Settings → Engine rules → "How the engine plans" (M10.01–M10.02): the five stages in plain words and the hard
  * rules vs soft targets, read from the engine's own rule list so the page never drifts from what the engine does.
  */
 import React from 'react';

@@ -1,6 +1,20 @@
 from typing import Optional, Dict, Any, List
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
+# Records saved before 2026-12-04 keep the student's rating under this older key (a stored data key, not a name shown
+# anywhere); every read goes through student_rating() / StudentModel, every write uses "rating".
+OLD_RATING_KEY = "mkca_rating"
+
+
+def student_rating(record: Any, default: Any = None) -> Any:
+    """The student's rating from a raw record (dict), whichever key it was saved under."""
+    if not isinstance(record, dict):
+        return default
+    for key in ("rating", OLD_RATING_KEY):
+        if record.get(key) is not None:
+            return record[key]
+    return default
+
 class StudentModel(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -9,7 +23,7 @@ class StudentModel(BaseModel):
     student_level: str = Field(..., description="Student Level (e.g. Basic 1)")
     batch_type: str = Field("G", description="Batch Type: G, L, or I")
     batch: Optional[str] = Field(None, description="Full Batch Name/Identity (e.g. G Beginner1)")
-    mkca_rating: Optional[float] = Field(None, description="MKCA Rating")
+    rating: Optional[float] = Field(None, description="Rating")
     assigned_batch_id: Optional[str] = Field(None, description="Assigned Master Batch ID")
     region_timezone: Optional[str] = Field("IST", description="Region or Time Zone")
     # Group H, H3: read by Engine v2 only (today's placer never looks at them; the effective schedule reads the raw record)
@@ -93,13 +107,16 @@ class StudentModel(BaseModel):
                 prefix = raw_batch_str[:1].upper() if raw_batch_str else "G"
                 values["batch_type"] = prefix if prefix in ("G", "L", "I") else "G"
 
-            if "mkca_rating" in values and values["mkca_rating"] is not None:
+            if values.get("rating") is None and values.get(OLD_RATING_KEY) is not None:
+                values["rating"] = values[OLD_RATING_KEY]  # a record saved before the 2026-12-04 rename
+            values.pop(OLD_RATING_KEY, None)
+            if values.get("rating") is not None:
                 try:
-                    values["mkca_rating"] = float(values["mkca_rating"])
+                    values["rating"] = float(values["rating"])
                 except (ValueError, TypeError):
                     import re
-                    nums = [float(x) for x in re.findall(r"\d+\.?\d*", str(values["mkca_rating"]))]
-                    values["mkca_rating"] = sum(nums) / len(nums) if nums else None
+                    nums = [float(x) for x in re.findall(r"\d+\.?\d*", str(values["rating"]))]
+                    values["rating"] = sum(nums) / len(nums) if nums else None
         return values
 
     def get_batch_identity(self) -> str:

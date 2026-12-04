@@ -1,5 +1,5 @@
 /**
- * Rule-violation dialog (MKCA M2.18): hard / soft counts, the rule, the reason and the exact values; rules that can never
+ * Rule-violation dialog (M2.18): hard / soft counts, the rule, the reason and the exact values; rules that can never
  * be overridden block saving; the rest need a kind (Rule exception · Compensation · Manual change) and a reason, and the
  * class is then marked Changed (applies to this date only).
  */

@@ -74,7 +74,7 @@ export async function logRefusedRequest(route: RouteDef, ctx: RouteContext, err:
   }
 }
 
-/** MKCA's "Recent changes" (feed + pop-ups, M0.11–M0.12): the scheduling side of the audit, saved or refused. */
+/** The earlier scheduler's "Recent changes" (feed + pop-ups, M0.11–M0.12): the scheduling side of the audit, saved or refused. */
 const RECENT_MODULES = ['schedule', 'people', 'action_center', 'academy_config'];
 
 export const auditRoutes: RouteDef[] = [
@@ -82,7 +82,7 @@ export const auditRoutes: RouteDef[] = [
     method: 'GET',
     path: '/api/recent-changes',
     auth: 'staff',
-    summary: 'Recent changes (MKCA feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused',
+    summary: 'Recent changes (feed + pop-ups): schedule, people, Action Center and configuration changes, saved or refused',
     handler: async (ctx) => {
       const since = ctx.query.get('since');
       if (since && Number.isNaN(Date.parse(since))) throw new HttpError(400, 'Invalid time.');

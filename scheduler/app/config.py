@@ -5,11 +5,11 @@ from typing import Dict, List, Any, Optional, Tuple
 from pydantic import BaseModel, Field, model_validator
 
 # Staff who coordinate the academy but never teach a class. They are never assigned as a coach.
-# HEMA, the only coordinator, runs the Sunday tournaments and takes no regular classes.
-NON_TEACHING_STAFF = ["HEMA"]  # the only coordinator: tournaments only, never regular classes
+# HOPE, the only coordinator, runs the Sunday tournaments and takes no regular classes.
+NON_TEACHING_STAFF = ["HOPE"]  # the only coordinator: tournaments only, never regular classes
 
 # Other spellings of the same coach, mapped to the name used in config and the database.
-COACH_NAME_ALIASES = {"BATHRINATH": "BATHRI"}
+COACH_NAME_ALIASES = {"BRYNMOR": "BRYN"}
 
 WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -26,19 +26,19 @@ LEVEL_NUMBERS = {
 }
 
 # Authoritative coach qualification matrix: coach -> (lowest level number, highest level number) they may teach.
-# It is applied by membership of config.coach_priority. Coaches not listed here (GURU, MANIKANDAN, SARAVANAN)
+# It is applied by membership of config.coach_priority. Coaches not listed here (GRIER, MABEL, SAGE)
 # keep whatever coach_priority membership they already have.
 COACH_QUALIFICATION_MATRIX: Dict[str, Tuple[int, int]] = {
-    "BATHRI": (1, 4),
-    "ABINAYA": (1, 3),
-    "PRAKASH": (1, 8),
-    "VIGNESH": (1, 4),
-    "DHAANUSH": (4, 8),
-    "ARSHATH": (7, 8)
+    "BRYN": (1, 4),
+    "ABBY": (1, 3),
+    "PAXTON": (1, 8),
+    "VINCE": (1, 4),
+    "DEAN": (4, 8),
+    "ARLO": (7, 8)
 }
 
 # Coaches always kept at the bottom of every level list they are qualified for (new coach).
-BOTTOM_PRIORITY_COACHES = ["VIGNESH"]
+BOTTOM_PRIORITY_COACHES = ["VINCE"]
 
 # The one approved Saturday 9:00 – 10:00 PM class. Never offered to anyone else.
 SATURDAY_9PM_EXCEPTION_RECORD_ID = "MKS00165 & MKS00164"
@@ -51,14 +51,14 @@ def active_config() -> "SystemConfig":
     return CURRENT_CONFIG
 
 def canonical_coach_name(name: Optional[str]) -> str:
-    """Upper-cased coach name with the configured aliases resolved (MKCA: BATHRINATH -> BATHRI)."""
+    """Upper-cased coach name with the configured aliases resolved (reference academy: BRYNMOR -> BRYN)."""
     clean = str(name or "").strip().upper()
     cfg = globals().get("CURRENT_CONFIG")
     aliases = getattr(cfg, "coach_name_aliases", None) if cfg is not None else None
     return (aliases if aliases is not None else COACH_NAME_ALIASES).get(clean, clean)
 
 def is_non_teaching_staff(name: Optional[str]) -> bool:
-    """True for a coordinator (MKCA: HEMA), who is never assigned regular classes. Clevermate: from configuration."""
+    """True for a coordinator (reference academy: HOPE), who is never assigned regular classes. Clevermate: from configuration."""
     cfg = globals().get("CURRENT_CONFIG")
     staff = getattr(cfg, "non_teaching_staff", None) if cfg is not None else None
     return canonical_coach_name(name) in [canonical_coach_name(n) for n in (staff if staff is not None else NON_TEACHING_STAFF)]
@@ -106,7 +106,7 @@ class BatchConfig(BaseModel):
 class SundayConfig(BaseModel):
     start_time: str = "09:00"
     max_end_time: str = "15:00"
-    excluded_tournament_coaches: List[str] = ["DHAANUSH"]
+    excluded_tournament_coaches: List[str] = ["DEAN"]
     excluded_tournament_levels: List[str] = ["Basic 1", "Intermediate 2"]
 
 class SlotRule(BaseModel):
@@ -157,14 +157,14 @@ class TournamentConfig(BaseModel):
     # Intermediate 2 plays its own Friday tournament instead of Sunday
     friday_levels: List[str] = ["Intermediate 2"]
     friday_slot: str = "05:30 PM"
-    # HEMA coordinates first, running 2-3 Sunday tournaments
-    primary_coordinator: str = "HEMA"
+    # HOPE coordinates first, running 2-3 Sunday tournaments
+    primary_coordinator: str = "HOPE"
     primary_coordinator_min_per_sunday: int = 2
     primary_coordinator_max_per_sunday: int = 3
     # Coordinators limited to tournaments of particular levels
     level_coordinators: Dict[str, List[str]] = {}  # no level-specific coordinators (there is no AMI)
-    lowest_priority_coaches: List[str] = ["ARSHATH"]
-    excluded_coaches: List[str] = ["DHAANUSH"]
+    lowest_priority_coaches: List[str] = ["ARLO"]
+    excluded_coaches: List[str] = ["DEAN"]
 
 def _slots(*entries: Tuple[str, bool]) -> List[SlotRule]:
     return [SlotRule(start=s, standard=std) for s, std in entries]
@@ -208,31 +208,31 @@ def _coach_days(sun, mon, tue_fri, sat, tue_wed=None) -> Dict[str, CoachDayWindo
 def get_default_coach_schedule_limits() -> Dict[str, CoachScheduleLimits]:
     """Per-coach weekday windows, daily caps and monthly caps for new placements (spec §5 table)."""
     return {
-        "DHAANUSH": CoachScheduleLimits(monthly_max=90, days=_coach_days(
+        "DEAN": CoachScheduleLimits(monthly_max=90, days=_coach_days(
             sun=(["09:00-13:00"], 2), mon=(["16:00-21:00"], 3),
             tue_fri=(["16:00-21:00"], 3), sat=(["16:00-21:00"], 4))),
-        "ARSHATH": CoachScheduleLimits(monthly_max=20, days=_coach_days(
+        "ARLO": CoachScheduleLimits(monthly_max=20, days=_coach_days(
             sun=(["09:00-15:00"], 3), mon=([], 0),
             tue_fri=(["17:30-18:30"], 1), sat=(["17:00-21:00"], 3), tue_wed=([], 0))),
-        "BATHRI": CoachScheduleLimits(days=_coach_days(
+        "BRYN": CoachScheduleLimits(days=_coach_days(
             sun=(["09:00-13:00"], 4), mon=(["16:00-21:00"], 4),
             tue_fri=(["06:00-08:00", "10:00-12:00", "16:00-21:00"], 5),
             sat=(["06:00-08:00", "10:00-14:00", "16:00-21:00"], 6))),
-        "ABINAYA": CoachScheduleLimits(monthly_min=40, days=_coach_days(
+        "ABBY": CoachScheduleLimits(monthly_min=40, days=_coach_days(
             sun=(["09:00-15:00"], 4), mon=(["19:00-21:00"], 2),
             tue_fri=(["09:00-11:00", "19:00-21:00"], 2), sat=(["08:00-11:00", "19:00-21:00"], 4))),
-        "PRAKASH": CoachScheduleLimits(monthly_max=40, days=_coach_days(
+        "PAXTON": CoachScheduleLimits(monthly_max=40, days=_coach_days(
             sun=(["09:00-13:00"], 3), mon=(["16:00-21:00"], 2),
             tue_fri=(["06:00-07:00", "09:00-11:00", "16:00-21:00"], 3),
             sat=(["06:00-07:00", "09:00-13:00", "16:00-21:00"], 6))),
-        "VIGNESH": CoachScheduleLimits(monthly_min=40, days=_coach_days(
+        "VINCE": CoachScheduleLimits(monthly_min=40, days=_coach_days(
             sun=(["09:00-13:00"], 4), mon=(["19:00-21:00"], 2),
             tue_fri=(["06:00-08:00", "19:00-21:00"], 3), sat=(["06:00-08:00", "19:00-21:00"], 3)))
     }
 
 def get_coach_schedule_limits(coach_name: str, config: Optional["SystemConfig"] = None) -> Optional[CoachScheduleLimits]:
     """
-    The coach's table entry, or None when the coach has no entry (GURU, MANIKANDAN, SARAVANAN, new coaches).
+    The coach's table entry, or None when the coach has no entry (GRIER, MABEL, SAGE, new coaches).
     None is the hook: the engine must derive that coach's availability from the absolute schedule
     (see time_utils.derive_coach_availability_from_classes).
     """
@@ -240,18 +240,18 @@ def get_coach_schedule_limits(coach_name: str, config: Optional["SystemConfig"] 
     return cfg.coach_schedule_limits.get(canonical_coach_name(coach_name))
 
 def level_number(level: Optional[str], config: Optional["SystemConfig"] = None) -> Optional[int]:
-    """The level's number (MKCA 1-8, Clevermate "Level N" -> N), None for anything else."""
+    """The level's number (reference academy 1-8, Clevermate "Level N" -> N), None for anything else."""
     cfg = config if config is not None else globals().get("CURRENT_CONFIG")
     groups = (cfg.level_groups if cfg is not None else None) or LEVEL_NUMBERS
     return groups.get(str(level or "").strip())
 
 def official_levels(config: Optional["SystemConfig"] = None) -> List[str]:
-    """The academy's levels in order (MKCA's 8 named levels, or Clevermate's "Level 1".."Level 10")."""
+    """The academy's levels in order (the reference academy's 8 named levels, or Clevermate's "Level 1".."Level 10")."""
     cfg = config if config is not None else globals().get("CURRENT_CONFIG")
     return list(cfg.student_levels) if cfg is not None else list(LEVEL_NUMBERS)
 
 def is_isolated_level(level: Optional[str], config: Optional["SystemConfig"] = None) -> bool:
-    """A level that never shares a class with another level (MKCA: Basic 1; Clevermate: levels 1 and 2)."""
+    """A level that never shares a class with another level (reference academy: Basic 1; Clevermate: levels 1 and 2)."""
     cfg = config if config is not None else globals().get("CURRENT_CONFIG")
     isolated = getattr(cfg, "isolated_levels", None) if cfg is not None else None
     return str(level or "").strip() in (isolated if isolated is not None else ["Basic 1"])
@@ -273,8 +273,8 @@ def level_step_distance(level_a: Optional[str], level_b: Optional[str], config: 
 def active_config() -> "SystemConfig":
     """
     The configuration the running app uses (main.set_current_config keeps CURRENT_CONFIG in step); DEFAULT_CONFIG only
-    before anything is loaded. Helpers called without a config use this, never MKCA's DEFAULT_CONFIG directly
-    (fix plan 2026-12-04: a forgotten argument silently applied MKCA's rules — mixed levels, its class sizes).
+    before anything is loaded. Helpers called without a config use this, never the reference academy's DEFAULT_CONFIG directly
+    (fix plan 2026-12-04: a forgotten argument silently applied the reference academy's rules — mixed levels, its class sizes).
     """
     return globals().get("CURRENT_CONFIG") or DEFAULT_CONFIG
 
@@ -367,9 +367,9 @@ def tournament_coach_order(
 ) -> List[str]:
     """
     Ordered candidates to run a tournament for the given levels:
-    HEMA first (Sunday, while she has run fewer than the max tournaments that day), then any level coordinator when the
+    HOPE first (Sunday, while she has run fewer than the max tournaments that day), then any level coordinator when the
     tournament includes one of her levels, then every active coach qualified for all the levels (config
-    priority order), with ARSHATH last and DHAANUSH never. Coordinators are staff, not coach records, so
+    priority order), with ARLO last and DEAN never. Coordinators are staff, not coach records, so
     they are offered whether or not they appear in active_coaches.
     """
     cfg = config or active_config()
@@ -456,7 +456,7 @@ def get_default_rules_registry() -> List[ConstraintRule]:
             priority=1,
             params={
                 "max_end_time": "15:00",
-                "excluded_tournament_coaches": ["DHAANUSH"],
+                "excluded_tournament_coaches": ["DEAN"],
                 "excluded_tournament_levels": ["Basic 1", "Intermediate 2"]
             }
         ),
@@ -470,14 +470,14 @@ def get_default_rules_registry() -> List[ConstraintRule]:
             priority=1,
             params={
                 "coach_priority": {
-                    "Basic 1": ["BATHRI", "ABINAYA", "MANIKANDAN", "PRAKASH", "GURU", "VIGNESH"],
-                    "Basic 2": ["BATHRI", "ABINAYA", "MANIKANDAN", "PRAKASH", "GURU", "VIGNESH"],
-                    "Beginner 1": ["BATHRI", "GURU", "MANIKANDAN", "ABINAYA", "PRAKASH", "VIGNESH"],
-                    "Beginner 2": ["GURU", "DHAANUSH", "BATHRI", "PRAKASH", "SARAVANAN", "VIGNESH"],
-                    "Early Intermediate 1": ["DHAANUSH", "SARAVANAN", "PRAKASH", "GURU"],
-                    "Early Intermediate 2": ["DHAANUSH", "SARAVANAN", "PRAKASH", "GURU"],
-                    "Intermediate 1": ["ARSHATH", "DHAANUSH", "PRAKASH", "SARAVANAN"],
-                    "Intermediate 2": ["ARSHATH", "DHAANUSH", "PRAKASH", "SARAVANAN"]
+                    "Basic 1": ["BRYN", "ABBY", "MABEL", "PAXTON", "GRIER", "VINCE"],
+                    "Basic 2": ["BRYN", "ABBY", "MABEL", "PAXTON", "GRIER", "VINCE"],
+                    "Beginner 1": ["BRYN", "GRIER", "MABEL", "ABBY", "PAXTON", "VINCE"],
+                    "Beginner 2": ["GRIER", "DEAN", "BRYN", "PAXTON", "SAGE", "VINCE"],
+                    "Early Intermediate 1": ["DEAN", "SAGE", "PAXTON", "GRIER"],
+                    "Early Intermediate 2": ["DEAN", "SAGE", "PAXTON", "GRIER"],
+                    "Intermediate 1": ["ARLO", "DEAN", "PAXTON", "SAGE"],
+                    "Intermediate 2": ["ARLO", "DEAN", "PAXTON", "SAGE"]
                 }
             }
         ),
@@ -586,7 +586,7 @@ def get_default_rules_registry() -> List[ConstraintRule]:
         ConstraintRule(
             rule_id="RULE_COACH_WINDOWS_CAPS",
             name="Coach Weekday Windows, Daily & Monthly Caps",
-            description="New placements respect each coach's weekday working windows, daily class cap and monthly min/max. Coaches without a table entry (GURU, MANIKANDAN, SARAVANAN) are limited to the weekday start times they taught in the absolute schedule.",
+            description="New placements respect each coach's weekday working windows, daily class cap and monthly min/max. Coaches without a table entry (GRIER, MABEL, SAGE) are limited to the weekday start times they taught in the absolute schedule.",
             category="Coach Capability",
             constraint_type="HARD_CONSTRAINT",
             enabled=True,
@@ -596,7 +596,7 @@ def get_default_rules_registry() -> List[ConstraintRule]:
         ConstraintRule(
             rule_id="RULE_TOURNAMENT_SYSTEM",
             name="Sunday & Friday Tournament System",
-            description="G and L students of Basic 2 to Intermediate 1 play Sunday tournaments in groups G1 (Basic 2, Beginner 1, Beginner 2), G2 (Early Intermediate 1, 2) and G3 (Intermediate 1), max 20 each, ending by 3:00 PM. Intermediate 2 plays Friday 5:30 PM. HEMA (the only coordinator) runs them first, ARSHATH lowest, DHAANUSH never.",
+            description="G and L students of Basic 2 to Intermediate 1 play Sunday tournaments in groups G1 (Basic 2, Beginner 1, Beginner 2), G2 (Early Intermediate 1, 2) and G3 (Intermediate 1), max 20 each, ending by 3:00 PM. Intermediate 2 plays Friday 5:30 PM. HOPE (the only coordinator) runs them first, ARLO lowest, DEAN never.",
             category="Sunday Rules",
             constraint_type="HARD_CONSTRAINT",
             enabled=True,
@@ -606,20 +606,20 @@ def get_default_rules_registry() -> List[ConstraintRule]:
     ]
 
 class SystemConfig(BaseModel):
-    # "mkca_legacy": MKCA's academy (the constants below; used by the existing test-suite).
+    # "reference": the reference academy (the constants below; used by the existing test-suite).
     # "clevermate": built from Clevermate's Academy Configuration (app/clevermate_config.py).
-    profile: str = "mkca_legacy"
+    profile: str = "reference"
     # Levels that never share a class with another level
     isolated_levels: List[str] = ["Basic 1"]
-    # "mixed" = MKCA (one level apart when nothing else fits); "straight" = own level only (Clevermate default)
+    # "mixed" = reference academy (one level apart when nothing else fits); "straight" = own level only (Clevermate default)
     level_mixing: str = "mixed"
     # Staff who never teach regular classes (coordinators) and other spellings of coach names
     non_teaching_staff: List[str] = Field(default_factory=lambda: list(NON_TEACHING_STAFF))
     coach_name_aliases: Dict[str, str] = Field(default_factory=lambda: dict(COACH_NAME_ALIASES))
-    # "dynamic" = MKCA (an existing student gets every date of their usual weekdays); "fixed" = the student's
+    # "dynamic" = reference academy (an existing student gets every date of their usual weekdays); "fixed" = the student's
     # monthly number every month (Clevermate: the academy quota, 12)
     quota_mode: str = "dynamic"
-    # Where existing students' weekly patterns come from: MKCA's absolute month, or the latest locked month
+    # Where existing students' weekly patterns come from: the reference academy's absolute month, or the latest locked month
     pattern_source: str = "absolute_month"
     # Display names of the batch type codes and the under-size wording ("Squad short by 1")
     batch_type_labels: Dict[str, str] = Field(default_factory=lambda: {"G": "Group", "L": "Limited", "I": "Individual"})
@@ -654,14 +654,14 @@ class SystemConfig(BaseModel):
     }
 
     coach_priority: Dict[str, List[str]] = {
-        "Basic 1": ["BATHRI", "ABINAYA", "MANIKANDAN", "PRAKASH", "GURU", "VIGNESH"],
-        "Basic 2": ["BATHRI", "ABINAYA", "MANIKANDAN", "PRAKASH", "GURU", "VIGNESH"],
-        "Beginner 1": ["BATHRI", "GURU", "MANIKANDAN", "ABINAYA", "PRAKASH", "VIGNESH"],
-        "Beginner 2": ["GURU", "DHAANUSH", "BATHRI", "PRAKASH", "SARAVANAN", "VIGNESH"],
-        "Early Intermediate 1": ["DHAANUSH", "SARAVANAN", "PRAKASH", "GURU"],
-        "Early Intermediate 2": ["DHAANUSH", "SARAVANAN", "PRAKASH", "GURU"],
-        "Intermediate 1": ["ARSHATH", "DHAANUSH", "PRAKASH", "SARAVANAN"],
-        "Intermediate 2": ["ARSHATH", "DHAANUSH", "PRAKASH", "SARAVANAN"]
+        "Basic 1": ["BRYN", "ABBY", "MABEL", "PAXTON", "GRIER", "VINCE"],
+        "Basic 2": ["BRYN", "ABBY", "MABEL", "PAXTON", "GRIER", "VINCE"],
+        "Beginner 1": ["BRYN", "GRIER", "MABEL", "ABBY", "PAXTON", "VINCE"],
+        "Beginner 2": ["GRIER", "DEAN", "BRYN", "PAXTON", "SAGE", "VINCE"],
+        "Early Intermediate 1": ["DEAN", "SAGE", "PAXTON", "GRIER"],
+        "Early Intermediate 2": ["DEAN", "SAGE", "PAXTON", "GRIER"],
+        "Intermediate 1": ["ARLO", "DEAN", "PAXTON", "SAGE"],
+        "Intermediate 2": ["ARLO", "DEAN", "PAXTON", "SAGE"]
     }
 
     batch_types: Dict[str, BatchConfig] = {
@@ -738,7 +738,7 @@ class SystemConfig(BaseModel):
 
     # Coach windows and caps for new placements. A coach with no entry derives availability from the absolute schedule.
     coach_schedule_limits: Dict[str, CoachScheduleLimits] = Field(default_factory=get_default_coach_schedule_limits)
-    absolute_schedule_derived_coaches: List[str] = ["GURU", "MANIKANDAN", "SARAVANAN"]
+    absolute_schedule_derived_coaches: List[str] = ["GRIER", "MABEL", "SAGE"]
 
     tournament_rules: TournamentConfig = Field(default_factory=TournamentConfig)
     config_schema_version: int = CONFIG_SCHEMA_VERSION
@@ -757,8 +757,8 @@ class SystemConfig(BaseModel):
         if isinstance(values.get("coach_priority"), dict):
             values["coach_priority"] = apply_coach_qualification_matrix(values["coach_priority"])
         sunday = values.get("sunday_rules")
-        if isinstance(sunday, dict) and sunday.get("excluded_tournament_coaches") == ["DHAANUSH", "SARAVANAN"]:
-            sunday["excluded_tournament_coaches"] = ["DHAANUSH"]
+        if isinstance(sunday, dict) and sunday.get("excluded_tournament_coaches") == ["DEAN", "SAGE"]:
+            sunday["excluded_tournament_coaches"] = ["DEAN"]
             sunday["excluded_tournament_levels"] = ["Basic 1", "Intermediate 2"]
         registry = values.get("rules_registry")
         if isinstance(registry, list):
@@ -773,8 +773,8 @@ class SystemConfig(BaseModel):
                 params = r.get("params") or {}
                 if rid == "RULE_COACH_PRIORITY" and isinstance(params.get("coach_priority"), dict):
                     params["coach_priority"] = apply_coach_qualification_matrix(params["coach_priority"])
-                if rid == "RULE_SUNDAY_TOURNAMENT" and params.get("excluded_tournament_coaches") == ["DHAANUSH", "SARAVANAN"]:
-                    params["excluded_tournament_coaches"] = ["DHAANUSH"]
+                if rid == "RULE_SUNDAY_TOURNAMENT" and params.get("excluded_tournament_coaches") == ["DEAN", "SAGE"]:
+                    params["excluded_tournament_coaches"] = ["DEAN"]
                     params["excluded_tournament_levels"] = ["Basic 1", "Intermediate 2"]
         values["config_schema_version"] = CONFIG_SCHEMA_VERSION
         return values

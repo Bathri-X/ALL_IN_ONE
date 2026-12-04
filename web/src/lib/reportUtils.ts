@@ -89,7 +89,7 @@ export async function shareToWhatsApp(text: string): Promise<boolean> {
   if (navigator.share) {
     try {
       await navigator.share({
-        title: 'Daily Chess Work Report',
+        title: 'Daily class report',
         text: text,
       });
       return true;

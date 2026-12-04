@@ -2,7 +2,7 @@
  * Schedule changes: build the engine's exception proposals (move / edit / add student / remove student / cancel / new
  * class), check them with the engine, save them. One place, used by the Day Planner, the Full schedule, the Coach
  * workload timetable and the Action Center, so every change is checked the same way and nothing is saved unchecked
- * (MKCA M2.12, M2.18, M2.20).
+ * (M2.12, M2.18, M2.20).
  */
 import { engine, EngineClass } from './engineApi';
 import { isBlocking, isHard, monthOf, Violation } from './shared';
@@ -125,7 +125,7 @@ export async function checkChange(p: Proposal): Promise<Checked> {
   });
   const violations = ((res?.violations || []) as Violation[]).filter((v) => v.severity === 'hard' || v.severity === 'soft');
   const stopped = violations.filter(isBlocking);
-  // MKCA M2.19: a change a never-overridable rule stops is recorded (Recent changes pop-up + Audit), like MKCA's rule window
+  // M2.19: a change a never-overridable rule stops is recorded (Recent changes pop-up + Audit), like the earlier scheduler's rule window
   if (stopped.length) {
     void engine
       .logRefused(p.month || null, `Not saved: change to ${p.coach_name || 'a'} class on ${p.date} ${String(p.time_slot || '').split('-')[0].trim()}`.trim(),

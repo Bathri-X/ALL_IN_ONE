@@ -1,5 +1,5 @@
 /**
- * Day Planner (MKCA M2, complete): the month ribbon with class counts, day banner, search, coach and "Changed only"
+ * Day Planner (M2, complete): the month ribbon with class counts, day banner, search, coach and "Changed only"
  * filters, class cards with level / batch type / capacity / markers (C · Changed · 🏆), the edit drawer, + student, rule-
  * checked removal, and drag and drop — drag a class onto another day (ribbon) or time (row) to move it, a student onto
  * another class to move them, or a student who is missing classes onto a class to place them. Every change is checked

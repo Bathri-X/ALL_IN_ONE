@@ -1,5 +1,5 @@
 """
-Weekly timing consistency (engine + plans), display formats ("2nd Nov – 7:00 PM", "COACH VIGNESH") and the
+Weekly timing consistency (engine + plans), display formats ("2nd Nov – 7:00 PM", "COACH VINCE") and the
 dry-run cache used by Preview.
 """
 from types import SimpleNamespace
@@ -25,14 +25,14 @@ def test_times_are_12_hour_with_minutes_and_date_comes_first():
 
 
 def test_coach_names_carry_the_designation():
-    assert coach_label("vignesh") == "COACH VIGNESH"
-    assert coach_label("Bathrinath") == "COACH BATHRI"      # official (canonical) name
-    assert coach_label("HEMA") == "COORDINATOR HEMA"       # the coordinator is not a coach
+    assert coach_label("vince") == "COACH VINCE"
+    assert coach_label("Brynmor") == "COACH BRYN"      # official (canonical) name
+    assert coach_label("HOPE") == "COORDINATOR HOPE"       # the coordinator is not a coach
 
 
 # ── Plans: one-off timings cost more than a recurring routine ─────────────────────────────────────
 
-def _item(date, day, start, coach="VIGNESH", new=False):
+def _item(date, day, start, coach="VINCE", new=False):
     return {"date": date, "day": day, "start_time": start, "coach_id": coach, "is_new_slot": new}
 
 
@@ -69,23 +69,23 @@ def _opt(day, start_min, coach):
 
 
 def test_engine_pattern_rank_repeats_the_routine_then_nearest_alternative():
-    pattern = {("Monday", 20 * 60, "VIGNESH"), ("Thursday", 20 * 60, "VIGNESH")}
+    pattern = {("Monday", 20 * 60, "VINCE"), ("Thursday", 20 * 60, "VINCE")}
     rank = NewStudentPlacer._pattern_rank
-    assert rank(_opt("Monday", 20 * 60, "VIGNESH"), pattern, 2) == (0, 0)          # same weekday, time, coach
-    assert rank(_opt("Monday", 19 * 60, "VIGNESH"), pattern, 2)[0] == 2            # one-off timing
+    assert rank(_opt("Monday", 20 * 60, "VINCE"), pattern, 2) == (0, 0)          # same weekday, time, coach
+    assert rank(_opt("Monday", 19 * 60, "VINCE"), pattern, 2)[0] == 2            # one-off timing
     # usual slot taken (coach conflict): the nearest time with the same coach beats a far time or another coach
-    near = rank(_opt("Tuesday", 19 * 60, "VIGNESH"), pattern, 2)
-    far = rank(_opt("Tuesday", 16 * 60, "VIGNESH"), pattern, 2)
-    other_coach = rank(_opt("Tuesday", 20 * 60, "PRAKASH"), pattern, 2)
+    near = rank(_opt("Tuesday", 19 * 60, "VINCE"), pattern, 2)
+    far = rank(_opt("Tuesday", 16 * 60, "VINCE"), pattern, 2)
+    other_coach = rank(_opt("Tuesday", 20 * 60, "PAXTON"), pattern, 2)
     assert near < far and near < other_coach
 
 
 def test_engine_pattern_rank_while_routine_is_being_set_up():
-    pattern = {("Monday", 20 * 60, "VIGNESH")}
+    pattern = {("Monday", 20 * 60, "VINCE")}
     rank = NewStudentPlacer._pattern_rank
     # a second weekday is still part of setting up a 2-slot routine; the same time is preferred (Mon & Thu 8 PM)
-    assert rank(_opt("Thursday", 20 * 60, "VIGNESH"), pattern, 2) == (1, 0)
-    assert rank(_opt("Thursday", 18 * 60, "VIGNESH"), pattern, 2) == (1, 120)
+    assert rank(_opt("Thursday", 20 * 60, "VINCE"), pattern, 2) == (1, 0)
+    assert rank(_opt("Thursday", 18 * 60, "VINCE"), pattern, 2) == (1, 120)
     assert rank(_opt("", 0, ""), set(), 2) == (0, 0)
 
 

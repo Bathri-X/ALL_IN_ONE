@@ -240,11 +240,11 @@ def test_the_date_by_date_answer_also_keeps_the_held_seats(monkeypatch):
 # ── Waiting lists: auto-offers ────────────────────────────────────────────────
 
 def _month_with_golden_class(extra_students=(), members=2):
-    """2030-03: a 7 PM Tuesday Group class with BATHRI (Beginner 1) and `members` students; an 8 PM one with seats."""
+    """2030-03: a 7 PM Tuesday Group class with BRYN (Beginner 1) and `members` students; an 8 PM one with seats."""
     from tests.test_absolute_v3_rules import install_absolute, klass, student
     base = [student(f"WM{i}", "Beginner 1") for i in range(members)]
-    tue = [klass(f"2030-03-{d:02d}", "07:00 PM", "BATHRI", base) for d in (5, 12, 19, 26)]
-    eight = [klass(f"2030-03-{d:02d}", "08:00 PM", "ABINAYA", [student("WX0", "Beginner 1")]) for d in (5, 12, 19, 26)]
+    tue = [klass(f"2030-03-{d:02d}", "07:00 PM", "BRYN", base) for d in (5, 12, 19, 26)]
+    eight = [klass(f"2030-03-{d:02d}", "08:00 PM", "ABBY", [student("WX0", "Beginner 1")]) for d in (5, 12, 19, 26)]
     everyone = base + [student("WX0", "Beginner 1")] + list(extra_students)
     install_absolute(everyone, [], month="2026-10")
     install_absolute(everyone, tue + eight, month="2030-03")
@@ -285,8 +285,8 @@ def test_an_offer_moves_a_student_who_already_has_a_class_that_day_and_never_exc
     from app.engine_v2 import waiting as W
     mover = student("WM", "Beginner 1", required=4)
     base = [student(f"WM{i}", "Beginner 1") for i in range(2)]
-    tue7 = [klass(f"2030-03-{d:02d}", "07:00 PM", "BATHRI", base) for d in (5, 12, 19, 26)]
-    tue6 = [klass(f"2030-03-{d:02d}", "06:00 PM", "ABINAYA", [mover]) for d in (5, 12, 19, 26)]
+    tue7 = [klass(f"2030-03-{d:02d}", "07:00 PM", "BRYN", base) for d in (5, 12, 19, 26)]
+    tue6 = [klass(f"2030-03-{d:02d}", "06:00 PM", "ABBY", [mover]) for d in (5, 12, 19, 26)]
     install_absolute(base + [mover], [], month="2026-10")
     install_absolute(base + [mover], tue7 + tue6, month="2030-03")
     W.sqlite_clear()
@@ -331,8 +331,8 @@ def _swap_month(api, n_days=4):
         strict = student(f"SS{k}", "Beginner 1", schedule_prefs={"ranked_starts": ["19:00"], "strictness": "strict", "source": "confirmed"})
         at8 = [student(f"SH{k}", "Beginner 1")]
         for d in month_dates(2030, 3, wd):
-            classes.append(klass(d.isoformat(), "07:00 PM", "BATHRI", [flex] + others))
-            classes.append(klass(d.isoformat(), "08:00 PM", "ABINAYA", at8))
+            classes.append(klass(d.isoformat(), "07:00 PM", "BRYN", [flex] + others))
+            classes.append(klass(d.isoformat(), "08:00 PM", "ABBY", at8))
         everyone += [flex, strict] + others + at8
         W.sqlite_add_waiting(_entry(f"E{k}", f"SS{k}", f"2030-02-0{k + 1}T09:00:00", weekday=wd))
     install_absolute(everyone, [], month="2026-10")

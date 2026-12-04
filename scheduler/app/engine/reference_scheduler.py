@@ -14,6 +14,7 @@ from app.models.coach import CoachModel
 from app.models.schedule import ScheduleResult, ScheduledClass, UnscheduledRecord, CoachCommunicationSlot
 from app.config import SystemConfig, DEFAULT_CONFIG
 from app.constants.levels import OFFICIAL_LEVELS, normalize_batch_to_level
+from app.models.student import student_rating
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 DEFAULT_REFERENCE_PATH = os.path.join(BASE_DIR, "sample_data", "Oct26_Schedule_Final.xlsx")
@@ -50,7 +51,7 @@ class ReferenceScheduleEngine:
                 student_level=s["student_level"],
                 batch_type=s.get("batch_type", "G"),
                 required_classes=s.get("required_classes", 12),
-                mkca_rating=s.get("mkca_rating"),
+                rating=student_rating(s),
                 mon_pref="Available" if "Monday" in p_days else "Not Available",
                 tue_pref="Available" if "Tuesday" in p_days else "Not Available",
                 wed_pref="Available" if "Wednesday" in p_days else "Not Available",
@@ -202,7 +203,7 @@ class ReferenceScheduleEngine:
                 "student_level": level_str,
                 "batch_type": b_type,
                 "batch_name": batch_str,
-                "mkca_rating": rating_float,
+                "rating": rating_float,
                 "required_classes": planned_classes,
                 "planned_classes": planned_classes,
                 "additional_comments": comments_val,
@@ -445,7 +446,7 @@ def routine_overrides(from_month: Optional[str], before_month: Optional[str]) ->
 def load_absolute_source(before_month: Optional[str] = None) -> Dict[str, Any]:
     """
     The schedule existing students' weekly patterns come from.
-    MKCA: the absolute (October 2026) schedule, the ACTIVE baseline for ABSOLUTE_SCHEDULE_MONTH in the DB, read-only
+    Reference academy: the absolute (October 2026) schedule, the ACTIVE baseline for ABSOLUTE_SCHEDULE_MONTH in the DB, read-only
     (the legacy reference_oct_schedule.json only when the DB has no such baseline).
     Clevermate: the latest locked month before before_month (none yet = every student is placed as new), plus the
     permanent changes since then (routine_overrides, owner Q87).
@@ -750,7 +751,7 @@ def generate_reference_schedule(
                     batch_type=info.get("batch_type") or "G",
                     batch=info.get("batch_type") or "G",
                     required_classes=int(info.get("required_classes") or 0),
-                    mkca_rating=info.get("mkca_rating")
+                    rating=student_rating(info)
                 ))
             except Exception:
                 continue

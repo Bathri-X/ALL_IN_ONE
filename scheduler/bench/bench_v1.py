@@ -46,7 +46,7 @@ from bench._common import (COUNTER, SCHEDULER_DIR, emit, env_info, install_db_co
                            peak_memory_mb, pin_one_core, prepare_env, refuse_unsafe, rss_mb, throwaway_copy)
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-GOLDEN_SIZES = [(30, 15), (20, 10), (30, 15)]   # (flexible, strict) per level, as MKCA's golden test
+GOLDEN_SIZES = [(30, 15), (20, 10), (30, 15)]   # (flexible, strict) per level, as the earlier golden test
 CLASSES_EACH = 12
 
 
@@ -193,7 +193,7 @@ def case_copy_build(args) -> Dict[str, Any]:
 
 
 def case_copy_rebuild(args, order: str) -> Dict[str, Any]:
-    """Every student placed as NEW on an empty month (MKCA's 'December rebuild'): the placer alone."""
+    """Every student placed as NEW on an empty month (the 'December rebuild'): the placer alone."""
     m, _, boot = _boot(args.db, args.now)
     from app.engine.dynamic_scheduler import run_dynamic_scheduler
     from app.models.coach import CoachModel
@@ -305,7 +305,7 @@ def case_golden(args, idx: int, order: str) -> Dict[str, Any]:
     return out
 
 
-# ─── synthetic academies (ported from MKCA v2 kpi/synthetic.py, adapted to Clevermate's configuration) ───
+# ─── synthetic academies (ported from the earlier Engine v2 kpi/synthetic.py, adapted to Clevermate's configuration) ───
 
 def _template_config(db: Optional[str]) -> Dict[str, Any]:
     """The copy's Academy Configuration (hours, levels, batch types, tournaments), else a neutral built-in one."""

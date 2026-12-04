@@ -160,7 +160,7 @@ Generated 2026-12-04 from a line-by-line read of every file under `web/src/featu
   - The ack / level-apart switches appear only once the server's error text matches a regex (fragile).
 - **api.ts**: GET `/api/vacant-batches?month`, POST `/api/vacant-batches/assign` (`confirm:true`).
 
-## schedule/  (the MKCA screens, rebuilt; all A/SA except the read-only views)
+## schedule/  (the Legacy Scheduler screens, rebuilt; all A/SA except the read-only views)
 **Engine and API layer**
 - **engineApi.ts**: the `engine.*` proxy to `/api/schedule/engine/*` (:10), covering:
   - effective, activeSchedule, validate, baseline*, generateNextMonth, promoteEffective

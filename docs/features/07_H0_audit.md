@@ -69,14 +69,14 @@ anywhere bumps the version → every plan of the month is recomputed by the back
 
 ---
 
-## 2. Capability table — MKCA Engine v2 vs Clevermate today
+## 2. Capability table — Legacy Scheduler Engine v2 vs Clevermate today
 
 Effort: S < 1 day · M 1–3 days · L > 3 days (for the port + adaptation, tests included). "Port from" = file in
 `legacy/mkca-v2/backend/app/engine_v2/`.
 
 ### 2a. Blueprint A3–A10
 
-| Item | MKCA v2 has | Clevermate has | Gap | Effort | Port from |
+| Item | Legacy Scheduler v2 has | Clevermate has | Gap | Effort | Port from |
 |---|---|---|---|:-:|---|
 | A3 Student: level, batch type, count, start, breaks, left, siblings | yes | **yes** (`scheduler.students` view: level, I/S/G, quota 12, `start_date`, `breaks`, LEFT, `linked_student_id`) | none (sizes come from config, not G 8 / L 3 / I 1) | — | — |
 | A3 Student prefs: weekday windows (hard) | yes | **yes** (numeric windows, `availability`) | — | — | — |
@@ -104,9 +104,9 @@ Effort: S < 1 day · M 1–3 days · L > 3 days (for the port + adaptation, test
 | A9 Hiring advice (virtual coaches), what-if levers, overload / no-backup flags | yes | no | all (Admins / Super Admins only — Q71) | M | `whatif.py` |
 | A10 Measured results / KPI per run | yes | no (this phase adds `bench_v1.py`) | KPI runs table | S | `kpi/kpi.py`, `shadow.py` |
 
-### 2b. Blueprint Part B (beyond MKCA; multi-branch excluded)
+### 2b. Blueprint Part B (beyond Legacy Scheduler; multi-branch excluded)
 
-| # | Upgrade | MKCA v2 | Clevermate | Effort |
+| # | Upgrade | Legacy Scheduler v2 | Clevermate | Effort |
 |---|---|---|---|:-:|
 | B1 | Backup-coach robustness cost | no | no | M |
 | B2 | Re-optimise existing students within churn budget | no | no | M |
@@ -124,9 +124,9 @@ Effort: S < 1 day · M 1–3 days · L > 3 days (for the port + adaptation, test
 
 | Feature | Where today | v2 impact |
 |---|---|---|
-| Configuration from the database (I / S / G sizes, levels, mixing, hours, morning, Sunday, tournaments) | `clevermate_config.py` | v2 reads the same `SystemConfig`; never MKCA's G 8 / L 3 / I 1 |
+| Configuration from the database (I / S / G sizes, levels, mixing, hours, morning, Sunday, tournaments) | `clevermate_config.py` | v2 reads the same `SystemConfig`; never Legacy Scheduler's G 8 / L 3 / I 1 |
 | Coach preferred vs general, priority per level, caps, monthly numbers | `clevermate_config.py`, `coach_selector.py` | soft cost / hard limit in the solver |
-| Lifecycle: break frees the seat, open-ended, never auto-resume; Left; Convert; Reactivate; IST; never before joining date | `student_status.py`, `routers/master.py`, web `studentLifecycle.ts` + DB guards | rule book + events; Clevermate's rule wins over MKCA's 14-day hold |
+| Lifecycle: break frees the seat, open-ended, never auto-resume; Left; Convert; Reactivate; IST; never before joining date | `student_status.py`, `routers/master.py`, web `studentLifecycle.ts` + DB guards | rule book + events; Clevermate's rule wins over Legacy Scheduler's 14-day hold |
 | Compensation (C) classes; absences Reschedule / Hold / Cancel | `compensation.py`, `routers/clevermate.py`, web absences | make-up policy = Clevermate's |
 | Holidays (plan → review → apply → undo); coach leave | `closures.py`, `plans/holiday` | locked dates in the solver |
 | Tournaments automatic + manual, weekday conversion, grand tournament | `tournaments.py`, `plans/tournament` | sessions in the model; quota counts them |
@@ -140,7 +140,7 @@ Effort: S < 1 day · M 1–3 days · L > 3 days (for the port + adaptation, test
 | # | Weak spot | Proof (numbers from the run of 2026-11-22) | Cause (file) |
 |---|---|---|---|
 | R1 | **Order decides who gets the seats** | Two Individual students, one coach with 13 single seats: the one registered first gets **12**, the other **1** — reversed when the order is reversed. Golden test (§4 of RESULTS): Level 1 strict students get **112 / 180** classes when the flexible students registered first, **180 / 180** when they registered last; Level 4: **120 / 180** vs **180 / 180**. Synthetic 200: 6 students get a different number of classes after only renumbering. | `dynamic_scheduler.placement_order_key` (student ID), `_best` (earliest date / start wins) |
-| R2a | **Manual edits can break hard rules; two paths disagree** | The 19 Nov case replayed on the copy: a Group student added to a 1-student Individual class on a day they already have a class. Day Planner apply without acknowledging → 400; **with the 3 hard rules acknowledged + a reason → 200 saved** (Individual class with 2 students, the student twice that day). The change-set path (`apply-many`) refuses the same change (409 "One class a day"). | `rule_engine.NON_OVERRIDABLE_RULE_PREFIXES = ("Student On Break",)`; `main.py:1565` "Breaks no reason can justify" has no list under it (inherited from MKCA v1); `check_exception_against_rules` docstring says double booking is always refused, the code does not |
+| R2a | **Manual edits can break hard rules; two paths disagree** | The 19 Nov case replayed on the copy: a Group student added to a 1-student Individual class on a day they already have a class. Day Planner apply without acknowledging → 400; **with the 3 hard rules acknowledged + a reason → 200 saved** (Individual class with 2 students, the student twice that day). The change-set path (`apply-many`) refuses the same change (409 "One class a day"). | `rule_engine.NON_OVERRIDABLE_RULE_PREFIXES = ("Student On Break",)`; `main.py:1565` "Breaks no reason can justify" has no list under it (inherited from Legacy Scheduler v1); `check_exception_against_rules` docstring says double booking is always refused, the code does not |
 | R2b | **Published months already break hard rules** | Today's validator on the copy: November **4** findings (one class a day, batch type mix, Individual size, permission-only morning slot — all the 19 Nov record), December 0. | the edit path above |
 | R2c | **Tournament builder and validator disagree** | The January 2027 build (first month with automatic Sunday tournaments): the validator reports **35** "hard-rule" findings — all Sunday tournaments (30 "batch types mixed", 5 "over 8"), which Clevermate allows by design (I / S / G together, up to 20). Validator noise would hide a real break. | `tournaments.build_sunday_tournaments` vs `validator.collect_schedule_findings` |
 | R3 | **"Reactivate quota" is really a back-dated break** | CMG1001 (copy): joining date 16 Nov, break **start 10 Nov entered 21 Nov**, open-ended. Quota rule counts the break from its start → **0**; the class list keeps classes before the day it was entered → **3 planned**. Counting from the day it was entered gives **3 = 3**. A plain Left → Reactivate on the engine keeps the quota (9 → 9). | `student_status.adjusted_quota` (`respect_history=False`) vs the effective schedule (`respect_history=True`); the break predates Fix round 1.3's joining-date guard |

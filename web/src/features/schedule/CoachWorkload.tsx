@@ -1,5 +1,5 @@
 /**
- * Coach workload (MKCA M6): classes, hours, student reach, target (monthly max), utilisation and status (Optimal ·
+ * Coach workload (M6): classes, hours, student reach, target (monthly max), utilisation and status (Optimal ·
  * Under-utilised · Above target — information only), totals, search and status filter, a coach's timetable (with Edit /
  * Add class) and Excel / .ics / dispatch exports.
  */
@@ -112,7 +112,7 @@ export const CoachWorkload: React.FC<{ month: string; onMonth: (m: string) => vo
                   <Button size="sm" variant="ghost" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setEditing({ mode: 'new', date: `${month}-01`, coach_name: r.coach_name })}>Class</Button>
                   {scheduleId && <Button size="sm" variant="ghost" icon={<Download className="w-3.5 h-3.5" />} onClick={() => engineFiles.coachExcel(scheduleId, r.coach_name, month)}>Excel</Button>}
                   {scheduleId && <Button size="sm" variant="ghost" icon={<Download className="w-3.5 h-3.5" />} onClick={() => engineFiles.coachIcs(scheduleId, r.coach_name, month)}>.ics</Button>}
-                  {/* MKCA M6.08: dispatch & share (Excel + calendar + WhatsApp, editable text, print) */}
+                  {/* M6.08: dispatch & share (Excel + calendar + WhatsApp, editable text, print) */}
                   {scheduleId && <Button size="sm" variant="ghost" icon={<Share2 className="w-3.5 h-3.5" />} onClick={() => setDispatch({ coach: r.coach_name, scheduleId })}>Send…</Button>}
                 </span>
               ),

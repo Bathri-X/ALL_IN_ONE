@@ -1,5 +1,5 @@
 /**
- * Schedule → Students → "All students' timetables" (MKCA M7.01) — the rows and the figures, as pure functions (unit-tested
+ * Schedule → Students → "All students' timetables" (M7.01) — the rows and the figures, as pure functions (unit-tested
  * in server/lib/timetables.test.ts).
  *
  * Fix round 1 (issue 4.1): a student on break is not a regular student of the month. The engine says so per student

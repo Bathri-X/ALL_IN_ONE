@@ -69,7 +69,7 @@ export interface AcademyConfig {
 }
 
 /**
- * MKCA M8.06 — tournament eligibility, derived from the level's rule and the batch types that play (never typed per student).
+ * M8.06 — tournament eligibility, derived from the level's rule and the batch types that play (never typed per student).
  * Returns null while the level or batch type is not chosen.
  */
 export function tournamentEligibility(config: AcademyConfig | null | undefined, level: number | null, batchType: BatchCode | '' | null): { eligible: boolean; text: string } | null {

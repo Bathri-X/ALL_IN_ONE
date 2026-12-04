@@ -1,5 +1,5 @@
 """
-The rule book's building blocks (Group H, H2 — ported from MKCA's Engine v2, adapted to Clevermate).
+The rule book's building blocks (Group H, H2 — ported from the earlier Engine v2, adapted to Clevermate).
 
 A Placement is one class as it would be after a change (who is in it, when, with which coach) plus the students the
 change adds. A RuleContext is everything around it (the month's other classes, students, coaches, configuration).
@@ -13,7 +13,7 @@ override  'never'        refused whatever the reason (owner, Q73: two classes a 
           'with_reason'  an admin may save it with a reason; the reason is logged (e.g. more students than the maximum)
 mode      'engine' (what the solver may do) or 'manual' (an admin's edit). A rule may be milder for manual edits
           (manual_kind); a rule may apply to one mode only (modes).
-Clevermate's rule wins over MKCA's everywhere: batch types and sizes, levels, isolated levels and the engine mode come
+Clevermate's rule wins over the reference academy's everywhere: batch types and sizes, levels, isolated levels and the engine mode come
 from Academy Configuration; nothing names a coach or a student.
 """
 from collections import defaultdict

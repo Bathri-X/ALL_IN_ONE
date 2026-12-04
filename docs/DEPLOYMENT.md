@@ -117,9 +117,9 @@ The two old sites keep running untouched until go-live. Never point anything at 
 
 ```bash
 cd web
-cp ../legacy/mkca/backend/data/chess_scheduler.db /private/mkca_copy.db      # a COPY; never the live file
-npm run migrate:legacy -- --mkca /private/mkca_copy.db --manager-dir /private/manager-export   # dry run + report
-npm run migrate:legacy -- --mkca /private/mkca_copy.db --manager-dir /private/manager-export --apply
+cp ../legacy/mkca/backend/data/chess_scheduler.db /private/scheduler_copy.db      # a COPY; never the live file
+npm run migrate:legacy -- --scheduler-db /private/scheduler_copy.db --manager-dir /private/manager-export   # dry run + report
+npm run migrate:legacy -- --scheduler-db /private/scheduler_copy.db --manager-dir /private/manager-export --apply
 ```
 
 Review the report in `scripts/migrate-legacy/reports/` (unmatched names, composite sibling records, unresolved levels),

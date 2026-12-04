@@ -141,7 +141,7 @@
 }
 
 @layer utilities {
-  /* Older Chess Manager page headers are dark panels (bg-slate-900) with grey text: in the light theme that grey is the
+  /* Older page headers are dark panels (bg-slate-900) with grey text: in the light theme that grey is the
      light one, so it stays readable (WCAG AA ≥ 4.5:1; browser accessibility pass 2026-11-18). */
   :root:not([data-theme="dark"]) :is(.bg-slate-900 :is(.text-slate-400, .text-slate-500), .bg-slate-900:is(.text-slate-400, .text-slate-500)) { color: var(--cm-neutral-300); }
   .pb-safe { padding-bottom: calc(var(--cm-bottombar-height) + env(safe-area-inset-bottom, 0px)); }

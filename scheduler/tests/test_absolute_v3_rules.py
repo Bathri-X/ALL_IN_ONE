@@ -36,7 +36,7 @@ from app.storage.database import (
 
 from app.data_paths import data_file
 TSV_PATH = data_file("Oct26_Master_Absolute_Schedule.tsv")
-TEACHING_COACHES = ["BATHRI", "ABINAYA", "PRAKASH", "VIGNESH", "DHAANUSH", "ARSHATH", "GURU", "MANIKANDAN", "SARAVANAN"]
+TEACHING_COACHES = ["BRYN", "ABBY", "PAXTON", "VINCE", "DEAN", "ARLO", "GRIER", "MABEL", "SAGE"]
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 PREF_FIELDS = {"Monday": "mon_pref", "Tuesday": "tue_pref", "Wednesday": "wed_pref", "Thursday": "thu_pref",
                "Friday": "fri_pref", "Saturday": "sat_pref", "Sunday": "sun_pref"}
@@ -190,7 +190,7 @@ def parse_absolute_tsv():
             if not t and not c:
                 continue
             time_slot = _norm_time(t)
-            coach = canonical_coach_name({"DHANUSH": "DHAANUSH"}.get(c.upper(), c.upper()))
+            coach = canonical_coach_name({"DEMI": "DEAN"}.get(c.upper(), c.upper()))
             d_str = datetime.date(2026, 10, d + 1).isoformat()
             assert time_slot and coach, f"incomplete TSV cell for {sid} on {d_str}"
             class_map[(d_str, time_slot, coach)].append(sid)
@@ -258,7 +258,7 @@ def assert_new_placement_rules(result, new_students, cfg, existing_ids, derived=
         if not placed:
             continue
         coach = canonical_coach_name(c.coach_name)
-        assert coach not in ("HEMA", "AMI"), f"coordinator given a regular class: {c.class_id}"
+        assert coach not in ("HOPE", "AMI"), f"coordinator given a regular class: {c.class_id}"
         for sid in placed:
             s = s_map[sid]
             assert coach in [canonical_coach_name(n) for n in cfg.coach_priority[s.student_level]], \
@@ -331,24 +331,24 @@ def test_october_replay_identical_to_tsv_baseline(tsv_db, cfg):
 
 
 def test_october_replay_keeps_historical_violations(fresh_db, cfg):
-    """HEMA classes, mixed batch types, over-capacity and a late Saturday class are replayed, not fixed."""
+    """HOPE classes, mixed batch types, over-capacity and a late Saturday class are replayed, not fixed."""
     g = [student(f"G{i}", "Beginner 1") for i in range(10)]
     i1 = student("I1", "Basic 2", "I")
     late = student("MKS00165 & MKS00164", "Beginner 2", "L")
     other = student("X9", "Beginner 2", "L")
-    classes = (weekly("Monday", "07:00 PM", "HEMA", g[:3]) + weekly("Tuesday", "06:00 PM", "BATHRI", g + [i1])
-               + weekly("Saturday", "09:00 PM", "BATHRI", [late]) + weekly("Saturday", "09:00 PM", "PRAKASH", [other]))
+    classes = (weekly("Monday", "07:00 PM", "HOPE", g[:3]) + weekly("Tuesday", "06:00 PM", "BRYN", g + [i1])
+               + weekly("Saturday", "09:00 PM", "BRYN", [late]) + weekly("Saturday", "09:00 PM", "PAXTON", [other]))
     install_absolute(g + [i1, late, other], classes)
     res = run_month(g + [i1, late, other], coaches(), 2026, 10, cfg)
     assert {c.class_id for c in res.scheduled_classes} == {c["class_id"] for c in classes}
     tue = [c for c in res.scheduled_classes if c.day == "Tuesday"]
     assert all(len(c.student_ids) == 11 and c.batch_type == "MIXED" for c in tue)
-    assert any(c.coach_name == "HEMA" for c in res.scheduled_classes)
+    assert any(c.coach_name == "HOPE" for c in res.scheduled_classes)
 
 
 def test_october_with_new_student_never_changes_protected_classes(fresh_db, cfg):
     base = [student("E1", "Beginner 1"), student("E2", "Beginner 1")]
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", base)
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", base)
     install_absolute(base, classes)
     new = student("N1", "Beginner 1", required=4)
     res = run_month(base + [new], coaches(), 2026, 10, cfg)
@@ -410,7 +410,7 @@ def test_engine_patterns_match_independent_rule(absolute_tsv):
 ])
 def test_dynamic_quota_wed_thu(fresh_db, cfg, year, month, expected):
     s = student("WT1", "Beginner 1", required=12)
-    classes = weekly("Wednesday", "07:00 PM", "BATHRI", [s]) + weekly("Thursday", "07:00 PM", "BATHRI", [s])
+    classes = weekly("Wednesday", "07:00 PM", "BRYN", [s]) + weekly("Thursday", "07:00 PM", "BRYN", [s])
     install_absolute([s], classes)
     patterns, _ = derive_recurring_patterns(classes)
     assert recurring_monthly_quota(patterns["WT1"], year, month) == expected
@@ -426,8 +426,8 @@ def test_dynamic_quota_wed_thu(fresh_db, cfg, year, month, expected):
 def test_individual_student_recurring_quota_and_isolation(fresh_db, cfg):
     i1 = student("IND1", "Basic 2", "I", required=8)
     i2 = student("IND2", "Basic 2", "I", required=8)
-    classes = (weekly("Monday", "06:00 PM", "BATHRI", [i1]) + weekly("Friday", "06:00 PM", "BATHRI", [i1])
-               + weekly("Monday", "07:00 PM", "BATHRI", [i2]))
+    classes = (weekly("Monday", "06:00 PM", "BRYN", [i1]) + weekly("Friday", "06:00 PM", "BRYN", [i1])
+               + weekly("Monday", "07:00 PM", "BRYN", [i2]))
     install_absolute([i1, i2], classes)
     res = run_month([i1, i2], coaches(), 2026, 11, cfg)
     got = classes_of(res, "IND1")
@@ -439,7 +439,7 @@ def test_individual_student_recurring_quota_and_isolation(fresh_db, cfg):
 
 def test_one_off_weekday_does_not_recur(fresh_db, cfg):
     s = student("OO1", "Beginner 1")
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", [s]) + [klass("2026-10-10", "06:00 PM", "PRAKASH", [s])]
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", [s]) + [klass("2026-10-10", "06:00 PM", "PAXTON", [s])]
     install_absolute([s], classes)
     res = run_month([s], coaches(), 2026, 11, cfg)
     assert {c.day for c in classes_of(res, "OO1")} == {"Tuesday"}
@@ -452,22 +452,22 @@ def test_one_off_weekday_does_not_recur(fresh_db, cfg):
 def test_recurring_tie_break_earliest_time_then_coach(fresh_db, cfg):
     s = student("TB1", "Beginner 1")
     mondays = month_dates(2026, 10, "Monday")
-    classes = [klass(mondays[0].isoformat(), "07:00 PM", "ABINAYA", [s]), klass(mondays[1].isoformat(), "07:00 PM", "ABINAYA", [s]),
-               klass(mondays[2].isoformat(), "06:00 PM", "VIGNESH", [s]), klass(mondays[3].isoformat(), "06:00 PM", "VIGNESH", [s])]
+    classes = [klass(mondays[0].isoformat(), "07:00 PM", "ABBY", [s]), klass(mondays[1].isoformat(), "07:00 PM", "ABBY", [s]),
+               klass(mondays[2].isoformat(), "06:00 PM", "VINCE", [s]), klass(mondays[3].isoformat(), "06:00 PM", "VINCE", [s])]
     t = student("TB2", "Beginner 1")
     tuesdays = month_dates(2026, 10, "Tuesday")
-    classes += [klass(tuesdays[0].isoformat(), "07:00 PM", "VIGNESH", [t]), klass(tuesdays[1].isoformat(), "07:00 PM", "BATHRI", [t])]
+    classes += [klass(tuesdays[0].isoformat(), "07:00 PM", "VINCE", [t]), klass(tuesdays[1].isoformat(), "07:00 PM", "BRYN", [t])]
     install_absolute([s, t], classes)
     res = run_month([s, t], coaches(), 2026, 11, cfg)
-    assert {(c.time_slot, c.coach_name) for c in classes_of(res, "TB1")} == {("06:00 PM", "VIGNESH")}
-    assert {(c.time_slot, c.coach_name) for c in classes_of(res, "TB2")} == {("07:00 PM", "BATHRI")}
+    assert {(c.time_slot, c.coach_name) for c in classes_of(res, "TB1")} == {("06:00 PM", "VINCE")}
+    assert {(c.time_slot, c.coach_name) for c in classes_of(res, "TB2")} == {("07:00 PM", "BRYN")}
 
 
 def test_students_without_pattern_or_level_go_to_attention(fresh_db, cfg):
     ok = student("P1", "Beginner 1")
     none = student("P2", "Beginner 1")
     unresolved = student("P3", "Unassigned", level_unresolved=True)
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", [ok, unresolved])
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", [ok, unresolved])
     install_absolute([ok, none, unresolved], classes)
     res = run_month([ok, none, unresolved], coaches(), 2026, 11, cfg)
     assert classes_of(res, "P2") == [] and classes_of(res, "P3") == []
@@ -480,27 +480,27 @@ def test_students_without_pattern_or_level_go_to_attention(fresh_db, cfg):
 
 def test_inactive_coach_in_future_month_is_kept_and_reported(fresh_db, cfg):
     s = student("GU1", "Beginner 1")
-    classes = weekly("Wednesday", "06:00 PM", "GURU", [s])
+    classes = weekly("Wednesday", "06:00 PM", "GRIER", [s])
     install_absolute([s], classes)
-    active = coaches("BATHRI", "ABINAYA", "PRAKASH")  # GURU left
+    active = coaches("BRYN", "ABBY", "PAXTON")  # GRIER left
     res = run_month([s], active, 2026, 11, cfg)
     got = classes_of(res, "GU1")
-    assert len(got) == 4 and all(c.coach_name == "GURU" and c.time_slot == "06:00 PM" for c in got)
-    assert all(any("recurring coach GURU" in w for w in c.warnings) for c in got)
+    assert len(got) == 4 and all(c.coach_name == "GRIER" and c.time_slot == "06:00 PM" for c in got)
+    assert all(any("recurring coach GRIER" in w for w in c.warnings) for c in got)
     issues = collect_engine_issues(models([s]), active, datetime.date(2026, 11, 1), datetime.date(2026, 11, 30), cfg)
-    assert any(i["category"] == "COACH_UNAVAILABLE" and i["coach"] == "GURU" for i in issues)
+    assert any(i["category"] == "COACH_UNAVAILABLE" and i["coach"] == "GRIER" for i in issues)
     page = build_attention_issues("2026-11", students=[s], coaches=[{"coach_name": c.coach_name} for c in active],
                                   source_baseline={"classes_data": classes, "students_data": [s]}, config=cfg,
                                   today=datetime.date(2026, 10, 23),
                                   effective_classes=[c.model_dump() for c in res.scheduled_classes])
-    inactive = [i for i in page if i["category"] == "COACH_INACTIVE" and i.get("coach") == "GURU"]
-    assert inactive and "4 upcoming class(es)" in inactive[0]["message"] and "BATHRI" in inactive[0]["message"]
+    inactive = [i for i in page if i["category"] == "COACH_INACTIVE" and i.get("coach") == "GRIER"]
+    assert inactive and "4 upcoming class(es)" in inactive[0]["message"] and "BRYN" in inactive[0]["message"]
 
 
 def test_seeded_future_baseline_is_not_protected_but_admin_baseline_is(fresh_db, cfg):
     s = student("SB1", "Beginner 1")
-    install_absolute([s], weekly("Tuesday", "07:00 PM", "BATHRI", [s]))
-    seeded = [klass("2026-11-05", "08:00 PM", "PRAKASH", [s])]
+    install_absolute([s], weekly("Tuesday", "07:00 PM", "BRYN", [s]))
+    seeded = [klass("2026-11-05", "08:00 PM", "PAXTON", [s])]
     install_absolute([s], seeded, month="2026-11", uploaded_by="System Baseline Seed", save_students=False)
     res = run_month([s], coaches(), 2026, 11, cfg)
     assert res.status == "Draft"
@@ -508,7 +508,7 @@ def test_seeded_future_baseline_is_not_protected_but_admin_baseline_is(fresh_db,
     install_absolute([s], seeded, month="2026-11", uploaded_by="Admin", save_students=False)
     res = run_month([s], coaches(), 2026, 11, cfg)
     assert res.status == "Finalized"
-    assert [(c.date, c.time_slot, c.coach_name) for c in classes_of(res, "SB1")] == [("2026-11-05", "08:00 PM", "PRAKASH")]
+    assert [(c.date, c.time_slot, c.coach_name) for c in classes_of(res, "SB1")] == [("2026-11-05", "08:00 PM", "PAXTON")]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -517,23 +517,23 @@ def test_seeded_future_baseline_is_not_protected_but_admin_baseline_is(fresh_db,
 
 def test_new_student_joins_existing_exact_level_class(fresh_db, cfg):
     existing = [student(f"E{i}", "Beginner 1") for i in range(3)]
-    install_absolute(existing, weekly("Tuesday", "07:00 PM", "BATHRI", existing))
+    install_absolute(existing, weekly("Tuesday", "07:00 PM", "BRYN", existing))
     new = student("N1", "Beginner 1", required=4, only_days=["Tuesday"])
     res = run_month(existing + [new], coaches(), 2026, 11, cfg)
     got = classes_of(res, "N1")
     assert len(got) == 4
     for c in got:
-        assert c.class_id == f"CLS_{c.date}_BATHRI_0700PM"
+        assert c.class_id == f"CLS_{c.date}_BRYN_0700PM"
         assert set(c.student_ids) == {"E0", "E1", "E2", "N1"}
         assert any("New placement" in w and "exact level" in w for w in c.warnings)
 
 
 def _busy_tuesday(classes_at):
-    """BATHRI-only Tuesday where 6/7/8 PM hold the given classes (so no new class fits)."""
+    """BRYN-only Tuesday where 6/7/8 PM hold the given classes (so no new class fits)."""
     members, classes = [], []
     for time_slot, recs in classes_at.items():
         members += recs
-        classes += weekly("Tuesday", time_slot, "BATHRI", recs)
+        classes += weekly("Tuesday", time_slot, "BRYN", recs)
     return members, classes
 
 
@@ -543,7 +543,7 @@ def test_one_level_fallback_only_without_exact_option(fresh_db, cfg):
                                       "08:00 PM": [student("A4", "Basic 2", "I")]})
     install_absolute(members, classes)
     new = student("N2", "Beginner 2", required=4, only_days=["Tuesday"])
-    res = run_month(members + [new], coaches("BATHRI"), 2026, 11, cfg)
+    res = run_month(members + [new], coaches("BRYN"), 2026, 11, cfg)
     got = classes_of(res, "N2")
     assert len(got) == 4 and all(c.time_slot == "06:00 PM" for c in got)
     assert all(any("one level apart" in w for w in c.warnings) for c in got)
@@ -555,7 +555,7 @@ def test_exact_level_join_preferred_over_adjacent(fresh_db, cfg):
                                       "08:00 PM": [student("A5", "Basic 2", "I")]})
     install_absolute(members, classes)
     new = student("N3", "Beginner 2", required=4, only_days=["Tuesday"])
-    res = run_month(members + [new], coaches("BATHRI"), 2026, 11, cfg)
+    res = run_month(members + [new], coaches("BRYN"), 2026, 11, cfg)
     got = classes_of(res, "N3")
     assert len(got) == 4 and all(c.time_slot == "07:00 PM" for c in got)
 
@@ -568,7 +568,7 @@ def test_basic1_never_mixes(fresh_db, cfg, new_level, class_level):
         "08:00 PM": [student("B4", class_level), student("B5", class_level)]})
     install_absolute(members, classes)
     new = student("N4", new_level, required=4, only_days=["Tuesday"])
-    res = run_month(members + [new], coaches("BATHRI"), 2026, 11, cfg)
+    res = run_month(members + [new], coaches("BRYN"), 2026, 11, cfg)
     assert classes_of(res, "N4") == []
     assert unscheduled(res, "N4").failure_reason.startswith("NO_VALID_SLOT")
 
@@ -582,11 +582,11 @@ def test_strict_batch_types_and_individual_never_shared(fresh_db, cfg):
     new = [student("NG", "Beginner 1", "G", required=4, only_days=["Tuesday"]),
            student("NL", "Beginner 1", "L", required=4, only_days=["Tuesday"]),
            student("NI", "Beginner 1", "I", required=4, only_days=["Tuesday"])]
-    res = run_month(members + new, coaches("BATHRI", "VIGNESH"), 2026, 11, cfg)
+    res = run_month(members + new, coaches("BRYN", "VINCE"), 2026, 11, cfg)
     assert {c.time_slot for c in classes_of(res, "NG")} == {"07:00 PM"}
     assert {c.time_slot for c in classes_of(res, "NL")} == {"06:00 PM"}
     ni = classes_of(res, "NI")
-    assert len(ni) == 4 and all(c.student_ids == ["NI"] and c.coach_name == "VIGNESH" for c in ni)
+    assert len(ni) == 4 and all(c.student_ids == ["NI"] and c.coach_name == "VINCE" for c in ni)
     assert_new_placement_rules(res, new, cfg, {c["class_id"] for c in classes}, all_students=members)
 
 
@@ -598,7 +598,7 @@ def test_capacities_g8_l3_i1(fresh_db, cfg):
     install_absolute(members, classes)
     new = [student(f"NG{i}", "Beginner 1", required=4, only_days=["Tuesday"]) for i in range(3)] + \
           [student("NL0", "Beginner 1", "L", required=4, only_days=["Tuesday"])]
-    res = run_month(members + new, coaches("BATHRI"), 2026, 11, cfg)
+    res = run_month(members + new, coaches("BRYN"), 2026, 11, cfg)
     tue7 = [c for c in res.scheduled_classes if c.time_slot == "07:00 PM"]
     assert all(len(c.student_ids) == 8 for c in tue7)
     assert all(len(c.student_ids) <= 8 for c in res.scheduled_classes if c.batch_type == "G")
@@ -613,7 +613,7 @@ def test_individual_new_student_gets_own_class(fresh_db, cfg):
     install_absolute([], [])
     new = [student("NI1", "Basic 2", "I", required=4, only_days=["Tuesday"]),
            student("NI2", "Basic 2", "I", required=4, only_days=["Tuesday"])]
-    res = run_month(new, coaches("BATHRI"), 2026, 11, cfg)
+    res = run_month(new, coaches("BRYN"), 2026, 11, cfg)
     for sid in ("NI1", "NI2"):
         got = classes_of(res, sid)
         assert len(got) == 4 and all(c.student_ids == [sid] and c.batch_type == "I" for c in got)
@@ -622,24 +622,24 @@ def test_individual_new_student_gets_own_class(fresh_db, cfg):
 def test_strict_coach_qualification(fresh_db, cfg):
     install_absolute([], [])
     new = [student("Q1", "Intermediate 2", required=4), student("Q2", "Beginner 1", required=4)]
-    res = run_month(new, coaches("BATHRI", "ABINAYA", "VIGNESH"), 2026, 11, cfg)
+    res = run_month(new, coaches("BRYN", "ABBY", "VINCE"), 2026, 11, cfg)
     assert classes_of(res, "Q1") == []
     assert unscheduled(res, "Q1").failure_reason.startswith("NO_QUALIFIED_COACH")
-    res = run_month(new, coaches("DHAANUSH", "ARSHATH"), 2026, 11, cfg)
+    res = run_month(new, coaches("DEAN", "ARLO"), 2026, 11, cfg)
     assert classes_of(res, "Q2") == []  # neither teaches Beginner 1 (matrix)
     assert len(classes_of(res, "Q1")) == 4
-    assert {c.coach_name for c in classes_of(res, "Q1")} <= {"DHAANUSH", "ARSHATH"}
+    assert {c.coach_name for c in classes_of(res, "Q1")} <= {"DEAN", "ARLO"}
 
 
 def test_coordinators_never_get_regular_classes(fresh_db, cfg):
     for lvl in cfg.coach_priority:
-        cfg.coach_priority[lvl] = ["HEMA"] + cfg.coach_priority[lvl]
+        cfg.coach_priority[lvl] = ["HOPE"] + cfg.coach_priority[lvl]
     install_absolute([], [])
     new = [student(f"C{i}", lvl, required=4) for i, lvl in enumerate(cfg.student_levels)]
-    res = run_month(new, coaches("HEMA", *TEACHING_COACHES), 2026, 11, cfg)
+    res = run_month(new, coaches("HOPE", *TEACHING_COACHES), 2026, 11, cfg)
     assert res.scheduled_classes
-    assert not any(canonical_coach_name(c.coach_name) == "HEMA" for c in res.scheduled_classes)
-    only_coordinators = run_month([student("C9", "Basic 2", required=2)], coaches("HEMA"), 2026, 11, cfg)
+    assert not any(canonical_coach_name(c.coach_name) == "HOPE" for c in res.scheduled_classes)
+    only_coordinators = run_month([student("C9", "Basic 2", required=2)], coaches("HOPE"), 2026, 11, cfg)
     assert only_coordinators.scheduled_classes == []
 
 
@@ -671,9 +671,9 @@ def test_new_student_quota_spread_evenly_over_weeks(fresh_db, cfg, required):
 
 def test_preferred_coach_tie_break(fresh_db, cfg):
     install_absolute([], [])
-    new = student("PC1", "Beginner 1", required=4, preferred_coach="VIGNESH", only_days=["Tuesday"])
+    new = student("PC1", "Beginner 1", required=4, preferred_coach="VINCE", only_days=["Tuesday"])
     res = run_month([new], coaches(), 2026, 11, cfg)
-    assert {c.coach_name for c in classes_of(res, "PC1")} == {"VIGNESH"}
+    assert {c.coach_name for c in classes_of(res, "PC1")} == {"VINCE"}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -758,9 +758,9 @@ def test_sunday_ends_by_3pm(cfg):
 
 def test_coach_daily_cap_and_overlap(fresh_db, cfg):
     install_absolute([], [])
-    # VIGNESH: Monday window 7-9 PM, at most 2 classes; 12 Individual students can only use Mondays
+    # VINCE: Monday window 7-9 PM, at most 2 classes; 12 Individual students can only use Mondays
     new = [student(f"V{i:02d}", "Basic 2", "I", required=1, only_days=["Monday"]) for i in range(12)]
-    res = run_month(new, coaches("VIGNESH"), 2026, 11, cfg)
+    res = run_month(new, coaches("VINCE"), 2026, 11, cfg)
     per_day = Counter(c.date for c in res.scheduled_classes)
     assert per_day and max(per_day.values()) <= 2
     assert sum(per_day.values()) == 10  # 5 Mondays x 2
@@ -773,16 +773,16 @@ def test_coach_daily_cap_and_overlap(fresh_db, cfg):
 def test_coach_monthly_max(fresh_db, cfg):
     install_absolute([], [])
     new = [student(f"AR{i:02d}", "Intermediate 1", "I", required=1) for i in range(25)]
-    res = run_month(new, coaches("ARSHATH"), 2026, 11, cfg)
-    assert len(res.scheduled_classes) == 20  # ARSHATH monthly max
+    res = run_month(new, coaches("ARLO"), 2026, 11, cfg)
+    assert len(res.scheduled_classes) == 20  # ARLO monthly max
     assert_new_placement_rules(res, new, cfg, set())
 
 
 def test_new_class_never_overlaps_half_hour_class(fresh_db, cfg):
     existing = [student("HH1", "Basic 2", "I")]
-    install_absolute(existing, weekly("Tuesday", "06:30 PM", "BATHRI", existing))
+    install_absolute(existing, weekly("Tuesday", "06:30 PM", "BRYN", existing))
     new = student("HH2", "Basic 2", "I", required=4, only_days=["Tuesday"])
-    res = run_month(existing + [new], coaches("BATHRI"), 2026, 11, cfg)
+    res = run_month(existing + [new], coaches("BRYN"), 2026, 11, cfg)
     got = classes_of(res, "HH2")
     assert len(got) == 4 and all(c.time_slot == "08:00 PM" for c in got)  # 6 PM and 7 PM overlap 6:30
 
@@ -849,7 +849,7 @@ def test_determinism_same_input_same_output(tsv_db, cfg):
 def test_explicit_reschedule_of_existing_student(fresh_db, cfg):
     s = student("RS1", "Beginner 1")
     others = [student("RS2", "Beginner 1")]
-    install_absolute([s] + others, weekly("Monday", "07:00 PM", "BATHRI", [s] + others))
+    install_absolute([s] + others, weekly("Monday", "07:00 PM", "BRYN", [s] + others))
     res = run_month([s] + others, coaches(), 2026, 11, cfg, reschedule_student_ids=["RS1"])
     got = classes_of(res, "RS1")
     assert len(got) == 5  # quota = the 5 Mondays of the recurring pattern
@@ -865,7 +865,7 @@ def test_tournament_requirement_for_new_eligible_students(fresh_db, cfg):
     issues = collect_engine_issues(models(new), coaches(), datetime.date(2026, 11, 1), datetime.date(2026, 11, 30), cfg)
     flagged = {i["student_id"] for i in issues if i["category"] == "TOURNAMENT_REQUIREMENT"}
     assert flagged == {"T1", "T3"}  # T3 plays the Friday tournament; I and Basic 1 never
-    assert "DHAANUSH" in tournament_excluded_coaches(cfg)
+    assert "DEAN" in tournament_excluded_coaches(cfg)
     assert is_sunday_tournament_slot("Sunday", "10:00 AM", "Beginner 1", "G", cfg)
     assert not is_sunday_tournament_slot("Sunday", "10:00 AM", "Beginner 1", "I", cfg)
     assert not is_sunday_tournament_slot("Sunday", "10:00 AM", "Intermediate 2", "G", cfg)
@@ -877,7 +877,7 @@ def test_tournament_requirement_for_new_eligible_students(fresh_db, cfg):
 
 def test_empty_inputs(fresh_db, cfg):
     s = student("EMP1", "Beginner 1")
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", [s])
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", [s])
     install_absolute([s], classes)
     empty_future = run_month([], coaches(), 2026, 11, cfg)
     assert empty_future.status == "Empty" and empty_future.scheduled_classes == []
@@ -925,7 +925,7 @@ def test_attention_issues_list_no_class_students_and_clear_when_fixed(api):
                    "message": "Bala (AT2): no classes in the October absolute schedule"},
                   {"id": "ABS_0002", "category": "NO_CLASSES", "severity": "action", "student_id": "AT3", "student_name": "Chitra",
                    "message": "Chitra (AT3): no classes in the October absolute schedule"}]
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", [a])
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", [a])
     install_absolute([a, b, c], classes, exceptions=exceptions)
 
     no_class = _issue_ids(api, "2026-10", "NO_CLASSES")
@@ -937,7 +937,7 @@ def test_attention_issues_list_no_class_students_and_clear_when_fixed(api):
     target = classes[-1]
     save_exception_record_db({
         "id": "EXC_TESTFIX1", "month": "2026-10", "date": target["date"], "start_time": target["time_slot"],
-        "coach_id": "BATHRI", "class_key": f"{target['date']}||{target['time_slot']}||BATHRI", "action_type": "add_student",
+        "coach_id": "BRYN", "class_key": f"{target['date']}||{target['time_slot']}||BRYN", "action_type": "add_student",
         "affected_student_ids": ["AT2"], "before": {"student_ids": ["AT1"]}, "after": {"student_ids": ["AT1", "AT2"]},
         "reason": "test", "status": "active"
     })
@@ -959,7 +959,7 @@ def test_attention_issues_list_no_class_students_and_clear_when_fixed(api):
 
 def test_attention_reports_stale_seeded_future_baseline(api):
     a = student("ST1", "Beginner 1")
-    install_absolute([a], weekly("Tuesday", "07:00 PM", "BATHRI", [a]))
+    install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
     save_baseline_db({"month": "2026-11", "version": 1, "status": "Active", "file_name": "Generated_Draft_from_2026-10.xlsx",
                       "uploaded_by": "Engine Draft (System Baseline Seed)", "classes_data": [], "students_data": [],
                       "created_at": "2026-10-19 22:43:12"})
@@ -969,13 +969,13 @@ def test_attention_reports_stale_seeded_future_baseline(api):
 
 def test_finalized_schedule_never_overwritten(api):
     a = student("FN1", "Beginner 1")
-    install_absolute([a], weekly("Tuesday", "07:00 PM", "BATHRI", [a]))
+    install_absolute([a], weekly("Tuesday", "07:00 PM", "BRYN", [a]))
     fin = {
         "schedule_id": "SCHED_FINAL_TEST", "status": "Finalized", "start_date": "2027-01-01", "end_date": "2027-01-31",
         "total_students_considered": 1, "successfully_scheduled_students": 1, "unscheduled_students_count": 0,
         "accountability_passed": True, "unscheduled_records": [], "coach_schedule": [], "created_at": "2026-10-20T10:00:00",
-        "scheduled_classes": [{"class_id": "CLS_2027-01-05_PRAKASH_0800PM", "date": "2027-01-05", "day": "Tuesday",
-                               "time_slot": "08:00 PM", "coach_name": "PRAKASH", "student_level": "Beginner 1",
+        "scheduled_classes": [{"class_id": "CLS_2027-01-05_PAXTON_0800PM", "date": "2027-01-05", "day": "Tuesday",
+                               "time_slot": "08:00 PM", "coach_name": "PAXTON", "student_level": "Beginner 1",
                                "batch_type": "G", "student_ids": ["FN1"], "student_names": ["Student FN1"],
                                "warnings": [], "is_manual_override": False}]
     }
@@ -989,7 +989,7 @@ def test_finalized_schedule_never_overwritten(api):
     assert stored["status"] == "Finalized" and stored["scheduled_classes"] == fin["scheduled_classes"]
 
     edit = api.post("/api/schedule/SCHED_FINAL_TEST/manual-edit", json={
-        "class_id": "CLS_2027-01-05_PRAKASH_0800PM", "coach_name": "BATHRI", "date": "2027-01-05", "time_slot": "07:00 PM"})
+        "class_id": "CLS_2027-01-05_PAXTON_0800PM", "coach_name": "BRYN", "date": "2027-01-05", "time_slot": "07:00 PM"})
     assert edit.status_code == 409
     assert get_schedule_db("SCHED_FINAL_TEST")["scheduled_classes"] == fin["scheduled_classes"]
 
@@ -997,7 +997,7 @@ def test_finalized_schedule_never_overwritten(api):
 def test_october_run_via_api_is_exact_replay(api):
     a = student("OC1", "Beginner 1")
     b = student("OC2", "Basic 2", "I")
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", [a]) + weekly("Saturday", "06:00 AM", "PRAKASH", [b])
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", [a]) + weekly("Saturday", "06:00 AM", "PAXTON", [b])
     install_absolute([a, b], classes)
     res = api.post("/api/schedule/run", json={"year": 2026, "month": 10})
     assert res.status_code == 200
@@ -1011,7 +1011,7 @@ def test_accept_suggestion_respects_capacity_and_individual(api):
     g = [student(f"AS{i}", "Beginner 1") for i in range(8)]
     ind = student("ASI", "Beginner 1", "I")
     solo = student("ASS", "Beginner 1", "I")
-    classes = weekly("Tuesday", "07:00 PM", "BATHRI", g) + weekly("Wednesday", "07:00 PM", "BATHRI", [solo])
+    classes = weekly("Tuesday", "07:00 PM", "BRYN", g) + weekly("Wednesday", "07:00 PM", "BRYN", [solo])
     newcomer = student("ASN", "Beginner 1", required=4)
     install_absolute(g + [ind, solo], classes)
     save_single_student_db(newcomer)

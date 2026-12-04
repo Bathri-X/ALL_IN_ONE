@@ -2,7 +2,7 @@
 --   * Clevermate ID: CM + 5 digits (CM00001 …), given automatically in order of creation, never reused, never changed
 --   * students: time preference, weekly availability windows, preferred coach, optional master batch, FIDE ID + ratings,
 --     keep-exact-spelling, mid-month start, standing exceptions, linked student, demo flag; batch type I / S / G
---     (MKCA's "L" is accepted and stored as Squad "S")
+--     (the earlier "L" is accepted and stored as Squad "S")
 --   * profiles: FIDE ID + ratings, keep-exact-spelling, demo flag
 --   * coach_scheduling (one row per coach account): engine key, monthly / daily limits, general / preferred / morning
 --     availability, tournament role, flex, aliases — and coach_level_priority (who may teach a level, in what order)
@@ -48,7 +48,7 @@ create index if not exists students_preferred_coach_idx on public.students (pref
 create index if not exists students_linked_student_idx on public.students (linked_student_id);
 create index if not exists students_demo_idx on public.students (is_demo) where is_demo;
 
--- Batch type I / S / G. MKCA's Limited (L) is Squad (S) now.
+-- Batch type I / S / G. The earlier Limited (L) is Squad (S) now.
 alter table public.students drop constraint if exists students_batch_type_check;
 update public.students set batch_type = 'S' where batch_type = 'L';
 do $$ begin
@@ -337,7 +337,7 @@ create table if not exists public.coach_level_priority (
 );
 create index if not exists coach_level_priority_profile_idx on public.coach_level_priority (profile_id);
 
--- A unique engine key from the username (KIRTHI, JOTHI_PRAKASH …).
+-- A unique engine key from the username (KIRTHI, JOTHI_PAXTON …).
 create or replace function public.coach_engine_key_for(p_profile uuid)
 returns text language plpgsql stable security definer set search_path = '' as $$
 declare v_base text; v_key text; v_n int := 1;

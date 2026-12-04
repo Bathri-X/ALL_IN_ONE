@@ -9,9 +9,9 @@ Read-only: nothing here writes to the database. Every rule comes from config (sp
 - Batch type strict (G with G, L with L, I alone in its own class); capacities G 8, L 3, I 1.
 - Exact level first; one level above or below only when no exact-level option exists that date;
   Basic 1 never mixes.
-- Coach qualification from config.coach_priority; the coordinator (HEMA) never teaches.
+- Coach qualification from config.coach_priority; the coordinator (HOPE) never teaches.
 - Slot table and explicit-permission gate; classes end by 9:00 PM (Sunday 3:00 PM).
-- Coach windows, daily and monthly caps for new classes (GURU, MANIKANDAN, SARAVANAN: Absolute schedule).
+- Coach windows, daily and monthly caps for new classes (GRIER, MABEL, SAGE: Absolute schedule).
 - Sunday tournaments are a separate system: tournament classes are never offered here, and a
   tournament-eligible student is not given Sunday regular classes (their Sunday need goes to Attention).
 - Same input, same output: every list is sorted on explicit keys.
@@ -172,7 +172,7 @@ def build_student_availability_mask(student: Dict[str, Any], day_name: str) -> i
 def build_coach_availability_mask(coach_name: str, coach_master: Dict[str, Any], day_name: str) -> int:
     """
     Builds 48-bit mask of coach availability intersected with academy hours.
-    Uses config windows (or the Absolute schedule for GURU, MANIKANDAN, SARAVANAN), then the master record.
+    Uses config windows (or the Absolute schedule for GRIER, MABEL, SAGE), then the master record.
     """
     hours_mask = get_operating_hours_mask(day_name)
     from app.engine.coach_availability_service import get_unified_coaches_dict
@@ -342,7 +342,7 @@ class _PlanContext:
         self.derived = idx.derived
 
         t_ok, t_day, _ = tournament_eligibility(self.level, self.btype, self.cfg)
-        # MKCA keeps Sunday free for the tournament. Clevermate: the Sunday tournament is a class of its own (the
+        # The reference academy keeps Sunday free for the tournament. Clevermate: the Sunday tournament is a class of its own (the
         # student then already has a class that Sunday), so a regular Sunday class is fine on any other Sunday.
         self.sunday_tournament_student = t_ok and t_day == "Sunday" and getattr(self.cfg, "profile", "") != "clevermate"
         self._starts_cache = {}
@@ -548,7 +548,7 @@ def evaluate_hard_feasibility(
     if candidate.get("is_tournament", False):
         return False, "tournament_rule"
     t_ok, t_day, _ = tournament_eligibility(s_lvl, s_btype, cfg)
-    # MKCA keeps Sunday free for the tournament. Clevermate: the tournament is a class of its own, so joining a regular
+    # The reference academy keeps Sunday free for the tournament. Clevermate: the tournament is a class of its own, so joining a regular
     # Sunday class is allowed (same rule as new Sunday classes in _PlanContext.sunday_tournament_student)
     if day_name == "Sunday" and t_ok and t_day == "Sunday" and getattr(cfg, "profile", "") != "clevermate":
         return False, "sunday_tournament_student"
@@ -627,7 +627,7 @@ def check_new_class_feasibility(
     """
     Whether a NEW class for the student at (coach, date, start) is allowed: student date/slot gate,
     coach qualification, overlap, and the coach's window, daily cap and monthly max (config §5;
-    Absolute-schedule availability for GURU, MANIKANDAN, SARAVANAN; master record for new coaches).
+    Absolute-schedule availability for GRIER, MABEL, SAGE; master record for new coaches).
     """
     cfg = ctx.cfg
     canon = resolve_coach_canonical_name(coach)

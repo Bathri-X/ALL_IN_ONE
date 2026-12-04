@@ -243,7 +243,7 @@ def test_3_batch_conversion_chain():
             "class_id": "CLS_GRP_MULTI",
             "date": "2026-10-05",
             "time_slot": "06:00 PM",
-            "coach_name": "BATHRI",
+            "coach_name": "BRYN",
             "student_ids": [sid, "OTHER_1", "OTHER_2", "OTHER_3"],
             "student_names": ["Conv Chain Student", "O1", "O2", "O3"],
             "is_tournament": False
@@ -252,7 +252,7 @@ def test_3_batch_conversion_chain():
             "class_id": "CLS_TOURN_SUN",
             "date": "2026-10-11",
             "time_slot": "10:00 AM",
-            "coach_name": "Abinaya",
+            "coach_name": "Abby",
             "student_ids": [sid, "OTHER_1"],
             "student_names": ["Conv Chain Student", "O1"],
             "is_tournament": True
@@ -292,7 +292,7 @@ def test_4_circled_c_capacity():
     month = "2026-10"
     cls_date = "2026-10-06"
     cls_slot = "06:00 PM"
-    cls_coach = "Bathrinath"
+    cls_coach = "Brynmor"
     stu_ids_8 = [f"STU_C8_{i}" for i in range(1, 9)]
     stu_id_9 = "STU_C8_9"
 
@@ -392,7 +392,7 @@ def test_5_circled_c_quota():
 
     # Simulate 12 classes already assigned
     existing_classes = [
-        {"class_id": f"CLS_PRE_{i}", "date": f"2026-10-{i+1:02d}", "time_slot": "06:00 PM", "coach_name": "Bathrinath", "student_ids": [sid]}
+        {"class_id": f"CLS_PRE_{i}", "date": f"2026-10-{i+1:02d}", "time_slot": "06:00 PM", "coach_name": "Brynmor", "student_ids": [sid]}
         for i in range(12)
     ]
 
@@ -401,7 +401,7 @@ def test_5_circled_c_quota():
         "class_id": "CLS_THIRTEENTH",
         "date": "2026-10-25",
         "time_slot": "06:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "student_level": "Beginner 1",
         "batch_type": "G",
         "student_ids": [sid]
@@ -421,7 +421,7 @@ def test_5_circled_c_quota():
         "month": month,
         "date": "2026-10-25",
         "time_slot": "06:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "action_type": "add",
         "affected_student_ids": [sid],
         "after": {
@@ -564,7 +564,7 @@ def test_7_tournament_eligibility():
         "class_id": "TOURN_CAP_20",
         "date": "2026-10-11",
         "time_slot": "10:00 AM",
-        "coach_name": "Abinaya",
+        "coach_name": "Abby",
         "is_tournament": True,
         "batch_type": "G",
         "student_level": "Beginner 1",
@@ -594,37 +594,37 @@ def test_7_tournament_eligibility():
 
 # ==============================================================================
 # TEST 8: Tournament Coach
-# Guru excluded, Dhaanush/Saravanan only when no Tier 1 coach is available,
-# Hema only on tournaments, Abinaya for any eligible level.
+# Grier excluded, Dean/Sage only when no Tier 1 coach is available,
+# Hope only on tournaments, Abby for any eligible level.
 # ==============================================================================
 def test_8_tournament_coach():
-    # Spec §6 replaced the old tiers (Guruvanthana excluded, Dhaanush/Saravanan tier 2): coordinator HEMA
-    # first, fallback any qualified coach with ARSHATH lowest, and DHAANUSH never runs a tournament.
+    # Spec §6 replaced the old tiers (Grierson excluded, Dean/Sage tier 2): coordinator HOPE
+    # first, fallback any qualified coach with ARLO lowest, and DEAN never runs a tournament.
     tiers = ENGINE_SETTINGS["tournament_tiers"]
-    assert [c.upper() for c in tiers["excluded"]] == ["DHAANUSH"]
-    assert "ARSHATH" in [c.upper() for c in tiers["lowest"]]
-    assert {c.upper() for c in tiers["coordinators"]} <= {"HEMA"}  # HEMA is the only coordinator; there is no AMI
+    assert [c.upper() for c in tiers["excluded"]] == ["DEAN"]
+    assert "ARLO" in [c.upper() for c in tiers["lowest"]]
+    assert {c.upper() for c in tiers["coordinators"]} <= {"HOPE"}  # HOPE is the only coordinator; there is no AMI
 
-    # 3. Hema only on tournaments
-    assert COACH_REFERENCE["Hema"].get("tournaments_only") is True
-    hema_reg_cls = {
-        "class_id": "HEMA_REG",
+    # 3. Hope only on tournaments
+    assert COACH_REFERENCE["Hope"].get("tournaments_only") is True
+    hope_reg_cls = {
+        "class_id": "HOPE_REG",
         "date": "2026-10-05",
         "time_slot": "06:00 PM",
-        "coach_name": "Hema",
+        "coach_name": "Hope",
         "student_level": "Beginner 1",
         "batch_type": "G",
         "student_ids": ["S1"],
         "is_tournament": False
     }
-    v_hema = validate_all_rules_for_occurrence(
-        cls_dict=hema_reg_cls,
+    v_hope = validate_all_rules_for_occurrence(
+        cls_dict=hope_reg_cls,
         all_classes_in_month=[],
         student_master_map={},
         coach_master_map={},
         is_tournament=False
     )
-    assert any(v["rule_name"] == "Coach Role Restriction" for v in v_hema)
+    assert any(v["rule_name"] == "Coach Role Restriction" for v in v_hope)
 
     # 4. Fallback is any coach qualified for the tournament group (the old fixed 'tier1' list is gone, spec §6)
     assert "qualified" in ENGINE_SETTINGS["tournament_tiers"]["fallback"]
@@ -833,7 +833,7 @@ def test_12_attention_count_consistency():
         "month": month,
         "date": "2026-10-29",
         "time_slot": "06:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "action_type": "add",
         "affected_student_ids": test_sids,
         "after": {
@@ -940,7 +940,7 @@ def test_14_concurrency_conflict():
         "month": month,
         "date": "2026-10-18",
         "time_slot": "01:00 PM",
-        "coach_name": "Bathrinath",
+        "coach_name": "Brynmor",
         "action_type": "add",
         "affected_student_ids": [],
         "subtype": "manual",
@@ -959,7 +959,7 @@ def test_14_concurrency_conflict():
         "month": month,
         "date": "2026-10-18",
         "time_slot": "01:00 PM",
-        "coach_name": "Prakash",
+        "coach_name": "Paxton",
         "action_type": "add",
         "affected_student_ids": [],
         "subtype": "manual",

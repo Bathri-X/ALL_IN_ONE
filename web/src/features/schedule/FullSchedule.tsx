@@ -1,5 +1,5 @@
 /**
- * Full schedule (MKCA M4): the month as a matrix — date / day / time (+ markers), coach, level & batch, count, students,
+ * Full schedule (M4): the month as a matrix — date / day / time (+ markers), coach, level & batch, count, students,
  * warnings or "✓ Compatible", Edit — with search, date range, coach and level filters, sorting, Excel export, Validate
  * the whole schedule, and the Drag & Drop board view (a card per date; a class dropped on another opens the editor).
  */
@@ -39,7 +39,7 @@ export const FullSchedule: React.FC<{ month: string; onMonth: (m: string) => voi
   const validate = async (scheduleId: string) => {
     try {
       const r: any = await engine.validate(scheduleId, month);
-      // MKCA M4.04: "Valid (0 violations)" / "N violations", plus "· K historical" (problems in classes kept unchanged from the
+      // M4.04: "Valid (0 violations)" / "N violations", plus "· K historical" (problems in classes kept unchanged from the
       // protected schedule: reported, never blocking)
       const items: string[] = (r?.violations || []).map((v: any) => (typeof v === 'string' ? v : v?.message || JSON.stringify(v)));
       const historical: string[] = (r?.historical || []).map((v: any) => (typeof v === 'string' ? v : v?.message || JSON.stringify(v)));

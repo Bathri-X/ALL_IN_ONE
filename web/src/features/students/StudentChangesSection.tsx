@@ -226,7 +226,7 @@ const PlanDialog: React.FC<{ ticket: StudentTicket; onClose: () => void; onDone:
   };
   return (
     <Modal open onClose={onClose} size="lg" title={`${TICKET_LABEL[ticket.kind]} · ${ticket.full_name}`}
-      description={ticket.kind === 'preference_change' ? 'The plans use the NEW preferences. On confirm the preferences are written and the classes move in one change (with Undo).' : 'MKCA plans: Same routine (the paused schedule first) · Best fit · Finish soonest. Nothing changes until you confirm.'}
+      description={ticket.kind === 'preference_change' ? 'The plans use the NEW preferences. On confirm the preferences are written and the classes move in one change (with Undo).' : 'Three plans: Same routine (the paused schedule first) · Best fit · Finish soonest. Nothing changes until you confirm.'}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
         {!preview ? <Button variant="primary" loading={busy} disabled={!plans || !chosen} onClick={doPreview}>Preview</Button>

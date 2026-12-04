@@ -3,7 +3,7 @@
  *   npm run check:integrity                 report on screen
  *   npm run check:integrity -- --write      also write docs/INTEGRITY_REPORT.md (counts and IDs only, no names)
  *
- * 1. Every MKCA scheduling rule, quota / attendance invariant, one-ID rule and security invariant (scripts/integrity/checks.ts),
+ * 1. Every scheduling rule, quota / attendance invariant, one-ID rule and security invariant (scripts/integrity/checks.ts),
  *    run inside a READ ONLY transaction that is rolled back — nothing can be written.
  * 2. The engine's own validation of every published (locked) month (GET /api/schedule/active/validate — read-only).
  * 2b. Fix round 1 (1.1): every published month compared with the engine's month as it is now (classes, rosters, quotas) —

@@ -1,5 +1,5 @@
 /**
- * Action Center (MKCA M5, complete): everything that needs the admin this month in one list — Fix now · Your decision ·
+ * Action Center (M5, complete): everything that needs the admin this month in one list — Fix now · Your decision ·
  * For your info — with the best fix per card, the three kinds of plan, preview before apply, "Accept anyway" as an
  * approved exception, accept all recommended with one Undo, filters and keys (J / K / Enter / U and "/"), a student's
  * or coach's week, and More (coach free time, deleted & restored, approved exceptions, smart batches, merge ideas).
@@ -73,7 +73,7 @@ const GROUPS = [
 ] as const;
 const PAGE = 30;
 
-/** MKCA: week of the month (Monday-based) of a date, for the week chips. */
+/** The earlier scheduler: week of the month (Monday-based) of a date, for the week chips. */
 function weekOfMonth(d: string) {
   const dt = new Date(`${d}T00:00:00`);
   const first = new Date(dt.getFullYear(), dt.getMonth(), 1);
@@ -83,7 +83,7 @@ const itemDates = (it: AcItem): string[] => [it.date, ...(it.dates || []), ...(i
 const itemCoaches = (it: AcItem): string[] =>
   [...new Set([it.coach, it.best_fix?.coach, ...(it.best_fix?.items || []).map((x: any) => x.coach_id)].filter(Boolean))] as string[];
 type GroupBy = '' | 'student' | 'coach' | 'day' | 'problem';
-/** MKCA IssueList sub-groups: by student, coach, weekday or problem. */
+/** The earlier scheduler's IssueList sub-groups: by student, coach, weekday or problem. */
 function subKey(it: AcItem, by: GroupBy): string {
   if (by === 'student') return it.student_name || 'No student';
   if (by === 'coach') return it.coach || it.best_fix?.items?.[0]?.coach_id || 'No coach';
@@ -372,7 +372,7 @@ export const ActionCenter: React.FC<{ month: string; onMonth: (m: string) => voi
           });
           listRef.current = visible;
           const ready = visible.filter((it) => it.kind === 'missing' && it.best_fix?.is_complete && !it.best_fix?.needs_ok && it.best_fix.type === 'plan');
-          // Phones: the focused card's best fix (or the first one) stays reachable at the bottom (MKCA sticky Accept)
+          // Phones: the focused card's best fix (or the first one) stays reachable at the bottom (the earlier scheduler's sticky Accept)
           const stickyItem = listRef.current[focus]?.best_fix ? listRef.current[focus] : visible.find((it) => it.best_fix);
           const renderCard = (it: AcItem) => (
             <li key={it.id}>

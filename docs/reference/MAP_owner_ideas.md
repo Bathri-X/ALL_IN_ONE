@@ -12,11 +12,11 @@ docs say so. Several items still wait for push or deploy (PROGRESS.md headings).
 
 | Date | Request / decision (quote where recorded) | Status |
 |---|---|---|
-| 2026-11-15 | Merge Chess Work Manager + MKCA into **Clevermate**, remove MKCA branding, neutral tokenised UI, legacy read-only (CLAUDE.md rules 1–10, ROADMAP phases 0–9) | B (phases 0–9 ✅ PROGRESS §Phase 0–9; live part of Phase 9 needs Supabase) |
+| 2026-11-15 | Merge Legacy Manager + Legacy Scheduler into **Clevermate**, remove the legacy branding, neutral tokenised UI, legacy read-only (CLAUDE.md rules 1–10, ROADMAP phases 0–9) | B (phases 0–9 ✅ PROGRESS §Phase 0–9; live part of Phase 9 needs Supabase) |
 | 2026-11-16 | Missed classes are compensated only through Action Center → Absences (Reschedule / Hold / Cancel). No carry-over. **C** badge (Q2, Q4) | B (features/05) |
 | 2026-11-16 | Holidays button: any dates, engine suggests compensation, admin reviews first | B |
 | 2026-11-16 | No parent portal, no WhatsApp/SMS reminders, no PDF receipts (Q13) | R (by design) |
-| 2026-11-16 | Import no MKCA people. Import only curriculum + settings. Demo = 200 students A1–J20 + 10 coaches | B (`seed-demo.ts`, importer `--people` refused) |
+| 2026-11-16 | Import no Legacy Scheduler people. Import only curriculum + settings. Demo = 200 students A1–J20 + 10 coaches | B (`seed-demo.ts`, importer `--people` refused) |
 | 2026-11-16 | FIDE ID + Classical/Rapid/Blitz ratings. Optional gender (M/F). Each level's coach runs that level's tournaments. No coordinator (Q6) | B |
 | 2026-11-16 | Batch types Individual=1, Squad=4 (replaces Limited), Group=7–8. Hours Mon–Sat 5–9 PM, Sun 9–3. Optional 6–8 AM morning slots | B |
 | 2026-11-16 | Availability presets come from the academy hours | B |
@@ -42,7 +42,7 @@ docs say so. Several items still wait for push or deploy (PROGRESS.md headings).
 | 2026-11-17 | Q42–Q46: no holiday by time slot; tournaments only in a built month; Nov/Dec Sundays stay regular | B |
 | 2026-11-17 | Registration fields, FIDE rating history, four student actions (Convert · Change preference time · Break · Student left) (features/06, quoted word for word §"Owner's original request") | B (Group E 7a) |
 | 2026-11-17 | Q47: three FIDE formats, each with its own ID + rating. Q48: ID format `CM`+type+level+3 digits (CMI1001) | B (+ `db:reissue-ids`) |
-| 2026-11-17 | Q49–Q54: Credit is a typed number, staff only. IST. MKCA-adjusted quota for break / leaving months. Group E on Opus xhigh | B |
+| 2026-11-17 | Q49–Q54: Credit is a typed number, staff only. IST. Legacy Scheduler-adjusted quota for break / leaving months. Group E on Opus xhigh | B |
 | 2026-11-17 | Step 7a DB plan "ok". "run db:migrate" | B |
 | 2026-11-18 | Group G: five role combinations, attendance approvers (2–3 Admins), Settings PIN lock. Q56–Q63 | B |
 | 2026-11-18 | "finish every test", which led to the race test on throwaway local Postgres | B (`test:race`, CI `concurrency`) |
@@ -52,7 +52,7 @@ docs say so. Several items still wait for push or deploy (PROGRESS.md headings).
 | 2026-11-18 | Delete any account that has left. Owner login SUPERADMIN → **FENRIC** | B |
 | 2026-11-18 | One-time audit reset before go-live (explicit request) | B (done once) |
 | 2026-11-21 | Manual testing report (fixes/ROUND_1): 502 on Convert/Left, break shown as regular, dates before joining, coach counts, coach filter, Batches refresh. R1–R4 defaults accepted. "Latest batch wins" live repair | B (resync queue, `repair:engine-sync`, `check:integrity`) |
-| 2026-11-22 | **Engine v2** (Group H): "the engine is very slow". Speed first, then port MKCA Engine v2 beside v1. Multi-branch excluded | B (H0–H9 complete 2026-12-03) |
+| 2026-11-22 | **Engine v2** (Group H): "the engine is very slow". Speed first, then port Legacy Scheduler Engine v2 beside v1. Multi-branch excluded | B (H0–H9 complete 2026-12-03) |
 | 2026-11-22 | Q65–Q72 "yes for all": golden hour 7 PM, two shadow months before the switch, break frees the seat at once, ≤3 moves a month and each student once in 3 months, no parent link, hiring/what-if for admins | B |
 | 2026-11-22 | "it's not optimised, remove the things that keep repeating unwanted" | B (optimisation pass 2026-11-23) |
 | 2026-11-22 | Q73 "nothing should happen": never-overridable rules (student 2 classes a day, coach double, mixed batch types, break day) | B |

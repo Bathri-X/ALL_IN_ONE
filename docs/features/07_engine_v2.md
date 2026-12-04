@@ -1,9 +1,9 @@
 # 07 — Engine v2: a fast, accurate, dynamic scheduling engine (Group H)
 
 Owner request 2026-11-22: "our engine is very slow … make it very fast and efficient and perfect. Clevermate's engine
-handles most things, but it must become more powerful, fast, accurate and dynamic." The target is the MKCA **Engine v2**
+handles most things, but it must become more powerful, fast, accurate and dynamic." The target is the Legacy Scheduler **Engine v2**
 (blueprint of 2026-11-21, kept word for word in `docs/reference/MKCA_ENGINE_BLUEPRINT_2026-11-21.md`) **plus everything
-Clevermate already has that MKCA does not**, then the upgrades that go beyond MKCA.
+Clevermate already has that Legacy Scheduler does not**, then the upgrades that go beyond Legacy Scheduler.
 
 **Not in scope:** multi-branch (blueprint Part B item 11). The owner will say when.
 
@@ -17,10 +17,10 @@ Read with: `prompt.md` requirement 17 · `ENGINE_V2_PROMPT.md` (what to send per
 
 | Area | Today | Problem |
 |---|---|---|
-| Placement | `engine/dynamic_scheduler.py` `NewStudentPlacer`: greedy, one student at a time, in `placement_order_key` order (batch type → level → **student ID**) | Order decides who gets the good seats; one student's choice can block a better overall answer. Same weakness MKCA v1 had (A10: 54 vs 147 of 180 strict classes depending on order). |
+| Placement | `engine/dynamic_scheduler.py` `NewStudentPlacer`: greedy, one student at a time, in `placement_order_key` order (batch type → level → **student ID**) | Order decides who gets the good seats; one student's choice can block a better overall answer. Same weakness Legacy Scheduler v1 had (A10: 54 vs 147 of 180 strict classes depending on order). |
 | Solver | None (no OR-Tools in `scheduler/requirements.txt`) | No global optimum, no fairness across students. |
 | Rules | Checked in several places: `rule_engine.py`, `validator.py`, `scheduler.validate_*`, `option_builder.py`, `coach_selector.py`, manual-edit paths | They can disagree. Proof: on 19 Nov a manual "add student" put a Squad student into an Individual class (2 students, twice that day, 9 planned vs quota 8). The validator found 4 violations afterwards. |
-| Weights | `engine/objective.py` (same numbers as MKCA: covered 1000, join +60, new −60, solo −40, level apart −120, one-off −150, same coach +15, coach rank −3 …) | Used only to rank Action Center plans, not to solve the month. |
+| Weights | `engine/objective.py` (same numbers as Legacy Scheduler: covered 1000, join +60, new −60, solo −40, level apart −120, one-off −150, same coach +15, coach rank −3 …) | Used only to rank Action Center plans, not to solve the month. |
 | Plans (Action Center) | `suggestion_engine.py` three plans per short student, `plan_cache.py` background warm-up | **~100 s on Render Starter after every real change**, because all plans are thrown away when the data version changes. |
 | Speed measured | Action Center 193 s → 15 s (local, after the Group C fix), ~40 s on Render before redeploy · Convert ~14 s (9–10 s after the Render deploy) · Convert → Preview up to 120 s on a cold engine · publish ≈ 10 s per month · build 3–10 s for 200 students | Netlify stops a request at ~26 s; anything slow must be queued (Fix round 1 did this for re-sync). |
 | Hosting | Render **Starter**, Singapore; database Supabase, **Tokyo** | Every database round trip crosses regions; many round trips per request multiply it. |
@@ -29,11 +29,11 @@ Read with: `prompt.md` requirement 17 · `ENGINE_V2_PROMPT.md` (what to send per
 | Capacity / hiring / what-if | None | The owner can't see why a student can't be placed or what coach to hire. |
 | Known bugs to fix first | (1) Manual add can break hard rules (above). (2) Reactivate does not undo the leaving month's quota cut (CMG1001: quota 0 with 3 classes planned). (3) Convert → Preview can take 120 s. | |
 
-**Clevermate already has, and Engine v2 must keep** (MKCA v2 does not have these, so never copy MKCA behaviour over
+**Clevermate already has, and Engine v2 must keep** (Legacy Scheduler v2 does not have these, so never copy Legacy Scheduler behaviour over
 them):
 - **Configuration from the database** (`scheduler.clevermate_config`, Academy Configuration): batch types **I / S / G**
   and their sizes, levels and their mixing rules, academy hours, morning slots, Sunday rules, tournament rules. Never
-  MKCA's hard-coded G 8 / L 3 / I 1.
+  Legacy Scheduler's hard-coded G 8 / L 3 / I 1.
 - Coach **preferred timing vs general availability**, coach priority per level (`coach_level_priority`), daily caps and
   monthly numbers (`coach_scheduling`).
 - **Student lifecycle** (requirement 15): a break frees the seat at once and keeps the paused schedule as a reference;
@@ -81,10 +81,10 @@ holiday, tournament, edits)                                                     
                                                                                                 → every page and export
 ```
 
-- **Port, don't rewrite.** The MKCA v2 code exists (`backend/app/engine_v2/`: rules, prefs, solver/model.py · cpsat.py ·
+- **Port, don't rewrite.** The Legacy Scheduler v2 code exists (`backend/app/engine_v2/`: rules, prefs, solver/model.py · cpsat.py ·
   place.py, golden.py, waiting.py, events.py, whatif.py, explain, kpi, shadow, api) with its tests and benchmark. Copy it
   read-only to `legacy/mkca-v2/` (see `ENGINE_V2_PROMPT.md`), port it to `scheduler/app/engine_v2/`, and adapt every rule
-  and input to Clevermate's configuration and data (§1). Remove MKCA names from anything visible (CLAUDE.md rule 1).
+  and input to Clevermate's configuration and data (§1). Remove Legacy Scheduler names from anything visible (CLAUDE.md rule 1).
 - **Built beside v1**, switched by **Settings → Engine → Engine version: v1 | shadow | v2** (behind the Settings PIN,
   audited). v1 stays the default. In shadow mode v2 runs after every change, stores its proposal and KPIs, applies
   nothing. Every month carries the engine version that built it.
@@ -193,7 +193,7 @@ Model and effort per phase (the owner switches before each one):
 | **H6** | Action Center v2 | **Sonnet 5.5 · high** for the page; **Opus 5.5 · high** for "Fix all safe ones" + one Undo |
 | **H7** | Capacity, "No coach available", hiring, what-if, final speed targets | **Opus 5.5 · high** |
 | **H8** | Shadow comparison and switch-over check (owner decides v2) | **Opus 5.5 · max** |
-| **H9** | Beyond MKCA (§6), one upgrade at a time | **Opus 5.5 · high** |
+| **H9** | Beyond Legacy Scheduler (§6), one upgrade at a time | **Opus 5.5 · high** |
 | chores | docs, logs, re-running tests | Haiku 5.5 · low |
 
 If Sonnet fails twice on the same thing, switch that part to Opus. Use `/clear` between phases.
@@ -203,7 +203,7 @@ If Sonnet fails twice on the same thing, switch that part to Opus. Use `/clear` 
    priority, breaks / leave / convert, absences, holidays, tournaments, compensation and locked months are handled, how
    problems reach the Action Center).
 2. Capability table: one row per item of blueprint A3–A10 and Part B (without multi-branch) plus every Clevermate item
-   of §1. Columns: MKCA v2 has · Clevermate has (yes / partly / no + file) · gap · effort S / M / L · port from which MKCA
+   of §1. Columns: Legacy Scheduler v2 has · Clevermate has (yes / partly / no + file) · gap · effort S / M / L · port from which Legacy Scheduler
    v2 file.
 3. Prove each weak spot with a small repro on a **copy** of the data: order dependence (same students, two opposite
    orders), rules that disagree between files, the 19 Nov manual-add break, the Reactivate quota bug, stale stored
@@ -237,7 +237,7 @@ vs new outputs on the data copy), and every suite is green.
    override policy, tests — used by the solver, the validator, previews, the Day Planner and manual edits. Reads
    Clevermate's config (I / S / G sizes, levels, mixing, hours, Sunday, tournaments, breaks, joining date, locks).
 5. **Parity test**: rule book vs today's checks on thousands of real candidate placements; every disagreement listed for
-   the owner to decide (as MKCA did: 82,661 placements, every difference decided).
+   the owner to decide (as Legacy Scheduler did: 82,661 placements, every difference decided).
 
 ### H3 — CP-SAT solver in shadow mode
 Port `solver/model.py`, `cpsat.py`, `place.py` and adapt (§3). Locks for existing students, past classes, published
@@ -301,8 +301,8 @@ An append-only event log and one repair path for every change Clevermate already
 / cancel, student left / reactivated, new student, convert, level change, coach absence / removed / added / hours
 changed, absence (Reschedule / Hold / Cancel), holiday, tournament conversion, manual edit. Each repairs only its
 neighbourhood (affected students, coaches, dates) with everything else locked, in < 1.5 s, and returns a change set.
-**Clevermate's lifecycle rules win** over MKCA's (seat freed at once on a break, never auto-resume, Action Center ticket
-at the end date); MKCA's "hold the seat 14 days" is only built if the owner says so (Q68). Coach absence: substitutes
+**Clevermate's lifecycle rules win** over Legacy Scheduler's (seat freed at once on a break, never auto-resume, Action Center ticket
+at the end date); Legacy Scheduler's "hold the seat 14 days" is only built if the owner says so (Q68). Coach absence: substitutes
 ranked by students they already know, then priority; otherwise move the batch; otherwise "needs your decision". Manual
 edits: rule-book checked, then locked. Tests per event type with expected proposals and time limits; replay a real week
 on a data copy.
@@ -398,7 +398,7 @@ with no backup coach. Hiring advice and what-if are for Admins / Super Admins on
 table v1 vs v2.
 
 **Built 2026-11-25** (report: `docs/PROGRESS.md` "Group H — phase H7"; numbers: `scheduler/bench/RESULTS.md` "H7").
-- `engine_v2/capacity.py` (ported from MKCA's whatif.py, Clevermate's levels / batch types / hours / coaches): `capacity()` —
+- `engine_v2/capacity.py` (ported from Legacy Scheduler's whatif.py, Clevermate's levels / batch types / hours / coaches): `capacity()` —
   demand (students missing classes who can come) against supply (free seats + coaches free to open a class) per level × weekday
   × start, read for the next date of each weekday; "No coach available for Level 3 on Fri at 6 PM: X already teaches then; Y is
   at their daily limit; Z does not work then"; the three gap kinds per student; coaches 50 %+ over their monthly number;
@@ -435,10 +435,10 @@ click away.
 
 ---
 
-## 6. Beyond MKCA (H9), one at a time with the owner's OK between each
+## 6. Beyond Legacy Scheduler (H9), one at a time with the owner's OK between each
 
 For each: benchmark before / after on the data copy; ship only if KPIs improve and hard-rule breaks stay at zero.
-1. **Backup-coach robustness**: a cost for every class with no free qualified substitute (MKCA: 277 of 416 December
+1. **Backup-coach robustness**: a cost for every class with no free qualified substitute (Legacy Scheduler: 277 of 416 December
    classes had none).
 2. **Re-optimise existing students** within a churn budget (merge small batches, move people to their first choice), every
    move approved (Q69).
@@ -491,7 +491,7 @@ For each: benchmark before / after on the data copy; ship only if KPIs improve a
 
 ## 7. Rules for every phase
 
-- `legacy/` (and `legacy/mkca-v2/`) is read-only. **Never copy MKCA's `backend/data/` or any database** — it holds real
+- `legacy/` (and `legacy/mkca-v2/`) is read-only. **Never copy Legacy Scheduler's `backend/data/` or any database** — it holds real
   children's data. Tests use temp databases; benchmarks use a copy.
 - Published months and past classes are never changed. No business rule is guessed: ask, with a default (CLAUDE.md
   rule 10).
@@ -509,7 +509,7 @@ For each: benchmark before / after on the data copy; ship only if KPIs improve a
 
 | Q | Decision |
 |---|---|
-| Q65 Golden hour | **7 PM on every weekday**, as in MKCA, editable in Settings → Engine; the policy can be switched off. |
+| Q65 Golden hour | **7 PM on every weekday**, as in Legacy Scheduler, editable in Settings → Engine; the policy can be switched off. |
 | Q66 Server size | Measure on Render Starter first (H1 / H3); if the §2 targets aren't met, show the owner the numbers, and the owner decides on the next Render plan. |
 | Q67 Shadow period | **Two built months** compared side by side; the owner switches in Settings → Engine; v1 stays one click away. |
 | Q68 Seat on a break | **Clevermate's rule**: the seat is freed at once, never auto-resume; the returning student gets their old time first if it is free. No 14-day hold. |

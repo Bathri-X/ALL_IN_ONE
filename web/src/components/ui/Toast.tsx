@@ -1,5 +1,5 @@
 /**
- * One toast host for the whole app (MKCA's toasts: "Saved — Undo", "<Month> is built …", every recent change).
+ * One toast host for the whole app (the earlier scheduler's toasts: "Saved — Undo", "<Month> is built …", every recent change).
  * Any module calls `toast.show(text, { tone, detail, onUndo })`; <ToastHost /> in the app shell renders them
  * (newest first, at most four, bottom-right; above the coach bottom bar on phones).
  */

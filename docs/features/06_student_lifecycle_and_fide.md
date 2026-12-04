@@ -3,14 +3,14 @@
 Owner request, 2026-11-17 (the original text is kept word for word at the end of this file). **Built in Group E as
 Step 7a, before the Audit page (Step 7b)**, so that every new action already writes its audit rows when the Audit page is
 built. Open points `OPEN_QUESTIONS.md` Q47–Q54 were **answered 2026-11-17**: Q47 = a separate FIDE ID per format (A2); Q48 = the new
-Clevermate ID format (A1); Q49–Q54 = the defaults in brackets; Q55 = the ID never changes (A1). **Exactly as in MKCA** (owner, 2026-11-17): where an action already exists in MKCA (Convert, Break with resume / cancel / history, Mark as left + Left Students + Reactivate, the student-row button layout), copy MKCA's behaviour, fields, confirmations and layout exactly (`legacy/mkca/frontend/src/components/MasterDataView.jsx`, `StudentStatusPanel.jsx`, the engine's break / convert / leave services), then add the owner's extra rules on top (seat preview, tickets, no auto-resume, IST dates).
+Clevermate ID format (A1); Q49–Q54 = the defaults in brackets; Q55 = the ID never changes (A1). **Exactly as in Legacy Scheduler** (owner, 2026-11-17): where an action already exists in Legacy Scheduler (Convert, Break with resume / cancel / history, Mark as left + Left Students + Reactivate, the student-row button layout), copy Legacy Scheduler's behaviour, fields, confirmations and layout exactly (`legacy/mkca/frontend/src/components/MasterDataView.jsx`, `StudentStatusPanel.jsx`, the engine's break / convert / leave services), then add the owner's extra rules on top (seat preview, tickets, no auto-resume, IST dates).
 
 > **Built in Group E (2026-11-17).** Where the build differs from the text below (all agreed in the database plan the
 > owner approved, ARCHITECTURE_PLAN §9 "Step 7a — database plan", and recorded in DECISIONS.md): Clevermate Credit is its
 > own staff-only table `student_credits` (coaches can read `students`); the history table is `fide_rating_history`
 > (students and coaches); the engine already keeps a break open until a return is confirmed, so the expected end is sent
-> to the engine as MKCA sends it (nothing "open-ended"); the row order is MKCA's (Convert… · Edit · Change preference
-> time · Break · Student left); Break and Student left use MKCA's own engine mechanism (no change-set exceptions), change
+> to the engine as Legacy Scheduler sends it (nothing "open-ended"); the row order is Legacy Scheduler's (Convert… · Edit · Change preference
+> time · Break · Student left); Break and Student left use Legacy Scheduler's own engine mechanism (no change-set exceptions), change
 > sets book the classes that are added or moved. Code: migrations `20261127000000_student_lifecycle`,
 > `20261127010000_reissue_student_ids`; `server/routes/studentLifecycle.ts`; `src/features/students/` (StudentActions,
 > StudentChangesSection, FideHistoryCard, lifecycle.ts); engine `routers/master.py` (extend, batch seats, convert
@@ -38,7 +38,7 @@ them. Don't add a second student form, a second break list or a second Action Ce
 | Convert / Break / Left | Student profile → **Breaks & level** (`web/src/features/students/StudentSchedulePanel.tsx`), calling the engine (`engine.studentBreak / resumeBreak / cancelBreak`, batch-type conversion, leave, reactivate) and mirroring `students.status` current / past | One shared service per action, used by both the list row and the profile (C) |
 | List "Remove (move to Past Students)" | Sets `students.status = 'past'` **only**. The engine keeps planning the student (bug, FEATURE_MAP I15) | Replaced by **Student left**, which uses the same service as the profile (C4) |
 | Past Students | Students → Past tab (name, IDs, level, joined, coach, left on) | The full history view (C4) |
-| Action Center | MKCA sections + Absences · On hold · Holiday compensation (`absence_cases`, change sets `server/core/changeSets.ts`) | A **Student changes** section with five ticket kinds (E) |
+| Action Center | Legacy Scheduler sections + Absences · On hold · Holiday compensation (`absence_cases`, change sets `server/core/changeSets.ts`) | A **Student changes** section with five ticket kinds (E) |
 
 ## A. Registration fields (Add / Edit Student form)
 
@@ -105,9 +105,9 @@ them. Don't add a second student form, a second break list or a second Action Ce
 
 ## C. The four student actions
 
-**Where:** People → Students → **Current** tab. Each row's action cell is **one horizontal row**, in MKCA's layout
-(MKCA: Convert… · Edit · Break · Left; `legacy/mkca/frontend/src/components/MasterDataView.jsx`). The order (owner,
-"exactly as MKCA") is **Convert… · Edit · Change preference time · Break · Student left**. The same four buttons are on the Student profile
+**Where:** People → Students → **Current** tab. Each row's action cell is **one horizontal row**, in Legacy Scheduler's layout
+(Legacy Scheduler: Convert… · Edit · Break · Left; `legacy/mkca/frontend/src/components/MasterDataView.jsx`). The order (owner,
+"exactly as Legacy Scheduler") is **Convert… · Edit · Change preference time · Break · Student left**. The same four buttons are on the Student profile
 header, and the Breaks & level tab uses the same services. Use tokens and the shared Button / Modal / StrictConfirm.
 On a phone the row stays one line of icon buttons, with labels as `aria-label` / tooltip. Coaches never see them (their
 Students list is view-only).
@@ -156,8 +156,8 @@ transaction (section F). **No row is ever deleted.**
 - On apply (existing engine break): the student becomes **On break**. Their classes inside the break are removed
   (change set), their batch seat is freed, and they leave occupancy, quota alerts and planning.
 - **No auto-resume.** The engine must not plan the student again by itself when the expected end date passes. (Built:
-  MKCA's engine already keeps an active break open until a return is confirmed, whatever its end date, so the expected
-  end is sent as MKCA sends it; a test proves next month's build leaves the student out.) Keep the expected end date on the Clevermate side, in a
+  Legacy Scheduler's engine already keeps an active break open until a return is confirmed, whatever its end date, so the expected
+  end is sent as Legacy Scheduler sends it; a test proves next month's build leaves the student out.) Keep the expected end date on the Clevermate side, in a
   small side table keyed by the engine's break id (e.g. `student_break_details`: expected_end, reason, paused_pattern).
   Do not create a second break list.
 - **Paused schedule:** when the break starts, the student's weekly pattern (days, times, coach, batch) is saved with the
@@ -170,7 +170,7 @@ transaction (section F). **No row is ever deleted.**
   c) **Resume early:** a button on the break dialog, the profile and both tickets. It sets **Active** at once (engine
   resume from that date) and opens a **Resume — reassign** ticket with the engine's plans (paused pattern first) →
   preview → confirm.
-- Quota for a month with a break: [MKCA's adjusted quota, so classes inside the break are not owed; Q51]
+- Quota for a month with a break: [Legacy Scheduler's adjusted quota, so classes inside the break are not owed; Q51]
 
 ### C4. Student left (permanent exit)
 - Dialog: **Leaving date** (default today, IST) + **Reason** (required) → typed confirmation (StrictConfirm) →
@@ -253,10 +253,10 @@ all 113 admin / locked routes). Not yet clicked through in a browser (hand-over 
 ```text
 You are a Principal Full-Stack Engineer and Lead Systems Architect. Your objective is to execute a critical enhancement to the "CLEVERMATE" chess academy management platform by integrating advanced student management actions and registration fields. 
 
-You must use the existing MKCA (Mighty Knight Chess Academy) application as your primary functional and UI reference. 
+You must use the existing Legacy Scheduler application as your primary functional and UI reference. 
 
 <critical_directive>
-DO NOT create a separate student management module from scratch or unnecessarily redesign existing pages. You must extend the existing CleverMate architecture, reusing the MKCA "Add Student" page and the "Student Records" layout. Inspect the existing database schema, batch allocation logic, and Action Center workflows BEFORE writing any code.
+DO NOT create a separate student management module from scratch or unnecessarily redesign existing pages. You must extend the existing CleverMate architecture, reusing the Legacy Scheduler "Add Student" page and the "Student Records" layout. Inspect the existing database schema, batch allocation logic, and Action Center workflows BEFORE writing any code.
 </critical_directive>
 
 Please implement the following scope strictly according to these architectural requirements:
@@ -281,7 +281,7 @@ Implement an append-only rating history system. DO NOT overwrite historical FIDE
 </req_2_fide_rating_history_engine>
 
 <req_3_four_student_actions>
-In "Student Records", inject exactly four action buttons in a SINGLE HORIZONTAL ROW (mimicking the exact UI layout of MKCA). These actions must trigger specific state transitions:
+In "Student Records", inject exactly four action buttons in a SINGLE HORIZONTAL ROW (mimicking the exact UI layout of Legacy Scheduler). These actions must trigger specific state transitions:
 
 1. CONVERT (Batch Switch):
    - Transitions allowed: Group ↔ Individual, Group ↔ Squad, Squad ↔ Individual.
@@ -313,7 +313,7 @@ In "Student Records", inject exactly four action buttons in a SINGLE HORIZONTAL 
 </req_4_action_center_and_sync>
 
 <execution_phases>
-Phase 1: Deep Inspection of MKCA UI, DB schema, and schedule generation logic.
+Phase 1: Deep Inspection of Legacy Scheduler UI, DB schema, and schedule generation logic.
 Phase 2: Database Schema updates (Unique IDs, FIDE ledgers, Status enums).
 Phase 3: Registration UI updates.
 Phase 4: Implementation of the 4 Action Buttons and their respective transactional backend logic.
@@ -332,5 +332,5 @@ You must ensure the code satisfies these exact test cases:
 7. "Student Left" permanently frees seats and migrates the complete record to "Past Students".
 </mandatory_acceptance_criteria>
 
-Acknowledge these instructions. Confirm that you will inspect the MKCA codebase first, and state your plan to implement the database schema changes required for the FIDE ledger and Student Status transitions before writing frontend UI code.
+Acknowledge these instructions. Confirm that you will inspect the Legacy Scheduler codebase first, and state your plan to implement the database schema changes required for the FIDE ledger and Student Status transitions before writing frontend UI code.
 ```

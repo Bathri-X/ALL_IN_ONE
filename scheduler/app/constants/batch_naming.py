@@ -18,6 +18,7 @@ Examples:
 import re
 from typing import Dict, Any, List, Optional, Tuple, Set
 from collections import defaultdict
+from app.models.student import student_rating
 
 # ------------------------------------------------------------------------------
 # 1. BATCH TYPES & STRICT CAPACITY LIMITS
@@ -324,7 +325,7 @@ def allocate_students_to_subdivisions(
                     "student_level": official_level,
                     "batch_type": btype,
                     "source_tag": st.get("source_tag"),
-                    "mkca_rating": st.get("mkca_rating", "-"),
+                    "rating": student_rating(st, "-"),
                     "fixed_trainer": st.get("fixed_trainer", "Unassigned")
                 })
 

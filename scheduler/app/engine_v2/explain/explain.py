@@ -1,5 +1,5 @@
 """
-Plain-words explanations for Engine v2 (Group H, H3 — ported from MKCA's Engine v2, adapted to Clevermate).
+Plain-words explanations for Engine v2 (Group H, H3 — ported from the earlier Engine v2, adapted to Clevermate).
 
 explain_placement  the routine a student got, in words, and up to two next-best choices of a different kind (another
                    time, another coach), with what each would have cost ("8 PM with the same coach: 2nd choice time").

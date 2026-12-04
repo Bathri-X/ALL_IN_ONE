@@ -31,7 +31,7 @@ export const ImportSettings: React.FC = () => {
       const errs = r?.parsing_errors?.length || r?.errors?.length || 0;
       setMsg({ tone: errs ? 'warning' : 'success', text: `Imported ${f.name}.${errs ? ` ${errs} rows had problems — see the summary below.` : ''}` });
       reload();
-      // MKCA M0.06: an Excel upload re-runs the engine for the month on screen
+      // M0.06: an Excel upload re-runs the engine for the month on screen
       void rebuildMonth();
     } catch (e: any) {
       setMsg({ tone: 'danger', text: e.message });

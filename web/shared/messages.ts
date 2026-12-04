@@ -1,5 +1,5 @@
 /**
- * WhatsApp coach-schedule text (MKCA Output 1 format), built once from the engine's structured classes so the markers
+ * WhatsApp coach-schedule text (the earlier scheduler's Output 1 format), built once from the engine's structured classes so the markers
  * (C · Changed · 🏆) and the name formatter apply on screen, in copy and in dispatch.
  */
 import { displayCoachName } from './names';
@@ -33,7 +33,7 @@ const start = (slot: string) => slot.split(/[–-]/)[0].trim();
 export function markerOf(c: MessageClass): string[] {
   const out: string[] = [];
   if (c.is_tournament || c.tournament) out.push('🏆');
-  // C = a real compensation class (features/05); MKCA's is_compensation marks every exception, so it means "Changed"
+  // C = a real compensation class (features/05); the earlier scheduler's is_compensation marks every exception, so it means "Changed"
   if (c.exception_metadata?.subtype === 'compensation' || Object.keys(c.compensation_for || {}).length) out.push('C');
   else if (c.exception_metadata) out.push('Changed');
   return out;

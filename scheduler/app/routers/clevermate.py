@@ -242,7 +242,7 @@ _PREF_KEYS = ("mon_pref", "tue_pref", "wed_pref", "thu_pref", "fri_pref", "sat_p
 @read_only_request
 def student_replan_api(req: StudentReplanRequest):
     """
-    Clevermate (features/06 C1 / C2 / C3): MKCA's three plan tabs (Same routine · Best fit · Finish soonest) for one student
+    Clevermate (features/06 C1 / C2 / C3): the three plan tabs (Same routine · Best fit · Finish soonest) for one student
     as if their upcoming classes were free and with their new preferences, batch type or paused routine. Nothing is saved:
     the result carries the classes to give up (`removals`), and web/server books a chosen plan as ONE change set.
     """

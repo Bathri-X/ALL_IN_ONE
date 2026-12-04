@@ -1,6 +1,6 @@
 """
-Clevermate profile (Group B, Step 3): the MKCA engine running Clevermate's Academy Configuration.
-Every MKCA rule stays (the other test files prove the "mkca_legacy" profile is unchanged); these tests prove the
+Clevermate profile (Group B, Step 3): the scheduling engine running Clevermate's Academy Configuration.
+Every engine rule stays (the other test files prove the "reference" profile is unchanged); these tests prove the
 academy-specific parts: hours -> slot table, morning on request, I / Squad / Group sizes, isolated levels and the
 Straight / Mixed engine modes, coach allocation priority (most classes wins), preferred timing first, and the monthly
 pattern (the latest locked month repeats, quota 12 every month, manual changes never alter the next month).
@@ -127,17 +127,17 @@ def test_batch_types_and_levels(cm):
     assert level_compatibility("Level 3", "Level 4", mixed) == "adjacent"
     assert level_compatibility("Level 2", "Level 3", mixed) == "incompatible"
     assert not are_levels_compatible(["Level 1", "Level 2"], True, mixed)
-    # MKCA's own profile is untouched
-    assert DEFAULT_CONFIG.profile == "mkca_legacy"
+    # The reference profile is untouched
+    assert DEFAULT_CONFIG.profile == "reference"
     assert level_compatibility("Beginner 1", "Beginner 2", DEFAULT_CONFIG) == "adjacent"
 
 
 def test_coaches_come_from_the_accounts(cm):
-    coaches = [coach("MOULIKA", {"Level 3": 1}, preferred={"Monday": ["17:00-20:00"]}, morning={"Monday": ["06:00-08:00"]}),
+    coaches = [coach("MORA", {"Level 3": 1}, preferred={"Monday": ["17:00-20:00"]}, morning={"Monday": ["06:00-08:00"]}),
                coach("ARAVIND", {"Level 4": 1, "Level 3": 2})]
     cfg = cm(build_clevermate_config(academy(), coaches))
-    assert cfg.coach_priority["Level 3"] == ["MOULIKA", "ARAVIND"] and cfg.coach_priority["Level 4"] == ["ARAVIND"]
-    lim = cfg.coach_schedule_limits["MOULIKA"]
+    assert cfg.coach_priority["Level 3"] == ["MORA", "ARAVIND"] and cfg.coach_priority["Level 4"] == ["ARAVIND"]
+    lim = cfg.coach_schedule_limits["MORA"]
     assert lim.days["Monday"].windows == ["06:00-08:00", "17:00-21:00"] and lim.days["Monday"].daily_cap == 4
     assert lim.preferred_windows == {"Monday": ["17:00-20:00"]} and lim.monthly_max == 100
     assert cfg.non_teaching_staff == [] and cfg.tournament_rules.primary_coordinator == ""
@@ -147,7 +147,7 @@ def test_coaches_come_from_the_accounts(cm):
 # ─────────────────────────── placement ───────────────────────────
 
 def test_new_students_get_quota_12_inside_the_hours_and_groups_share_classes(cm):
-    coaches = [coach("MOULIKA", {"Level 3": 1})]
+    coaches = [coach("MORA", {"Level 3": 1})]
     cfg = cm(build_clevermate_config(academy(), coaches))
     kids = [student(f"G{i}", "Level 3", "G", ["Monday", "Wednesday", "Friday"]) for i in range(8)]
     res = run_scheduler(kids, [CoachModel(**c) for c in coaches], datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), cfg)
@@ -161,7 +161,7 @@ def test_new_students_get_quota_12_inside_the_hours_and_groups_share_classes(cm)
 
 
 def test_squad_short_is_flagged(cm):
-    coaches = [coach("MOULIKA", {"Level 3": 1})]
+    coaches = [coach("MORA", {"Level 3": 1})]
     cfg = cm(build_clevermate_config(academy(), coaches))
     kids = [student(f"S{i}", "Level 3", "L", ["Tuesday", "Thursday", "Saturday"]) for i in range(3)]
     res = run_scheduler(kids, [CoachModel(**c) for c in coaches], datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), cfg)
@@ -181,7 +181,7 @@ def test_allocation_priority_most_classes_wins(cm):
 
 
 def test_preferred_timing_first_general_as_fallback(cm):
-    coaches = [coach("MOULIKA", {"Level 3": 1}, preferred={d: ["17:00-19:00"] for d in DAYS[:5]})]
+    coaches = [coach("MORA", {"Level 3": 1}, preferred={d: ["17:00-19:00"] for d in DAYS[:5]})]
     cfg = cm(build_clevermate_config(academy(), coaches))
     kid = student("I1", "Level 3", "I", ["Monday", "Tuesday", "Wednesday", "Thursday"])
     res = run_scheduler([kid], [CoachModel(**c) for c in coaches], datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), cfg)
@@ -195,15 +195,15 @@ def test_preferred_timing_first_general_as_fallback(cm):
 
 def test_morning_student_gets_a_morning_class_with_a_morning_coach(cm):
     a = academy(morning={"enabled": True, "days": [0, 1, 2, 3, 4, 5], "opens": "06:00", "closes": "08:00"})
-    coaches = [coach("MOULIKA", {"Level 3": 1}, morning={d: ["06:00-08:00"] for d in DAYS[:6]})]
+    coaches = [coach("MORA", {"Level 3": 1}, morning={d: ["06:00-08:00"] for d in DAYS[:6]})]
     cfg = cm(build_clevermate_config(a, coaches))
     kid = student("M1", "Level 3", "I", ["Monday", "Wednesday", "Friday", "Saturday"], ("06:00", "08:00"), morning=True)
     res = run_scheduler([kid], [CoachModel(**c) for c in coaches], datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), cfg)
     assert len(res.scheduled_classes) == 12
     assert all(parse_time_to_minutes(c.time_slot) in (6 * 60, 7 * 60) for c in res.scheduled_classes)
     # without a morning coach there is no morning class
-    no_morning = cm(build_clevermate_config(a, [coach("MOULIKA", {"Level 3": 1})]))
-    res2 = run_scheduler([kid], [CoachModel(**coach("MOULIKA", {"Level 3": 1}))], datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), no_morning)
+    no_morning = cm(build_clevermate_config(a, [coach("MORA", {"Level 3": 1})]))
+    res2 = run_scheduler([kid], [CoachModel(**coach("MORA", {"Level 3": 1}))], datetime.date(2026, 12, 1), datetime.date(2026, 12, 31), no_morning)
     assert not res2.scheduled_classes and res2.unscheduled_records
 
 
@@ -231,7 +231,7 @@ def _info(d):
 
 
 def test_next_month_repeats_the_locked_pattern_with_quota_12(cm):
-    coaches = [coach("MOULIKA", {"Level 3": 1}), coach("ARAVIND", {"Level 4": 1})]
+    coaches = [coach("MORA", {"Level 3": 1}), coach("ARAVIND", {"Level 4": 1})]
     cfg = cm(build_clevermate_config(academy(), coaches))
     cms = [CoachModel(**c) for c in coaches]
     kids = [student("A1", "Level 3", "I", ["Monday", "Wednesday", "Friday"]),
@@ -256,7 +256,7 @@ def test_next_month_repeats_the_locked_pattern_with_quota_12(cm):
 
 def test_manual_change_in_a_locked_month_does_not_change_the_next_month(cm):
     from app.storage.database import save_exception_record_db
-    coaches = [coach("MOULIKA", {"Level 3": 1})]
+    coaches = [coach("MORA", {"Level 3": 1})]
     cfg = cm(build_clevermate_config(academy(), coaches))
     cms = [CoachModel(**c) for c in coaches]
     kid = student("A1", "Level 3", "I", ["Monday", "Wednesday", "Friday"])
@@ -275,7 +275,7 @@ def test_manual_change_in_a_locked_month_does_not_change_the_next_month(cm):
 
 
 def test_students_without_a_pattern_or_with_a_new_level_are_placed_afresh(cm):
-    coaches = [coach("MOULIKA", {"Level 3": 1}), coach("ARAVIND", {"Level 4": 1})]
+    coaches = [coach("MORA", {"Level 3": 1}), coach("ARAVIND", {"Level 4": 1})]
     cfg = cm(build_clevermate_config(academy(), coaches))
     cms = [CoachModel(**c) for c in coaches]
     kid = student("A1", "Level 3", "I", ["Monday", "Wednesday", "Friday"])
@@ -287,7 +287,7 @@ def test_students_without_a_pattern_or_with_a_new_level_are_placed_afresh(cm):
 
 
 def test_mid_month_joiner_gets_what_fits_this_month_only():
-    """Owner (Q5): as many classes as fit in the joining month (MKCA's weekly-share count stays for its own profile)."""
+    """Owner (Q5): as many classes as fit in the joining month (the reference academy's weekly-share count stays for its own profile)."""
     from app.engine.student_status import mid_month_fit_quota, mid_month_quota
     s = {"start_date": "2026-11-16", "availability": {"Monday": ["17:00-21:00"], "Thursday": ["17:00-21:00"]}}
     # Mondays 16, 23, 30 and Thursdays 19, 26 are left in November 2026

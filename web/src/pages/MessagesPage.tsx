@@ -30,7 +30,7 @@ type Tab = 'days' | 'coach' | 'academy' | 'daily';
 export const MessagesPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'days';
-  // One month for the three schedule texts, the same month as the Schedule pages (MKCA M0.02)
+  // One month for the three schedule texts, the same month as the Schedule pages (M0.02)
   const month = params.get('month') || screenMonth();
   const setMonth = (m: string) => setParams((p) => {
     p.set('month', m);
@@ -221,7 +221,7 @@ const DailyReport: React.FC = () => {
   );
 };
 
-/** One card per date with a Copy each (MKCA Output 1): markers C · Changed · 🏆, "Changed only", hide markers in the copy. */
+/** One card per date with a Copy each (the earlier scheduler's Output 1): markers C · Changed · 🏆, "Changed only", hide markers in the copy. */
 const ByDay: React.FC<{ month: string }> = ({ month }) => {
   const [hide, setHide] = useState(false);
   const [changedOnly, setChangedOnly] = useState(false);
@@ -239,7 +239,7 @@ const ByDay: React.FC<{ month: string }> = ({ month }) => {
       <FilterBar>
         <Toggle checked={changedOnly} onChange={setChangedOnly} label="Changed classes only" />
         <Toggle checked={hide} onChange={setHide} label="Hide markers in copy" />
-        {/* MKCA M3.06: run the monthly engine from the coach messages */}
+        {/* M3.06: run the monthly engine from the coach messages */}
         <RebuildMonthButton month={month} label="Run monthly engine" className="ml-auto" />
       </FilterBar>
       <EngineView state={state} reload={reload}>

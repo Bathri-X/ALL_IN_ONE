@@ -32,7 +32,7 @@ grant select on public.schedule_months to authenticated;
 drop policy if exists schedule_months_select on public.schedule_months;
 create policy schedule_months_select on public.schedule_months for select to authenticated using (public.is_staff());
 
--- Sessions remember which classes an exception changed (MKCA's ⓒ "Changed" marker) and which exception did it.
+-- Sessions remember which classes an exception changed (the ⓒ "Changed" marker) and which exception did it.
 alter table public.class_sessions add column if not exists change_marker text check (change_marker is null or change_marker in ('changed'));
 alter table public.class_sessions add column if not exists exception_id text check (exception_id is null or char_length(exception_id) <= 120);
 

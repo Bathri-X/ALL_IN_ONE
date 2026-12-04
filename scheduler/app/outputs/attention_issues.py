@@ -75,7 +75,7 @@ CATEGORY_GUIDANCE: Dict[str, Tuple[str, str]] = {
     "ENDS_AFTER_HOURS": ("The class runs past closing time (9:00 PM, Sunday 3:00 PM).",
                          "Move the class to an earlier slot."),
     "TOURNAMENT_COACH": ("This coach never runs tournaments.",
-                         "Assign the tournament to HEMA or another eligible coach."),
+                         "Assign the tournament to HOPE or another eligible coach."),
     "TOURNAMENT_INELIGIBLE": ("A student who is not tournament-eligible is in a tournament.",
                               "Move the student to a regular class."),
     "BATCH_TYPE_MIXED": ("Students of different batch types share a class.",

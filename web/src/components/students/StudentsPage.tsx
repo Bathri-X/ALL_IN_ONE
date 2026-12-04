@@ -37,7 +37,7 @@ const fmtDate = (iso: string | null) =>
     : '—';
 
 /** FIDE per format, "Unrated" when a format has no rating (features/06 A2). */
-/** MKCA M8.12: the weekdays a student is free, as letters (M T W T F S S); hover shows the times. */
+/** M8.12: the weekdays a student is free, as letters (M T W T F S S); hover shows the times. */
 const AvailLetters: React.FC<{ a: Student['availability'] }> = ({ a }) => {
   if (!a) return <span className="text-slate-400 text-[0.625rem]">not given</span>;
   return (
@@ -118,7 +118,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
   // One lifecycle status (Active / On break / Left) and the Past Students history (features/06 C4, D)
   const [statuses, setStatuses] = useState<Map<string, LifeStatus>>(new Map());
   const [past, setPast] = useState<Map<string, PastStudent>>(new Map());
-  // Assigned master batch names (MKCA M8.12) — staff only (coaches never call the engine)
+  // Assigned master batch names (M8.12) — staff only (coaches never call the engine)
   const [batchNames, setBatchNames] = useState<Map<string, string>>(new Map());
   useEffect(() => {
     if (!canEdit) return;
@@ -199,7 +199,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
     load();
   };
 
-  // MKCA's row: Convert… · Edit · (Change preference time) · Break · Left — or Edit · Reactivate for a past student
+  // The earlier scheduler's row: Convert… · Edit · (Change preference time) · Break · Left — or Edit · Reactivate for a past student
   const actions = (s: Student, compact = false) =>
     canEdit && (
       <div className="flex justify-end" data-student-actions={s.id}>
@@ -230,7 +230,7 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
             <button onClick={load} className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
-            {/* MKCA M8.17: re-run the engine on the updated students for the month on screen */}
+            {/* M8.17: re-run the engine on the updated students for the month on screen */}
             {canEdit && <RebuildMonthButton />}
             {canEdit && (
               <button id="student-add-btn" onClick={() => setEditing('new')} className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5">

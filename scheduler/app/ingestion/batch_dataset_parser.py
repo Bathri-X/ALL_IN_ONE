@@ -105,7 +105,7 @@ def parse_monthly_batch_dataset(csv_file_path: str) -> Tuple[List[Dict[str, Any]
             "student_level": official_lvl,
             "batch_type": batch_type,
             "batch_name": batch_name or "Unassigned Batch",
-            "mkca_rating": rating_str if rating_str and rating_str.lower() != "na" else "-",
+            "rating": rating_str if rating_str and rating_str.lower() != "na" else "-",
             "required_classes": planned_classes,
             "fixed_trainer": primary_trainer,
             "comments": comments_str,
@@ -175,7 +175,7 @@ def parse_monthly_batch_dataset(csv_file_path: str) -> Tuple[List[Dict[str, Any]
                     "student_id": s["student_id"],
                     "student_name": s["student_name"],
                     "student_level": s["student_level"],
-                    "mkca_rating": s["mkca_rating"],
+                    "rating": s["rating"],
                     "fixed_trainer": s["fixed_trainer"],
                     "planned_classes": s["required_classes"]
                 }
@@ -215,7 +215,7 @@ def parse_monthly_batch_dataset(csv_file_path: str) -> Tuple[List[Dict[str, Any]
                     "student_id": s["student_id"],
                     "student_name": s["student_name"],
                     "student_level": s["student_level"],
-                    "mkca_rating": s["mkca_rating"],
+                    "rating": s["rating"],
                     "fixed_trainer": s["fixed_trainer"],
                     "planned_classes": s["required_classes"]
                 }

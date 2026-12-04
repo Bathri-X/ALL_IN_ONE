@@ -196,7 +196,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({ isOpen, onClose, o
                 value={form.username}
                 onChange={set('username')}
                 className={`${input} font-mono disabled:opacity-60`}
-                placeholder="e.g. PRAKASH01"
+                placeholder="e.g. PAXTON01"
               />
               {!editing && <p className="mt-1 text-[0.6875rem] text-slate-500">3–32 letters, numbers, . - _ (must be unique)</p>}
             </div>

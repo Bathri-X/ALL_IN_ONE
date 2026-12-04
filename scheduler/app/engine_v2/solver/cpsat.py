@@ -1,5 +1,5 @@
 """
-Layer 1 (Group H, H3 — ported from MKCA's Engine v2): the weekly-routine master model, solved with OR-Tools CP-SAT in
+Layer 1 (Group H, H3 — ported from the earlier Engine v2): the weekly-routine master model, solved with OR-Tools CP-SAT in
 fixed-order passes. A lower goal can never buy a higher one.
 
   Pass 1  classes delivered, worst-served first: each class is worth 1,000 plus a fairness bonus that is largest for a
@@ -29,7 +29,7 @@ from ortools.sat.python import cp_model
 from app.engine_v2.solver.model import MonthModel
 
 SPLIT = {"fair": 0.6, "strict": 0.1, "cost": 0.3}
-DET_PER_SECOND = 0.2          # deterministic seconds per second of the time limit (MKCA's measured value; H3 2026-11-24: 0.5 let a
+DET_PER_SECOND = 0.2          # deterministic seconds per second of the time limit (measured value; H3 2026-11-24: 0.5 let a
                               # medium month run ~26 s of wall time for a 10 s limit; the date-by-date second answer in
                               # place.py now covers what the longer search bought — RESULTS.md H3)
 DET_PER_SECOND_LARGE = 0.02

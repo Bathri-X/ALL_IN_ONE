@@ -1,5 +1,5 @@
 """
-Inference (Group H, H2 — ported from MKCA v2): a preference record guessed from what the data already shows, tagged
+Inference (Group H, H2 — ported from the earlier Engine v2): a preference record guessed from what the data already shows, tagged
 "inferred". It never replaces a confirmed record (the web's database function refuses that too) and it never becomes a
 hard limit: the weekly windows the academy entered stay the student's availability.
 

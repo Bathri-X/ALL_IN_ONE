@@ -103,7 +103,7 @@ def collect_schedule_findings(
         for alias in c_obj.aliases or []:
             coach_model_map.setdefault(canonical_coach_name(alias), c_obj)
     # Spellings of the same coach used in older schedules
-    for alias, canon in (("BATHRINATH K TRAINER", "BATHRI"), ("BATHRINATH K", "BATHRI"), ("GURUVANTHANA", "GURU"), ("DHANUSH", "DHAANUSH")):
+    for alias, canon in (("BRYNMOR K TRAINER", "BRYN"), ("BRYNMOR K", "BRYN"), ("GRIERSON", "GRIER"), ("DEMI", "DEAN")):
         if canon in coach_model_map:
             coach_model_map.setdefault(alias, coach_model_map[canon])
 
@@ -268,7 +268,7 @@ def collect_schedule_findings(
                 add("overlap", (c_key, c_date, a, b), msg, [i, j])
 
     # 11. Coach working windows and daily caps from the coach table (spec §5). Coaches without a table
-    # entry (GURU, MANIKANDAN, SARAVANAN: hours taken from the absolute schedule) are not checked here.
+    # entry (GRIER, MABEL, SAGE: hours taken from the absolute schedule) are not checked here.
     from app.engine.time_utils import coach_window_allows, coach_daily_cap
     for idx, cls in enumerate(classes):
         c_key = canonical_coach_name(cls.get("coach_name"))
@@ -333,7 +333,7 @@ def validate_schedule_state(
     2. Student quota cap: scheduled classes <= monthly count (required_classes, or the recurring pattern's dates).
     3. Student availability: no student scheduled on an unavailable day.
     4. Coach existence & qualification: coach must exist in master coaches and be qualified (config.coach_priority)
-       for every level taught; the coordinator (HEMA) is never assigned regular classes.
+       for every level taught; the coordinator (HOPE) is never assigned regular classes.
     5. Coach overlap: one coach never has two overlapping classes (60-minute classes).
     6. Batch type: G with G, L with L, I with I only.
     7. Batch capacity: Group max 8 (min 4 is a soft recommendation), Limited max 3, Individual exactly 1.

@@ -31,12 +31,12 @@ test('istToday is the date in India (UTC+5:30)', () => {
 
 test('a chosen plan becomes change-set ops: classes given up first, then joins and new classes', () => {
   const ops = planOps('CMG3001', [
-    { date: '2026-12-02', class_id: 'CLS_A', is_new_slot: false, start_time: '06:00 PM', coach_id: 'MOULIKA' },
-    { date: '2026-12-04', class_id: null, is_new_slot: true, start_time: '07:00 PM', coach_id: 'moulika' },
+    { date: '2026-12-02', class_id: 'CLS_A', is_new_slot: false, start_time: '06:00 PM', coach_id: 'MORA' },
+    { date: '2026-12-04', class_id: null, is_new_slot: true, start_time: '07:00 PM', coach_id: 'mora' },
   ], [{ class_id: 'CLS_OLD', date: '2026-12-01' }], '2026-12', 'Preference change');
   assert.deepEqual(ops.map((o) => o.op), ['remove_student', 'add_student', 'add_class']);
   assert.deepEqual(ops[0], { op: 'remove_student', class_id: 'CLS_OLD', month: '2026-12', date: '2026-12-01', student_ids: ['CMG3001'], subtype: 'manual', reason: 'Preference change' });
-  assert.equal((ops[2] as any).coach, 'MOULIKA');
+  assert.equal((ops[2] as any).coach, 'MORA');
   assert.equal((ops[2] as any).start_time, '07:00 PM');
   assert.throws(() => planOps('X', [{ class_id: 'C' }], [], '2026-12', 'r'), /no date/);
 });

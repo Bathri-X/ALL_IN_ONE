@@ -235,7 +235,7 @@ export const absenceRoutes: RouteDef[] = [
       return ok({ success: true });
     },
   },
-  // MKCA M5.22 (unplaced / missing students): one class at a time — the same engine options, booked as an ordinary
+  // M5.22 (unplaced / missing students): one class at a time — the same engine options, booked as an ordinary
   // class (no C: nothing was missed), through a change set so it has an Undo.
   {
     method: 'POST',

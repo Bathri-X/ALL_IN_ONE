@@ -4,7 +4,7 @@ Work phase by phase. Each phase ends green (`npm run lint`, scheduler pytest, se
 
 ## Phase 0 — Foundation (rename + new shell)
 1. Copy `legacy/manager` → `web/` (no `.git`, no `node_modules`). Copy `legacy/mkca/backend` → `scheduler/` (no `data/*.db`, no generated outputs).
-2. Rebrand to **Clevermate** everywhere visible (title, PWA manifest, icons placeholder, login, emails, README). Remove MKCA/Mighty Knight/Chess Work Manager names and the weekday colour themes.
+2. Rebrand to **Clevermate** everywhere visible (title, PWA manifest, icons placeholder, login, emails, README). Remove the legacy academy's and the legacy apps' names and the weekday colour themes.
 3. Design tokens + base UI components (`web/src/components/ui/`) + new app shell: role-aware sidebar/bottom bar exactly as `docs/NAVIGATION.md`, client router with real URLs (`/today`, `/approvals`, `/students/:id`, …) and route guards. Placeholder pages for modules not built yet.
 4. Move existing manager screens into the new shell unchanged in behaviour (Workspace, Students, Curriculum, Class Reports, Admin → Coaches/Settings/Audit).
 
@@ -12,7 +12,7 @@ Work phase by phase. Each phase ends green (`npm run lint`, scheduler pytest, se
 1. Migrations: students scheduler columns, `level_names`, `scheduler` schema, `class_sessions`, `academy_id` columns, `designation`.
 2. Port scheduler storage layer from SQLite to Postgres (`SCHEDULER_DB_URL`); keep the engine logic untouched; all pytest tests pass against a temp Postgres (or keep SQLite for tests via the same repository interface).
 3. Scheduler auth: accept only `web/server` calls with `SCHEDULER_TOKEN`; remove `APP_PASSWORD` login. `web/server` proxies `/api/schedule/*` after a staff role check.
-4. `scripts/migrate-legacy/`: import a **copy** of the MKCA SQLite DB → Postgres; match students/coaches (ARCHITECTURE §2); dry-run report → apply. Reconciliation report: counts per table, unmatched names.
+4. `scripts/migrate-legacy/`: import a **copy** of the Legacy Scheduler SQLite DB → Postgres; match students/coaches (ARCHITECTURE §2); dry-run report → apply. Reconciliation report: counts per table, unmatched names.
 5. Scheduler publishes sessions into `class_sessions`.
 
 ## Phase 2 — Scheduler screens in the new UI

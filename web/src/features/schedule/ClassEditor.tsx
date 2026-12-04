@@ -1,5 +1,5 @@
 /**
- * Edit / move / new class (MKCA M2.13–M2.17): one drawer. Date, time (the academy's start times), coach (qualified for the
+ * Edit / move / new class (M2.13–M2.17): one drawer. Date, time (the academy's start times), coach (qualified for the
  * level; the current coach marked), level, batch type with its capacity, and the roster (students picked by ID, ranked
  * suggestions with notes). "Check rules" shows the rule problems; nothing is saved unchecked.
  */
@@ -269,7 +269,7 @@ const CancelClass: React.FC<{ cls: EngineClass; onDone: (msg: string) => void }>
 
 
 /**
- * MKCA M2.15 — suggested students for this class: students still missing classes this month first, then the best fit
+ * M2.15 — suggested students for this class: students still missing classes this month first, then the best fit
  * (free that day, same level, same batch type), each with what does not fit ("has a class this day", "level unknown",
  * "different level", "different batch type"). The rule check still decides; this only ranks.
  */
