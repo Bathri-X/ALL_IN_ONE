@@ -13,7 +13,7 @@ The two old sites keep running untouched until go-live. Never point anything at 
    ```
    VITE_SUPABASE_URL=…            VITE_SUPABASE_ANON_KEY=…
    SUPABASE_SERVICE_ROLE_KEY=…    SUPABASE_DB_URL=<session pooler string>
-   APP_URL=https://<your-site>    IP_HASH_PEPPER=<long random>
+   APP_URL=https://<your-site>    IP_HASH_PEPPER=<long random>   (APP_URL: the address links in e-mails open; on Railway / Netlify the site's own public address is used when it is not set — set it for a custom domain)
    MAIL_PROVIDER=resend|brevo     MAIL_API_KEY=…   MAIL_FROM="Clevermate <no-reply@your-domain>"
    SCHEDULER_URL=https://<render-service>   SCHEDULER_TOKEN=<long random, same as the engine>
    ```
@@ -136,3 +136,4 @@ link scheduler coaches to accounts (Coaches page), then in **Schedule → Month 
 - Supabase → Database → Backups: confirm daily backups (Pro plan: point-in-time recovery). Super Admins can download a
   JSON export in Settings → Page locks & PINs → Backup / export.
 - Switch the old sites to read-only, then retire them once staff use Clevermate.
+- **E-mail honesty (2026-12-04).** No migration. Nothing is e-mailed until Settings → Page locks & PINs → *E-mail sending* has a service, sender and API key (or the `MAIL_*` variables); the screens now say so instead of "sent". Resend without your own domain: sender `onboarding@resend.dev`, and it delivers only to the address the Resend account was opened with. Brevo: the sender must be verified in Brevo (a Gmail address works).

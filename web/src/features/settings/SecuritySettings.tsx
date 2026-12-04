@@ -204,7 +204,7 @@ const LockCard: React.FC<{ info: LockInfo; onChanged: () => void }> = ({ info, o
 const RecoveryCard: React.FC<{ info: Overview['recovery']; onChanged: () => void }> = ({ info, onChanged }) => {
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
   const canEdit = info.is_owner || !info.owner_id;
   return (
     <Card>
@@ -231,8 +231,8 @@ const RecoveryCard: React.FC<{ info: Overview['recovery']; onChanged: () => void
             setBusy(true);
             setMsg(null);
             try {
-              const r = await apiFetch<{ message: string }>('/api/security/recovery-email', { method: 'POST', body: { email } });
-              setMsg({ tone: 'success', text: r.message });
+              const r = await apiFetch<{ message: string; delivered?: boolean }>('/api/security/recovery-email', { method: 'POST', body: { email } });
+              setMsg({ tone: r.delivered === false ? 'warning' : 'success', text: r.message });
               setEmail('');
               onChanged();
             } catch (err: any) {

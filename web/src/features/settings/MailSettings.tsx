@@ -10,6 +10,10 @@ interface MailInfo {
   key_hint: string | null;
   key_unreadable: boolean;
   source: 'settings' | 'server' | 'none';
+  /** Whether mails really leave the server: a service, the development log only, or nothing set up. */
+  delivery: 'send' | 'log' | 'none';
+  /** The address links in e-mails open. */
+  links_to: string;
   updated_at: string | null;
   updated_by: string | null;
 }
@@ -60,8 +64,8 @@ export const MailSettingsCard: React.FC = () => {
     setBusy('test');
     setMsg(null);
     try {
-      const r = await apiFetch<{ message: string }>('/api/security/mail/test', { method: 'POST', body: { to } });
-      setMsg({ tone: 'success', text: r.message });
+      const r = await apiFetch<{ message: string; delivered?: boolean }>('/api/security/mail/test', { method: 'POST', body: { to } });
+      setMsg({ tone: r.delivered === false ? 'warning' : 'success', text: r.message });
     } catch (err: any) {
       setMsg({ tone: 'danger', text: err.message });
     } finally {
@@ -73,11 +77,22 @@ export const MailSettingsCard: React.FC = () => {
     <Badge tone="danger">Enter the key again</Badge>
   ) : info.source === 'settings' ? (
     <Badge tone="success">Set up</Badge>
-  ) : info.source === 'server' ? (
-    <Badge tone="info">From server variables</Badge>
-  ) : (
+  ) : info.delivery !== 'send' ? (
     <Badge tone="warning">Not set up</Badge>
+  ) : info.source === 'settings' ? (
+    <Badge tone="success">Set up</Badge>
+  ) : (
+    <Badge tone="info">From server variables</Badge>
   );
+  // Links open where the server says; on another address (e.g. links to this computer from the live site) they fail.
+  const here = typeof window !== 'undefined' ? window.location.origin : '';
+  const linksElsewhere = (() => {
+    try {
+      return Boolean(info && here && info.links_to && new URL(info.links_to).origin !== here);
+    } catch {
+      return true; // APP_URL is not a valid address: links can't work
+    }
+  })();
 
   return (
     <Card>
@@ -93,6 +108,19 @@ export const MailSettingsCard: React.FC = () => {
         <>
           {info.key_unreadable && (
             <Alert tone="danger" className="mb-3">The saved API key can no longer be read on this server. Enter it again and save.</Alert>
+          )}
+          {!info.key_unreadable && info.delivery === 'none' && (
+            <Alert tone="warning" className="mb-3" id="mail-not-set-up">
+              Nothing is e-mailed yet: not the recovery confirmation link, not “Forgot PIN”. Choose the service, enter the sender and the API key, save, then send a test.
+            </Alert>
+          )}
+          {info.delivery === 'log' && (
+            <Alert tone="warning" className="mb-3">This development server only writes e-mails to its log (MAIL_PROVIDER=console). Save a service and key here to really send.</Alert>
+          )}
+          {linksElsewhere && (
+            <Alert tone="warning" className="mb-3">
+              Links in e-mails open <span className="font-mono">{info.links_to}</span>, not this site. Set <span className="font-mono">APP_URL</span> to this site’s address on the server.
+            </Alert>
           )}
           <form onSubmit={save} className="grid sm:grid-cols-2 gap-3">
             <Field label="E-mail service" htmlFor="mail-provider">

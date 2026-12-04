@@ -4,8 +4,10 @@
  *
  * Where the sending account comes from (owner 2026-12-04: "it should be in Settings, behind the Settings PIN"):
  *   1. Settings → Page locks & PINs → E-mail sending (public.mail_settings; the API key stored encrypted)
- *   2. else the server variables MAIL_PROVIDER = console (development) | resend | brevo, MAIL_API_KEY, MAIL_FROM
- * APP_URL is the address used in links.
+ *   2. else the server variables MAIL_PROVIDER = resend | brevo, MAIL_API_KEY, MAIL_FROM
+ *   3. else nothing is set up: sending is refused with a clear message. (It used to print the mail in the server log and
+ *      answer "sent", so nobody knew nothing had gone out.) Developers who want the log on purpose set MAIL_PROVIDER=console.
+ * Links in e-mails use APP_URL, else the host's own public address (Railway / Netlify), else http://localhost:3000.
  */
 import { getAdmin } from './core/supabase';
 import { openSecret } from './lib/secretBox';
@@ -30,8 +32,20 @@ export const mailSecret = () => env('MAIL_SECRET') || env('SUPABASE_SERVICE_ROLE
 const DEFAULT_FROM = 'Clevermate <no-reply@clevermate.invalid>';
 
 export function appUrl(): string {
-  return (env('APP_URL') || 'http://localhost:3000').replace(/\/+$/, '');
+  const railway = env('RAILWAY_PUBLIC_DOMAIN');
+  const base = env('APP_URL') || (railway ? `https://${railway}` : '') || env('URL') || 'http://localhost:3000';
+  return base.replace(/\/+$/, '');
 }
+
+/** Whether mails really leave this server: 'send' (a service), 'log' (MAIL_PROVIDER=console, development only) or 'none'. */
+export function deliveryOf(cfg: MailConfig): 'send' | 'log' | 'none' {
+  if (cfg.keyUnreadable) return 'none';
+  if (cfg.provider === 'console') return env('MAIL_PROVIDER') === 'console' && process.env.NODE_ENV !== 'production' ? 'log' : 'none';
+  return cfg.key ? 'send' : 'none';
+}
+
+export const NOT_SET_UP =
+  'E-mail sending is not set up, so nothing was sent. Set it up in Settings → Page locks & PINs → E-mail sending (service, sender and API key), save, then try again.';
 
 let cached: { at: number; cfg: MailConfig } | null = null;
 /** After a save in Settings: the next mail uses the new account at once. */
@@ -63,22 +77,26 @@ export async function getMailConfig(): Promise<MailConfig> {
 
 /** The provider's own refusal text (for the Settings test only; never shown to the person who pressed Forgot PIN). */
 export class MailError extends Error {
-  constructor(message: string, readonly detail = '') {
+  constructor(message: string, readonly detail = '', readonly code: 'not_set_up' | 'refused' | 'key_unreadable' = 'refused') {
     super(message);
   }
 }
 
-export async function sendMail(mail: Mail, cfgOverride?: MailConfig): Promise<void> {
+/** Sends one mail. Answers 'sent', or 'logged' when this development server only writes mails to its log on purpose. */
+export async function sendMail(mail: Mail, cfgOverride?: MailConfig): Promise<'sent' | 'logged'> {
   const cfg = cfgOverride || (await getMailConfig());
   const { provider, from } = cfg;
-  if (cfg.keyUnreadable) throw new MailError('The saved e-mail API key can no longer be read on this server. Enter it again in Settings → Page locks & PINs → E-mail sending.');
-  if (provider === 'console') {
-    if (process.env.NODE_ENV === 'production') {
-      console.error('[mail] MAIL_PROVIDER is not configured in production; recovery mail NOT sent.');
-      throw new MailError('E-mail sending is not set up yet. Add it in Settings → Page locks & PINs → E-mail sending.');
-    }
-    console.log(`\n──── [dev mail] to ${mail.to} ────\nSubject: ${mail.subject}\n\n${mail.text}\n──────────────────────────────\n`);
-    return;
+  if (cfg.keyUnreadable) {
+    throw new MailError('The saved e-mail API key can no longer be read on this server. Enter it again in Settings → Page locks & PINs → E-mail sending.', '', 'key_unreadable');
+  }
+  const how = deliveryOf(cfg);
+  if (how === 'log') {
+    console.log(`\n──── [dev mail, NOT sent] to ${mail.to} ────\nSubject: ${mail.subject}\n\n${mail.text}\n──────────────────────────────\n`);
+    return 'logged';
+  }
+  if (how === 'none') {
+    console.error('[mail] e-mail sending is not set up; mail NOT sent.');
+    throw new MailError(NOT_SET_UP, '', 'not_set_up');
   }
   const key = cfg.key;
   if (!key) throw new MailError('No e-mail API key is set. Add it in Settings → Page locks & PINs → E-mail sending.');
@@ -116,4 +134,11 @@ export async function sendMail(mail: Mail, cfgOverride?: MailConfig): Promise<vo
     }
     throw new MailError('The e-mail could not be sent.', `${provider} answered ${res.status}: ${detail}`.slice(0, 300));
   }
+  return 'sent';
+}
+
+/** What a person sees when a mail did not go out: the service's own reason when it refused. */
+export function mailFailureText(e: unknown): string {
+  if (e instanceof MailError) return e.detail ? `${e.message} (${e.detail})` : e.message;
+  return 'The e-mail could not be sent.';
 }

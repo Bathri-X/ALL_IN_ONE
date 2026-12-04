@@ -9,7 +9,7 @@ import { HttpError, ok } from '../core/http';
 import type { RouteContext, RouteDef } from '../core/router';
 import { hashIp, hashToken, isLockKey, LOCK_LABELS, LockKey, newToken } from '../core/locks';
 import { env, getAdmin, rpc, serverClient, supabaseUrl } from '../core/supabase';
-import { appUrl, forgetMailConfig, getMailConfig, mailSecret, MailError, sendMail } from '../mailer';
+import { appUrl, deliveryOf, forgetMailConfig, getMailConfig, mailFailureText, mailSecret, MailError, NOT_SET_UP, sendMail } from '../mailer';
 import { sealSecret, secretHint } from '../lib/secretBox';
 import { audit } from '../core/audit';
 import { LEAVE_TIMER_CHOICES, LeaveSeconds, leaveTimerLabel } from '../../shared/lockTimer';
@@ -100,16 +100,27 @@ export const securityRoutes: RouteDef[] = [
     summary: 'Set the recovery e-mail (owner only) and send a verification link',
     handler: async (ctx) => {
       const email = typeof ctx.body?.email === 'string' ? ctx.body.email.trim() : '';
+      // Refuse before changing anything when no mail can go out: the address would wait for a link that never comes.
+      forgetMailConfig();
+      if (deliveryOf(await getMailConfig()) === 'none') throw new HttpError(409, NOT_SET_UP);
       const token = newToken();
       await rpc('recovery_set_email', { p_actor: ctx.actor.id, p_email: email, p_token_hash: hashToken(token) });
-      await sendMail({
-        to: email.toLowerCase(),
-        subject: await mailSubject('confirm your recovery e-mail'),
-        text:
-          `Hello ${ctx.actor.fullName},\n\nConfirm this address for page-PIN recovery by opening this link while signed in to Clevermate (valid 24 hours):\n` +
-          `${appUrl()}/security/verify-email?token=${encodeURIComponent(token)}\n\nIf you did not ask for this, ignore this e-mail.`,
-      });
-      return ok({ success: true, message: 'Verification e-mail sent. Open the link while signed in.' });
+      let how: 'sent' | 'logged';
+      try {
+        how = await sendMail({
+          to: email.toLowerCase(),
+          subject: await mailSubject('confirm your recovery e-mail'),
+          text:
+            `Hello ${ctx.actor.fullName},\n\nConfirm this address for page-PIN recovery by opening this link while signed in to Clevermate as yourself (valid 24 hours):\n` +
+            `${appUrl()}/security/verify-email?token=${encodeURIComponent(token)}\n\nIf you did not ask for this, ignore this e-mail.`,
+        });
+      } catch (e) {
+        throw new HttpError(502, `The address is saved, but the confirmation link was not sent: ${mailFailureText(e)}`);
+      }
+      if (how === 'logged') {
+        return ok({ success: true, delivered: false, message: 'Not e-mailed: this development server only writes e-mails to its log (MAIL_PROVIDER=console). The link is there.' });
+      }
+      return ok({ success: true, delivered: true, message: `Confirmation link sent to ${email.toLowerCase()}. Open it while signed in as yourself (check the spam folder too).` });
     },
   },
   {
@@ -166,6 +177,8 @@ export const securityRoutes: RouteDef[] = [
         key_hint: d?.key_hint || null,
         key_unreadable: Boolean(cfg.keyUnreadable),
         source: cfg.source,
+        delivery: deliveryOf(cfg),
+        links_to: appUrl(),
         updated_at: d?.updated_at || null,
         updated_by: d?.profile?.full_name || null,
       });
@@ -200,18 +213,21 @@ export const securityRoutes: RouteDef[] = [
       const to = String(ctx.body?.to || '').trim().toLowerCase();
       if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to) || to.length > 200) throw new HttpError(400, 'Enter the e-mail address to send the test to.');
       forgetMailConfig();
+      let how: 'sent' | 'logged';
       try {
-        await sendMail({
+        how = await sendMail({
           to,
           subject: await mailSubject('test e-mail'),
           text: `This is a test from Clevermate (Settings → Page locks & PINs → E-mail sending), sent by ${ctx.actor.fullName}.\n\nIf you received it, "Forgot PIN" e-mails will arrive too.`,
         });
-      } catch (e: any) {
-        const detail = e instanceof MailError && e.detail ? ` (${e.detail})` : '';
-        throw new HttpError(502, `${e?.message || 'The e-mail could not be sent.'}${detail}`);
+      } catch (e) {
+        throw new HttpError(e instanceof MailError && e.code !== 'refused' ? 409 : 502, mailFailureText(e));
+      }
+      if (how === 'logged') {
+        return ok({ success: true, delivered: false, message: 'Not e-mailed: this development server only writes e-mails to its log (MAIL_PROVIDER=console).' });
       }
       await audit(ctx.actor.id, 'settings.mail_test_sent', 'settings', 'mail', { module: 'settings', page: 'Page locks & PINs' });
-      return ok({ success: true, message: `Test e-mail sent to ${to}. Check the inbox (and the spam folder).` });
+      return ok({ success: true, delivered: true, message: `Test e-mail sent to ${to}. Check the inbox (and the spam folder).` });
     },
   },
 ];
