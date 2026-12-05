@@ -10,6 +10,7 @@ import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { HttpError } from '../core/http';
 import { forceDeps, forceDeleteRoutes, forceInput } from '../routes/forceDelete';
+import { dbFailureStatus, dbFailureText } from '../core/supabase';
 
 const ACTOR = { id: '11111111-1111-4111-8111-111111111111', role: 'super_admin', username: 'owner', fullName: 'Owner', email: 'o@x.invalid', isCoach: false, canApprove: true } as any;
 const TARGET = '33333333-3333-4333-8333-333333333333';
@@ -104,6 +105,52 @@ test('a sleeping engine never holds the answer: the delete answers after the sho
   } finally {
     forceDeps.engineWaitMs = original.engineWaitMs;
   }
+});
+
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+
+test('many students go in batches; the counts and months add up; one engine forget and one re-sync at the end', async () => {
+  forceDeps.rpc = (async (fn: string, args: any) => {
+    rpcCalls.push({ fn, args });
+    return { ok: true, count: args.p_students.length, classes_removed: 1, months: ['2999-11', '2999-12'] };
+  }) as any;
+  const res: any = await route('POST', '/api/force-delete/students').handler(ctx({ pin: '4826', confirm: 'DELETE', ids: ids(60) }));
+  assert.deepEqual(rpcCalls.map((c) => c.args.p_students.length), [25, 25, 10]);
+  assert.equal(res.body.count, 60);
+  assert.equal(res.body.classes_removed, 3);
+  assert.deepEqual(calls, ['forget', 'resync:2999-11,2999-12']);
+});
+
+test('a wrong PIN stops at the first batch: nothing is deleted', async () => {
+  forceDeps.rpc = (async (fn: string, args: any) => {
+    rpcCalls.push({ fn, args });
+    throw new HttpError(403, 'Wrong Force delete PIN.', 'invalid_pin');
+  }) as any;
+  await refused(route('POST', '/api/force-delete/students').handler(ctx({ pin: '4826', confirm: 'DELETE', ids: ids(60) })), 403);
+  assert.equal(rpcCalls.length, 1);
+  assert.deepEqual(calls, []);
+});
+
+test('a later batch failing says how many went; what went is still forgotten and re-synced', async () => {
+  forceDeps.rpc = (async (fn: string, args: any) => {
+    rpcCalls.push({ fn, args });
+    if (rpcCalls.length === 2) throw new HttpError(504, 'The database stopped this because it took too long, so nothing was changed.', 'db_error');
+    return { ok: true, count: args.p_students.length, classes_removed: 0, months: ['2999-12'] };
+  }) as any;
+  await assert.rejects(
+    route('POST', '/api/force-delete/students').handler(ctx({ pin: '4826', confirm: 'DELETE', ids: ids(60) })),
+    (e: any) => e instanceof HttpError && e.code === 'partial' && /25 of 60 students were deleted/.test(e.message) && e.status === 504,
+  );
+  assert.equal(rpcCalls.length, 2, 'stops at the failing batch');
+  assert.deepEqual(calls, ['forget', 'resync:2999-12']);
+});
+
+test('an unexpected database failure says what kind it was, with the code, never the database text', () => {
+  assert.match(dbFailureText('57014'), /took too long/);
+  assert.equal(dbFailureStatus('57014'), 504);
+  assert.match(dbFailureText('40P01'), /same moment/);
+  assert.match(dbFailureText('XX000'), /database code XX000/);
+  assert.match(dbFailureText(undefined), /could not be reached/);
 });
 
 test('students: ids are checked and de-duplicated', async () => {

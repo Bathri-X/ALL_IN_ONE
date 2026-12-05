@@ -478,7 +478,17 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({ profile, navbar }) =
         confirmLabel={toDelete?.length === 1 ? 'Delete student' : `Delete ${toDelete?.length || 0} students`}
         onClose={() => setToDelete(null)}
         onConfirm={async (pin) => {
-          const r = await forceApi.deleteStudents((toDelete || []).map((s) => s.id), pin);
+          let r: Awaited<ReturnType<typeof forceApi.deleteStudents>>;
+          try {
+            r = await forceApi.deleteStudents((toDelete || []).map((s) => s.id), pin);
+          } catch (e: any) {
+            // some batches went before one failed: show the list as it is now (the message says how many went)
+            if (e?.code === 'partial') {
+              refreshLiveVersion();
+              load();
+            }
+            throw e;
+          }
           return `${r.count} student${r.count === 1 ? '' : 's'} deleted for good${r.classes_removed ? `; ${r.classes_removed} empty class${r.classes_removed === 1 ? '' : 'es'} removed` : ''}.`;
         }}
         onDone={(msg) => {

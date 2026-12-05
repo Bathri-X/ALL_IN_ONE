@@ -40,6 +40,8 @@ export const forceDeps = {
    *  engine woke up). The forget keeps running after the answer; the worker forgets again before any re-publish, and
    *  publishing never includes a deleted person (loadForgotten), so nothing comes back either way. */
   engineWaitMs: 4_000,
+  /** Students per database transaction in a many-student delete (see deleteStudents). */
+  studentBatch: 25,
 };
 
 function uuid(v: unknown, what: string): string {
@@ -88,13 +90,40 @@ async function deleteAccount(actor: Actor, id: string, body: any) {
   return ok({ success: true, name: r.name, username: r.username, classes: r.classes, students_unassigned: r.students_unassigned, login_removed: login, ...after });
 }
 
+/**
+ * Owner 2026-12-05 (203 students at once: "The database refused the request"): many students are deleted in batches,
+ * each its own transaction with its own snapshot and audit line, so no single statement runs into the database's time
+ * limit. The first batch checks the PIN: a wrong PIN deletes nothing. If a later batch fails, the answer says how many
+ * went and that the rest are still there (choosing them again deletes only those).
+ */
 async function deleteStudents(actor: Actor, body: any) {
   const pin = forceInput(body);
   const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.map((x: unknown) => uuid(x, 'student')))] : [];
   if (!ids.length || ids.length > 5000) throw new HttpError(400, 'Choose between 1 and 5000 students.');
-  const r = await forceDeps.rpc<any>('students_force_delete', { p_actor: actor.id, p_pin: pin, p_students: ids });
-  const after = await afterDelete(r.months, 'students deleted permanently');
-  return ok({ success: true, count: r.count, classes_removed: r.classes_removed, ...after });
+  let count = 0;
+  let classesRemoved = 0;
+  const months = new Set<string>();
+  for (let i = 0; i < ids.length; i += forceDeps.studentBatch) {
+    const part = ids.slice(i, i + forceDeps.studentBatch);
+    let r: any;
+    try {
+      r = await forceDeps.rpc<any>('students_force_delete', { p_actor: actor.id, p_pin: pin, p_students: part });
+    } catch (e: any) {
+      // this batch was already gone (deleted in another tab): carry on with the next one
+      if (e instanceof HttpError && e.code === 'not_found' && i + part.length < ids.length) continue;
+      if (e instanceof HttpError && e.code === 'not_found' && count) break;
+      if (!count) throw e;
+      // what went is gone for good: the engine still has to forget it and its months re-published
+      await afterDelete([...months], 'students deleted permanently').catch(() => undefined);
+      const status = e instanceof HttpError ? e.status : 500;
+      throw new HttpError(status, `${count} of ${ids.length} students were deleted for good; the other ${ids.length - count} were not: ${e?.message || 'the delete stopped.'} Choose the remaining students and delete again.`, 'partial', { deleted: count });
+    }
+    count +=Number(r?.count || 0);
+    classesRemoved += Number(r?.classes_removed || 0);
+    for (const m of Array.isArray(r?.months) ? r.months : []) months.add(String(m));
+  }
+  const after = await afterDelete([...months].sort(), 'students deleted permanently');
+  return ok({ success: true, count, classes_removed: classesRemoved, ...after });
 }
 
 async function deletePage(actor: Actor, which: ForcePage, body: any) {
