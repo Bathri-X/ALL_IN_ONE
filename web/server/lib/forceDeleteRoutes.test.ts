@@ -88,6 +88,24 @@ test('a Coaches page delete removes the logins of deleted accounts only', async 
   assert.equal(res.body.logins_removed, 1);
 });
 
+test('a sleeping engine never holds the answer: the delete answers after the short wait and the months are still queued', async () => {
+  rpcAnswer = { ok: true, count: 1, classes_removed: 2, months: ['2999-12'] };
+  forceDeps.engineWaitMs = 50;
+  forceDeps.forgetInEngine = () => {
+    calls.push('forget');
+    return new Promise(() => undefined); // the engine never answers
+  };
+  try {
+    const started = Date.now();
+    const res: any = await route('POST', '/api/force-delete/students').handler(ctx({ pin: '4826', confirm: 'DELETE', ids: [TARGET] }));
+    assert.ok(Date.now() - started < 2_000, 'answered without waiting for the engine');
+    assert.equal(res.body.engine_forgot, 'pending');
+    assert.deepEqual(calls, ['forget', 'resync:2999-12']);
+  } finally {
+    forceDeps.engineWaitMs = original.engineWaitMs;
+  }
+});
+
 test('students: ids are checked and de-duplicated', async () => {
   rpcAnswer = { ok: true, count: 1, classes_removed: 0, months: [] };
   await route('POST', '/api/force-delete/students').handler(ctx({ pin: '4826', confirm: 'DELETE', ids: [TARGET, TARGET] }));

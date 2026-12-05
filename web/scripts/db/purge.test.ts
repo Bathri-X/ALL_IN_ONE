@@ -6,7 +6,8 @@
  *     owner deletes another Super Admin
  *   - students go with everything linked; a class left empty goes; their codes are remembered for the engine
  *   - each page's delete empties only that page; the audit wipe leaves one line
- *   - Clear all also takes holidays, curriculum and Action Center marks; accounts, coach rules and settings stay
+ *   - Clear all also takes holidays, curriculum, Action Center marks and the last import note; every table outside the
+ *     keep-list (accounts, coach rules, settings, PINs) is empty afterwards (owner 2026-12-05)
  *   - a hidden snapshot is written first and no app role can read it
  * Made-up names only.
  */
@@ -227,14 +228,45 @@ test('the audit wipe leaves one line: who cleared it, when', async () => {
 });
 
 test('clear all: also holidays, curriculum and Action Center marks; accounts, coach rules and settings stay', async () => {
-  await t.service(`insert into scheduler.active_metadata (key, value) values ('attention_resolved_issues:${MONTH}', '["x"]'), ('engine_settings', '{}') on conflict (key) do nothing`);
+  await t.service(`insert into scheduler.active_metadata (key, value) values ('attention_resolved_issues:${MONTH}', '["x"]'), ('engine_settings', '{}'),
+    ('last_filename', 'test.xlsx'), ('last_upload_timestamp', '2026-01-01'), ('parsing_errors', '["row 2"]') on conflict (key) do nothing`);
   const r = await rpc('data_clear_all', [owner, PIN]);
   assert.equal(r.ok, true, JSON.stringify(r));
   for (const tbl of ['public.students', 'public.class_sessions', 'public.holidays', 'public.curriculum_topics', 'public.engine_events']) {
     assert.equal(await n(tbl), 0, tbl);
   }
   assert.equal(await n(`scheduler.active_metadata where key like 'attention%'`), 0);
+  assert.equal(await n(`scheduler.active_metadata where key in ('last_filename', 'last_upload_timestamp', 'parsing_errors')`), 0, 'the last import note goes (Master data import page)');
   assert.equal(await n(`scheduler.active_metadata where key = 'engine_settings'`), 1, 'engine rules stay');
+  // Owner 2026-12-05: "it should wipe out entire data, in all pages" — every table outside this keep-list is empty
+  const KEEP = new Set([
+    // accounts, coach details and rules, coaches' own syllabus documents and contact cards
+    'public.profiles', 'public.coach_profiles', 'public.coach_scheduling', 'public.coach_level_priority', 'scheduler.coach_rules',
+    'public.syllabuses', 'public.syllabus_history', 'public.staff_contacts', 'public.user_display_prefs',
+    // academy and engine settings, level names, the curriculum's ten level slots
+    'public.academies', 'public.academy_settings', 'public.academy_hours', 'public.academy_batch_types', 'public.academy_config_versions',
+    'public.academy_logo', 'public.app_settings', 'public.engine_policy', 'public.level_names', 'public.level_tournament_targets',
+    'public.curriculum_levels', 'public.curriculum_state', 'public.mail_settings', 'scheduler.active_metadata',
+    // PINs, locks and recovery
+    'public.app_secrets', 'public.page_locks', 'public.page_unlock_sessions', 'public.pin_attempts', 'public.force_pin_attempts',
+    'public.pin_recovery_tokens', 'public.owner_pin_resets', 'public.recovery_contacts',
+    // counters and bookkeeping: change counters, the next student number, the engine's forget list, the one new audit line
+    'public.live_counters', 'scheduler.data_version', 'public.student_id_counters', 'public.purged_identities', 'public.audit_logs',
+  ]);
+  const tables = (await t.db.query<any>(`select table_schema || '.' || table_name as t from information_schema.tables
+    where table_schema in ('public', 'scheduler') and table_type = 'BASE TABLE' order by 1`)).rows.map((x: any) => x.t as string);
+  // Every table is either kept on purpose or on Clear all's list (also the ones this test did not fill)
+  const cleared = new Set((await t.db.query<any>(`select tbl from app_private.purge_tables() union select * from app_private.purge_all_only()`)).rows.map((x: any) => x.tbl as string));
+  for (const extra of ['public.engine_events', 'public.curriculum_topics', 'public.curriculum_versions']) cleared.add(extra);
+  const undecided = tables.filter((tbl) => !KEEP.has(tbl) && !cleared.has(tbl));
+  assert.deepEqual(undecided, [], `Tables Clear all neither keeps nor clears (add them to app_private.purge_tables / purge_all_only or KEEP): ${undecided.join(', ')}`);
+  const left: string[] = [];
+  for (const tbl of tables) {
+    if (KEEP.has(tbl)) continue;
+    const c = (await t.db.query<any>(`select count(*)::int n from ${tbl}`)).rows[0].n;
+    if (c > 0) left.push(`${tbl} (${c})`);
+  }
+  assert.deepEqual(left, [], `Clear all left data behind in: ${left.join(', ')}`);
   assert.equal(await n(`public.profiles where id = $1`, [owner]), 1, 'accounts stay');
   const audit = await t.service<any>(`select action from public.audit_logs`);
   assert.deepEqual(audit.map((a: any) => a.action), ['data.cleared_all']);

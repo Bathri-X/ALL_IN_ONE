@@ -36,6 +36,10 @@ export const forceDeps = {
   },
   forgetInEngine: () => forgetInEngine({ timeoutMs: 20_000 }),
   queueResync,
+  /** How long the answer waits for the engine to forget (owner 2026-12-05: the delete button looked stuck while a sleeping
+   *  engine woke up). The forget keeps running after the answer; the worker forgets again before any re-publish, and
+   *  publishing never includes a deleted person (loadForgotten), so nothing comes back either way. */
+  engineWaitMs: 4_000,
 };
 
 function uuid(v: unknown, what: string): string {
@@ -58,13 +62,22 @@ function page(v: unknown): ForcePage {
   return p;
 }
 
-/** Engine first (so the worker republishes from clean data), then the months from this one on. */
+/**
+ * Engine first (so the worker republishes from clean data), then the months from this one on. The answer waits for the
+ * engine at most engineWaitMs; a slow engine finishes in the background ('pending').
+ */
 async function afterDelete(months: unknown, reason: string) {
-  const engine = await forceDeps.forgetInEngine();
+  const forgetting = forceDeps.forgetInEngine().catch((e: any) => ({ sent: 0, ok: false, error: String(e?.message || e) }));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const engine = await Promise.race([
+    forgetting,
+    new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), forceDeps.engineWaitMs); }),
+  ]);
+  if (timer) clearTimeout(timer);
   const thisMonth = istMonth();
   const list = (Array.isArray(months) ? months : []).map(String).filter((m) => m >= thisMonth);
   const resync = list.length ? await forceDeps.queueResync(list, reason).catch(() => [] as string[]) : [];
-  return { engine_forgot: engine.ok, resync };
+  return { engine_forgot: engine ? engine.ok : 'pending', resync };
 }
 
 async function deleteAccount(actor: Actor, id: string, body: any) {
